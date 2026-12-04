@@ -48,10 +48,10 @@ A trick is a small app that lives on one Pana.
 | Read a query string on boot, such as `?board=42` | Confirmed | A card sent by the Pana can carry it. Treat it as untrusted and look the id up |
 | Download a file made in the browser | Confirmed | Notepad does this for its exports |
 | Copy to the clipboard | Confirmed | Panas, invites and eng-loop do it |
-| Read the clipboard on paste | Unverified | Test in prompt 1 |
-| Play a sound with Web Audio | Unverified | No trick does it yet; iframe permissions unknown. Test in prompt 1 |
-| Fullscreen API | Unverified | Gate for the project. Test in prompt 1 |
-| Capture keyboard shortcuts before the app does | Unverified | Test in prompt 1 |
+| Read the clipboard on paste | Unverified | Test before the build |
+| Play a sound with Web Audio | Unverified | No trick does it yet; iframe permissions unknown. Test before the build |
+| Fullscreen API | Unverified | Gate for the project. Test before the build |
+| Capture keyboard shortcuts before the app does | Unverified | Test before the build |
 
 ### Back end
 
@@ -73,6 +73,7 @@ A trick is a small app that lives on one Pana.
 - The guest's Pana serves the screen; every call goes through the platform to the host's Pana. (Stated)
 - Guests use the host's live copy, so they always see whatever version the host has installed, immediately. (Confirmed by Pana, 3 Dec)
 - Guests need their own Pana. There is no public route and there are no public links. (Stated)
+- A trick shared with you shows in your sidebar with the sharer's email and "Pending invitation". Opening it asks "Join <trick>?" and says the sharer "invited you to view and edit this trick", with Decline and Accept. (Observed, 4 Dec 2026, on the Design System trick shared by Camila)
 - Sharing the trick gives access to the trick, not to specific data. Per-board access is the trick's own job.
 
 ## 4. Backstage (versions for tricks)
@@ -97,7 +98,7 @@ Backstage is a trick that keeps other tricks in a GitHub repo.
 
 ## 5. Notepad
 
-- Pana has a Notepad with notes as files. The Pizarra notes are `notes/pizarra-spec.md` and `notes/pizarra-prompts.md`. (Observed)
+- Pana has a Notepad with notes as files. The Pizarra notes are `notes/pizarra-spec.md` and `notes/pizarra-prompts.md`. (Observed) Both are the old versions: their working copies were removed from this repo on 4 Dec 2026 and replaced by `pizarra-product.md`, which is not in the Notepad yet.
 - Notes are private to the Pana. There is no share button and no live shared note. (Stated)
 - To share a note, the Pana sends it to another Pana as a file. That is a snapshot; later edits do not sync. (Stated)
 - The Pana can edit notes by exact text replacement and can run `grep` on them. (Observed)
@@ -105,8 +106,25 @@ Backstage is a trick that keeps other tricks in a GitHub repo.
 
 ## 6. Design
 
-- PACO design kit, copied locally into the trick's `gui/`. Fonts: Zodiak (titles), Inter (body), JetBrains Mono (labels). Light and dark tokens, spacing 4 to 48, pill buttons, 44 px touch targets, Hugeicons. (Stated, from the spec)
-- A "Design System" trick is installed on Juan's Pana. Not yet looked at. (Observed)
+- PACO design kit, copied locally into the trick's `gui/`. Fonts: Zodiak (titles), Inter (body), JetBrains Mono (labels). Light and dark tokens, spacing 4 to 48, pill buttons, 44 px touch targets, Hugeicons. (Stated, from the removed spec)
+- The "Design System" trick in Juan's sidebar is the Pana design system. It is shared by Camila; Juan accepted the invitation on 4 Dec 2026. Its trick id is `com.turbo.paco-template`, so it is the same thing as the PACO kit. (Observed, 4 Dec 2026)
+- It is a gallery with tabs: Foundations, Controls, Inputs, Content, Feedback, Templates. It also holds `DESIGN.md`, `README.md`, `CHANGELOG.md` and one README per component. (Observed)
+- Foundations: Color (colour and tint tokens, light and dark), Type, Spacing, Radius, Elevation, Motion. (Observed)
+- Controls: Button, ButtonGroup, ContextMenu, Drag, Dropdown (with checkbox items, radio groups, dividers, groups and submenus), FilterOverflow, IconButton, Pagination, SegmentedControl, SideNav, Tabs, ToggleButton, ToggleButtonGroup. (Observed)
+- Inputs: Calendar, Checkbox, CheckboxList, CommandPalette, DateInput, FileInput, MultiSelector, NumberInput, RadioList, Selector, Slider, Switch, TextArea, TextInput, TimeInput, Tokenizer, Typeahead. (Observed)
+- Content: Avatar, AvatarGroup, Badge, Card, Chat, Collapsible, Group, Icon, List, Markdown, OverflowList, StatusDot, Table, Token. (Observed)
+- Feedback: AlertDialog, Banner, BottomSheet, Dialog, EmptyState, InfoTip, Popover, ProgressBar, Skeleton, Spinner, Toast, Tooltip. (Observed)
+- Templates (whole screens for reference): Inbox, Sprint Board (a board with drag), Service jobs (a filterable table). (Observed)
+- Rules from its `DESIGN.md` (Observed, read on screen, not copied in full):
+  - Prefer native HTML elements. Reuse a component when one does the job. Every colour, space, radius, font size, shadow and motion value comes from a `--pana-*` token; no raw hex values.
+  - Keep components intact: no local restyling. A different look is a new variant proposed to the design system.
+  - The system is a starting point, not a ceiling: a part it does not cover may be built new, from tokens.
+  - Icons are Hugeicons only.
+  - In a trick: the Pana app owns the chrome, so no trick-name heading, no back or close button and no chat box. Both themes and every state must be designed. Chat and SideNav are not for trick screens.
+  - A trick carries only the components it uses, in `gui/design/` (`pana.css`, `pana.js`, `fonts/`, `source.json`), added with the `studio design` command and never edited by hand.
+  - Dialog on wide screens, BottomSheet on narrow ones. AlertDialog to confirm a destructive action. Popover for small content anchored to a button. Tooltip for the name of an icon-only control. Toast to confirm something just done, with Undo. Banner for a lasting notice.
+- The design system gallery only loads inside the Pana app. Its address opened on its own answers "Unauthorized". (Observed)
+- Pana's trick frame has its own buttons above the trick: tricks home, back within the trick, share trick, refresh, expand, close. "Expand" makes the trick fill the window width. (Observed, 4 Dec 2026)
 
 ## 7. Not known yet
 
@@ -134,13 +152,14 @@ Ask Pana or test, then move the answer into the sections above.
 
 ## 9. Project context (not platform facts)
 
-- Pizarra is the whiteboard trick meant to replace the team's FigJam subscription. Spec: `pizarra-spec.md`. Build prompts: `pizarra-prompts.md`.
+- Pizarra is the whiteboard trick meant to replace the team's FigJam subscription. What it will do: `pizarra-product.md`. The old spec, build prompts and features overview were removed on 4 Dec 2026.
 - The spec was sent to Spock on 3 Dec as a snapshot. It does not include the 4 Dec additions.
 - Ramírez's side was working on the same idea and proposed building it together. They want full FigJam scope: images, comments, templates, tables, stamps and reactions, PNG export as well as PDF, and a board-by-board import from FigJam through the Figma API with a report of what did not transfer. Their argument: without migration nobody cancels Figma. They offered to own the migration piece.
-- This conflicts with the current spec, which rules out images and PNG export and puts comments and tables in v2. Not decided yet.
+- Decided by Juan on 4 Dec 2026: full FigJam range in phases (images, comments, tables and PNG export in Phase 2), but no Figma API connection and no importer. People move boards by hand. Not yet agreed with Ramírez's side.
 - Meeting on 4 Dec, 2:30 to 3pm, with Ramírez. Spock's side researches competitors (Miro, Mural, tldraw, Excalidraw) and the Figma API. Juan's side covers what the team uses in FigJam today and the must-have features.
 
 ## Log
 
 - 3 Dec 2026: platform facts collected by Juan from Pana into the spec. Backstage questions answered by Pana. keypaste moved under Backstage, which confirmed the push, PR and adopt flow.
 - 4 Dec 2026: Pana answered seven questions on iframe abilities (section 2). This file created.
+- 4 Dec 2026: Design System trick read (section 6). Trick invitation flow and the trick frame's buttons observed. Juan decided: full FigJam range in phases, no Figma API connection, no importer. `pizarra-product.md` written; old spec, prompts and features overview removed.
