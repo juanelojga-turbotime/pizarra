@@ -2,7 +2,7 @@
 
 Status: draft for Juan, 4 Dec 2026. No code yet.
 
-This is the source of truth for what Pizarra will do. It was agreed with Juan in a question-by-question session on 4 Dec 2026. It replaces the old spec, the old build prompts and the old features overview, which were removed from this repo on the same day so they cannot cause confusion. Section 12 says what they held and what still has to be written.
+This is the source of truth for what Pizarra will do. It was agreed with Juan in a question-by-question session on 4 Dec 2026. It replaces the old spec, the old build prompts and the old features overview, which were removed from this repo on the same day so they cannot cause confusion. Section 12 says what they held and what still has to be written. How the MVP is built is in `pizarra-tech.md`.
 
 It is written for people: the team and Ramírez's side. It says how Pizarra behaves for the person using it. It does not say how to build it.
 
@@ -1073,11 +1073,10 @@ They are still in the repo's git history, in commit `0e01ff9` and earlier.
 
 ### What they held that this document does not
 
-This document says what Pizarra does for the person using it. The removed files also said how to build it. That part now exists only in git history and must be written again for the new scope before the build starts:
+This document says what Pizarra does for the person using it. The removed files also said how to build it. Where that part stands now:
 
-- **Technical design.** The data model, the one `sync` call and its polling times, the list of queries and events, and the presence file.
-- **Build rules.** Plain HTML and JS modules with no build step, Canvas 2D, all strings in English and Spanish files, a sync handler that does not start Python, a role check on every call, payloads under 2 MB, each change saved through Backstage.
-- **Build prompts.** One prompt per step for Pana, each with a "Done when" line. The old ones do not match the MVP in section 6. New ones are needed for the MVP, Phase 2 and Phase 3, and each one with a screen should name the design system components from section 5.
+- **Technical design and build rules.** Written again for the MVP in `pizarra-tech.md`: build rules, the data model, the one `sync` call, roles per call, the list of queries and events, and the gates.
+- **Build prompts.** Not written yet. Juan asked to wait. One prompt per step for Pana, each with a "Done when" line. The old ones do not match the MVP in section 6. New ones are needed for the MVP, Phase 2 and Phase 3, and each one with a screen should name the design system components from section 5.
 - **The two gates.** Fullscreen and the load test. They are kept here, in section 11, items 1 and 6.
 
 ### Pana's Notepad

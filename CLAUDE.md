@@ -7,7 +7,9 @@ Status: planning. There is no code in this repo yet, only documents.
 ## What is where
 
 - `docs/pizarra-product.md`: what Pizarra will do, feature by feature: people and roles, the Pana design system, the MVP in detail, Phase 2, Phase 3, what is not planned, the master list of FigJam features with their phase, and the open platform risks. The source of truth for scope.
-- The old spec, build prompts and features overview were removed on 4 Dec 2026. They are in git history (commit `0e01ff9`). The technical design and the build prompts must be written again for the new scope; `pizarra-product.md` section 12 says what is missing.
+- The old spec, build prompts and features overview were removed on 4 Dec 2026. They are in git history (commit `0e01ff9`). 
+- `docs/pizarra-tech.md`: how the MVP is built: build rules, data model, sync, roles per call, queries and events, gates. If it disagrees with the product document about behaviour, the product document wins.
+- The build prompts are not written yet. Juan asked to wait (4 Dec 2026). Do not write them until he asks.
 - `docs/pana-platform.md`: everything known about Pana and its trick platform, with a confidence mark on each fact, plus the open questions and the project context.
 - `docs/research/figjam-videos/`: transcripts of six FigJam tutorial videos (five English, one Spanish). The raw material behind the feature list. Reference only: do not edit them.
 
@@ -24,6 +26,7 @@ Status: planning. There is no code in this repo yet, only documents.
 - Before asking Pana a platform question, read `docs/pana-platform.md`. Ask only what is missing, and write the answer into that file straight away with the date and a confidence mark (confirmed, stated, unverified, observed).
 - Pana's chat is at `https://stage.dontfuckwithsancho.com`. Juan must be signed in. Phrase questions as "questions only, don't build, change or send anything".
 - Never press the reply buttons on other pending messages in Pana's chat, and never answer other people through it. Those are Juan's decisions.
+- Keep the product document and the technical design in step: a behaviour changed in one must be changed in the other.
 - Keep the product document and any build prompts in step: a feature added to one needs its counterpart in the other, including the "Done when" line.
 - Respect the phases and the "Not planned" list in `pizarra-product.md`. If a request conflicts with them, point it out before changing anything.
 - The trick's interface uses the Pana design system and its components only (the Design System trick, `com.turbo.paco-template`). Details are in `docs/pana-platform.md` section 6.
