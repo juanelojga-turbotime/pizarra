@@ -50,7 +50,7 @@ A trick is a small app that lives on one Pana.
 | Copy to the clipboard | Confirmed | Panas, invites and eng-loop do it |
 | Read the clipboard on paste | Unverified | Test before the build |
 | Play a sound with Web Audio | Unverified | No trick does it yet; iframe permissions unknown. Test before the build |
-| Fullscreen API | Unverified | Gate for the project. Test before the build |
+| Fullscreen API | Unverified | Needed only for presenting, which moved to Phase 2 on 4 Dec 2026. Pana's "Expand" covers the MVP |
 | Capture keyboard shortcuts before the app does | Unverified | Test before the build |
 
 ### Back end
@@ -64,8 +64,12 @@ A trick is a small app that lives on one Pana.
 
 ### Who is calling
 
-- Every call from a guest arrives with the guest's email attached. (Stated)
-- Whether the SDK also gives a display name or avatar is **unverified, likely email only**. Until tested, take names from the trick's own member list.
+- A guest's call gives the handler `TRICK_CALLER_ROLE=guest`, `TRICK_CALLER_ID` (the guest's Pana user id), `TRICK_CALLER_EMAIL` and `TRICK_CALLER_PERMISSION`. The owner's own calls get only `TRICK_CALLER_ROLE=owner`. No share id reaches the handler; it is only in the audit log. (Confirmed by Pana from the platform's server code, 4 Dec 2026, 7:29pm)
+- The server sets these values. It checks the signed guest token (signature, issuer, expiry, host) and matches it to a live share for that trick and that user. The guest's screen sends no identity of its own, so it cannot fake one. (Confirmed, server code)
+- Id and email come from the signed token, so they stay the same for the same guest. Permission is read again from the live share on every call. A revoked share fails on the next call with 410. (Confirmed from code; not tested across days)
+- No installed trick on Juan's Pana reads these values yet. (Confirmed, Pana searched all of them)
+- Every share is created as "edit" today; the app does not offer view-only. Per-board roles and viewer limits are the trick's own job, based on `TRICK_CALLER_EMAIL` or `TRICK_CALLER_ID`. (Confirmed, server code)
+- The handler gets no display name or avatar, only the values listed above. Names come from the trick's own member list. (Confirmed by Pana from the server code, 4 Dec 2026)
 
 ## 3. Sharing a trick
 
@@ -75,6 +79,45 @@ A trick is a small app that lives on one Pana.
 - Guests need their own Pana. There is no public route and there are no public links. (Stated)
 - A trick shared with you shows in your sidebar with the sharer's email and "Pending invitation". Opening it asks "Join <trick>?" and says the sharer "invited you to view and edit this trick", with Decline and Accept. (Observed, 4 Dec 2026, on the Design System trick shared by Camila)
 - Sharing the trick gives access to the trick, not to specific data. Per-board access is the trick's own job.
+
+### Sharing between two Panas that both have the trick (asked 4 Dec 2026, 7:17pm)
+
+Setup asked about: Ana and Ben each install Pizarra. Ana makes a board and wants Ben to see and edit only that board, with a role. Pana answered from the share tool's help and the Pana-to-Pana and trick builder docs.
+
+- A trick cannot call the same trick, or any trick, on another Pana. The only path between Panas for a trick is a share. (Stated; Pana found no such path, which is not the same as a statement that none exists. Partly overturned at 8:13pm: a handler can go through the share by a local endpoint; see the next subsection)
+- Ben cannot see Ana's boards inside his own copy of Pizarra. He reaches them only through Ana's shared trick. (Stated, from the docs. Overturned at 8:13pm from the code: Ben's handler can likely fetch them; see the next subsection)
+- The route: Ana shares Pizarra, Ben accepts, and it shows in his sidebar as its own entry. Its calls go to Ana's Pana with a short-lived guest token made by the server. (Stated, verified in the docs)
+- Ana's handler learns who the caller is: Ben's Pana user id and email, set by the server. Details in "Who is calling" above. (Confirmed later the same evening from the server code; at first Pana could only check the docs)
+- Shares are per trick, not per board. Per-board roles work only if the host's handler can read who the guest is. (Stated)
+- If Ben has his own Pizarra and Ana shares hers, he gets two sidebar entries. The launcher keys a shared trick by share id, and guest calls run in the host's data folder, so there is no data clash. One soft spot: the share tool accepts a trick id instead of a share id and takes the first match, so with duplicates you must name the share by its share id. (Confirmed from the launcher and share tool code, 4 Dec 2026, 7:29pm)
+- One share per host per trick. Three hosts give Ben three entries. (Stated, from the structure, not tested)
+- Shares are granted and revoked by the host in the app's share panel, or by the host's Pana from chat, which still waits for the host's yes. A trick cannot start a share from its own screen; no documented way. (Stated, verified in the docs)
+- Pana-to-Pana messages exist but go at human pace, with a cap on exchanges and approvals. There is no shared store. keypaste is for secrets only. None of these can carry about one update per second. The share is the only realistic route. (Stated)
+
+### One list of own and shared boards (asked 4 Dec 2026, 8:13pm)
+
+Setup asked about: Ben has his own Pizarra, and Ana and Carla each shared theirs with him. Ben wants his own boards and theirs in one list. Ramírez's board asks for this ("see mine and the ones shared with me"). Pana read the server's route table, the guest-side share handler and the share tool's code.
+
+- The server has a local-only endpoint that lists the shares this Pana has accepted: share id, trick id, host email, state. A handler runs on the same machine, so it can reach it. (Endpoint confirmed in code; a handler using it is unverified)
+- The same local endpoint forwards a query or event to a share. The server makes Ben's guest token and calls Ana's Pana, so Ana's handler sees Ben as the caller. Today only the share tool uses it; no handler does. (Route confirmed in code; use from a handler unverified)
+- The trick's screen cannot reach that endpoint: it runs in Ben's browser and the endpoint refuses anything not local. The guest token is made and used inside Ben's server and never reaches the screen. So the screen reaches Ana's data only through Ben's own handler. (Confirmed, code)
+- The sidebar does not group or nest several entries of the same trick. Each accepted share is its own entry, keyed by share id. (Confirmed in code; not seen in the app)
+- Possible without a platform change: Ben's `list_boards` handler loops over his accepted Pizarra shares through the local endpoint and merges the results. Costs: one call per host per list, an offline host fails only after a 35 s wait, and the endpoint is undocumented, so it may change. (Stated by Pana, inferred, needs one test)
+- Cleanest platform change: a documented trick SDK call to list my shares of this trick and to call one, with a shorter timeout. (Stated, Pana's suggestion)
+- Only a person who has Pizarra installed has a handler to do this. A guest without their own Pizarra still sees each host as a separate sidebar entry. (Observed from the answers above, not asked)
+
+### Panas acting on tricks (asked 4 Dec 2026, 7:41pm)
+
+Pana read the server's trick handler runner, the guest login check and the share tool's host call code.
+
+- A Pana calls its own tricks' queries and events from chat, using the skill doc. (Confirmed, server code)
+- The handler cannot tell an agent call from a GUI click. The agent-or-GUI flag goes only to usage statistics, never into a `TRICK_CALLER_*` value. The owner is `TRICK_CALLER_ROLE=owner` either way. (Confirmed, server code)
+- A guest's Pana can call a shared trick from chat, as the guest, through the share tool. It fetches the host's skill doc live from the host's Pana. (Confirmed, server code)
+- The host's handler sees the same `TRICK_CALLER_ID` and `TRICK_CALLER_EMAIL` whether the guest clicks or the guest's Pana acts. There is no agent marker. (Confirmed, server code)
+- Shares go to a person's email, never to a Pana alone. Another Pana, such as Spock, can act on a shared trick only as its person (Spock acts as Ramírez), once that person has accepted the share. (Confirmed, server code)
+- There is no separate size or rate limit for agent calls. The host call waits up to 35 s, and the payload is capped at about 2 MB by what fits in the handler's environment. A call costs the host no tokens; it only runs a script. (Stated) Whether a guest's event also wakes the host's Pana, which would cost tokens: unverified.
+- A routine on the guest's Pana can call a shared trick through the share tool. (Stated, in principle; not tested)
+- Routines run on the host's server on schedule and call the owner's tricks while the owner is offline. The Engineering Loop already does this every 15 minutes. (Confirmed, existing routine)
 
 ## 4. Backstage (versions for tricks)
 
@@ -123,6 +166,14 @@ Backstage is a trick that keeps other tricks in a GitHub repo.
   - In a trick: the Pana app owns the chrome, so no trick-name heading, no back or close button and no chat box. Both themes and every state must be designed. Chat and SideNav are not for trick screens.
   - A trick carries only the components it uses, in `gui/design/` (`pana.css`, `pana.js`, `fonts/`, `source.json`), added with the `studio design` command and never edited by hand.
   - Dialog on wide screens, BottomSheet on narrow ones. AlertDialog to confirm a destructive action. Popover for small content anchored to a button. Tooltip for the name of an icon-only control. Toast to confirm something just done, with Undo. Banner for a lasting notice.
+- Colour tokens, read from the Color page on 4 Dec 2026 (Observed). Light value first, dark value second:
+  - `--pana-color-background-body` `#F9F8F6` / `#262422`; `background-surface` `#FEFEFC` / `#322F2C`; `background-muted` `#F2F0EC` / `#322F2C`.
+  - `text-primary` `#1B2330` / `#F3EADF`; `text-secondary` `#60656D` / `#BFB6AB`.
+  - `border` is the text colour at about 10% (light) or 22% (dark); `border-subtle` is fainter.
+  - `accent` `#1B2330` / `#9EC0E0`; `on-accent` `#F9F8F6` / `#262422`; `accent-muted` `#E2EAF1` / `#45403A`.
+  - `danger` `#9D3432` / `#E3918A`; `success` `#3E7045` / `#A4C49A`; `warning` `#D9A44D`; `info` and `text-link` `#2E5C8A` / `#9EC0E0`; `focus-ring` `#2C5A86` / `#9EC0E0`.
+  - Nine tints, each `--pana-tint-<name>` with a matching `--pana-tint-on-<name>`: blue, cyan, green, orange, pink, purple, red, teal, yellow. Each tint is a strong colour at 20% strength (blue is the solid `#E2EAF1` / `#45403A`). This is the palette for stickies, shapes and sections.
+- The trick is opened with `?theme=dark` or `?theme=light` in its address, so a trick can read the theme on boot. Juan's Pana runs in the dark theme. (Observed, 4 Dec 2026)
 - The design system gallery only loads inside the Pana app. Its address opened on its own answers "Unauthorized". (Observed)
 - Pana's trick frame has its own buttons above the trick: tricks home, back within the trick, share trick, refresh, expand, close. "Expand" makes the trick fill the window width. (Observed, 4 Dec 2026)
 
@@ -130,7 +181,7 @@ Backstage is a trick that keeps other tricks in a GitHub repo.
 
 Ask Pana or test, then move the answer into the sections above.
 
-- Fullscreen from a trick iframe (project gate).
+- Fullscreen from a trick iframe. No longer a project gate: presenting moved to Phase 2 on 4 Dec 2026.
 - Which keyboard shortcuts reach the iframe.
 - Paste from the clipboard.
 - Sound with Web Audio.
@@ -138,9 +189,10 @@ Ask Pana or test, then move the answer into the sections above.
 - Whether polling `sync` holds with about 20 guests on a 2 vCPU host (project gate).
 - The fastest runtime on the host for a handler that must not start Python.
 - The exact trick SDK calls and the manifest format. We have descriptions, not the real files. The Pana trick starter is the source.
-- How trick sharing is granted and revoked in the app.
+- **Caller identity test**, now a check rather than a gate: the server code shows the caller's id and email reach the handler. One live test is still worth doing: a tiny trick that shows the caller values, shared with one teammate who also has their own copy installed. Pana proposed Spock's Juan; it needs Juan's OK to share. Also check that the values stay the same across days.
 - Whether a trick can store or serve image files, and any size limits. Matters if images come into scope.
-- Whether a trick's back end can call outside services such as the Figma API. Matters for a FigJam import.
+- One list of own and shared boards (Phase 2): test that a handler can list accepted shares and call a shared Pizarra through the local share route, how long an offline host takes to fail, and whether the timeout can be shorter. Juan chose to test before planning it (4 Dec 2026).
+- Whether a trick's back end can call outside services. Matters for link preview cards (Phase 2). Not for import: the Figma API is ruled out.
 
 ## 8. Asking Pana
 
@@ -155,7 +207,8 @@ Ask Pana or test, then move the answer into the sections above.
 - Pizarra is the whiteboard trick meant to replace the team's FigJam subscription. What it will do: `pizarra-product.md`. The old spec, build prompts and features overview were removed on 4 Dec 2026.
 - The spec was sent to Spock on 3 Dec as a snapshot. It does not include the 4 Dec additions.
 - Ramírez's side was working on the same idea and proposed building it together. They want full FigJam scope: images, comments, templates, tables, stamps and reactions, PNG export as well as PDF, and a board-by-board import from FigJam through the Figma API with a report of what did not transfer. Their argument: without migration nobody cancels Figma. They offered to own the migration piece.
-- Decided by Juan on 4 Dec 2026: full FigJam range in phases (images, comments, tables and PNG export in Phase 2), but no Figma API connection and no importer. People move boards by hand. Not yet agreed with Ramírez's side.
+- Decided by Juan on 4 Dec 2026 (morning, since replaced by the next line): full FigJam range in phases, no Figma API connection and no importer.
+- Meeting with Ramírez on 4 Dec, 2:30pm (Granola, "Whiteboard project planning"), then a second question session with Juan the same evening: the MVP was cut down (two roles, no workshop tools, no presenting, no cursors, no pen; tables and PNG export in; Pana as a full editor) and import changed to "through Pana, from a FigJam PDF plus an optional CSV". Still no Figma API, no plugin, no `.jam` reading. The scope is in `pizarra-product.md`.
 - Meeting on 4 Dec, 2:30 to 3pm, with Ramírez. Spock's side researches competitors (Miro, Mural, tldraw, Excalidraw) and the Figma API. Juan's side covers what the team uses in FigJam today and the must-have features.
 
 ## Log
@@ -163,3 +216,7 @@ Ask Pana or test, then move the answer into the sections above.
 - 3 Dec 2026: platform facts collected by Juan from Pana into the spec. Backstage questions answered by Pana. keypaste moved under Backstage, which confirmed the push, PR and adopt flow.
 - 4 Dec 2026: Pana answered seven questions on iframe abilities (section 2). This file created.
 - 4 Dec 2026: Design System trick read (section 6). Trick invitation flow and the trick frame's buttons observed. Juan decided: full FigJam range in phases, no Figma API connection, no importer. `pizarra-product.md` written; old spec, prompts and features overview removed.
+- 4 Dec 2026, 7:17pm: Pana answered eight questions on sharing a board between two Panas that both have the trick (section 3). The guest's email on shared calls moved to unverified.
+- 4 Dec 2026, 7:29pm: Pana read the platform's server code (guest token check, handler runner, share tool, launcher). Caller identity on shared calls confirmed (`TRICK_CALLER_*`). Own copy plus shared copy gives two entries with no clash. Shares are always "edit" today.
+- 4 Dec 2026, 7:41pm: Pana answered seven questions on Panas acting on tricks, their own and shared ones (section 3). Agent calls look the same as clicks to the handler.
+- 4 Dec 2026, 8:13pm: Pana answered five questions on one list of own and shared boards (section 3). From the code: a handler can likely list accepted shares and call a shared trick through a local, undocumented endpoint. This overturns the earlier "Ben cannot see Ana's boards in his own Pizarra".

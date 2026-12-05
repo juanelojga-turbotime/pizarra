@@ -1,10 +1,10 @@
 # Pizarra: technical design for the MVP
 
-Status: draft for Juan, 4 Dec 2026. No code yet.
+Status: draft for Juan, 4 Dec 2026. No code yet. Updated the same evening for the smaller MVP agreed after the planning meeting with Ramírez's side.
 
 This file says how the MVP is built. What the MVP does is in `pizarra-product.md`, section 6. If the two disagree about behaviour, the product document wins. The build prompts are not written yet.
 
-It covers the MVP only. Section 11 lists what Phase 2 will add, so the MVP does not block it.
+It covers the MVP only. Section 11 lists what Phase 2 will add, so the MVP does not block it. Section 12 says how the code is developed and versioned with Backstage and GitHub.
 
 Platform facts come from `pana-platform.md`. Anything marked **unknown** there is marked the same here.
 
@@ -21,10 +21,11 @@ Every build step follows these.
 - The Pana app owns the frame. The trick shows no title heading, no back button, no close button and no chat box.
 - All interface strings live in the `en` and `es` string files. Nothing is hard-coded.
 - Back end: Python with SQLite, except the `sync` handler, which must not start Python.
-- Every call checks the caller's email and role first, and refuses what the role does not allow.
+- Every call reads who is calling from the platform (section 6) and refuses what that person's role does not allow.
 - Every payload stays under 2 MB. Every handler finishes well inside 30 seconds.
-- Each finished change is saved as a new version through Backstage: it opens a branch and a PR on the private repo, and Juan merges it.
-- Excalidraw and FigJam are behaviour references only. Never copy their code or assets.
+- The browser applies the person's own change at once and sends it in the background. It never waits for the server to draw it.
+- Each finished change is saved as a new version through Backstage: it opens a branch and a pull request on the private GitHub repo, and Juan merges it. Section 12 has the full loop.
+- Excalidraw and FigJam are behaviour references only. Never copy their code, assets or styles.
 
 ## 2. Parts of the trick
 
@@ -33,7 +34,7 @@ A trick is a folder:
 | Part | What Pizarra puts there |
 |---|---|
 | Manifest | Name "Pizarra", an icon, and every query and event from section 7 with its field types. |
-| Skill doc | How Pana uses Pizarra from chat. See section 9. |
+| Skill doc | How a Pana uses Pizarra from chat, its own or a guest's. See section 9. |
 | Install and uninstall scripts | Install creates the SQLite database and runs migrations. Uninstall leaves the data folder alone unless asked. |
 | `gui/` | The screens: static HTML, JS modules, CSS, the string files, and `gui/design/` with the design system files. |
 | Handlers | One script per query or event. |
@@ -45,14 +46,14 @@ The GUI runs in an iframe in Pana's panel and talks to the handlers through the 
 
 - `app.js`: boot, language, theme, routing between the board list and a board. Reads `?board=<id>` on boot, treats it as untrusted, and looks the id up.
 - `api.js`: one wrapper per query and event. Handles "refused" and "host offline".
-- `store.js`: the board's elements in memory, by id, with versions.
-- `sync.js`: the polling loop.
+- `store.js`: the board's elements in memory, by id, with versions. Holds my unsent changes and applies them on top of what the server sends.
+- `sync.js`: the polling loop and the retry of unsent changes.
 - `canvas/`: renderer, camera (pan and zoom), hit testing, one file per element type.
-- `tools/`: one file per tool (select, hand, sticky, text, shape, arrow, pen, section, stamp, laser).
+- `tools/`: one file per tool (select, hand, sticky, text, shape, arrow, section, table).
 - `history.js`: undo and redo of my own changes.
-- `ui/`: toolbar, options popover, context menu, members, voting, timer, templates, export, board list.
-- `phone.js`: the participant view.
-- `pdf.js`: PDF export.
+- `ui/`: toolbar, options popover, context menu, members, trash, templates, export, board list.
+- `phone.js`: the read-only phone view.
+- `png.js`: PNG export.
 - `strings/en.js`, `strings/es.js`.
 
 ## 3. Design system
@@ -60,7 +61,7 @@ The GUI runs in an iframe in Pana's panel and talks to the handlers through the 
 - The design system is the Design System trick, id `com.turbo.paco-template`. Its `DESIGN.md` is the rule book and each component's README is its spec.
 - A trick carries only the components it uses, in `gui/design/` (`pana.css`, `pana.js`, `fonts/`, `source.json`). They are added with the `studio design` command as `DESIGN.md` describes. Never edit `gui/design/` by hand.
 - `studio check` must pass before each version is saved.
-- Components the MVP needs: Button, ButtonGroup, IconButton, ToggleButton, ToggleButtonGroup, SegmentedControl, Dropdown, ContextMenu, Switch, TextInput, NumberInput, Selector, RadioList, Checkbox, Avatar, AvatarGroup, Badge, Card, List, Icon, AlertDialog, Dialog, BottomSheet, Popover, Tooltip, InfoTip, Toast, Banner, EmptyState, Skeleton, Spinner.
+- Components the MVP needs: Button, ButtonGroup, IconButton, ToggleButton, ToggleButtonGroup, SegmentedControl, Dropdown, ContextMenu, Switch, TextInput, NumberInput, Selector, RadioList, Avatar, AvatarGroup, Badge, Card, List, Icon, AlertDialog, Dialog, BottomSheet, Popover, Tooltip, InfoTip, Toast, Banner, EmptyState, Skeleton, Spinner.
 - Which component goes where is in `pizarra-product.md`, section 5.
 - Dialog on wide screens, BottomSheet on narrow ones. AlertDialog for destructive confirmations. ContextMenu always has a matching Dropdown.
 
@@ -69,7 +70,8 @@ The GUI runs in an iframe in Pana's panel and talks to the handlers through the 
 The design system has no canvas component, so the board is built new, from tokens.
 
 - On boot, and whenever the theme changes, read the needed `--pana-*` tokens with `getComputedStyle` into a plain object. The renderer uses only that object.
-- The sticky, shape and section palette is a fixed list of token names, not colour values. Elements store the token name, so a board looks right in both themes.
+- The sticky, shape and section palette is a fixed list of `--pana-tint-*` token names, not colour values. Elements store the token name, so a board looks right in both themes.
+- Shadows come from the Elevation tokens, hover and press motion from the Motion tokens, the dot grid from the border tokens.
 - Canvas text uses the design system's font families and sizes from the Type tokens.
 
 ## 4. Data model
@@ -77,41 +79,41 @@ The design system has no canvas component, so the board is built new, from token
 SQLite in the data folder. Created on install, with numbered migrations.
 
 ```
-boards(id, name, owner_email, created_at, version)
-members(board_id, email, display_name, role)
-    role: owner | facilitator | editor | viewer
-elements(board_id, id, type, data_json, z, version, updated_by, updated_at, deleted)
+boards(id, name, host_id, created_at, version, deleted_at)
+host(display_name)
+members(board_id, email, caller_id, display_name, role)
+    role: editor | viewer
+elements(board_id, id, type, data_json, z, version, updated_by, via, updated_at, deleted)
 templates(id, name, data_json, created_by, created_at, builtin)
-voting(board_id, round_id, prompt, votes_per_person, state)
-    state: open | revealed | closed
-votes(board_id, round_id, element_id, email, n)
-timer(board_id, state, ends_at, remaining_ms)
-    state: idle | running | paused
 ```
 
 - `boards.version` is a counter. Every accepted change takes the next number.
+- `boards.deleted_at` is set when a board goes to Trash. A board in Trash is refused by every call except `restore_board` and `list_trash`. Boards whose `deleted_at` is older than 15 days are deleted for good, rows and all, the next time any handler runs (or by a daily routine).
+- `members` is keyed by email, because editors add people by email. `caller_id` is filled the first time that person calls, and from then on both must match.
+- The host is not a row in `members`. Any call with `TRICK_CALLER_ROLE=owner` is the host, who is an editor on every board and cannot be removed. The host's calls carry no id or email, so the host's display name is kept in the one-row `host` table, typed once in the members panel, and the host's caller id in presence and `updated_by` is the fixed value `host`.
 - `elements.version` is the board version at which the element last changed.
 - `elements.deleted` is a flag, not a row delete, so a deletion can travel through `sync`.
 - `elements.z` is a fractional index, so two people inserting between the same neighbours do not collide.
-- `votes.n` allows several votes by one person on one element.
-- `members.display_name` is typed in the members panel. It is used until the SDK is shown to give names.
+- `elements.updated_by` is the caller id; `via` is `pana` when the change came from a Pana that said so, else empty.
+- `members.display_name` is typed in the members panel. Pana gives no names (confirmed), so it is the only name.
 - Presence is not in SQLite. It is in `presence/<board_id>.json`, written with a temp file and a rename so a reader never sees half a file.
 
 ### Element data
 
-Common fields: `id`, `type`, `x`, `y`, `w`, `h`, `z`, `section_id`, `locked`, `author`.
+Common fields: `id`, `type`, `x`, `y`, `w`, `h`, `z`, `locked`, `author`, `author_via`.
 
 | Type | Extra fields |
 |---|---|
 | `sticky` | `color` (token name), `wide` (boolean), `text`, `show_author` |
 | `rect`, `ellipse`, `diamond` | `fill` (token name or none), `text` |
 | `text` | `text`, `size` (small, medium, large), `fixed_width` |
-| `freehand` | `points`, `color`, `thick` |
+| `table` | `row_ids`, `col_ids` (ordered lists of stable ids), `col_widths` (by column id), `cells` (a map from `"<row id>:<col id>"` to text) |
 | `connector` | `from_id`, `to_id`, `from_anchor`, `to_anchor`, `from_point`, `to_point` (for a free end), `style` (straight, elbow), `label` |
-| `section` | `name`, `color`, `hidden` |
-| `stamp` | `kind` (up, down, star, question, check, initial), `on_id` (the element it sits on, if any) |
+| `section` | `name`, `color` |
 
-`text` is a string plus a list of marks: bold ranges, bullet lines, and links with their address.
+- `text` is a string plus a list of marks: bold ranges, bullet lines, numbered lines, and links with their address. Each bullet or numbered line also has a `level` from 1 to 3. The browser works out the counting (1, a, i) from the level; it is not stored.
+- There is no `section_id`. A section does not own its contents. When a section is dragged, the browser finds the elements whose centre is inside the frame at that moment and sends their new positions in the same `sync` call.
+- Rows and columns have stable ids, so adding or deleting a row does not shift other people's edits to other cells.
 
 ## 5. Sync and presence
 
@@ -119,40 +121,40 @@ Common fields: `id`, `type`, `x`, `y`, `w`, `h`, `z`, `section_id`, `locked`, `a
 
 `sync(board_id, since_version, changes, presence)`:
 
-1. Check the caller's email and role.
-2. Apply `changes` in one transaction. Each change is a full element. Refuse a change the role does not allow. Stamp accepted changes with the next board version.
+1. Read the caller from the platform (section 6) and find their role on the board. Refuse if they are not a member or the board is in Trash.
+2. Apply `changes` in one transaction. Refuse a change the role does not allow. Stamp accepted changes with the next board version.
 3. Write the caller's presence into the presence file and drop entries older than 10 seconds.
-4. Return the elements changed since `since_version`, the board version, everyone's presence, the timer, and the voting state.
+4. Return the elements changed since `since_version`, the board version, everyone's presence, and which of the caller's changes were refused.
 
 If nothing changed and the caller sends no changes, return "no change" straight away, using only the version number.
 
 ### Rules inside sync
 
-- **Last write wins per element.** A change replaces the stored element.
+- **Last write wins per element.** A change replaces the stored element. The one exception is a table cell (next rule).
+- **Table cells.** A change may carry `cells_patch` instead of a full table: only the cells that changed. The handler merges it into the stored table, so two people typing in different cells of one table never overwrite each other.
 - **Viewers** may send presence only. Any element change from a viewer is refused.
-- **Editors** may not change an element whose `locked` is true, or whose section is locked. They may not set `locked` or a section's `hidden`.
-- **Hidden sections.** For a caller who is not a facilitator or the owner, elements whose `section_id` points to a hidden section are left out of the response. When a section is revealed, its elements are sent as changed. When it is hidden, the caller is told to drop them.
-- **Votes.** While a round is `open`, the response carries only the caller's own votes. Counts are added only when the state is `revealed`.
-- **Stamps** are ordinary elements. An editor may delete only stamps they authored.
-- **Text lock.** Presence carries `editing: <element id>`. A change to that element's `text` from anyone else is refused while the lock is fresh. A lock is fresh for 5 seconds after its last renewal.
+- **Locks.** A change to an element whose `locked` is true is refused, unless the change only sets `locked` to false. Any editor may lock and unlock.
+- **Text lock.** Presence carries `editing: <element id>` or `editing: <element id>/<cell>`. A change to that text from anyone else is refused while the lock is fresh. A lock is fresh for 5 seconds after its last renewal.
+- **The `via` field.** A change may carry `via: "pana"`. It is stored and shown, never trusted for rights: rights always come from the caller's role.
+- **Refused changes** come back by id, so the browser can undo them on screen and show why.
 
 ### Polling
 
 | Situation | Interval |
 |---|---|
 | Normal | 1 second |
-| Following a presenter | 500 ms |
 | Tab hidden | 3 to 5 seconds |
 | Host not reachable | Back off to 5 seconds, show the Banner, keep unsent changes in memory and send them when the host answers |
 
 ### Presence file contents
 
-Per person: email, display name, colour, cursor position, `editing`, viewport when presenting, laser points, last seen. Plus one `presenter` field for the board.
+Per person: caller id, display name, colour, `editing`, last seen. When the change came from a Pana: `via: "pana"` and a short note such as "added 20 items", kept for a few seconds. No cursor positions in the MVP.
 
-### Smooth motion with a slow channel
+### Your own changes first
 
-- **Cursors.** Draw each cursor moving from its last position to the new one over the polling interval.
-- **Presenter viewport and laser.** The presenter samples locally at 60 Hz and sends timestamped points with each sync. Followers render about 1.2 seconds behind and interpolate with a spline. The laser fades as a trail.
+- A new or changed element is drawn at once from `store.js` and queued for the next `sync`. The next poll does not wait a full second if changes are queued.
+- If `sync` fails, the change stays drawn with a small "Not saved, retrying" mark and is retried with back-off. It is never dropped without a message.
+- When the server's version of an element arrives, it replaces the local one unless a newer local change for it is still queued.
 
 ### The fast handler
 
@@ -160,85 +162,111 @@ Per person: email, display name, colour, cursor position, `editing`, viewport wh
 
 ### Undo
 
-Kept in the browser, per person, as a list of inverse changes for that person's own actions. Undo sends the inverse through `sync` like any other change.
+Kept in the browser, per person, as a list of inverse changes for that person's own actions. Undo sends the inverse through `sync` like any other change. A Pana's changes do not pass through the browser, so they are not in it. A Pana undoes its own last change from chat: it keeps the ids and the earlier versions of what it changed in that conversation and sends the inverse through `sync` (skill doc).
 
-## 6. Roles
+### New items glow
 
-The full rights table is in `pizarra-product.md`, section 3. In handlers:
+Elements whose `via` is `pana` and that arrive in a batch get a soft glow that fades over about 2 seconds, drawn with the Motion tokens. Nothing is stored for it.
+
+## 6. Who is calling, and roles
+
+### Who is calling
+
+The platform sets these values on every call, from a signed token checked by the server (`pana-platform.md`, "Who is calling"):
+
+| Value | Host's own call | A guest's call |
+|---|---|---|
+| `TRICK_CALLER_ROLE` | `owner` | `guest` |
+| `TRICK_CALLER_ID` | not set | the guest's Pana user id |
+| `TRICK_CALLER_EMAIL` | not set | the guest's email |
+| `TRICK_CALLER_PERMISSION` | not set | always `edit` today |
+
+- `owner` is the host: editor on every board, cannot be removed or demoted.
+- A guest's role comes only from `members`, matched by email and then also by `caller_id`. `TRICK_CALLER_PERMISSION` is ignored, because Pana shares are always "edit".
+- The handler cannot tell a person's click from their Pana's action. Both arrive the same way. This is fine: a Pana has its person's rights.
+- If `TRICK_CALLER_ROLE` is missing, the call is refused.
+
+### Roles per call
+
+The full rights table is in `pizarra-product.md`, section 3.
 
 | Call | Minimum role |
 |---|---|
 | `sync` presence, `get_board`, `list_boards`, `list_templates`, `get_template` | viewer |
-| `sync` element changes, `cast_vote`, `remove_vote` | editor |
-| `sync` setting `locked` or `hidden`, `voting_control`, `timer_control`, `set_member`, `remove_member`, `save_template`, `delete_template` (own), `rename_board`, `duplicate_board` | facilitator |
-| `create_board`, `create_board_from_template`, `delete_board` | owner |
+| `sync` element changes, `set_member`, `remove_member`, `list_members`, `rename_board`, `duplicate_board`, `delete_board`, `restore_board`, `list_trash`, `save_template`, `delete_template` | editor |
+| `create_board`, `create_board_from_template` | host only |
 
-- The owner is the email of the Pana the trick is installed on.
-- `list_boards` returns only boards where the caller is a member.
-- A facilitator cannot remove the owner or change the owner's role.
-- PDF export happens in the browser. The button is shown to facilitators and the owner only. Because a member can already read the board, this is a rule of the interface, not a security boundary.
+- `list_boards` returns only boards where the caller is a member, and all boards for the host.
+- Nobody can remove the host or give the host a role.
+- PNG export happens in the browser. The button is shown to editors only. Because a viewer can already see the board, this is a rule of the interface, not a security boundary.
 
 ## 7. Queries and events
 
 | Call | Inputs | Returns |
 |---|---|---|
-| `sync` | board_id, since_version, changes, presence | changes, version, presence, timer, voting |
-| `list_boards` | none | boards the caller belongs to, with role and host name |
+| `sync` | board_id, since_version, changes, presence | changes, version, presence, refused |
+| `list_boards` | none | boards the caller belongs to, with role |
 | `get_board` | board_id, cursor | a page of elements, plus the caller's role; repeated until done so each reply stays under 2 MB |
 | `create_board` | name | board |
 | `create_board_from_template` | name, template_id | board |
 | `rename_board` | board_id, name | ok |
-| `duplicate_board` | board_id, name | new board; content only, no members |
-| `delete_board` | board_id | ok |
+| `duplicate_board` | board_id, name | new board; content only; the caller becomes an editor of it (the host is always one) |
+| `delete_board` | board_id | ok; the board goes to Trash |
+| `restore_board` | board_id | ok |
+| `list_trash` | none | boards in Trash that the caller is an editor of, with days left |
 | `set_member` | board_id, email, display_name, role | ok |
 | `remove_member` | board_id, email | ok |
 | `list_members` | board_id | members |
-| `save_template` | name, elements | template |
-| `list_templates` | none | built-in and own templates |
+| `save_template` | board_id, name, elements | template; the caller must be an editor of board_id |
+| `list_templates` | none | built-in and saved templates; refused to a caller who is a member of no board |
 | `get_template` | template_id | elements |
-| `delete_template` | template_id | ok |
-| `voting_control` | board_id, action (start, reveal, reset), votes_per_person, prompt | voting state |
-| `cast_vote` | board_id, element_id | votes left |
-| `remove_vote` | board_id, element_id | votes left |
-| `timer_control` | board_id, action (start, pause, resume, reset, add_minute), duration | timer |
+| `delete_template` | board_id, template_id | ok; the caller must be an editor of board_id |
 
 - "Insert template onto a board" is `get_template` followed by ordinary changes through `sync`, with new ids.
-- `cast_vote` refuses when the round is not open, when the caller has no votes left, or when the element is not a sticky, shape or text box.
-- The timer is stored as an end time. Every screen counts down to that time, so screens do not drift apart.
+- Built-in templates are Blank, Brainstorm and Retro, in English and Spanish.
+- A Pana uses the same calls. To add many elements it sends them in one `sync` call, split into several calls only to stay under 2 MB.
 
 ## 8. Screens and devices
 
-- **Phone or desktop.** Pana gives no flag. Use `pointer: coarse` and `hover: none` plus the panel width. Touch without a mouse gets the participant view. A mouse or trackpad gets the full editor, even in the half-width panel.
-- **Participant view.** Look, follow, add and edit stickies, change a sticky's colour, vote, stamp, see timer and laser, undo and redo.
-- **Fullscreen.** The browser Fullscreen API on the board container. **Unknown** whether Pana's iframe allows it. Fallback: Pana's own "Expand" button.
-- **Shortcuts.** Listen on the canvas container. **Unknown** which keys Pana takes first. Every shortcut also has a button.
+- **Phone or computer.** Pana gives no flag. Use `pointer: coarse` and `hover: none` plus the panel width. Touch without a mouse gets the read-only phone view. A mouse or trackpad gets the full editor, even in the half-width panel.
+- **Phone view.** Board list, a board, pan, pinch zoom, Fit, links. No tools. A Banner says "Best on a computer". It still polls, so it shows live changes.
+- **Window sizes.** The editor works in Pana's half-screen panel, in Pana's "Expand" view and at full browser width. The toolbar and popovers stay usable at the narrowest.
+- **Shortcuts.** Listen on the canvas container. **Unknown** which keys Pana takes first. Every shortcut also has a button. Shift plus 1 is fit; "?" opens the shortcuts panel. Tab indents a list line while typing, except in a table cell, where it moves to the next cell.
 - **Clipboard.** Copy and paste inside Pizarra use an in-memory clipboard, so they work even if reading the system clipboard is blocked. Pasting from outside uses the paste event if it arrives.
-- **Sound.** One short Web Audio tone at the end of the timer. **Unknown** whether the iframe allows it. Without it the timer only flashes.
+- **Copy between boards.** The in-memory clipboard lives in `app.js`, not in the board, so it survives going back to the board list and opening another board in the same tab. A paste always gets new ids, and arrows between pasted objects are rewired to the new ids. Each host's Pizarra is its own frame, so the clipboard does not cross hosts (Phase 2).
+- **Helps for new users.** The empty-board hint shows while the board has no elements. The shortcuts panel is built from the same table that binds the keys, so the two never disagree. Whether a person has closed the first-use tips is kept in the browser's local storage. **Unknown** whether a trick's frame may use local storage; if not, the tips show once per browser session.
 
-## 9. PDF export and the skill doc
+## 9. PNG export and the skill doc
 
-### PDF
+### PNG
 
-- Made in the browser with a small vendored PDF library, then downloaded. Browser downloads are confirmed to work.
-- One page per section, ordered left to right, then top to bottom. Elements outside sections go on a last page.
-- Header on each page: board name and date. Fonts embedded.
-- Hidden sections are left out unless the box is ticked.
-- Scope: whole board, selection, or one section.
+- Drawn in the browser on an offscreen canvas with the same renderer, at 1× or 2×, then downloaded. Browser downloads are confirmed to work.
+- Scope: whole board, selection, or one section, plus a margin.
+- Browsers limit how big one canvas can be. If the picture would be larger, scale it down to fit and say so in a Toast.
 
 ### Skill doc
 
-- Explains the queries and events, the element format and the roles.
-- Worked examples: list my boards; create a board from Brainstorm; add these ideas as stickies in a named section; read a board and summarise it by section.
-- Pana calls the same handlers, so the same role checks apply.
+- Explains the queries and events, the element format, the two roles and the host.
+- Tells every Pana to:
+  - add `via: "pana"` to its changes and presence;
+  - send what it adds in as few `sync` calls as possible, so it lands all at once;
+  - list what it would delete and wait for its person's yes before deleting anything;
+  - skip locked elements and text someone is editing, and say so;
+  - answer its person with a short summary and a card that opens the board with `?board=<id>`;
+  - remember, for the rest of the conversation, the ids and earlier versions of what it changed, so "undo that" can put them back in one step without asking again.
+- Worked examples: list my boards; create a retro board and add members; add these ideas as stickies in a named section; group stickies into themed sections; draw a flow from a description; read a board and summarise it by section; prepare a weekly board from last week's, from a routine.
+- Guests' Panas read the host's skill doc live through the share, so one skill doc serves everyone.
 
 ## 10. Gates and risks
 
-- **Gate: fullscreen.** Tested in the first test step of the build. If it fails and "Expand" is not enough, stop and ask the platform team.
-- **Gate: load.** `sync` with about 20 simulated people on the 2 vCPU host, tested in the first test step of the build. If it fails, guests get follow mode only and polling slows.
-- **Risk: laser delay.** About 1.2 seconds, so it does not match the presenter's voice in a call. The real fix is a push channel for tricks.
+- **First build step: the caller check.** A tiny version that shows the `TRICK_CALLER_*` values, opened by the host and by one guest who also has Pizarra installed. Pana confirmed the values from its server code; this checks them live and over several days. Needs Juan's OK to share.
+- **Gate: load.** `sync` with about 20 simulated people on the 2 vCPU host, tested in the first test steps of the build. If it fails, polling slows for everyone.
+- **Gate: smoothness.** The targets in `pizarra-product.md`, section 6.10, measured on the real host in the first test steps.
+- **Risk: any editor can delete a board.** Trash keeps it 15 days. Data in Trash still counts against the trick's storage.
 - **Risk: host offline** means its boards are offline.
 - **Risk: data is not versioned.** Board data needs its own backup. A simple one: a routine or a button that copies `pizarra.db` to a dated file.
-- **Asks to the platform team:** a push channel for tricks; a fullscreen or wide mode if the test shows it is blocked; public guest links, later.
+- **Risk: Pana costs.** A busy board with Panas working may wake the host's Pana; whether that costs the host tokens is **unknown**.
+- **Asks to the platform team:** a push channel for tricks; view-only shares; a marker on calls that says a Pana made them; public guest links, later.
 
 ## 11. What Phase 2 will add
 
@@ -246,14 +274,79 @@ Kept in mind now so the MVP does not block it. None of this is built in the MVP.
 
 | Phase 2 feature | What it will need |
 |---|---|
+| Cursors, presenting, follow, laser | Cursor and viewport points in presence, interpolation, a `presenter` field, faster polling while following. |
+| Voting, timer, stamps | Tables for rounds and votes, a timer stored as an end time, a `stamp` element type; perhaps a facilitator role in `members.role`. |
+| Hide and reveal sections | A `hidden` flag on sections and stored section membership, so hidden contents are left out of the response. |
+| Sections that remember contents, nested sections | A `section_id` on elements. |
+| Pen and highlighter | A `freehand` element type with `points`. |
+| PDF export | A small vendored PDF library in the browser. |
 | Comments | New tables for threads and replies; viewers get a write path that is not an element change. |
 | Pages | A `page_id` on elements and a pages table. |
 | Groups | A `group_id` on elements. |
-| Tables, mind maps | New element types with their own layout rules. |
+| More for tables, mind maps | More table fields; a new element type with its own layout rules. |
 | Images | File storage in the data folder and a handler to serve files, if the platform allows it. |
 | Version history | Periodic copies of a board's elements. |
 | Rotate | A `rotation` field. |
 | More shapes | More values of `type`, or one `shape` type with a `kind`. |
 | Mentions | A way to notify a person, which is unknown on Pana. |
+| Full phone view | Editing tools in `phone.js`. |
+| One list of own and shared boards | `list_boards` also loops over the person's accepted Pizarra shares through Pana's local share route and merges the results, with a short timeout per host. Opening a shared board still goes to that host's sidebar entry. Needs a test first: the route is undocumented (`pana-platform.md`, section 3). |
 
 The `elements` table and the one-element-per-change rule in `sync` already allow new element types and new fields without a schema change.
+
+## 12. Versions and development: Backstage and GitHub
+
+Pizarra's code is developed and versioned through Pana's Backstage trick, with a private GitHub repo as its storage. The facts below come from `pana-platform.md`, section 4.
+
+### Where things live
+
+| Thing | Where |
+|---|---|
+| The trick's code and settings | A private GitHub repo picked in Backstage's settings. One folder per trick at the repo root, named by the trick id. |
+| Board data | The trick's data folder on the host's Pana. Never pushed to GitHub. |
+| These planning documents | This repo, `juanelojga-turbotime/pizarra`. It is not the trick's repo. |
+
+- The repo for the trick must exist before the first push, with both a `main` and a `release/next` branch. Backstage does not create it.
+- Which repo holds the Pizarra trick is not chosen yet. Juan's Backstage points at the keypaste repo today.
+
+### Channels
+
+| Branch | Channel | Use |
+|---|---|---|
+| `release/next` | Development | Where every finished build step lands. Juan's Pana tracks this while building. |
+| `main` | Production | The stable copy. What teammates install to host their own boards. |
+| any other branch | Preview | One change being tried. |
+
+### The loop for each build step
+
+1. Pana builds the step on Juan's Pana, where the trick runs.
+2. When the step's "Done when" passes, Pana saves it with Backstage's "Push changes". That opens a feature branch off `release/next` and a pull request, with a title.
+3. Juan reads the pull request on GitHub and merges it. Merging happens on GitHub, not in Backstage. Backstage has no diff view.
+4. A merged commit that touches the trick's folder is a version. It shows in Backstage's history and "What's new".
+5. To ship to Production, Juan merges `release/next` into `main` on GitHub.
+
+The first push is different: a trick that is not in the repo shows as "unmanaged". Push it once, merge the pull request, then switch the trick's channel to Development so Backstage adopts it.
+
+### Who gets which version, and when
+
+- **Guests** never touch the repo. They use the host's live copy through trick sharing, so they see whatever version the host has installed, at once.
+- **Teammates who host their own boards** install Pizarra from the repo through Backstage and track Production.
+- **Autoupdate** is on by default: anything merged into the tracked branch installs within 30 minutes, without asking. During a working session this could change the trick mid-session. Do not merge into the branch a host tracks while that host is running a session, or turn autoupdate off for it.
+- **Side by side mode** can keep a Development copy next to the stable one, so a step can be tested without touching live boards.
+
+### Going back
+
+- Pin an earlier commit on the current branch.
+- Or restore one of the last 10 local backups (200 MB in total per trick).
+
+### Data across versions
+
+- Switching versions keeps the data folder. Backstage backs it up before each switch but never pushes it.
+- So every version must be able to open the data left by the version before it. Schema changes go through numbered migrations that run on install, and a migration must never drop board data.
+- Rolling back the code does not roll back the data. A migration that cannot be read by the older code makes a rollback unsafe; say so in the pull request.
+- Board data needs its own backup, separate from Backstage.
+
+### Limits
+
+- Backstage calls also time out at 30 seconds, so a very large trick folder can fail to push. Keep vendored libraries small.
+- Nothing secret goes into the trick's folder, because the folder is pushed to GitHub.
