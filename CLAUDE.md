@@ -11,6 +11,7 @@ Status: planning. There is no code in this repo yet, only documents.
 - `docs/pizarra-tech.md`: how the MVP is built: build rules, data model, sync, roles per call, queries and events, gates, and how development and versions go through Backstage and GitHub. If it disagrees with the product document about behaviour, the product document wins.
 - The build prompts are not written yet. Juan asked to wait (4 Dec 2026). Do not write them until he asks.
 - `docs/pana-platform.md`: everything known about Pana and its trick platform, with a confidence mark on each fact, plus the open questions and the project context.
+- `docs/mockups/`: a copy of the "Pizarra mockups" Design canvas on claude.ai, which shows the six MVP screens. Edit the canvas, not these files, and then copy the files here again. Keep the mockups in step with the product document.
 - `docs/research/figjam-videos/`: transcripts of six FigJam tutorial videos (five English, one Spanish). The raw material behind the feature list. Reference only: do not edit them.
 
 ## How Pizarra gets built

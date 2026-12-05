@@ -1,0 +1,15 @@
+# Pizarra mockups
+
+A copy of the "Pizarra mockups" Design canvas on claude.ai, version `1796433882-87f7`, taken on 4 Dec 2026. The live canvas is https://claude.ai/artifact/HfLidZFjxdoM29DNGePWoJ. Edit it there, then copy the files here again.
+
+They show the MVP as it was cut on 4 Dec 2026, following `../pizarra-product.md`. The files do not open on their own in a browser: they need the canvas's `support.js`.
+
+| File | Screen |
+|---|---|
+| `Main.dc.html` | 1. Board list |
+| `NewBoard.dc.html` | 2. New board: template picker |
+| `Board.dc.html` | 3. Board: editing |
+| `Workshop.dc.html` | 4. Board expanded: empty board and helps |
+| `Members.dc.html` | 5. Board: members panel |
+| `Phone.dc.html` | 6. Phone: view only |
+| `canvas.json` | Layout of the canvas, screen titles and the note |

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pizarra on a phone: view only</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#F3EADF;text-decoration:none}a:hover{color:#9EC0E0}
+button,input,select{font:inherit;color:inherit}
+.ib{width:44px;height:44px;flex:none;display:inline-flex;align-items:center;justify-content:center;border:0;background:none;border-radius:999px;color:#F3EADF;cursor:pointer;padding:0}
+.ib:hover{background:rgba(243,234,223,.1)}
+.btn{height:44px;padding:0 18px;border-radius:999px;border:1px solid rgba(243,234,223,.22);background:#322F2C;color:#F3EADF;font-size:14px;font-weight:500;display:inline-flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap}
+.btn.pri{background:#9EC0E0;color:#262422;border-color:#9EC0E0}
+.av{width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:#262422;border:2px solid #262422;margin-left:-8px;flex:none}
+.badge{font-family:'JetBrains Mono',monospace;font-size:11px;padding:3px 9px;border-radius:999px;background:#45403A;color:#F3EADF;white-space:nowrap}
+.st{position:absolute;box-sizing:border-box;color:#262422;border-radius:4px;box-shadow:0 2px 6px rgba(0,0,0,.35);display:flex;flex-direction:column;justify-content:space-between;line-height:1.3;font-weight:500}
+.au{font-weight:400;opacity:.75}
+.sec{position:absolute;box-sizing:border-box;border-radius:10px}
+.sec b{position:absolute;left:2px;bottom:100%;margin-bottom:6px;font-weight:600;white-space:nowrap}
+.cur{position:absolute;display:flex;align-items:flex-start;font-size:11px;font-weight:600;color:#262422}
+.cur span{margin:12px 0 0 -2px;padding:2px 7px;border-radius:999px}
+.thumb{display:block;height:104px;position:relative;background-color:#2B2826;background-image:radial-gradient(rgba(243,234,223,.14) 1px,transparent 1px);background-size:12px 12px}
+.thumb span{position:absolute;border-radius:3px}
+.inp{height:44px;box-sizing:border-box;border-radius:12px;border:1px solid rgba(243,234,223,.22);background:#262422;color:#F3EADF;padding:0 12px;font-size:14px;width:100%;min-width:0}
+.lab{display:flex;flex-direction:column;gap:6px;font-size:12px;color:#BFB6AB;min-width:0}
+.side{width:48px;height:48px;border-radius:14px;border:1px solid rgba(243,234,223,.12);background:#2B2826;color:#F3EADF;display:flex;align-items:center;justify-content:center}
+.bub{max-width:78%;padding:10px 14px;border-radius:16px;background:#322F2C;font-size:14px;line-height:1.45}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; padding: 12px; display: flex; flex-direction: column; gap: 10px; background: #1F1D1B; color: #F3EADF; font-family: Inter, system-ui, sans-serif; overflow: hidden">
+<div style="height: 46px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 4px; border: 1px solid rgba(243,234,223,.22); border-radius: 999px; background: #262422; color: #F3EADF">
+<div style="display: flex"><button class="ib" aria-label="Back within Pizarra" style=""><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><button class="ib" aria-label="Refresh trick" style=""><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 10-2.3 5.7M20 4v7h-7"/></svg></button></div>
+<div style="font-family: Zodiak, Newsreader, Georgia, serif; font-weight: 500; font-size: 18px">Pizarra</div>
+<div style="display: flex"><button class="ib" aria-label="Expand trick" style=""><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><button class="ib" aria-label="Close trick" style=""><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+</div>
+<div style="flex: 1; min-height: 0; position: relative; overflow: hidden; border-radius: 16px; border: 1px solid rgba(243,234,223,.12); background-color: #262422; background-image: radial-gradient(rgba(243,234,223,.14) 1px, transparent 1px); background-size: 20px 20px">
+<div class="sec" style="left:12px;top:140px;width:342px;height:350px;background:rgba(36,187,94,.25);border:1px solid #A5F69055;"><b style="font-size:14px;color:#A5F690">Went well</b></div><div class="sec" style="left:12px;top:530px;width:342px;height:260px;background:rgba(227,25,59,.25);border:1px solid #FFB2B855;"><b style="font-size:14px;color:#FFB2B8">To improve</b></div><div class="st" style="left:26px;top:154px;width:152px;min-height:152px;padding:14px;background:#F2D479;font-size:15px"><span>Demo landed with the client</span><span class="au" style="font-size:12.0px">Juan</span></div><div class="st" style="left:190px;top:154px;width:152px;min-height:152px;padding:14px;background:#F2D479;font-size:15px;"><span>Fast code reviews</span><span class="au" style="font-size:12.0px">Marta</span></div><div class="st" style="left:26px;top:318px;width:152px;min-height:152px;padding:14px;background:#A5F690;font-size:15px;"><span>New onboarding doc</span><span class="au" style="font-size:12.0px">Camila</span></div><div class="st" style="left:190px;top:318px;width:152px;min-height:152px;padding:14px;background:#F2D479;font-size:15px;"><span>Pairing on the sync bug</span><span class="au" style="font-size:12.0px">Andrés</span></div><div class="st" style="left:26px;top:544px;width:152px;min-height:152px;padding:14px;background:#FEADE3;font-size:15px;"><span>Too many meetings on Tuesday</span><span class="au" style="font-size:12.0px">Rafa</span></div><div class="st" style="left:190px;top:544px;width:152px;min-height:152px;padding:14px;background:#FEADE3;font-size:15px;"><span>Late test data</span><span class="au" style="font-size:12.0px">Marta</span></div>
+<div style="position: absolute; left: 10px; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 8px">
+<div role="status" style="display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px; border-radius: 14px; background: #45403A; border: 1px solid rgba(158,192,224,.5); font-size: 13.5px; line-height: 1.4"><span style="color:#9EC0E0;display:flex;flex:none;margin-top:1px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v11H3zM8 20h8M12 16v4"/></svg></span><span><b>Best on a computer.</b> On a phone you can look at the board, not change it.</span></div>
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px">
+<div style="display: flex; align-items: baseline; gap: 8px; height: 44px; box-sizing: border-box; padding: 12px 16px; border-radius: 999px; background: #322F2C; border: 1px solid rgba(243,234,223,.22)"><h1 style="margin: 0; font-size: 15px; font-weight: 600">Sprint 14 retro</h1><span style="font-size: 12px; color: #BFB6AB">View only</span></div>
+<div style="display:flex;padding-left:8px" aria-label="People on this board"><span class="av" style="background:#9EC0E0">J</span><span class="av" style="background:#FDB876">C</span><span class="av" style="background:#A5F690">M</span><span class="av" style="background:#45403A;color:#F3EADF">+2</span></div>
+</div>
+</div>
+<div role="group" aria-label="Zoom" style="position: absolute; right: 10px; bottom: 10px; display: flex; align-items: center; border-radius: 999px; background: #322F2C; border: 1px solid rgba(243,234,223,.22); box-shadow: 0 8px 24px rgba(0,0,0,.4); font-size: 14px"><span style="font-family:'JetBrains Mono',monospace;padding:0 6px 0 18px">60%</span><button class="ib" aria-label="Zoom to fit" style="width:auto;padding:0 18px 0 10px;font-size:14px;font-weight:500">Fit</button></div>
+<p style="position: absolute; left: 14px; bottom: 22px; margin: 0; font-size: 12px; color: #BFB6AB">Pinch to zoom · drag to move</p>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
