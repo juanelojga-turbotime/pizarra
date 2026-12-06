@@ -7,6 +7,7 @@ Status: planning. There is no code in this repo yet, only documents.
 ## What is where
 
 - `docs/pizarra-product.md`: what Pizarra will do, feature by feature: people and roles, the Pana design system, the MVP in detail, Phase 2, Phase 3, what is not planned, the master list of FigJam features with their phase, and the open platform risks. The source of truth for scope.
+- `docs/pizarra-backend.md`: the MVP back end in full, standalone: handlers, database, change format, sync and presence, every call, errors, limits, housekeeping and tests. Written 5 Dec 2026. It must agree with `pizarra-tech.md`.
 - The old spec, build prompts and features overview were removed on 4 Dec 2026. They are in git history (commit `0e01ff9`). 
 - `docs/pizarra-tech.md`: how the MVP is built: build rules, data model, sync, roles per call, queries and events, gates, and how development and versions go through Backstage and GitHub. If it disagrees with the product document about behaviour, the product document wins.
 - The build prompts are not written yet. Juan asked to wait (4 Dec 2026). Do not write them until he asks.
