@@ -2,7 +2,7 @@
 
 Everything we know about Pana that matters for building Pizarra. Read this before asking Pana anything. When Pana answers something new, add it here with the date.
 
-Last updated: 4 Dec 2026.
+Last updated: 5 Dec 2026.
 
 How to read the confidence marks:
 
@@ -38,7 +38,7 @@ A trick is a small app that lives on one Pana.
 - Pana already draws a back arrow and the trick's title above the iframe. (Stated)
 - On desktop the panel is about half the screen. (Stated)
 - No phone or desktop flag. Detect with `pointer: coarse`, `hover: none` and the panel width. iOS uses WebKit, Android uses Chromium WebView. (Stated)
-- Language: tricks follow Pana's language setting (English and Spanish). (Stated)
+- Language: tricks follow Pana's language setting (English and Spanish). (Stated) The design system's rules say something else: English by default, optional tables in `gui/i18n/` picked from `navigator.languages`, no language picker and no stored language. (Stated, design system docs, 5 Dec 2026.) The two do not agree yet; see section 7.
 
 ### What the iframe can do
 
@@ -48,10 +48,11 @@ A trick is a small app that lives on one Pana.
 | Read a query string on boot, such as `?board=42` | Confirmed | A card sent by the Pana can carry it. Treat it as untrusted and look the id up |
 | Download a file made in the browser | Confirmed | Notepad does this for its exports |
 | Copy to the clipboard | Confirmed | Panas, invites and eng-loop do it |
-| Read the clipboard on paste | Unverified | Test before the build |
-| Play a sound with Web Audio | Unverified | No trick does it yet; iframe permissions unknown. Test before the build |
-| Fullscreen API | Unverified | Needed only for presenting, which moved to Phase 2 on 4 Dec 2026. Pana's "Expand" covers the MVP |
-| Capture keyboard shortcuts before the app does | Unverified | Test before the build |
+| Read the clipboard on paste | Unverified | `clipboard-read` is not in the frame's `allow` list (Observed, 5 Dec 2026), so `navigator.clipboard.read` is likely blocked. The `paste` event may still work. Test before the build |
+| Play a sound with Web Audio | Unverified | No trick does it yet. `autoplay` is in the frame's `allow` list (Observed, 5 Dec 2026). Test before the build |
+| Fullscreen API | Unverified | `fullscreen` is not in the frame's `allow` list (Observed, 5 Dec 2026), so likely blocked. Needed only for presenting, which moved to Phase 2 on 4 Dec 2026. Pana's "Expand" covers the MVP |
+| Capture keyboard shortcuts before the app does | Unverified | The SDK takes Cmd/Ctrl+K (Confirmed, SDK). Other keys: test before the build |
+| Local storage and session storage | Confirmed | The SDK and the Settings trick use them (5 Dec 2026) |
 
 ### Back end
 
@@ -61,6 +62,67 @@ A trick is a small app that lives on one Pana.
 - No long-running process, no WebSocket, no server push. Live features must poll. (Stated)
 - Python startup costs 30 to 50 ms per call on the host, so hot paths should not start Python. (Stated)
 - Use SQLite transactions and version checks for consistency. (Stated)
+
+### Build details (from the pana-system-design repo, 5 Dec 2026)
+
+Juan's repo `github.com/juanelojga/pana-system-design` documents how to build a trick: `docs/getting-started.md`, `docs/frontend.md` and `docs/backend.md`. Its facts come from reading the SDK file itself, from Pana reading the trick server, the validator and the built-in tricks on staging (5 Dec 2026), and from one read-only command on the staging host. The marks below follow that: SDK, server code and host checks are Confirmed; the trick docs are Stated; the repo's own guesses are Unverified; the app's DOM is Observed. Nothing in it has been run end to end yet.
+
+**Manifest** (Confirmed, server code and validator)
+
+- Required: `id` (same as the folder name), `name`, `version`. A GUI adds `icon` (`"hugeicons:<name>"`) and `entrypoint` (default `gui/index.html`, must stay inside `gui/`).
+- `events.<name>`: `{ "schema": { "<field>": "<type>" }, "handler": "<path>" }`. Every schema key is required; extra keys are ignored.
+- `queries.<name>`: `{ "params": {...}, "handler": "<path>", "returns": "object" | "array" }`. `returns` is not enforced.
+- Field types are only `string`, `integer`, `number`, `boolean`. An unknown type is skipped without an error, so it turns validation off for that field. There is no array or object type.
+- `app_support_dir`: the data folder name, default the trick id.
+- `links`: every URL parameter the GUI reads, as `{ "<param>": "what it is, from <query>" }`. The validator scans the GUI code and fails on any parameter not declared. `theme` and `token` are exempt. So `?board=` must be declared.
+
+**Handlers** (Confirmed, server code)
+
+- The server always runs `bash <handler>`, in the trick folder. A Python file, Node file or binary set directly as the handler fails. Any language works behind a one-line bash wrapper that `exec`s it.
+- No stdin and no arguments. Event fields arrive as `TRICK_PAYLOAD_<KEY>`, each one JSON-encoded (a string keeps its quotes). Query parameters arrive as `TRICK_PARAM_<KEY>`, always raw strings, so a query parameter declared `integer` fails.
+- Also set: `TRICK_ID`, `TRICK_EVENT` or `TRICK_QUERY`, `TRICK_APP_SUPPORT` (the data folder), `TRICK_CALLER_ROLE`, and the `TRICK_CALLER_*` values for guests. The full server environment is inherited.
+- Output: JSON on stdout and exit 0, returned as HTTP 200. A non-zero exit or bad JSON gives 500 with a generic error; stderr goes only to the server log. Return `{"ok": false, "error": "..."}` with exit 0 to show an error.
+- Status codes: 400 bad JSON or schema mismatch, 404 unknown trick, query or event, 410 share ended, 413 too large (about 2 MiB for the whole environment), 500 handler failed, 504 after 30 s.
+- A query is a GET with parameters in the URL. An event is a POST with a JSON body checked against its schema.
+- After a successful event, the server tells open GUIs over server-sent events, and the app posts `mano-trick-data-changed { trick_id }` into the trick's frame. It is not buffered. (Server side confirmed; the relay into the frame is Unverified, and whether `trick_id` is the trick id or a share id for a shared trick is not known)
+- A handler can wake the agent by POSTing `{"msg": "..."}` to `/_api/notify` (500 characters at most, 1 s debounce). (Confirmed)
+- `install.sh` and `uninstall.sh` must exist and be executable. Backstage reruns `install.sh` on every update, so it must be idempotent. The builder scaffold's `uninstall.sh` removes the data folder. (Stated and Confirmed) Whether `install.sh` gets `TRICK_APP_SUPPORT` is Unverified.
+- No sandbox: handlers run as the instance user with the full environment. Outside network access is not restricted. (Sandbox Confirmed; network Unverified)
+- Secrets have no manifest field: password field in the GUI, stored at mode 600, never shown again. Scheduled work runs as a routine in Pana's Routines. (Stated)
+
+**The host** (Confirmed, command run on the staging host, 5 Dec 2026; other Panas may differ)
+
+- Ubuntu 24.04, `x86_64`, glibc 2.39, 2 cores, about 3.8 GB RAM.
+- Installed: `python3` 3.12.3 (SQLite 3.45.1), `node` (version not checked), `jq`, the `sqlite3` command.
+- Missing: `pip3`, `uv`, `cargo`, `rustc`, `go`, `bun`, `deno`, `wasmtime`. So Python means standard library only, and Rust or Go means committing a prebuilt static binary (`x86_64-unknown-linux-musl` for Rust). No trick does that yet.
+
+**The GUI SDK** (Confirmed, `/sdk/trick.v3.js` read directly)
+
+- Import it inline in `index.html`: `import { Trick } from '{{CP_BASE_URL}}/sdk/trick.v3.js'`. The placeholder is replaced only in `.html` files. Never copy the SDK into the trick.
+- `Trick({ id })` returns four things only: `id`, `query(name, params)`, `sendEvent(name, payload)`, `notify(msg, { spawnSession, showChat })`. No subscribe, history, media or deep-link API.
+- Non-2xx responses throw. On 401 the SDK gets a fresh token and retries once. On 410 it tells the app, which closes the trick with a notice. A handler's `{"ok": false}` is a normal result and does not throw.
+- The session token comes from the app by postMessage, never in the URL, and the SDK keeps it in `sessionStorage`.
+- Back: the SDK reports `history` changes to the app, and Pana shows Back when the previous entry is inside the trick. Use `pushState` for a new view, never `history.back()`. Needs the browser's Navigation API.
+- The SDK takes Cmd/Ctrl+K for Pana's command palette. A trick must not bind it.
+- The SDK reports scroll intent so Pana's toolbar hides on scroll down.
+- The server injects a small responder into every HTML page that answers `mano-trick-context` with a text snapshot of what is on screen (`{ text, canvas }`). Pana can read the screen this way. (Confirmed, server code)
+- Media sent in chat lives under `/api/media/`; the SDK adds a short-lived ticket to those links. Guests of a shared trick cannot reach the host's media. (Confirmed)
+
+**The frame** (Observed in the app's DOM on staging, 5 Dec 2026; the app deploys on its own, so this can change)
+
+- No `sandbox` attribute and no CSP. Any script in the frame can read the token, so no third-party scripts.
+- `allow` list: `microphone; camera; geolocation; autoplay; clipboard-write; web-share; display-capture`. Clipboard read and fullscreen are not in it.
+- `localStorage` and `sessionStorage` work. IndexedDB, cookies and `window.open` were not tested.
+- Every GUI file is served `no-cache` with ETag checks, so an update shows on the next load. No size limit for GUI files was found.
+- On desktop the trick starts at half the space beside Pana's rail, can be dragged to about three quarters, or expanded with the chat hidden. (Stated, design docs)
+- Built-in tricks poll every 3 to 10 s while visible and stop while `document.hidden`. A closed trick's frame stays alive in the background. (Observed in built-in tricks)
+
+**The design system**
+
+- Source: `github.com/ultr4nerd/pana-design-system`, release v0.1.0 (design version 4): 175 `--pana-*` tokens, 56 components, 3 templates. Plain HTML, CSS and vanilla JS. (Confirmed, repo)
+- Official tricks add it with the private `studio` command. Without it, copy `css/`, `fonts/`, `js/` and each used component (and the ones it requires) into `gui/design/`. Never edit those files. (Stated)
+- Haptics: `data-pana-haptic="press"` on a button; the app vibrates. (Confirmed, design system code)
+- Pages that are lists or settings use one 624 px column; boards and canvases may use the full width. (Stated)
 
 ### Who is calling
 
@@ -136,6 +198,8 @@ Backstage is a trick that keeps other tricks in a GitHub repo.
 - Roll back by pinning an earlier commit on the current branch, or through the last 10 local backups (200 MB total per trick). (Stated)
 - No diff or compare view; compare on GitHub. (Stated)
 - Backstage calls also time out at 30 s, so large repos can fail. (Stated)
+- Backstage does not follow git submodules, so `gui/design/` must hold real files. Hand-made zip files are refused, and installing from a raw git URL is not supported. (Stated, pana-system-design repo, 5 Dec 2026)
+- Backstage watches one repo, set for the whole Pana. Switching it affects every trick installed from that repo. (Stated, same source)
 - **Data is not versioned.** Only code and settings go to git. The trick's data folder stays on the Pana across version switches and is backed up before each switch, but never pushed. Back it up separately. (Confirmed with keypaste: 1,210 data files unchanged after a switch)
 - Juan's Backstage currently points at the private repo for keypaste. No repo is set for Pizarra yet.
 
@@ -182,17 +246,21 @@ Backstage is a trick that keeps other tricks in a GitHub repo.
 Ask Pana or test, then move the answer into the sections above.
 
 - Fullscreen from a trick iframe. No longer a project gate: presenting moved to Phase 2 on 4 Dec 2026.
-- Which keyboard shortcuts reach the iframe.
-- Paste from the clipboard.
-- Sound with Web Audio.
+- Which keyboard shortcuts reach the iframe. Known: the SDK takes Cmd/Ctrl+K.
+- Paste from the clipboard: the `paste` event, since `clipboard-read` is not allowed.
+- Sound with Web Audio (`autoplay` is allowed).
 - Caller's name and avatar from the SDK.
 - Whether polling `sync` holds with about 20 guests on a 2 vCPU host (project gate).
-- The fastest runtime on the host for a handler that must not start Python.
-- The exact trick SDK calls and the manifest format. We have descriptions, not the real files. The Pana trick starter is the source.
+- The fastest runtime on the host for a handler that must not start Python. Narrowed on 5 Dec 2026: every handler starts through `bash`, and the host has no compilers, so the choices are a prebuilt static Rust or Go binary behind the wrapper, or `node` (version unknown, and its start-up is not faster than Python's). Measure in the first test step.
+- ~~The exact trick SDK calls and the manifest format.~~ Answered on 5 Dec 2026 in "Build details" above. Still open: the event schema has no array or object type, so how to send a list of changes in one event. Pizarra's choice (5 Dec 2026): one `string` field holding JSON, checked by the handler (`pizarra-tech.md`, section 5).
 - **Caller identity test**, now a check rather than a gate: the server code shows the caller's id and email reach the handler. One live test is still worth doing: a tiny trick that shows the caller values, shared with one teammate who also has their own copy installed. Pana proposed Spock's Juan; it needs Juan's OK to share. Also check that the values stay the same across days.
 - Whether a trick can store or serve image files, and any size limits. Matters if images come into scope.
 - One list of own and shared boards (Phase 2): test that a handler can list accepted shares and call a shared Pizarra through the local share route, how long an offline host takes to fail, and whether the timeout can be shorter. Juan chose to test before planning it (4 Dec 2026).
-- Whether a trick's back end can call outside services. Matters for link preview cards (Phase 2). Not for import: the Figma API is ruled out.
+- Whether a trick's back end can call outside services. Matters for link preview cards (Phase 2). Not for import: the Figma API is ruled out. The pana-system-design repo says the network is not restricted, but only as an inference.
+- Language: do tricks follow Pana's language setting, or pick from `navigator.languages` as the design system says? Pizarra plans English and Spanish either way.
+- `mano-trick-data-changed`: does it reach a guest's frame, and does it carry the trick id or the share id? Pizarra sends an event about once a second per open board, so check that it does not make every open frame reload.
+- The `node` version on the host, and whether other Panas match staging.
+- Whether `install.sh` gets `TRICK_APP_SUPPORT`.
 
 ## 8. Asking Pana
 
@@ -220,3 +288,4 @@ Ask Pana or test, then move the answer into the sections above.
 - 4 Dec 2026, 7:29pm: Pana read the platform's server code (guest token check, handler runner, share tool, launcher). Caller identity on shared calls confirmed (`TRICK_CALLER_*`). Own copy plus shared copy gives two entries with no clash. Shares are always "edit" today.
 - 4 Dec 2026, 7:41pm: Pana answered seven questions on Panas acting on tricks, their own and shared ones (section 3). Agent calls look the same as clicks to the handler.
 - 4 Dec 2026, 8:13pm: Pana answered five questions on one list of own and shared boards (section 3). From the code: a handler can likely list accepted shares and call a shared trick through a local, undocumented endpoint. This overturns the earlier "Ben cannot see Ana's boards in his own Pizarra".
+- 5 Dec 2026: Read Juan's `pana-system-design` repo (getting started, GUI and backend guides, built from the SDK file, Pana's reading of the server code and validator, and a check on the staging host). Manifest format, handler contract, SDK calls, host runtimes and the frame's permissions added (section 2, "Build details"). Local storage confirmed. Section 7 updated.
