@@ -1068,7 +1068,7 @@ They are still in the repo's git history, in commit `0e01ff9` and earlier.
 
 This document says what Pizarra does for the person using it. The removed files also said how to build it. Where that part stands now:
 
-- **Technical design and build rules.** Written again for the MVP in `pizarra-tech.md`: build rules, the data model, the one `sync` call, roles per call, the list of queries and events, and the gates.
+- **Technical design and build rules.** Written again for the MVP in `pizarra-tech.md`: build rules, the data model, the `pull` and `sync` calls, roles per call, the list of queries and events, and the gates.
 - **Build prompts.** Not written yet. Juan asked to wait. One prompt per step for Pana, each with a "Done when" line. The old ones do not match the MVP in section 6. New ones are needed for the MVP, Phase 2 and Phase 3, and each one with a screen should name the design system components from section 5.
 - **The gates.** The load test (section 11, item 6) and the live check of the caller's identity (item 5). Fullscreen is no longer a gate, because presenting moved to Phase 2.
 

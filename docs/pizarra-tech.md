@@ -1,6 +1,6 @@
 # Pizarra: technical design for the MVP
 
-Status: draft for Juan, 4 Dec 2026. No code yet. Updated the same evening for the smaller MVP agreed after the planning meeting with Ramírez's side.
+Status: draft for Juan, 4 Dec 2026. No code yet. Updated the same evening for the smaller MVP agreed after the planning meeting with Ramírez's side. Updated 5 Dec 2026 with the trick platform facts from the pana-system-design repo (manifest, handlers, SDK, host, frame).
 
 This file says how the MVP is built. What the MVP does is in `pizarra-product.md`, section 6. If the two disagree about behaviour, the product document wins. The build prompts are not written yet.
 
@@ -13,6 +13,7 @@ Platform facts come from `pana-platform.md`. Anything marked **unknown** there i
 Every build step follows these.
 
 - Start from the Pana trick starter. Plain HTML, vanilla JS modules, the trick SDK. No framework and no build step.
+- Import the SDK inline in `gui/index.html` from `{{CP_BASE_URL}}/sdk/trick.v3.js`. Never copy the SDK into the trick. `app.js` exports `start(trick)`.
 - The board is drawn with Canvas 2D. Draw only what is on screen.
 - Every control outside the canvas is a Pana design system component, used with its documented markup. No local restyling. See section 3.
 - Every colour, space, radius, font size, shadow and motion value comes from a `--pana-*` token. No raw hex values, on the canvas or off it.
@@ -20,7 +21,9 @@ Every build step follows these.
 - Light and dark themes both work. Every state of every control is designed.
 - The Pana app owns the frame. The trick shows no title heading, no back button, no close button and no chat box.
 - All interface strings live in the `en` and `es` string files. Nothing is hard-coded.
-- Back end: Python with SQLite, except the `sync` handler, which must not start Python.
+- Back end: Python standard library with SQLite (no packages: the host has no `pip`), except `pull` and `sync`, which must not start Python (section 5). The platform always runs a handler with `bash`, so every query and event points to one bash wrapper that starts the right program.
+- Every handler prints JSON and exits 0. A failure is `{"ok": false, "error": "..."}`, never a non-zero exit, so the screen can show it. Details go to stderr, which only the server log sees.
+- No third-party scripts in the GUI, and no CDN. The trick's frame has no sandbox and no CSP, so any script there could read the person's token. Text from the board is drawn or set as text, never as HTML.
 - Every call reads who is calling from the platform (section 6) and refuses what that person's role does not allow.
 - Every payload stays under 2 MB. Every handler finishes well inside 30 seconds.
 - The browser applies the person's own change at once and sends it in the background. It never waits for the server to draw it.
@@ -33,21 +36,21 @@ A trick is a folder:
 
 | Part | What Pizarra puts there |
 |---|---|
-| Manifest | Name "Pizarra", an icon, and every query and event from section 7 with its field types. |
+| Manifest | `id`, `name` "Pizarra", `version`, `icon` (`hugeicons:<name>`), every query and event from section 7 with its field types, and `links` declaring the `board` URL parameter. The platform's check fails if the GUI reads a parameter that is not declared. |
 | Skill doc | How a Pana uses Pizarra from chat, its own or a guest's. See section 9. |
-| Install and uninstall scripts | Install creates the SQLite database and runs migrations. Uninstall leaves the data folder alone unless asked. |
+| Install and uninstall scripts | Install creates the data folder and the SQLite database, runs migrations and sets the scripts as executable. Backstage runs it again on every update, so running it twice must change nothing. Uninstall leaves the data folder alone unless asked; the platform's sample uninstall deletes it, Pizarra's does not. |
 | `gui/` | The screens: static HTML, JS modules, CSS, the string files, and `gui/design/` with the design system files. |
-| Handlers | One script per query or event. |
+| Handlers | One bash wrapper, `scripts/run.sh`, named as the handler of every query and event. It starts `backend/app.py` (one Python dispatcher with a function per call) or, for `pull` and `sync`, the fast program in `bin/`. |
 | Data folder | `pizarra.db` (SQLite) and `presence/<board_id>.json`. Not versioned by Backstage. |
 
-The GUI runs in an iframe in Pana's panel and talks to the handlers through the trick SDK. The exact SDK calls and the manifest format are **unknown** here; the trick starter is the source.
+The GUI runs in an iframe in Pana's panel and talks to the handlers through the trick SDK. `Trick({ id })` gives `query(name, params)`, `sendEvent(name, payload)` and `notify(msg)`, nothing else. A query is a GET with its parameters in the URL; an event is a POST with a JSON body. A failed request throws; a handler's `{"ok": false}` does not, so `api.js` checks both. Details are in `pana-platform.md`, section 2, "Build details".
 
 ### GUI modules (suggested split)
 
-- `app.js`: boot, language, theme, routing between the board list and a board. Reads `?board=<id>` on boot, treats it as untrusted, and looks the id up.
-- `api.js`: one wrapper per query and event. Handles "refused" and "host offline".
+- `app.js`: boot, language, theme, routing between the board list and a board. Reads `?board=<id>` on boot, treats it as untrusted, and looks the id up. Opening a board is a `history.pushState`, so Pana shows its Back button; going back in code uses `navigation.back()`, never `history.back()`.
+- `api.js`: one wrapper per query and event. Turns both a thrown error and `{"ok": false}` into one error. Handles "refused", "host offline" (504 or no answer) and "share ended" (410; the SDK tells Pana, which closes the trick).
 - `store.js`: the board's elements in memory, by id, with versions. Holds my unsent changes and applies them on top of what the server sends.
-- `sync.js`: the polling loop and the retry of unsent changes.
+- `sync.js`: the polling loop (`pull`), sending changes (`sync`), and the retry of unsent changes.
 - `canvas/`: renderer, camera (pan and zoom), hit testing, one file per element type.
 - `tools/`: one file per tool (select, hand, sticky, text, shape, arrow, section, table).
 - `history.js`: undo and redo of my own changes.
@@ -60,6 +63,7 @@ The GUI runs in an iframe in Pana's panel and talks to the handlers through the 
 
 - The design system is the Design System trick, id `com.turbo.paco-template`. Its `DESIGN.md` is the rule book and each component's README is its spec.
 - A trick carries only the components it uses, in `gui/design/` (`pana.css`, `pana.js`, `fonts/`, `source.json`). They are added with the `studio design` command as `DESIGN.md` describes. Never edit `gui/design/` by hand.
+- If `studio` is not available, copy the files from the design system's release (`ultr4nerd/pana-design-system`, v0.1.0 today) by hand: `css/`, `fonts/`, `js/`, and each component used plus the components it requires. They must be real files, because Backstage does not follow git submodules.
 - `studio check` must pass before each version is saved.
 - Components the MVP needs: Button, ButtonGroup, IconButton, ToggleButton, ToggleButtonGroup, SegmentedControl, Dropdown, ContextMenu, Switch, TextInput, NumberInput, Selector, RadioList, Avatar, AvatarGroup, Badge, Card, List, Icon, AlertDialog, Dialog, BottomSheet, Popover, Tooltip, InfoTip, Toast, Banner, EmptyState, Skeleton, Spinner.
 - Which component goes where is in `pizarra-product.md`, section 5.
@@ -117,9 +121,16 @@ Common fields: `id`, `type`, `x`, `y`, `w`, `h`, `z`, `locked`, `author`, `autho
 
 ## 5. Sync and presence
 
-### One call does everything
+### One handler, two calls
 
-`sync(board_id, since_version, changes, presence)`:
+The same handler serves two calls:
+
+- `pull(board_id, since_version, presence)` is a query. An open board calls it about once a second when it has nothing to send.
+- `sync(board_id, since_version, changes, presence)` is an event. A board calls it only when it has changes to send.
+
+Why two: after every successful event, the platform tells every open copy of the trick that data changed (`mano-trick-data-changed`). If the once-a-second poll were an event, each open board would set off that signal every second. With the split, the signal means real changes only, and an open board uses it as a hint to `pull` at once instead of waiting for the next tick. Whether the signal reaches a guest's frame is **unknown**, so the 1-second poll stays. `pull` still writes presence, so it is a query that writes a little. The platform does not forbid this, and it means presence alone never sets off the signal.
+
+Both do the same steps (`pull` skips step 2):
 
 1. Read the caller from the platform (section 6) and find their role on the board. Refuse if they are not a member or the board is in Trash.
 2. Apply `changes` in one transaction. Refuse a change the role does not allow. Stamp accepted changes with the next board version.
@@ -132,17 +143,21 @@ If nothing changed and the caller sends no changes, return "no change" straight 
 
 - **Last write wins per element.** A change replaces the stored element. The one exception is a table cell (next rule).
 - **Table cells.** A change may carry `cells_patch` instead of a full table: only the cells that changed. The handler merges it into the stored table, so two people typing in different cells of one table never overwrite each other.
-- **Viewers** may send presence only. Any element change from a viewer is refused.
+- **Viewers** send presence through `pull` only. Any element change from a viewer is refused.
 - **Locks.** A change to an element whose `locked` is true is refused, unless the change only sets `locked` to false. Any editor may lock and unlock.
 - **Text lock.** Presence carries `editing: <element id>` or `editing: <element id>/<cell>`. A change to that text from anyone else is refused while the lock is fresh. A lock is fresh for 5 seconds after its last renewal.
 - **The `via` field.** A change may carry `via: "pana"`. It is stored and shown, never trusted for rights: rights always come from the caller's role.
 - **Refused changes** come back by id, so the browser can undo them on screen and show why.
 
+### Field types
+
+The manifest has only `string`, `integer`, `number` and `boolean` fields, with no list or object type. So `changes` and `presence` each travel as one `string` field that holds JSON, and the handler parses and checks them itself. Query parameters always arrive as strings, so `pull` declares `board_id`, `since_version` and `presence` as `string` and the handler converts them. The JSON inside a string is escaped, which makes it larger, so the 2 MB limit is checked on the encoded size.
+
 ### Polling
 
 | Situation | Interval |
 |---|---|
-| Normal | 1 second |
+| Normal | 1 second, and at once when Pana says the trick's data changed |
 | Tab hidden | 3 to 5 seconds |
 | Host not reachable | Back off to 5 seconds, show the Banner, keep unsent changes in memory and send them when the host answers |
 
@@ -152,13 +167,19 @@ Per person: caller id, display name, colour, `editing`, last seen. When the chan
 
 ### Your own changes first
 
-- A new or changed element is drawn at once from `store.js` and queued for the next `sync`. The next poll does not wait a full second if changes are queued.
+- A new or changed element is drawn at once from `store.js` and queued for the next `sync`. A `sync` goes out as soon as changes are queued (batched over a few tens of milliseconds), not on the next poll tick.
 - If `sync` fails, the change stays drawn with a small "Not saved, retrying" mark and is retried with back-off. It is never dropped without a message.
 - When the server's version of an element arrives, it replaces the local one unless a newer local change for it is still queued.
 
 ### The fast handler
 
-`sync` is called about once a second by every open board. Python costs 30 to 50 ms just to start, so `sync` is written in the fastest runtime the host offers. Which runtime that is, is **unknown** and is chosen in the first test step of the build. It needs SQLite access and JSON.
+`pull` is called about once a second by every open board. Python costs 30 to 50 ms just to start. With 20 people that is up to one CPU second every second, half of the 2 vCPU host, before any work. So `pull` and `sync` are one small program that does not start Python. It needs SQLite and JSON.
+
+What the host offers (checked on staging, 5 Dec 2026): `bash`, `python3` 3.12, `node` (version not checked), `jq` and the `sqlite3` command. There is no compiler: no `cargo`, `go` or `gcc`. Every handler starts through `bash` anyway.
+
+- **Plan: a static Go or Rust binary** for `x86_64` Linux (Rust: `x86_64-unknown-linux-musl`; Go: `CGO_ENABLED=0`, with a pure-Go SQLite driver), saved in the trick's folder as `bin/pizarra-sync` with the executable bit. Starting it costs a few milliseconds.
+- **It cannot be built on the host.** Pana cannot compile it where it builds the trick. It is built on Juan's computer or by a GitHub Actions job in the trick's repo, and committed. Each build step that changes it says how it was built.
+- **The first test step measures** three options on the host: the binary, Python started with `-I -S` and only `sqlite3` and `json` imported, and `node`. If the lean Python start meets the load gate (section 10), use it and drop the binary, because it keeps everything buildable by Pana.
 
 ### Undo
 
@@ -192,7 +213,7 @@ The full rights table is in `pizarra-product.md`, section 3.
 
 | Call | Minimum role |
 |---|---|
-| `sync` presence, `get_board`, `list_boards`, `list_templates`, `get_template` | viewer |
+| `pull`, `get_board`, `list_boards`, `list_templates`, `get_template` | viewer |
 | `sync` element changes, `set_member`, `remove_member`, `list_members`, `rename_board`, `duplicate_board`, `delete_board`, `restore_board`, `list_trash`, `save_template`, `delete_template` | editor |
 | `create_board`, `create_board_from_template` | host only |
 
@@ -204,7 +225,8 @@ The full rights table is in `pizarra-product.md`, section 3.
 
 | Call | Inputs | Returns |
 |---|---|---|
-| `sync` | board_id, since_version, changes, presence | changes, version, presence, refused |
+| `pull` (query) | board_id, since_version, presence | changes, version, presence |
+| `sync` (event) | board_id, since_version, changes, presence | changes, version, presence, refused |
 | `list_boards` | none | boards the caller belongs to, with role |
 | `get_board` | board_id, cursor | a page of elements, plus the caller's role; repeated until done so each reply stays under 2 MB |
 | `create_board` | name | board |
@@ -222,6 +244,8 @@ The full rights table is in `pizarra-product.md`, section 3.
 | `get_template` | template_id | elements |
 | `delete_template` | board_id, template_id | ok; the caller must be an editor of board_id |
 
+- Every call except `pull` and the read-only queries is an event; `list_boards`, `get_board`, `list_members`, `list_trash`, `list_templates` and `get_template` are queries.
+- Lists and objects as inputs (`changes`, `presence`, `elements`) are one `string` field holding JSON. Query inputs are strings; numbers are parsed in the handler. See section 5, "Field types".
 - "Insert template onto a board" is `get_template` followed by ordinary changes through `sync`, with new ids.
 - Built-in templates are Blank, Brainstorm and Retro, in English and Spanish.
 - A Pana uses the same calls. To add many elements it sends them in one `sync` call, split into several calls only to stay under 2 MB.
@@ -230,11 +254,13 @@ The full rights table is in `pizarra-product.md`, section 3.
 
 - **Phone or computer.** Pana gives no flag. Use `pointer: coarse` and `hover: none` plus the panel width. Touch without a mouse gets the read-only phone view. A mouse or trackpad gets the full editor, even in the half-width panel.
 - **Phone view.** Board list, a board, pan, pinch zoom, Fit, links. No tools. A Banner says "Best on a computer". It still polls, so it shows live changes.
-- **Window sizes.** The editor works in Pana's half-screen panel, in Pana's "Expand" view and at full browser width. The toolbar and popovers stay usable at the narrowest.
-- **Shortcuts.** Listen on the canvas container. **Unknown** which keys Pana takes first. Every shortcut also has a button. Shift plus 1 is fit; "?" opens the shortcuts panel. Tab indents a list line while typing, except in a table cell, where it moves to the next cell.
-- **Clipboard.** Copy and paste inside Pizarra use an in-memory clipboard, so they work even if reading the system clipboard is blocked. Pasting from outside uses the paste event if it arrives.
+- **Language.** `pizarra-product.md` says the interface follows the person's Pana language setting. How a trick reads that setting is **unknown**; the design system's rule is to pick from `navigator.languages`. Until the first build step finds out, use `navigator.languages`: Spanish if it comes first, else English.
+- **Hidden frame.** Closing the trick hides its frame but keeps it running. Polling slows while `document.hidden` (section 5).
+- **Window sizes.** The editor works in Pana's half-screen panel, in Pana's "Expand" view and at full browser width. Pana's panel can also be dragged to about three quarters. The toolbar and popovers stay usable at the narrowest.
+- **Shortcuts.** Listen on the canvas container. The SDK takes Cmd or Ctrl plus K for Pana's command palette, so Pizarra never binds it. **Unknown** which other keys Pana takes first. Every shortcut also has a button. Shift plus 1 is fit; "?" opens the shortcuts panel. Tab indents a list line while typing, except in a table cell, where it moves to the next cell.
+- **Clipboard.** Copy and paste inside Pizarra use an in-memory clipboard. Reading the system clipboard with `navigator.clipboard` is not allowed in the trick's frame (`clipboard-read` is not in its `allow` list), so pasting from outside uses the `paste` event, which still needs a test. Writing to the clipboard is allowed.
 - **Copy between boards.** The in-memory clipboard lives in `app.js`, not in the board, so it survives going back to the board list and opening another board in the same tab. A paste always gets new ids, and arrows between pasted objects are rewired to the new ids. Each host's Pizarra is its own frame, so the clipboard does not cross hosts (Phase 2).
-- **Helps for new users.** The empty-board hint shows while the board has no elements. The shortcuts panel is built from the same table that binds the keys, so the two never disagree. Whether a person has closed the first-use tips is kept in the browser's local storage. **Unknown** whether a trick's frame may use local storage; if not, the tips show once per browser session.
+- **Helps for new users.** The empty-board hint shows while the board has no elements. The shortcuts panel is built from the same table that binds the keys, so the two never disagree. Whether a person has closed the first-use tips is kept in the browser's local storage, which works in a trick's frame (confirmed). It is per device, which is fine for tips. Nothing else lives in browser storage.
 
 ## 9. PNG export and the skill doc
 
@@ -260,10 +286,13 @@ The full rights table is in `pizarra-product.md`, section 3.
 ## 10. Gates and risks
 
 - **First build step: the caller check.** A tiny version that shows the `TRICK_CALLER_*` values, opened by the host and by one guest who also has Pizarra installed. Pana confirmed the values from its server code; this checks them live and over several days. Needs Juan's OK to share.
-- **Gate: load.** `sync` with about 20 simulated people on the 2 vCPU host, tested in the first test steps of the build. If it fails, polling slows for everyone.
+- **Gate: load.** `pull` and `sync` with about 20 simulated people on the 2 vCPU host, tested in the first test steps of the build, with the runtime chosen in section 5. Also check what the data-changed signal costs when 20 people send changes. If it fails, polling slows for everyone.
+- **Check: language, paste and keys.** In the first build step, find out how a trick reads Pana's language setting, whether the `paste` event arrives, and which shortcut keys reach the frame.
 - **Gate: smoothness.** The targets in `pizarra-product.md`, section 6.10, measured on the real host in the first test steps.
 - **Risk: any editor can delete a board.** Trash keeps it 15 days. Data in Trash still counts against the trick's storage.
 - **Risk: host offline** means its boards are offline.
+- **Risk: the fast program.** If the binary is chosen, Pana cannot rebuild it on the host. A change to it needs a build outside the host and a commit.
+- **Risk: Pana reads the screen.** Pana gets a text snapshot of every trick screen. Board content drawn on the canvas is likely not in it, so a Pana reads a board through `get_board`, as the skill doc says. Not tested.
 - **Risk: data is not versioned.** Board data needs its own backup. A simple one: a routine or a button that copies `pizarra.db` to a dated file.
 - **Risk: Pana costs.** A busy board with Panas working may wake the host's Pana; whether that costs the host tokens is **unknown**.
 - **Asks to the platform team:** a push channel for tricks; view-only shares; a marker on calls that says a Pana made them; public guest links, later.
@@ -284,11 +313,11 @@ Kept in mind now so the MVP does not block it. None of this is built in the MVP.
 | Pages | A `page_id` on elements and a pages table. |
 | Groups | A `group_id` on elements. |
 | More for tables, mind maps | More table fields; a new element type with its own layout rules. |
-| Images | File storage in the data folder and a handler to serve files, if the platform allows it. |
+| Images | File storage in the data folder. Guests cannot reach the host's chat media (`/api/media/`), and handlers return only JSON, so images go out from a handler as encoded data in pieces under 2 MB, or another way the platform offers. Needs a test. |
 | Version history | Periodic copies of a board's elements. |
 | Rotate | A `rotation` field. |
 | More shapes | More values of `type`, or one `shape` type with a `kind`. |
-| Mentions | A way to notify a person, which is unknown on Pana. |
+| Mentions | A way to notify a person. A handler can wake its own Pana (`/_api/notify`), which costs tokens; reaching another person's Pana is unknown. |
 | Full phone view | Editing tools in `phone.js`. |
 | One list of own and shared boards | `list_boards` also loops over the person's accepted Pizarra shares through Pana's local share route and merges the results, with a short timeout per host. Opening a shared board still goes to that host's sidebar entry. Needs a test first: the route is undocumented (`pana-platform.md`, section 3). |
 
@@ -350,3 +379,5 @@ The first push is different: a trick that is not in the repo shows as "unmanaged
 
 - Backstage calls also time out at 30 seconds, so a very large trick folder can fail to push. Keep vendored libraries small.
 - Nothing secret goes into the trick's folder, because the folder is pushed to GitHub.
+- Backstage does not follow git submodules, and hand-made zip files are refused. Everything the trick needs, `gui/design/` and `bin/` included, is real files in its folder.
+- Backstage watches one repo for the whole Pana. Putting Pizarra in another repo means switching it, which affects every trick installed from the old one, or adding Pizarra's folder to the watched repo.
