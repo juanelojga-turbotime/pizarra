@@ -43,7 +43,11 @@ def connect():
     install.sh has made it (or after install.sh used another folder) still works."""
     os.makedirs(data_dir(), exist_ok=True)
     conn = open_db()
-    if user_version(conn) < SCHEMA_VERSION:
+    version = user_version(conn)
+    if version == 0:
+        # A database made here, not by install.sh, still needs WAL. It sticks to the file.
+        conn.execute("PRAGMA journal_mode = WAL")
+    if version < SCHEMA_VERSION:
         migrate(conn)
     return conn
 

@@ -24,6 +24,8 @@ class MigrationsTest(TrickCase):
     def test_connect_migrates_a_missing_database(self):
         conn = db.connect()
         self.assertEqual(db.user_version(conn), db.SCHEMA_VERSION)
+        self.assertEqual(conn.execute("PRAGMA journal_mode").fetchone()[0], "wal",
+                         "a database made by a handler gets WAL too")
         conn.close()
 
     def test_applies_missing_files_in_order_with_a_copy_first(self):

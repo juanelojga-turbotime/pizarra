@@ -2,7 +2,9 @@
 // the trick and builds one report to copy. Board text never comes through here;
 // every value is set with textContent.
 const PAYLOAD_KIB = [32, 64, 96, 100, 120, 127, 129, 256, 1024];
-const NOT_SIZE_ERRORS = new Set(['offline', 'share_ended', 'no_caller', 'bad_request']);
+// Failures that say nothing about size. Not bad_request: Pana may answer a field
+// that is too big with HTTP 400, and that is the edge this test looks for.
+const NOT_SIZE_ERRORS = new Set(['offline', 'share_ended', 'no_caller']);
 const SHOWN_MESSAGES = new Set(['pana:theme', 'mano-trick-data-changed']);
 const KEYS = [
   ['space', 'Space', (e) => e.code === 'Space' && !mod(e)],
@@ -70,6 +72,14 @@ function dot(ok) {
 }
 
 function kib(n) { return `${n} KiB`; }
+
+// True when the doubling pass found no edge to narrow down: nothing got through,
+// or a failure said nothing about size (host unreachable, share ended).
+export function payloadStops(steps) {
+  const failed = steps.filter((s) => !s.ok);
+  if (!failed.length) return false;
+  return !steps.some((s) => s.ok) || failed.some((s) => NOT_SIZE_ERRORS.has(s.error));
+}
 
 export function startProbe({ view, api, t, lang, params, sdkUrl, sdkError }) {
   const report = {
@@ -193,10 +203,8 @@ export function startProbe({ view, api, t, lang, params, sdkUrl, sdkError }) {
       if (step.ok) ok = Math.max(ok, step.chars);
       else if (bad === null || step.chars < bad) bad = step.chars;
     }
-    // A failure that says nothing about size (host unreachable, share ended) or
-    // no success at all means there is no edge to find: report, don't search.
-    const notSize = report.payload.steps.some((s) => !s.ok && NOT_SIZE_ERRORS.has(s.error));
-    if (bad !== null && (ok === 0 || notSize)) {
+    // No edge to find (see payloadStops): report, don't search.
+    if (payloadStops(report.payload.steps)) {
       report.payload.largest_ok_chars = ok || null;
       report.payload.smallest_failed_chars = bad;
       report.payload.stopped = true;
