@@ -2,7 +2,7 @@
 
 Status: draft for Juan, 4 Dec 2026. No code yet. Updated the same evening for the smaller MVP agreed after the planning meeting with Ramírez's side. Updated 5 Dec 2026 with the trick platform facts from the pana-system-design repo (manifest, handlers, SDK, host, frame), and again the same day to match the backend design. Updated 7 Dec 2026 to match the frontend design.
 
-This file says how the MVP is built. What the MVP does is in `pizarra-product.md`, section 6. If the two disagree about behaviour, the product document wins. The build prompts are not written yet.
+This file says how the MVP is built. What the MVP does is in `pizarra-product.md`, section 6. If the two disagree about behaviour, the product document wins. The order of the build steps is in `pizarra-plan.md`. There are no build prompts: Claude Code writes the code directly (decided 7 Dec 2026).
 
 The back end is designed in full in `pizarra-backend.md`: handlers, database, the change format, every call, errors, limits, housekeeping and tests. The front end is designed in full in `pizarra-frontend.md`: modules, drawing, editing, the sync loop, undo, screens, strings and tests. This file keeps the overview; the three must agree.
 
@@ -27,7 +27,7 @@ Every build step follows these.
 - Every handler prints JSON and exits 0. A failure is `{"ok": false, "error": "<code>", "detail": "..."}`, never a non-zero exit, so the screen can show it. The screen shows its own English or Spanish text for each code; the codes are in `pizarra-backend.md`, section 12. Details go to stderr, which only the server log sees.
 - No third-party scripts in the GUI, and no CDN. The trick's frame has no sandbox and no CSP, so any script there could read the person's token. Text from the board is drawn or set as text, never as HTML.
 - Every call reads who is calling from the platform (section 6) and refuses what that person's role does not allow.
-- Every payload stays under 2 MB. Every handler finishes well inside 30 seconds.
+- Every input field stays under about 100 KB encoded, because each one travels in its own environment variable (`pizarra-backend.md`, section 2). Every reply stays under about 1.5 MB. Every handler finishes well inside 30 seconds.
 - The browser applies the person's own change at once and sends it in the background. It never waits for the server to draw it.
 - Each finished change is saved as a new release through Backstage: it opens a branch and a pull request on the private GitHub repo, and Juan merges it. Section 12 has the full loop.
 - Excalidraw and FigJam are behaviour references only. Never copy their code, assets or styles.
@@ -160,7 +160,7 @@ If nothing changed and the caller sends no changes, return "no change" straight 
 
 ### Field types
 
-The manifest has only `string`, `integer`, `number` and `boolean` fields, with no list or object type. So `changes` and `presence` each travel as one `string` field that holds JSON, and the handler parses and checks them itself. Query parameters always arrive as strings, so `pull` declares `board_id`, `since_version` and `presence` as `string` and the handler converts them. The JSON inside a string is escaped, which makes it larger, so the 2 MB limit is checked on the encoded size.
+The manifest has only `string`, `integer`, `number` and `boolean` fields, with no list or object type. So `changes` and `presence` each travel as one `string` field that holds JSON, and the handler parses and checks them itself. Query parameters always arrive as strings, so `pull` declares `board_id`, `since_version` and `presence` as `string` and the handler converts them. The JSON inside a string is escaped, which makes it larger, so the 100 KB limit per field is checked on the encoded size.
 
 ### Polling
 
@@ -237,7 +237,7 @@ The full rights table is in `pizarra-product.md`, section 3.
 | `pull` (query) | board_id, since_version, presence | changes, version, presence |
 | `sync` (event) | board_id, since_version, changes, presence | changes, version, presence, refused |
 | `list_boards` | none | boards the caller belongs to, with role |
-| `get_board` | board_id, cursor | a page of elements, plus the caller's role; repeated until done so each reply stays under 2 MB |
+| `get_board` | board_id, cursor | a page of elements, plus the caller's role; repeated until done so each reply stays under about 1.5 MB |
 | `create_board` | name | board |
 | `create_board_from_template` | name, template_id | board |
 | `rename_board` | board_id, name | ok |
@@ -261,7 +261,7 @@ The full rights table is in `pizarra-product.md`, section 3.
 - Lists and objects as inputs (`changes`, `presence`, `element_ids`) are one `string` field holding JSON. Query inputs are strings; numbers are parsed in the handler. See section 5, "Field types".
 - "Insert template onto a board" is `get_template` followed by ordinary changes through `sync`, with new ids.
 - Built-in templates are Blank, Brainstorm and Retro, in English and Spanish.
-- A Pana uses the same calls. To add many elements it sends them in one `sync` call, split into several calls only to stay under 2 MB.
+- A Pana uses the same calls. To add many elements it sends them in one `sync` call, split into several calls so each `changes` field stays under about 100 KB.
 
 ## 8. Screens and devices
 
@@ -298,7 +298,8 @@ The full rights table is in `pizarra-product.md`, section 3.
 
 ## 10. Gates and risks
 
-- **First build step: the caller check.** A tiny first release that shows the `TRICK_CALLER_*` values, opened by the host and by one guest who also has Pizarra installed. Pana confirmed the values from its server code; this checks them live and over several days. Needs Juan's OK to share.
+- **First build step: the caller check.** A tiny first release that shows the `TRICK_CALLER_*` values, opened by the host and by one guest who also has Pizarra installed. Pana confirmed the values from its server code; this checks them live and over several days. The guest is a teammate who gets read access to this repo. Step 1 of `pizarra-plan.md`.
+- **Check: the payload cap.** Step 1 measures the largest event field that gets through. The design assumes about 100 KB per field (`pizarra-backend.md`, section 2).
 - **Gate: load.** `pull` and `sync` with about 20 simulated people on the 2 vCPU host, tested in the first test steps of the build against a side-by-side `.beta` install, with the lean Python start (section 5). The script and a proposed pass mark are in `pizarra-backend.md`, section 15. Also check what the data-changed signal costs when 20 people send changes. If it fails, polling slows for everyone.
 - **Check: language, paste and keys.** In the first build step, find out how a trick reads Pana's language setting, whether the `paste` event arrives, and which shortcut keys reach the frame.
 - **Gate: smoothness.** The targets in `pizarra-product.md`, section 6.10, measured on the real host in the first test steps.
@@ -344,12 +345,12 @@ Pizarra's code is developed and versioned through Pana's Backstage trick, with a
 
 | Thing | Where |
 |---|---|
-| The trick's code and settings | A private GitHub repo picked in Backstage's settings. One folder per trick at the repo root, named by the trick id. |
+| The trick's code and settings | This repo, `juanelojga-turbotime/pizarra`, in `com.turbo.pizarra/` at the root. Backstage watches this repo as well as the keypaste one. |
+| The local dev server | `dev/` in this repo. Outside the trick folder, so it never ships. |
 | Board data | The trick's data folder on the host's Pana. Never pushed to GitHub. |
-| These planning documents | This repo, `juanelojga-turbotime/pizarra`. It is not the trick's repo. |
+| These planning documents | `docs/` in this repo. Backstage packages only the trick folder, so they never reach installs. |
 
-- The repo for the trick must exist before the first push, with both a `main` and a `release/next` branch. Backstage does not create it.
-- Which repo holds the Pizarra trick is not chosen yet. Juan's Backstage points at the keypaste repo today.
+- Both `main` and `release/next` exist. `release/next` is the default branch, and every pull request goes into it, docs included. `main` moves only by fast-forward, at a Production release.
 
 ### Channels
 
@@ -361,13 +362,14 @@ Pizarra's code is developed and versioned through Pana's Backstage trick, with a
 
 ### The loop for each build step
 
-1. Pana builds the step on Juan's Pana, where the trick runs.
-2. When the step's "Done when" passes, Pana saves it with Backstage's "Push changes". That opens a feature branch off `release/next` and a pull request, with a title.
-3. Juan reads the pull request on GitHub and merges it. Merging happens on GitHub, not in Backstage. Backstage has no diff view.
-4. A merged commit that touches the trick's folder is a release. It shows in Backstage's history and "What's new".
-5. To ship to Production, Juan merges `release/next` into `main` on GitHub.
+The full loop is in `pizarra-plan.md`, section 3. In short:
 
-The first push is different: a trick that is not in the repo shows as "unmanaged". Push it once, merge the pull request, then switch the trick's channel to Development so Backstage adopts it.
+1. Claude Code writes the step on a feature branch off `release/next` and runs the tests locally, against `dev/server.py`.
+2. It opens a pull request into `release/next`. GitHub Actions runs the tests.
+3. For the steps that need it, Juan installs the branch side by side as `com.turbo.pizarra.beta` and asks Pana to run the tests and flows there.
+4. Juan reads the pull request on GitHub and merges it. Backstage has no diff view.
+5. A merged commit that touches the trick's folder is a release. It shows in Backstage's history and "What's new".
+6. To ship to Production, `release/next` is fast-forwarded into `main`. The first time is after the internal pilot.
 
 ### Who gets which release, and when
 

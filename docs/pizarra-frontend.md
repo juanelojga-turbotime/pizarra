@@ -68,7 +68,7 @@ From `pana-platform.md`, section 2.
 - **A plain static GUI.** HTML, JS modules and CSS under `gui/`. No framework, no build step, no CDN, no third-party scripts. The frame has no sandbox and no CSP, so any script in it could read the person's token. Board text is drawn on the canvas or set as text, never as HTML.
 - **The SDK.** Imported inline in `gui/index.html` from `{{CP_BASE_URL}}/sdk/trick.v3.js`, never copied. `Trick({ id })` gives `query(name, params)`, `sendEvent(name, payload)` and `notify(msg)`. A query is a GET, an event a POST. A non-2xx answer throws. A handler's `{"ok": false}` does not throw.
 - **No push.** Other people's changes arrive by polling. After each successful event the app may post `mano-trick-data-changed` into the frame; whether it reaches a guest's frame is **unknown**, so it is only a hint.
-- **Limits per call.** About 2 MB in, 30 seconds. The back end keeps replies under about 1.5 MB.
+- **Limits per call.** About 100 KB per input field, because each field travels in its own environment variable (`pizarra-backend.md`, section 2), and 30 seconds. The back end keeps replies under about 1.5 MB.
 - **The frame.** Pana draws the title, back, share, refresh, expand and close. Pizarra draws none of them. On desktop the panel starts at half the screen, can be dragged to about three quarters, or expanded to the full width.
 - **Back.** Opening a board is a `history.pushState`, so Pana shows its Back button. Going back in code uses `navigation.back()`, never `history.back()`.
 - **Keys.** The SDK takes Cmd or Ctrl plus K. Which other keys reach the frame is **unknown**.
@@ -161,7 +161,7 @@ While the queue holds changes, a `beforeunload` handler asks the browser to warn
 `api.js` has one function per call in `pizarra-backend.md`, section 10. Each one:
 
 - Builds the inputs the way the manifest wants them: query parameters as strings; lists and objects (`changes`, `presence`, `element_ids`) as one string holding JSON.
-- Checks the encoded size of `sync` input against 1.8 MB before sending. A bigger batch is split (section 7).
+- Checks the encoded size of the `changes` field against 100 KB before sending. A bigger batch is split (section 7).
 - Turns every failure into one error shape: `{code, detail, http}`.
 
 | What happened | `code` |
@@ -233,7 +233,7 @@ Each error code maps to one string key (section 20). A handler's English `detail
 
 ### Big batches
 
-A paste or template insert can be large. Before sending, `sync.js` splits the pending list so each call's encoded input stays under 1.8 MB and 2,000 changes, keeping order. Creates go before the `set`s and arrows that refer to them.
+A paste or template insert can be large. Before sending, `sync.js` splits the pending list so each call's encoded `changes` field stays under 100 KB and 2,000 changes, keeping order. A single element over 90 KB cannot be sent; it is refused on screen with the `too_large` text. Creates go before the `set`s and arrows that refer to them.
 
 ### Reload
 
@@ -593,7 +593,7 @@ Seeds a board with 500, then 1,000 mixed elements through `sync`, then measures 
 
 ### Running them
 
-- Pana runs `bash tests/run.sh` on the host after each build step; each step's "Done when" includes it passing.
+- `bash tests/run.sh` runs locally against `dev/server.py`, in GitHub Actions, and on the host against `.beta` for the steps that need a host check (`pizarra-plan.md`, section 3). Each step's "Done when" includes it passing.
 - GitHub Actions in the trick's repo runs the unit tests on every pull request, with Node 22.
 - The flows and the speed script run by hand on the host, after any change to `canvas/`, `store.js` or `sync.js`.
 

@@ -2,7 +2,7 @@
 
 Everything we know about Pana that matters for building Pizarra. Read this before asking Pana anything. When Pana answers something new, add it here with the date.
 
-Last updated: 5 Dec 2026 (testing guide read the same day).
+Last updated: 7 Dec 2026 (payload cap per field, Backstage repos, build model).
 
 How to read the confidence marks:
 
@@ -58,7 +58,8 @@ A trick is a small app that lives on one Pana.
 
 - One process per call. Inputs arrive in environment variables. The handler prints JSON. (Stated)
 - 30 s timeout per call. (Stated)
-- About 2 MB payload per call, because inputs travel in environment variables. (Stated)
+- About 2 MB payload per call for the whole environment, because inputs travel in environment variables. (Stated)
+- **About 128 KB per field.** Each event field and query parameter is its own environment variable, and Linux refuses to start a program when one variable is over 128 KiB (`MAX_ARG_STRLEN`). keypaste hit this: its docs give "about 128 KB per payload". Pizarra keeps every field under about 100 KB. (Stated, keypaste's `SKILL.md`; the kernel limit is standard Linux; to measure in step 1 of `pizarra-plan.md`, 7 Dec 2026)
 - No long-running process, no WebSocket, no server push. Live features must poll. (Stated)
 - Python startup costs 30 to 50 ms per call on the host, so hot paths should not start Python. (Stated)
 - Use SQLite transactions and version checks for consistency. (Stated)
@@ -177,7 +178,7 @@ Pana read the server's trick handler runner, the guest login check and the share
 - A guest's Pana can call a shared trick from chat, as the guest, through the share tool. It fetches the host's skill doc live from the host's Pana. (Confirmed, server code)
 - The host's handler sees the same `TRICK_CALLER_ID` and `TRICK_CALLER_EMAIL` whether the guest clicks or the guest's Pana acts. There is no agent marker. (Confirmed, server code)
 - Shares go to a person's email, never to a Pana alone. Another Pana, such as Spock, can act on a shared trick only as its person (Spock acts as Ramírez), once that person has accepted the share. (Confirmed, server code)
-- There is no separate size or rate limit for agent calls. The host call waits up to 35 s, and the payload is capped at about 2 MB by what fits in the handler's environment. A call costs the host no tokens; it only runs a script. (Stated) Whether a guest's event also wakes the host's Pana, which would cost tokens: unverified.
+- There is no separate size or rate limit for agent calls. The host call waits up to 35 s, and the payload is capped at about 2 MB by what fits in the handler's environment, and at about 128 KB per field. A call costs the host no tokens; it only runs a script. (Stated) Whether a guest's event also wakes the host's Pana, which would cost tokens: unverified.
 - A routine on the guest's Pana can call a shared trick through the share tool. (Stated, in principle; not tested)
 - Routines run on the host's server on schedule and call the owner's tricks while the owner is offline. The Engineering Loop already does this every 15 minutes. (Confirmed, existing routine)
 
@@ -199,20 +200,20 @@ Backstage is a trick that keeps other tricks in a GitHub repo.
 - No diff or compare view; compare on GitHub. (Stated)
 - Backstage calls also time out at 30 s, so large repos can fail. (Stated)
 - Backstage does not follow git submodules, so `gui/design/` must hold real files. Hand-made zip files are refused, and installing from a raw git URL is not supported. (Stated, pana-system-design repo, 5 Dec 2026)
-- Backstage watches one repo, set for the whole Pana. Switching it affects every trick installed from that repo. (Stated, same source)
+- ~~Backstage watches one repo, set for the whole Pana.~~ Overturned: Backstage can watch several repos. (Stated by Juan, 7 Dec 2026)
 - Side by side installs the branch as `<id>.beta` with **its own empty data folder**, so a test build never touches live data. (Stated, Backstage's skill doc, via pana-system-design `docs/testing.md`, 5 Dec 2026)
 - Backstage does not read GitHub checks. On a branch or pull request it installs the trick and runs its own health check (manifest valid, handlers present, a query named `overview` answering 200), and rolls back on failure. (Confirmed from Backstage's code, same source) So a cheap `overview` query is worth having; GitHub Actions is only for the person merging.
 - The installer refuses a trick whose manifest `id` is not the folder name, and fails if `install.sh` does not exit 0 within 30 s. (Confirmed, installer code, same source)
 - **Data is not versioned.** Only code and settings go to git. The trick's data folder stays on the Pana across version switches and is backed up before each switch, but never pushed. Back it up separately. (Confirmed with keypaste: 1,210 data files unchanged after a switch)
-- Juan's Backstage currently points at the private repo for keypaste. No repo is set for Pizarra yet.
+- Juan's Backstage points at the private repo for keypaste. Pizarra's code will live in this repo, `juanelojga-turbotime/pizarra`, in `com.turbo.pizarra/`; Juan adds it to Backstage before step 1 (decided 7 Dec 2026).
 
 ## 5. Notepad
 
-- Pana has a Notepad with notes as files. The Pizarra notes are `notes/pizarra-spec.md` and `notes/pizarra-prompts.md`. (Observed) Both are the old versions: their working copies were removed from this repo on 4 Dec 2026 and replaced by `pizarra-product.md`, which is not in the Notepad yet.
+- Pana has a Notepad with notes as files. The Pizarra notes are `notes/pizarra-spec.md` and `notes/pizarra-prompts.md`. (Observed) Both are obsolete. Juan replaces them with one pointer note, `notes/pizarra.md` (decided 7 Dec 2026; text in `pizarra-plan.md`, section 7).
 - Notes are private to the Pana. There is no share button and no live shared note. (Stated)
 - To share a note, the Pana sends it to another Pana as a file. That is a snapshot; later edits do not sync. (Stated)
 - The Pana can edit notes by exact text replacement and can run `grep` on them. (Observed)
-- Pana builds Pizarra from the Notepad copies, not from this repo. The copies in `docs/` here must be sent to Pana after each change.
+- Pana no longer builds Pizarra. Claude Code writes the code in this repo and Backstage installs it (decided 7 Dec 2026). The docs here are not synced to the Notepad any more.
 
 ## 6. Design
 
@@ -264,6 +265,9 @@ Ask Pana or test, then move the answer into the sections above.
 - `mano-trick-data-changed`: does it reach a guest's frame, and does it carry the trick id or the share id? Pizarra sends an event about once a second per open board, so check that it does not make every open frame reload.
 - ~~The `node` version on the host.~~ Node 22 (5 Dec 2026). Still open: whether other Panas match staging.
 - Whether `install.sh` gets `TRICK_APP_SUPPORT`.
+- The real cap on one event field, and the error Pana gives above it.
+
+Step 1 of `pizarra-plan.md` answers the caller, language, theme, paste, keys, `beforeunload`, data-changed, payload and `install.sh` questions above.
 
 ## 8. Asking Pana
 
@@ -292,4 +296,5 @@ Ask Pana or test, then move the answer into the sections above.
 - 4 Dec 2026, 7:41pm: Pana answered seven questions on Panas acting on tricks, their own and shared ones (section 3). Agent calls look the same as clicks to the handler.
 - 4 Dec 2026, 8:13pm: Pana answered five questions on one list of own and shared boards (section 3). From the code: a handler can likely list accepted shares and call a shared trick through a local, undocumented endpoint. This overturns the earlier "Ben cannot see Ana's boards in his own Pizarra".
 - 5 Dec 2026, later: Read the new testing guide in `pana-system-design` (`docs/testing.md`). Node 22, `agent-browser`, `.beta` installs with their own data, Backstage's `overview` health check and installer checks added (sections 2 and 4).
+- 7 Dec 2026: Implementation plan agreed (`pizarra-plan.md`). From keypaste: about 128 KB per field, not only 2 MB per call (section 2). From Juan: Backstage can watch several repos (section 4). Pana no longer builds Pizarra; the Notepad copies are retired (section 5).
 - 5 Dec 2026: Read Juan's `pana-system-design` repo (getting started, GUI and backend guides, built from the SDK file, Pana's reading of the server code and validator, and a check on the staging host). Manifest format, handler contract, SDK calls, host runtimes and the frame's permissions added (section 2, "Build details"). Local storage confirmed. Section 7 updated.
