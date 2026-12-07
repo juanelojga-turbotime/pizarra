@@ -1,0 +1,72 @@
+// One wrapper per call (pizarra-frontend.md, section 5). Only this module calls the SDK.
+// It turns every failure into one shape, ApiError {code, detail, http}.
+// No DOM here: tests drive it under node with a fake SDK and fake timers.
+
+export const TIMEOUT_MS = 35000;
+
+export class ApiError extends Error {
+  constructor(code, detail, http) {
+    super(detail || code);
+    this.code = code;
+    this.detail = detail || '';
+    this.http = http;
+  }
+}
+
+// The HTTP status of an error the SDK threw, if it says one.
+export function statusOf(err) {
+  if (!err) return null;
+  for (const key of ['status', 'statusCode', 'httpStatus']) {
+    if (Number.isInteger(err[key])) return err[key];
+  }
+  if (err.response && Number.isInteger(err.response.status)) return err.response.status;
+  const match = /\b([45]\d\d)\b/.exec(String(err.message || ''));
+  return match ? Number(match[1]) : null;
+}
+
+// Map a thrown SDK error (or our timeout) to an ApiError, as frontend section 5's table says.
+export function fromThrown(err) {
+  if (err instanceof ApiError) return err;
+  const http = statusOf(err);
+  const detail = String((err && err.message) || err || '').slice(0, 300);
+  if (http === 410) return new ApiError('share_ended', detail, http);
+  if (http === 413) return new ApiError('too_large', detail, http);
+  if (http === 400 || http === 404) return new ApiError('bad_request', detail, http);
+  if (http === 504 || http === null) return new ApiError('offline', detail, http);
+  if (http >= 500) return new ApiError('server_error', detail, http);
+  return new ApiError('bad_request', detail, http);
+}
+
+export function makeApi(trick, { setTimer = setTimeout, clearTimer = clearTimeout, log = console } = {}) {
+  async function call(kind, name, input) {
+    if (!trick) throw new ApiError('offline', 'The trick SDK did not load.', null);
+    let timer;
+    const timeout = new Promise((_, reject) => {
+      timer = setTimer(() => reject(new ApiError('offline', `No answer in ${TIMEOUT_MS / 1000} s.`, null)), TIMEOUT_MS);
+    });
+    try {
+      const request = kind === 'query' ? trick.query(name, input) : trick.sendEvent(name, input);
+      const reply = await Promise.race([request, timeout]);
+      if (!reply || typeof reply !== 'object') {
+        throw new ApiError('server_error', 'The reply is not an object.', 200);
+      }
+      if (reply.ok === false) {
+        if (reply.detail) log.info?.(`pizarra: ${name}: ${reply.error}: ${reply.detail}`);
+        throw new ApiError(reply.error || 'internal', reply.detail || '', 200);
+      }
+      return reply;
+    } catch (err) {
+      const e = fromThrown(err);
+      if (e.code === 'bad_request') log.error?.(`pizarra: ${name}: ${e.detail}`);
+      throw e;
+    } finally {
+      clearTimer(timer);
+    }
+  }
+
+  return {
+    overview: () => call('query', 'overview', {}),
+    probe: () => call('query', 'probe', {}),
+    probeEcho: (text) => call('event', 'probe_echo', { text }),
+  };
+}

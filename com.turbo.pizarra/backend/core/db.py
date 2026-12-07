@@ -1,0 +1,122 @@
+"""Open the database, and apply migrations (pizarra-backend.md, sections 4 and 5).
+
+Migrations are numbered SQL files in backend/migrations/. PRAGMA user_version
+holds the number of the last one applied. install.sh applies them, and every
+handler checks again when it opens the database, so a handler that runs before
+install.sh has caught up still finds the schema it expects.
+"""
+import os
+import sqlite3
+import time
+
+# The number of the last migration this code knows. A test checks it matches the files.
+SCHEMA_VERSION = 1
+BACKUPS_KEPT = 3
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+MIGRATIONS = os.path.join(os.path.dirname(HERE), "migrations")
+
+
+def data_dir():
+    path = os.environ.get("TRICK_APP_SUPPORT", "")
+    if not path:
+        raise RuntimeError("TRICK_APP_SUPPORT is not set")
+    return path
+
+
+def db_path():
+    return os.path.join(data_dir(), "pizarra.db")
+
+
+def open_db(path=None):
+    """A connection with Pizarra's settings. No implicit transactions."""
+    conn = sqlite3.connect(path or db_path(), timeout=5, isolation_level=None)
+    conn.execute("PRAGMA busy_timeout = 5000")
+    conn.execute("PRAGMA synchronous = NORMAL")
+    conn.execute("PRAGMA foreign_keys = ON")
+    return conn
+
+
+def connect():
+    """Open the database and bring it up to SCHEMA_VERSION if it is behind."""
+    conn = open_db()
+    if user_version(conn) < SCHEMA_VERSION:
+        migrate(conn)
+    return conn
+
+
+def user_version(conn):
+    return conn.execute("PRAGMA user_version").fetchone()[0]
+
+
+def migration_files():
+    """[(number, path)] in order."""
+    out = []
+    for name in os.listdir(MIGRATIONS):
+        if name.endswith(".sql") and name[:3].isdigit() and name[3:4] == "_":
+            out.append((int(name[:3]), os.path.join(MIGRATIONS, name)))
+    out.sort()
+    return out
+
+
+def statements(sql):
+    """Split a SQL file into statements, so they can run inside one transaction.
+    (executescript would commit first.)"""
+    out, buf = [], ""
+    for line in sql.splitlines(True):
+        buf += line
+        if sqlite3.complete_statement(buf):
+            if buf.strip():
+                out.append(buf.strip())
+            buf = ""
+    if buf.strip() and not buf.strip().startswith("--"):
+        out.append(buf.strip())
+    return out
+
+
+def migrate(conn, folder=None):
+    """Apply every missing migration, each in its own BEGIN IMMEDIATE transaction.
+    A second process doing the same waits on the lock, sees the new version and
+    does nothing. A database ahead of the code (a rollback) is left alone."""
+    folder = folder or data_dir()
+    files = migration_files()
+    current = user_version(conn)
+    missing = [(n, p) for n, p in files if n > current]
+    if not missing:
+        return current
+    if current > 0:
+        backup(conn, folder, missing[0][0])
+    for number, path in missing:
+        with open(path, encoding="utf-8") as f:
+            sql = f.read()
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            if user_version(conn) >= number:
+                conn.execute("COMMIT")
+                continue
+            for stmt in statements(sql):
+                conn.execute(stmt)
+            conn.execute("PRAGMA user_version = %d" % number)
+            conn.execute("COMMIT")
+        except BaseException:
+            conn.execute("ROLLBACK")
+            raise
+    return user_version(conn)
+
+
+def backup(conn, folder, number):
+    """Copy the database before a migration, with SQLite's online backup API.
+    Keeps the last BACKUPS_KEPT copies. Not a backup plan: only a way back from
+    a bad migration."""
+    target = os.path.join(folder, "backups")
+    os.makedirs(target, exist_ok=True)
+    name = "pre-migration-%03d-%s.db" % (number, time.strftime("%Y%m%d-%H%M%S"))
+    dest = sqlite3.connect(os.path.join(target, name))
+    try:
+        conn.backup(dest)
+    finally:
+        dest.close()
+    copies = sorted(n for n in os.listdir(target)
+                    if n.startswith("pre-migration-") and n.endswith(".db"))
+    for old in copies[:-BACKUPS_KEPT]:
+        os.remove(os.path.join(target, old))

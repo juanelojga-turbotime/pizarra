@@ -2,7 +2,7 @@
 
 Everything we know about Pana that matters for building Pizarra. Read this before asking Pana anything. When Pana answers something new, add it here with the date.
 
-Last updated: 7 Dec 2026 (payload cap per field, Backstage repo per trick, build model).
+Last updated: 7 Dec 2026 (payload cap per field, Backstage repo per trick, build model, step 1 probe built).
 
 How to read the confidence marks:
 
@@ -38,7 +38,7 @@ A trick is a small app that lives on one Pana.
 - Pana already draws a back arrow and the trick's title above the iframe. (Stated)
 - On desktop the panel is about half the screen. (Stated)
 - No phone or desktop flag. Detect with `pointer: coarse`, `hover: none` and the panel width. iOS uses WebKit, Android uses Chromium WebView. (Stated)
-- Language: tricks follow Pana's language setting (English and Spanish). (Stated) The design system's rules say something else: English by default, optional tables in `gui/i18n/` picked from `navigator.languages`, no language picker and no stored language. (Stated, design system docs, 5 Dec 2026.) The two do not agree yet; see section 7.
+- Language: tricks follow Pana's language setting (English and Spanish). (Stated) The design system's rules say something else: English by default, optional tables in `gui/i18n/` picked from `navigator.languages`, no language picker and no stored language. (Stated, design system docs, 5 Dec 2026.) The design system's `docs/design.md` at v0.1.0 says the same and dates the rule: every trick follows the browser language the same way, with no language setting, picker or stored language (Trick Team check-in, 17 Nov 2026). (Stated, read 7 Dec 2026.) This is the newer statement, so Pizarra follows `navigator.languages`. The step 1 probe confirms it live; see section 7.
 
 ### What the iframe can do
 
@@ -87,7 +87,7 @@ Juan's repo `github.com/juanelojga/pana-system-design` documents how to build a 
 - A query is a GET with parameters in the URL. An event is a POST with a JSON body checked against its schema.
 - After a successful event, the server tells open GUIs over server-sent events, and the app posts `mano-trick-data-changed { trick_id }` into the trick's frame. It is not buffered. (Server side confirmed; the relay into the frame is Unverified, and whether `trick_id` is the trick id or a share id for a shared trick is not known)
 - A handler can wake the agent by POSTing `{"msg": "..."}` to `/_api/notify` (500 characters at most, 1 s debounce). (Confirmed)
-- `install.sh` and `uninstall.sh` must exist and be executable. Backstage reruns `install.sh` on every update, so it must be idempotent. The builder scaffold's `uninstall.sh` removes the data folder. (Stated and Confirmed) Whether `install.sh` gets `TRICK_APP_SUPPORT` is Unverified.
+- `install.sh` and `uninstall.sh` must exist and be executable. Backstage reruns `install.sh` on every update, so it must be idempotent. The builder scaffold's `uninstall.sh` removes the data folder. (Stated and Confirmed) Whether `install.sh` gets `TRICK_APP_SUPPORT` is Unverified. The shell Pana made for Pizarra (0.1.0) did not rely on it: its `install.sh` used `${MANO_USER_DIR:-$HOME}/app_support/<trick id>`. (Observed, 7 Dec 2026.) Pizarra's `install.sh` uses `TRICK_APP_SUPPORT` and falls back to that path, and records which one it got in `install.json`, which the probe shows.
 - No sandbox: handlers run as the instance user with the full environment. Outside network access is not restricted. (Sandbox Confirmed; network Unverified)
 - Secrets have no manifest field: password field in the GUI, stored at mode 600, never shown again. Scheduled work runs as a routine in Pana's Routines. (Stated)
 
@@ -248,6 +248,8 @@ Backstage is a trick that keeps other tricks in a GitHub repo.
   - `danger` `#9D3432` / `#E3918A`; `success` `#3E7045` / `#A4C49A`; `warning` `#D9A44D`; `info` and `text-link` `#2E5C8A` / `#9EC0E0`; `focus-ring` `#2C5A86` / `#9EC0E0`.
   - Nine tints, each `--pana-tint-<name>` with a matching `--pana-tint-on-<name>`: blue, cyan, green, orange, pink, purple, red, teal, yellow. Each tint is a strong colour at 20% strength (blue is the solid `#E2EAF1` / `#45403A`). This is the palette for stickies, shapes and sections.
 - The trick is opened with `?theme=dark` or `?theme=light` in its address, so a trick can read the theme on boot. Juan's Pana runs in the dark theme. (Observed, 4 Dec 2026)
+- A theme change while the trick is open comes as a `pana:theme` message (`{type, theme}`) from the parent frame. A trick asks for the current theme by posting `pana:theme-request` to its parent. (Stated, design system template `studio/template/gui/index.html` v0.1.0 and the shell Pana made, 7 Dec 2026; the step 1 probe confirms it live)
+- `studio design` writes `gui/design/pana.css`, `pana.js`, `fonts/` and `source.json`; `pana.css` loads the fonts. Zodiak is not in the public release (its licence is not checked for a public repo), so the serif font falls back to Georgia. The `studio` command itself is not in the public repo, so Pizarra builds the same files with `dev/vendor_design.py`. (Confirmed, repo at v0.1.0, commit `c1febc3`, 7 Dec 2026)
 - The design system gallery only loads inside the Pana app. Its address opened on its own answers "Unauthorized". (Observed)
 - Pana's trick frame has its own buttons above the trick: tricks home, back within the trick, share trick, refresh, expand, close. "Expand" makes the trick fill the window width. (Observed, 4 Dec 2026)
 
@@ -268,7 +270,7 @@ Ask Pana or test, then move the answer into the sections above.
 - Whether a trick can store or serve image files, and any size limits. Matters if images come into scope.
 - One list of own and shared boards (Phase 2): test that a handler can list accepted shares and call a shared Pizarra through the local share route, how long an offline host takes to fail, and whether the timeout can be shorter. Juan chose to test before planning it (4 Dec 2026).
 - Whether a trick's back end can call outside services. Matters for link preview cards (Phase 2). Not for import: the Figma API is ruled out. The pana-system-design repo says the network is not restricted, but only as an inference.
-- Language: do tricks follow Pana's language setting, or pick from `navigator.languages` as the design system says? Pizarra plans English and Spanish either way.
+- Language: the design system's latest rule is `navigator.languages`, with no setting (section 2). Still to confirm live with the probe: change Pana's language and see whether the frame's browser languages change.
 - `mano-trick-data-changed`: does it reach a guest's frame, and does it carry the trick id or the share id? Pizarra sends an event about once a second per open board, so check that it does not make every open frame reload.
 - ~~The `node` version on the host.~~ Node 22 (5 Dec 2026). Still open: whether other Panas match staging.
 - Whether `install.sh` gets `TRICK_APP_SUPPORT`.
@@ -294,6 +296,8 @@ Step 1 of `pizarra-plan.md` answers the caller, language, theme, paste, keys, `b
 - Meeting on 4 Dec, 2:30 to 3pm, with Ramírez. Spock's side researches competitors (Miro, Mural, tldraw, Excalidraw) and the Figma API. Juan's side covers what the team uses in FigJam today and the must-have features.
 
 ## Log
+
+- 7 Dec 2026, later: Step 1 probe (0.1.1) built in this repo. Design system v0.1.0 read: the language rule (17 Nov 2026), the `pana:theme` message and the `studio design` output added (sections 2 and 6). The shell's `install.sh` used `MANO_USER_DIR` (section 2). The host checks are still to run.
 
 - 3 Dec 2026: platform facts collected by Juan from Pana into the spec. Backstage questions answered by Pana. keypaste moved under Backstage, which confirmed the push, PR and adopt flow.
 - 4 Dec 2026: Pana answered seven questions on iframe abilities (section 2). This file created.

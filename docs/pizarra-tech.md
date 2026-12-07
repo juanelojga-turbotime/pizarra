@@ -66,9 +66,9 @@ The full file list and the rules for each module are in `pizarra-frontend.md`, s
 ## 3. Design system
 
 - The design system is the Design System trick, id `com.turbo.paco-template`. Its `DESIGN.md` is the rule book and each component's README is its spec.
-- A trick carries only the components it uses, in `gui/design/` (`pana.css`, `pana.js`, `fonts/`, `source.json`). They are added with the `studio design` command as `DESIGN.md` describes. Never edit `gui/design/` by hand.
-- If `studio` is not available, copy the files from the design system's release (`ultr4nerd/pana-design-system`, v0.1.0 today) by hand: `css/`, `fonts/`, `js/`, and each component used plus the components it requires. They must be real files, because Backstage does not follow git submodules.
-- `studio check` must pass before each release is saved.
+- A trick carries only the components it uses, in `gui/design/` (`pana.css`, `pana.js`, `fonts/`, `source.json`), the files `studio design` writes. Never edit `gui/design/` by hand.
+- `studio` is not available outside Pana, so `dev/vendor_design.py` builds the same files from one tagged release of `ultr4nerd/pana-design-system` (v0.1.0 today): tokens, fonts, reset and base, then each component used and the ones it imports, into `pana.css`; `pana-base.js` and the components' scripts into `pana.js`; the fonts; and `source.json` with the tag, commit, component list and a hash of every file. A test checks the files against `source.json`. They are real files, because Backstage does not follow git submodules.
+- A step that needs another component adds it to the list in `dev/vendor_design.py` and runs it again.
 - Components the MVP needs: Button, ButtonGroup, IconButton, ToggleButton, ToggleButtonGroup, SegmentedControl, Dropdown, ContextMenu, Switch, TextInput, NumberInput, Selector, RadioList, Avatar, AvatarGroup, Badge, Card, List, Icon, AlertDialog, Dialog, BottomSheet, Popover, Tooltip, InfoTip, Toast, Banner, EmptyState, Skeleton, Spinner.
 - Which component goes where is in `pizarra-product.md`, section 5.
 - Dialog on wide screens, BottomSheet on narrow ones. AlertDialog for destructive confirmations. ContextMenu always has a matching Dropdown.

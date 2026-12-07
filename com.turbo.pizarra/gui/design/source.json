@@ -1,15 +1,29 @@
 {
-  "description": "Creation-time snapshot; upgrade only on explicit request. Fonts remain hosted.",
+  "description": "Built from the Pana design system by dev/vendor_design.py. Never edit by hand.",
+  "repo": "github.com/ultr4nerd/pana-design-system",
+  "tag": "v0.1.0",
+  "commit": "c1febc3d4c26be75f1f1af4c02345878796b3534",
+  "version": "0.1.0",
+  "design_version": 4,
+  "components": [
+    "group",
+    "button",
+    "badge",
+    "statusdot",
+    "banner",
+    "toast",
+    "switch",
+    "textinput",
+    "textarea",
+    "icon"
+  ],
   "sha256": {
-    "theme.v1.css": "2657af99abbeeb31e13f3a6bf46bcec92c25077e836aaaebd969cd3232ebed27",
-    "components.v1.js": "68ae18d8e634d7de38a77a5e738f430dbf29c8d8242b25ae7c55eced6e625df1",
-    "zodiak-400-normal.woff2": "81bf124d17416df8fb656393c46fb34bb74e5d472f07cec9ab295269f372098a",
-    "zodiak-400-italic.woff2": "63af701809888107dcb1d97912db01f713602b83f58b86a67ec404675f8ed0dd",
-    "zodiak-700-normal.woff2": "3a16318ca591672ee20514090d5f449bca74b2c02d6f508d9eefcea10140ce6c",
-    "inter-400-normal.ttf": "1b08e7fc267a5c7e1d614100f604b83e7e8a0be241f0f288faa2b3ac93a683ba",
-    "inter-500-normal.ttf": "8c883f63b2c4157d997319f2c8bc6995ed4357ef371940d31ca159004a4aae63",
-    "inter-600-normal.ttf": "e7a1aaf7eda9f2fad4131725fa556265ec75ca7b2d756260173a040363e8d4f7",
-    "jetbrains-mono-400-normal.ttf": "44ce4a84f20d60f24539bd0cef11f79c29e38609e0f8adf18551c9794a5d9dc3",
-    "jetbrains-mono-500-normal.ttf": "3386a05f6ece969e4537de6be894170d20558e82f7d56c8c5d332972ef172160"
+    "fonts/LICENSES.md": "30d261ab9943380f3487adf9786f5794f33b72a3ff549d9776d34b7b42c15c7d",
+    "fonts/inter-latin-ext.woff2": "34b9c504cab7a73e37b746343a449132e56cf7b5481af2cb81dc74dcff25c956",
+    "fonts/inter-latin.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+    "fonts/jetbrainsmono-latin-ext.woff2": "505dfba8ecbe77e82765f36d317ed7ef4ac42719dc5f4ae68d1c483fd22d0d14",
+    "fonts/jetbrainsmono-latin.woff2": "14425ba9c695763c1547f48a206b7aa60350a33ae23de09f0407877f3fcd89eb",
+    "pana.css": "c05dd756e0e5895d88446e3726b72a72dc22ca3e000c3e89b44847a8847e09dc",
+    "pana.js": "0c55e46f952ecb7e75d688feb19381a81f944e53298bf85ae6f0cba0a43e7eaf"
   }
 }

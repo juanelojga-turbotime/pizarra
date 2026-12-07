@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Marks Pizarra's GUI and test files as ES modules for node --test. Nothing is installed from it."
+}

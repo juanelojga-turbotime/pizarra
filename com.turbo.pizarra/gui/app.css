@@ -1,0 +1,28 @@
+/* Layout only. Colours, type and components come from design/pana.css (the Pana
+   design system); every value here is a --pana-* token or plain layout. */
+html, body { margin: 0; min-height: 100%; }
+body {
+  background: var(--pana-color-background-body);
+  color: var(--pana-color-text-primary);
+}
+/* The page column (design system docs/design.md, Page layout). */
+#view { box-sizing: border-box; max-width: 624px; margin: 0 auto; padding: 24px 16px 112px; outline: none; }
+@media (min-width: 600px) { #view { padding-inline: 32px; } }
+#view > * + * { margin-top: 24px; }
+
+.probe-intro { margin: 0; color: var(--pana-color-text-secondary); }
+.probe-row-text { min-width: 0; overflow-wrap: anywhere; }
+.probe-value { overflow-wrap: anywhere; text-align: end; }
+.probe-actions { display: flex; flex-wrap: wrap; gap: var(--pana-space-2); padding: var(--pana-space-3) var(--pana-space-4); }
+.probe-log { margin: 0; padding: var(--pana-space-3) var(--pana-space-4); font-family: var(--pana-font-family-code); font-size: var(--pana-font-size-secondary); line-height: var(--pana-font-line-height-secondary); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--pana-color-text-secondary); }
+.probe-keys {
+  margin: var(--pana-space-3) var(--pana-space-4);
+  padding: var(--pana-space-4);
+  border: 1px dashed var(--pana-color-border);
+  border-radius: var(--pana-radius-control);
+  color: var(--pana-color-text-secondary);
+  outline: none;
+}
+.probe-keys:focus-visible, .probe-keys:focus { border-color: var(--pana-color-focus-ring); color: var(--pana-color-text-primary); }
+.probe-field { padding: var(--pana-space-3) var(--pana-space-4); }
+.probe-label { display: inline-flex; align-items: center; gap: var(--pana-space-2); }

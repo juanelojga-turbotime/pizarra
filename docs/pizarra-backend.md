@@ -120,6 +120,10 @@ Nothing else in it writes to stdout.
 - The `core` modules follow the same rule, because `hot.py` imports them.
 - `app.py` may import any standard library module.
 
+### Finding `core`
+
+`python3 -I` also leaves the script's own folder off `sys.path`. So `hot.py`, `app.py` and `install.py` each put their own folder on `sys.path` before importing `core`.
+
 ### The dispatcher (`app.py`)
 
 One function per call, looked up by name. `main()` wraps every call:
