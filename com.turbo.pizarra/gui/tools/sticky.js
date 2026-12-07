@@ -1,0 +1,33 @@
+// The sticky tool (pizarra-frontend.md, section 10; key S). A click places a
+// sticky in the last colour used and opens its editor. The tool stays on, so
+// a run of stickies is quick; Escape goes back to Select.
+import { STICKY_W, STICKY_WIDE_W, STICKY_MIN_H, QUICK_ADD_GAP } from '../limits.js';
+import { newId, zAbove } from '../ids.js';
+import { plain } from '../text/model.js';
+
+export function newSticky(store, { x, y, color = 'yellow', wide = false }) {
+  const w = wide ? STICKY_WIDE_W : STICKY_W;
+  return {
+    id: newId(), type: 'sticky', x: Math.round(x), y: Math.round(y), w, h: STICKY_MIN_H,
+    z: zAbove(store.zRange().top), locked: false, color, wide, text: plain(''), show_author: true,
+  };
+}
+
+// A sticky centred on board point (bx, by).
+export function stickyAt(store, bx, by, opts) {
+  const w = opts.wide ? STICKY_WIDE_W : STICKY_W;
+  return newSticky(store, { ...opts, x: bx - w / 2, y: by - STICKY_MIN_H / 2 });
+}
+
+// The neighbour quick-add makes on one side of `el`: same colour and width.
+export function neighbour(store, el, side) {
+  const w = el.wide ? STICKY_WIDE_W : STICKY_W;
+  const gap = QUICK_ADD_GAP;
+  const pos = {
+    right: [el.x + el.w + gap, el.y],
+    left: [el.x - w - gap, el.y],
+    bottom: [el.x, el.y + el.h + gap],
+    top: [el.x, el.y - STICKY_MIN_H - gap],
+  }[side];
+  return newSticky(store, { x: pos[0], y: pos[1], color: el.color, wide: el.wide });
+}

@@ -1720,3 +1720,231 @@ document.addEventListener('click', function (event) {
   }
   window.PanaTypeahead = { attach: attach };
 })();
+/* components/popover/popover.js */
+/* Popover: a button with aria-controls="<id>" toggles the .pana-popover with
+   that id (popover="auto", so Escape and a click outside close it). Places it
+   by data-placement (below|above|start|end) and data-alignment
+   (start|center|end) with a 4px gap, flipping when it does not fit; moves
+   focus to the first control inside (or the surface) and back to the trigger
+   on close. Adds a visually hidden "Close popover" button unless
+   data-close-button="false". Fires "pana-open-change" {detail:{isOpen}}.
+   PanaPopover.attach(trigger) or automatic on [aria-controls] triggers. */
+(function () {
+  var GAP = 4, EDGE = 8;
+  var FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
+
+  function isOpen(pop) {
+    try { return pop.matches(':popover-open'); } catch (e) { return false; }
+  }
+
+  function place(pop, trigger) {
+    var t = trigger.getBoundingClientRect();
+    var w = pop.offsetWidth, h = pop.offsetHeight;
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var rtl = getComputedStyle(pop).direction === 'rtl';
+    var side = pop.dataset.placement || 'below';
+    var align = pop.dataset.alignment || 'start';
+    var phys = side === 'start' ? (rtl ? 'right' : 'left') : side === 'end' ? (rtl ? 'left' : 'right') : side;
+    var fits = {
+      below: t.bottom + GAP + h <= vh - EDGE, above: t.top - GAP - h >= EDGE,
+      right: t.right + GAP + w <= vw - EDGE, left: t.left - GAP - w >= EDGE
+    };
+    var flip = { below: 'above', above: 'below', left: 'right', right: 'left' };
+    if (!fits[phys] && fits[flip[phys]]) phys = flip[phys];
+    var x, y;
+    if (phys === 'below' || phys === 'above') {
+      y = phys === 'below' ? t.bottom + GAP : t.top - GAP - h;
+      var startX = rtl ? t.right - w : t.left, endX = rtl ? t.left : t.right - w;
+      x = align === 'center' ? t.left + (t.width - w) / 2 : align === 'end' ? endX : startX;
+      x = Math.max(EDGE, Math.min(x, vw - w - EDGE));
+    } else {
+      x = phys === 'right' ? t.right + GAP : t.left - GAP - w;
+      y = align === 'center' ? t.top + (t.height - h) / 2 : align === 'end' ? t.bottom - h : t.top;
+      y = Math.max(EDGE, Math.min(y, vh - h - EDGE));
+    }
+    var logical = phys === 'below' || phys === 'above' ? phys
+      : ((phys === 'left') !== rtl ? 'start' : 'end');
+    pop.setAttribute('data-side', logical);
+    pop.style.left = x + 'px';
+    pop.style.top = y + 'px';
+  }
+
+  function attach(trigger) {
+    if (trigger._panaPopover) return trigger._panaPopover;
+    var pop = document.getElementById(trigger.getAttribute('aria-controls'));
+    if (!pop || !pop.classList.contains('pana-popover')) return null;
+    if (!pop.hasAttribute('popover')) pop.setAttribute('popover', 'auto');
+    if (!pop.hasAttribute('tabindex')) pop.tabIndex = -1;
+    trigger.setAttribute('aria-expanded', 'false');
+    var api = {
+      open: function () {
+        if (isOpen(pop)) return;
+        pop.showPopover({ source: trigger });
+        place(pop, trigger);
+        if (pop.dataset.autofocus !== 'false') {
+          var first = Array.prototype.find.call(pop.querySelectorAll(FOCUSABLE), function (el) {
+            return !el.classList.contains('pana-popover__close');
+          });
+          (first || pop).focus({ preventScroll: true });
+        }
+      },
+      close: function () { if (isOpen(pop)) pop.hidePopover(); },
+      isOpen: function () { return isOpen(pop); },
+      el: pop
+    };
+    if (pop.dataset.closeButton !== 'false' && !pop.querySelector('.pana-popover__close')) {
+      var c = document.createElement('button');
+      c.type = 'button';
+      c.className = 'pana-button pana-button--secondary pana-popover__close';
+      c.textContent = pop.dataset.closeLabel || 'Close popover';
+      c.addEventListener('click', function () { api.close(); });
+      pop.appendChild(c);
+    }
+    var wasOpen = false;
+    pop.addEventListener('toggle', function (e) {
+      var open = e.newState === 'open';
+      trigger.setAttribute('aria-expanded', String(open));
+      if (!open && (pop.contains(document.activeElement) || document.activeElement === document.body)) {
+        trigger.focus({ preventScroll: true });
+      }
+      trigger.dispatchEvent(new CustomEvent('pana-open-change', { bubbles: true, detail: { isOpen: open } }));
+    });
+    trigger.addEventListener('pointerdown', function () { wasOpen = isOpen(pop); });
+    trigger.addEventListener('click', function () {
+      if (trigger.getAttribute('aria-disabled') === 'true') return;
+      if (wasOpen || isOpen(pop)) { wasOpen = false; api.close(); } else api.open();
+    });
+    window.addEventListener('resize', function () { if (isOpen(pop)) place(pop, trigger); });
+    window.addEventListener('scroll', function () { if (isOpen(pop)) place(pop, trigger); }, true);
+    trigger._panaPopover = api;
+    return api;
+  }
+
+  window.PanaPopover = { attach: attach, place: place };
+  document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('[aria-controls]').forEach(function (t) {
+      var p = document.getElementById(t.getAttribute('aria-controls'));
+      if (p && p.classList.contains('pana-popover')) attach(t);
+    });
+  });
+})();
+/* components/segmentedcontrol/segmentedcontrol.js */
+/* SegmentedControl: click, Arrow keys, Home/End move the checked radio (roving tabindex, skips disabled). Fires "change" on the group with detail.value (data-value or text). */
+(function () {
+  function items(g) { return Array.prototype.slice.call(g.querySelectorAll('.pana-segmented__item')).filter(function (b) { return !b.disabled && b.getAttribute('aria-disabled') !== 'true'; }); }
+  function select(g, b, focus) {
+    if (!b || b.getAttribute('aria-checked') === 'true') { if (focus && b) b.focus(); return; }
+    g.querySelectorAll('.pana-segmented__item').forEach(function (x) { var on = x === b; x.setAttribute('aria-checked', on); x.tabIndex = on ? 0 : -1; });
+    if (focus) b.focus();
+    g.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { value: b.dataset.value || b.textContent.trim() } }));
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('.pana-segmented__item'); if (!b) return;
+    if (b.disabled || b.getAttribute('aria-disabled') === 'true') return;
+    select(b.closest('.pana-segmented'), b, false);
+  });
+  document.addEventListener('keydown', function (e) {
+    var b = e.target.closest && e.target.closest('.pana-segmented__item'); if (!b) return;
+    var g = b.closest('.pana-segmented'), list = items(g), i = list.indexOf(b), rtl = getComputedStyle(g).direction === 'rtl', n;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') n = list[(i + (rtl && e.key === 'ArrowRight' ? -1 : 1) + list.length) % list.length];
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') n = list[(i + (rtl && e.key === 'ArrowLeft' ? 1 : -1) + list.length) % list.length];
+    else if (e.key === 'Home') n = list[0];
+    else if (e.key === 'End') n = list[list.length - 1];
+    else return;
+    e.preventDefault(); select(g, n, true);
+  });
+  /* Sliding thumb: spring physics copied from the PACO segment lens (paco/segments.js):
+     stiffness 300 leading / 280 trailing edge, damping 30, dt capped at 1/30s. Reduced motion snaps. */
+  var rm = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  function bind(g) {
+    if (g._panaThumb) return;
+    var lens = document.createElement('span'); lens.className = 'pana-segmented__thumb'; lens.setAttribute('aria-hidden', 'true');
+    g.prepend(lens);
+    var sel, left = 0, right = 0, lv = 0, rv = 0, tl = 0, tr = 0, frame = 0, last = 0, ready = false;
+    function draw() { lens.style.height = sel.offsetHeight + 'px'; lens.style.top = sel.offsetTop + 'px'; lens.style.width = Math.max(1, right - left) + 'px'; lens.style.transform = 'translate3d(' + left + 'px,0,0)'; }
+    function stop() { cancelAnimationFrame(frame); frame = last = lv = rv = 0; }
+    function bounds() { var all = g.querySelectorAll('.pana-segmented__item'); sel = g.querySelector('.pana-segmented__item[aria-checked="true"]') || all[0]; tl = sel.offsetLeft; tr = tl + sel.offsetWidth; }
+    function snap() { stop(); bounds(); left = tl; right = tr; draw(); ready = right > left; g.classList.toggle('has-pana-thumb', ready); }
+    function tick(t) {
+      if (rm && rm.matches) { snap(); return; }
+      var dt = Math.min(last ? (t - last) / 1000 : 1 / 60, 1 / 30); last = t;
+      var dir = tl + tr - left - right;
+      lv += ((dir < 0 ? 300 : 280) * (tl - left) - 30 * lv) * dt;
+      rv += ((dir > 0 ? 300 : 280) * (tr - right) - 30 * rv) * dt;
+      left += lv * dt; right += rv * dt; draw();
+      if (Math.abs(tl - left) + Math.abs(tr - right) < .15 && Math.abs(lv) + Math.abs(rv) < 1) { left = tl; right = tr; draw(); stop(); return; }
+      frame = requestAnimationFrame(tick);
+    }
+    function move() { bounds(); if (!ready || (rm && rm.matches)) { snap(); return; } if (!frame) frame = requestAnimationFrame(tick); }
+    g._panaThumb = { snap: snap, move: move };
+    new MutationObserver(move).observe(g, { attributes: true, subtree: true, attributeFilter: ['aria-checked'] });
+    if (window.ResizeObserver) new ResizeObserver(function () { if (frame) move(); else snap(); }).observe(g);
+    window.addEventListener('resize', snap);
+    if (document.fonts) document.fonts.ready.then(snap);
+    snap();
+  }
+  function bindAll() { document.querySelectorAll('.pana-segmented').forEach(bind); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindAll); else bindAll();
+  window.PanaSegmented = { bind: bind };
+})();
+/* components/contextmenu/contextmenu.js */
+/* ContextMenu: PanaContextMenu.attach(el, items, onSelect(value, item, target)); auto on [data-pana-context-menu]. */
+(function () {
+  var menu, current;
+  function close() { if (menu) menu.hidden = true; if (current && current.ret) current.ret.focus(); current = null; }
+  function rows() { return [].slice.call(menu.querySelectorAll('[role=menuitem]:not([aria-disabled=true])')); }
+  function open(target, items, onSelect, x, y) {
+    if (!menu) {
+      menu = document.createElement('div'); menu.className = 'pana-menu pana-context-menu';
+      menu.setAttribute('role', 'menu'); menu.tabIndex = -1; menu.hidden = true; document.body.appendChild(menu);
+      menu.addEventListener('keydown', function (e) {
+        var r = rows(), i = r.indexOf(document.activeElement);
+        if (e.key === 'ArrowDown') { e.preventDefault(); r[(i + 1) % r.length].focus(); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); r[(i - 1 + r.length) % r.length].focus(); }
+        else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); close(); }
+        else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (document.activeElement._pick) document.activeElement._pick(); }
+      });
+      document.addEventListener('pointerdown', function (e) { if (current && !menu.contains(e.target)) close(); }, true);
+      window.addEventListener('blur', close); window.addEventListener('resize', close);
+      document.addEventListener('scroll', function () { if (current) close(); }, true);
+    }
+    menu.textContent = '';
+    menu.setAttribute('aria-label', target.getAttribute('aria-label') || 'Actions');
+    items.forEach(function (it) {
+      if (it.type === 'divider') { var d = document.createElement('div'); d.className = 'pana-menu__divider'; d.setAttribute('role', 'separator'); menu.appendChild(d); return; }
+      var r = document.createElement('div');
+      r.className = 'pana-menu__item' + (it.destructive ? ' pana-menu__item--destructive' : '');
+      r.setAttribute('role', 'menuitem'); r.tabIndex = -1;
+      if (it.disabled) r.setAttribute('aria-disabled', 'true');
+      var l = document.createElement('span'); l.className = 'pana-menu__label'; l.textContent = it.label; r.appendChild(l);
+      r._pick = function () { if (it.disabled) return; var t = current && current.target; current.ret = null; close(); if (onSelect) onSelect(it.value || it.label, it, t); };
+      r.addEventListener('click', r._pick);
+      r.addEventListener('pointermove', function () { if (!it.disabled) r.focus({ preventScroll: true }); });
+      menu.appendChild(r);
+    });
+    current = { target: target, ret: document.activeElement };
+    menu.hidden = false;
+    var w = menu.offsetWidth, h = menu.offsetHeight, m = 8;
+    menu.style.left = Math.max(m, Math.min(x, innerWidth - w - m)) + 'px';
+    menu.style.top = Math.max(m, y + h > innerHeight - m ? y - h : y) + 'px';
+    var first = rows()[0]; (first || menu).focus({ preventScroll: true });
+  }
+  function attach(el, items, onSelect) {
+    var press;
+    el.addEventListener('contextmenu', function (e) { e.preventDefault(); open(el, items, onSelect, e.clientX, e.clientY); });
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+        e.preventDefault(); var b = el.getBoundingClientRect(); open(el, items, onSelect, b.left + 16, b.top + b.height / 2);
+      }
+    });
+    el.addEventListener('touchstart', function (e) { var t = e.touches[0]; press = setTimeout(function () { open(el, items, onSelect, t.clientX, t.clientY); }, 500); }, { passive: true });
+    ['touchend', 'touchmove', 'touchcancel'].forEach(function (n) { el.addEventListener(n, function () { clearTimeout(press); }, { passive: true }); });
+  }
+  function init(root) {
+    (root || document).querySelectorAll('[data-pana-context-menu]').forEach(function (el) {
+      if (el._panaCtx) return; el._panaCtx = true; attach(el, JSON.parse(el.dataset.panaContextMenu));
+    });
+  }
+  window.PanaContextMenu = { attach: attach, open: open, close: close, init: init };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { init(); }); else init();
+})();

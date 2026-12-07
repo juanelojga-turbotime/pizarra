@@ -69,6 +69,7 @@ export function attachHand(view, keyTarget, { tool }) {
 
   return {
     update: cursor,
+    isSpace: () => space,
     destroy() {
       el.removeEventListener('pointerdown', down);
       el.removeEventListener('pointermove', move);

@@ -1,11 +1,13 @@
-// The bottom toolbar (pizarra-frontend.md, section 10, "Tools"). Step 2 is the
-// shell: the hand tool only. Each later step adds its tool here. The toolbar shows
+// The bottom toolbar (pizarra-frontend.md, section 10, "Tools"). Select, Hand and
+// Sticky note since step 3; each later step adds its tool here. The toolbar shows
 // only what the caller's role allows; a viewer gets the hand tool too.
 import { h } from './dom.js';
 import { icon } from '../icons.js';
 
 export const TOOLS = [
+  { id: 'select', key: 'V', icon: 'cursor', label: 'tool.select', role: 'editor' },
   { id: 'hand', key: 'H', icon: 'hand', label: 'tool.hand', role: 'viewer' },
+  { id: 'sticky', key: 'S', icon: 'sticky-note', label: 'tool.sticky', role: 'editor' },
 ];
 
 export function makeToolbar({ t, role, onTool }) {

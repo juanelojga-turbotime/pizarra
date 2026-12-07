@@ -198,7 +198,8 @@ The meeting of 4 Dec asked for a board that people who care about design enjoy l
 | People list (admin) | Dialog or BottomSheet, with List of people, Switch for "Manager", Badge for "Not joined yet", Dropdown for rename and remove, and a Dialog with checkboxes for "Add from Circle" |
 | "Who is here" | AvatarGroup, with "+N" when there are many |
 | "Copied", "Board duplicated", "Undo" after delete | Toast |
-| "Host is offline", "View only", "Not saved, retrying", "Best on a computer" | Banner |
+| "Host is offline", "View only", "Best on a computer" | Banner |
+| "Not saved, retrying" on an element | A small mark drawn on the canvas next to the element (see 6.10) |
 | Loading a board | Skeleton for the board list, Spinner on the board |
 | Zoom control | ButtonGroup: minus, percentage, plus, fit |
 | Export dialog | Dialog with RadioList (whole board, selection, one section) and Switch (2× size) |

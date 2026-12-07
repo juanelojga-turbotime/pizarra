@@ -1,8 +1,18 @@
-"""Presence files (pizarra-backend.md, section 9). Step 2 only needs to name and
-remove them; step 3 writes and reads them."""
+"""Presence files and the selection lock (pizarra-backend.md, section 9).
+
+One JSON file per person per board, written only by that person's own calls,
+through a temporary file and a rename, so no lock is needed and the database
+is never touched. Every pull and sync writes the caller's file and reads the
+others'. A person holds an element while their file lists it and was written
+less than HOLD_SECONDS ago; of two holders, the earlier hold wins.
+"""
+import json
 import os
 
-from core import db
+from core import clock, db, limits
+from core.errors import Fail
+from core.inputs import loads
+from core.model import TINTS
 
 SAFE = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-")
 
@@ -26,3 +36,159 @@ def remove(board_id, caller_id):
         os.remove(os.path.join(board_folder(board_id), file_name(caller_id)))
     except FileNotFoundError:
         pass
+
+
+def color_of(caller_id):
+    """A tint picked by a stable hash (FNV-1a) of the caller id."""
+    h = 2166136261
+    for b in caller_id.encode("utf-8"):
+        h = ((h ^ b) * 16777619) & 0xFFFFFFFF
+    return TINTS[h % len(TINTS)]
+
+
+def parse(raw):
+    """The `presence` input: "" (no change, but I am here) or
+    {"holding": [ids], "via": "pana"|"", "note": "..."}. Answers None or a dict."""
+    if raw is None or raw == "":
+        return None
+    if isinstance(raw, str):
+        try:
+            raw = loads(raw)
+        except ValueError:
+            raise Fail("bad_input", "presence is not JSON.")
+    if not isinstance(raw, dict):
+        raise Fail("bad_input", "presence must be an object.")
+    holding = raw.get("holding", [])
+    via = raw.get("via", "")
+    note = raw.get("note", "")
+    if not isinstance(holding, list) or not all(isinstance(i, str) for i in holding):
+        raise Fail("bad_input", "presence.holding must be a list of ids.")
+    if len(holding) > limits.MAX_HOLDING:
+        raise Fail("bad_input", "presence.holding has more than %d ids." % limits.MAX_HOLDING)
+    if via not in ("pana", ""):
+        raise Fail("bad_input", "presence.via must be \"pana\" or empty.")
+    if not isinstance(note, str):
+        raise Fail("bad_input", "presence.note must be a string.")
+    return {"holding": holding, "via": via, "note": note.strip()[:limits.MAX_NOTE]}
+
+
+def _read_file(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def write(board_id, caller_id, name, given, can_hold=True, holding_override=None):
+    """Writes the caller's file and answers what was written.
+
+    given is parse()'s answer. None keeps the old holding and note and only
+    marks the person as seen. A viewer (can_hold False) holds nothing.
+    holding_override sets the holding to exactly these ids (a Pana's call).
+    """
+    now = clock.now()
+    folder = board_folder(board_id)
+    path = os.path.join(folder, file_name(caller_id))
+    old = _read_file(path) or {}
+    old_holding = old.get("holding") if isinstance(old.get("holding"), dict) else {}
+    seen = old.get("seen")
+    if not isinstance(seen, (int, float)) or now - seen >= limits.HOLD_SECONDS:
+        # The holds lapsed: someone else may hold these since. Held again, they
+        # count from now, never from before the gap.
+        old_holding = {}
+    if holding_override is not None:
+        ids = holding_override
+    elif given is None:
+        ids = list(old_holding)
+    else:
+        ids = given["holding"]
+    holding = {}
+    if can_hold:
+        for i in ids:
+            t = old_holding.get(i)
+            holding[i] = t if isinstance(t, (int, float)) else now
+    via = old.get("via", "") if given is None else given["via"]
+    note, note_at = old.get("note", ""), old.get("note_at", 0)
+    if given is not None and given["note"]:
+        note, note_at = given["note"], now
+    if not isinstance(note_at, (int, float)) or now - note_at >= limits.NOTE_SECONDS:
+        note, note_at = "", 0
+    data = {"caller": caller_id, "name": name or "", "color": color_of(caller_id),
+            "holding": holding, "via": via, "note": note, "note_at": note_at, "seen": now}
+    os.makedirs(folder, exist_ok=True)
+    tmp = "%s.%d.tmp" % (path, os.getpid())
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
+    os.replace(tmp, path)
+    return data
+
+
+def read_all(board_id):
+    """Every file seen in the last PRESENCE_SECONDS, the caller's own included."""
+    now = clock.now()
+    folder = board_folder(board_id)
+    try:
+        names = os.listdir(folder)
+    except FileNotFoundError:
+        return []
+    out = []
+    for name in sorted(names):
+        if not name.endswith(".json"):
+            continue
+        data = _read_file(os.path.join(folder, name))
+        if not data or not isinstance(data.get("seen"), (int, float)):
+            continue
+        if now - data["seen"] >= limits.PRESENCE_SECONDS:
+            continue
+        if not isinstance(data.get("holding"), dict):
+            data["holding"] = {}
+        out.append(data)
+    return out
+
+
+def holders(files):
+    """{element id: caller id} of everyone's fresh holds. Of two holders, the
+    earlier first-held time wins; on a tie, the lower caller id."""
+    now = clock.now()
+    best = {}
+    for data in files:
+        if now - data["seen"] >= limits.HOLD_SECONDS:
+            continue
+        who = data.get("caller", "")
+        for eid, since in data["holding"].items():
+            if not isinstance(since, (int, float)):
+                continue
+            key = (since, who)
+            if eid not in best or key < best[eid]:
+                best[eid] = key
+    return {eid: key[1] for eid, key in best.items()}
+
+
+def out(files, caller_id):
+    """What a reply carries: everyone else, with holding as {id: first-held time}.
+    A hold older than HOLD_SECONDS is no longer fresh and is left out."""
+    now = clock.now()
+    people = []
+    for data in files:
+        if data.get("caller") == caller_id:
+            continue
+        fresh = now - data["seen"] < limits.HOLD_SECONDS
+        note_at = data.get("note_at", 0)
+        note = data.get("note", "") if isinstance(note_at, (int, float)) and \
+            now - note_at < limits.NOTE_SECONDS else ""
+        people.append({"caller": data.get("caller", ""), "name": data.get("name", ""),
+                       "color": data.get("color", "blue"),
+                       "holding": data["holding"] if fresh else {},
+                       "via": data.get("via", ""), "note": note, "seen": data["seen"]})
+    return people
+
+
+def own(files, caller_id):
+    """The caller's own fresh holds, {id: first-held time}."""
+    now = clock.now()
+    for data in files:
+        if data.get("caller") == caller_id and now - data["seen"] < limits.HOLD_SECONDS:
+            return data["holding"]
+    return {}

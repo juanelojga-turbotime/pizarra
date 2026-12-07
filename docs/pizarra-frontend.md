@@ -205,7 +205,7 @@ Each error code maps to one string key (section 20). A handler's English `detail
 | Typing | The editor queues a text `set` about once a second while there is new text (section 11). |
 | Nothing to send | `pull` every 1 second. |
 | `mano-trick-data-changed` arrives | `pull` at once, at most once per 250 ms. |
-| `document.hidden` | `pull` every 4 seconds. |
+| `document.hidden` | `pull` every 4 seconds, or every second while I hold something, so my hold stays fresh (it lasts 5 seconds). |
 | `offline` | Back off: 1, 2, 4, then 5 seconds between tries. The Banner "Can't reach <host>'s Pizarra. Your changes will be sent when it's back." shows. |
 | A `sync` is in flight | No `pull`: the `sync` reply already brings the news. Changes queued meanwhile wait for the next `sync`. |
 
@@ -220,6 +220,7 @@ Each error code maps to one string key (section 20). A handler's English `detail
 - `changes` go into the store (section 6).
 - `role` (`admin`, `owner`, `editor` or `viewer`) is compared with the current role. A change redraws the toolbar and the menus at once. Becoming a viewer closes an open editor, clears the selection and drops queued changes, with a Toast.
 - `presence` goes to "who is here" and the selection lock (section 14).
+- `me` and `holding` are my own caller id and my fresh holds with the time each was first held, so the browser can compare my hold times with others' (section 11, "Losing the selection lock").
 - `vote` goes to the voting bar and the overlay (section 10, "Voting mode").
 - `reload: true` starts a reload (below).
 
@@ -233,12 +234,12 @@ Each error code maps to one string key (section 20). A handler's English `detail
 - `offline`, `server_error`: the batch stays pending, unchanged, and is sent again with back-off. Every change is safe to repeat, so resending is always fine. Pending elements show a small "Not saved, retrying" mark on the overlay after the first failure.
 - `not_member`, `board_in_trash`: the board closes, the person goes back to the list, and a Toast says why.
 - `identity_mismatch`: same, with its own text.
-- `limit_reached`, `too_large`: the batch is dropped as a whole and undone on screen, with a Toast. The undo steps for it are removed.
+- `limit_reached`, `too_large`, `internal`: the batch is dropped as a whole and undone on screen, with a Toast. The undo steps for it are removed. `internal` is not sent again: the host failed on these changes, and a retry would fail the same way and hold up everything behind it.
 - `share_ended`: nothing to do; Pana closes the trick.
 
 ### Big batches
 
-A paste can be large. Before sending, `sync.js` splits the pending list so each call's encoded `changes` field stays under 100 KB and 2,000 changes, keeping order. A single element over 90 KB cannot be sent; it is refused on screen with the `too_large` text. Creates go before the `set`s and arrows that refer to them.
+A paste can be large. Before sending, `sync.js` splits the pending list so each call's encoded `changes` field stays under 100 KB and 2,000 changes, keeping order. The size counted is the field as the host gets it: the JSON of the changes, escaped once more as a JSON string. When the board closes, every unsent batch is sent at once. A single element over 90 KB cannot be sent; it is refused on screen with the `too_large` text. Creates go before the `set`s and arrows that refer to them.
 
 ### Reload
 
@@ -322,7 +323,7 @@ Below 30% zoom:
 
 ### Tokens
 
-- `tokens.js` reads the needed `--pana-*` values with `getComputedStyle` into one plain object: the nine tints and their "on" colours, text, border, surface, accent, focus ring, the Elevation shadows, the Motion durations, and the Type families and sizes.
+- `tokens.js` reads the needed `--pana-*` values into one plain object. Each value is set on a hidden probe element and read back as a computed colour, because the "on" tints use `light-dark()`, which only a real element resolves. It reads the nine tints and their "on" colours, text, border, surface, accent, focus ring, the Elevation shadows, the Motion durations, and the Type families and sizes.
 - Read on boot, and again when the theme changes (a `MutationObserver` on the root's theme attribute and a `prefers-color-scheme` listener; how Pana signals a theme change is **unknown**, section 24). Then the scene redraws.
 - Elements store token names (`yellow`, `blue`), never colour values.
 
@@ -345,7 +346,7 @@ Elements that arrive in a pull with `via: "pana"`, and that this browser had not
 |---|---|---|
 | Select | V | Click, Shift-click, box select (skips locked elements and what others hold, does not take a section unless the box contains all of it), Ctrl or Cmd plus A (also skips what others hold). A click on an element someone else holds does nothing and shows a Tooltip with their name. At most 1,000 elements: a bigger box select keeps the first 1,000 and a Toast says so. |
 | Hand | H | |
-| Sticky | S | Click places a sticky in the last used colour and opens its editor. |
+| Sticky | S | Click places a sticky in the last used colour, centred on the pointer, and opens its editor. |
 | Text | T | Click for a growing box, drag for a fixed width. |
 | Rectangle, ellipse, diamond | R, O, D | Click for the default size, or drag. |
 | Arrow | A | Drag from an element; anchor dots show on the element under the pointer. Drop on a dot to attach, on empty board for a free end. Locked elements show no dots. |
@@ -354,6 +355,7 @@ Elements that arrive in a pull with `via: "pana"`, and that this browser had not
 | Vote | button only | Opens the vote dialog when no round runs; while one runs, enters voting mode (below). |
 
 - Escape returns to Select. After placing one element the tool returns to Select, except the sticky tool, which stays for quick writing.
+- **Quick-add.** One selected sticky shows a plus button on each of its four sides on the overlay. A click on one adds a neighbour of the same colour and width on that side, 40 units away, and opens its editor. Ctrl or Cmd plus Enter in a sticky's editor does the same to the right.
 - The toolbar shows only what the role allows. A viewer gets the hand tool, zoom, fit and the shortcuts panel, and can open links.
 
 ### Selecting, moving, resizing
@@ -369,7 +371,7 @@ Elements that arrive in a pull with `via: "pana"`, and that this browser had not
 
 - Delete or Backspace, or the menu. In the same call, every live arrow attached to a deleted element gets its end turned into a free point at its last position, so undo covers it (the server does the same for anything left attached).
 - Deleting a section deletes its frame only.
-- A Toast with "Undo".
+- A Toast with "Undo". Until undo is built (step 8), the Toast says "Deleted." with no button.
 
 ### Keys
 
@@ -424,7 +426,7 @@ A small Popover above the editor: bold, bullet list, numbered list, indent, outd
 
 ### Losing the selection lock
 
-If presence shows someone else holding an element in my selection since earlier than me, or a change of mine comes back refused as `held`:
+If presence shows someone else holding an element in my selection since earlier than me (their time in `presence` against mine in the reply's `holding`; on a tie, the lower caller id wins, as on the server), or a change of mine comes back refused as `held`:
 
 - The element leaves my selection. An open editor on it closes, what I typed is dropped, and the element goes back to the server's copy.
 - A Toast says "<name> has this selected."
@@ -489,7 +491,7 @@ Cmd or Ctrl plus D, or Alt-drag: a copy and paste in one step, offset by one gri
 Every control outside the canvas is a design system component, used with its documented markup. Which one goes where is in `pizarra-product.md`, section 5. Notes for the builder:
 
 - **Dialog on wide screens, BottomSheet on narrow ones**: below 600 px of board width.
-- **Options popover** for the selection: colour (nine tint swatches), sticky width (SegmentedControl), show author (Switch), text size (SegmentedControl), arrow style (SegmentedControl), fill including "No fill". Shows only what applies to every selected element. One change for the whole selection, one undo step.
+- **Options bar** for the selection: colour (nine tint swatches), sticky width (SegmentedControl), show author (Switch), text size (SegmentedControl), arrow style (SegmentedControl), fill including "No fill". Shows only what applies to every selected element. One change for the whole selection, one undo step. As built in step 3: a small floating bar above the selection, in the board's DOM layer, made of design system parts (swatch buttons with Tooltips, SegmentedControl, Switch, and an IconButton with a Dropdown for "More"). It is always open while something is selected, as in the mockup, so it is not a Popover.
 - **ContextMenu** on right-click, always with the same items in a Dropdown on a "More" IconButton next to the options popover: bring to front, send to back, lock or unlock, create section, duplicate, copy, delete.
 - **Board menu** (Dropdown at the top left of the board): rename (owner and admin), export, members.
 - **Board list cards**: name, last change, role Badge (Admin, Owner, Editor, Viewer), a Dropdown with rename, duplicate, delete (owner and admin only; duplicate also needs `is_manager`). Delete asks with an AlertDialog.
@@ -611,15 +613,20 @@ Against `dev/server.py` while building, and on the host against the side-by-side
 9. Voting: one session starts a round; both vote; neither sees the other's dots; after "End vote" both see the same totals; a third session that joins late gets all its votes.
 10. Roles: a guest opens Pizarra once, types their name and appears in the admin's People list; a guest who is not a manager sees no "New board"; the admin marks them as a manager; they create a board and own it, add a person picked from the People list, hand the board to another manager; the old owner can no longer remove members.
 
+### What the tests read from the page
+
+The canvas is opaque to `agent-browser`, so the board sets a read-only `window.pizarraDebug` while it is open: `elements()`, `selection()`, `held()` (element id to holder's name), `presence()`, `camera()`, `role()`, `status()`, `version()`, `editing()`, `busy()` and `frames()` (how long each of the last 600 drawn frames took). It only returns copies and changes nothing, so it is safe in production. The board also sets a `pizarra:open` performance mark when the tools turn on. The flows press on elements by sending pointer events to `.board-overlay` at the element's place on screen, worked out from `camera()`.
+
 ### Speed script
 
-Seeds a board with 500, then 1,000 mixed elements through `sync`, then measures in `agent-browser`: time from opening to tools on, and frame times during a scripted pan and zoom. It reports the median and the 95th percentile. Pass mark: open under 2 seconds at 500 elements, and 95% of frames under 16 ms at 1,000.
+`tests/e2e/speed.mjs` seeds a board with 500 and one with 1,000 stickies through `scripts/run.sh` (`create_board`, then `sync` in parts under 100 KB), then opens them in `agent-browser` as the admin. Open time is the `pizarra:open` mark (from the start of the page load to tools on), three times at 500 elements. Frame times come from `frames()` during a scripted pan and zoom at 1,000 elements: zoom to about 0.35, pan, zoom to 1, pan, zoom out, one wheel event per frame. It reports the median and the 95th percentile, and the gaps between animation frames. Pass mark: open under 2 seconds at 500 elements, and 95% of frames under 16 ms at 1,000. With no arguments it starts `dev/server.py` on a fresh data folder; on the host, `--url` names the trick's address in a browser signed in as the admin and `--data` its data folder.
 
 ### Running them
 
 - `bash tests/run.sh` runs locally against `dev/server.py`, in GitHub Actions, and on the host against `.beta` for the steps that need a host check (`pizarra-plan.md`, section 3). Each step's "Done when" includes it passing.
 - GitHub Actions in the trick's repo runs `tests/run.sh` (unit and integration tests, not the browser tests) on every pull request, with Python 3.12 and Node 22, as in `pizarra-backend.md`, section 15.
 - The flows and the speed script run by hand on the host, after any change to `canvas/`, `store.js` or `sync.js`.
+- In `flows.mjs`, the numbered flows above are 10 to 13 after the roles flows of step 2 and 3A: 10 is flow 2, 11 is flow 3, 12 is flow 4 (selecting only; typing in a held sticky comes with flow 5 in step 6), 13 is flow 6. The two-person flows use a second `agent-browser` session.
 
 ## 23. Phase 2 hooks
 

@@ -4136,3 +4136,296 @@ html:not([data-pana-input="touch"]) .pana-menu__item:focus {
 .pana-typeahead__option-description { color: var(--pana-color-text-secondary); font-size: var(--pana-font-size-caption); }
 .pana-typeahead__empty { padding: var(--pana-space-2); color: var(--pana-color-text-secondary); font-size: var(--pana-font-size-body); }
 @media (forced-colors: active) { .pana-typeahead__option[aria-selected="true"] { outline: 1px solid Highlight; } .pana-typeahead__list { border: 1px solid CanvasText; } }
+/* components/popover/popover.css */
+/*
+ * Popover: a click-triggered surface anchored to a trigger.
+ *
+ *   <button type="button" class="pana-button pana-button--secondary"
+ *           aria-haspopup="dialog" aria-controls="settings">Settings</button>
+ *   <div class="pana-popover" id="settings" popover="auto" role="dialog"
+ *        aria-modal="true" aria-label="Settings" style="width: 280px">…</div>
+ *
+ * popover.js wires the trigger, places the surface and handles focus.
+ * Placement: data-placement="below" (default) | "above" | "start" | "end"
+ * Alignment: data-alignment="start" (default) | "center" | "end"
+ * Padding:   --pana-popover-padding (default space-3, 12px); 0 for flush content
+ * Width:     style="width: …"; always capped to the viewport
+ */
+
+
+
+
+.pana-popover {
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  max-width: calc(100vw - 2 * var(--pana-space-4));
+  max-height: calc(100vh - 2 * var(--pana-space-4));
+  margin: 0;
+  padding: var(--pana-popover-padding, var(--pana-space-3));
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: var(--pana-radius-container);
+  background-color: var(--pana-color-background-popover);
+  box-shadow: var(--pana-shadow-low);
+  color: var(--pana-color-text-primary);
+  font-family: var(--pana-font-family);
+  font-size: var(--pana-font-size-body);
+  line-height: var(--pana-font-line-height-body);
+  outline: none;
+  animation: pana-popover-enter 230ms var(--pana-motion-ease) backwards;
+}
+.pana-popover:not(:popover-open):not([data-static]) { display: none; }
+
+/* Enters from the trigger side: 8px slide plus a 0.95 scale */
+.pana-popover[data-side="below"] { --_x: 0;  --_y: -1; }
+.pana-popover[data-side="above"] { --_x: 0;  --_y: 1; }
+.pana-popover[data-side="start"] { --_x: 1;  --_y: 0; }
+.pana-popover[data-side="end"]   { --_x: -1; --_y: 0; }
+@keyframes pana-popover-enter {
+  from {
+    opacity: 0;
+    transform: translate(calc(var(--_x, 0) * var(--pana-space-2)), calc(var(--_y, -1) * var(--pana-space-2))) scale(0.95);
+  }
+}
+@keyframes pana-popover-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .pana-popover { animation-name: pana-popover-fade; }
+}
+
+/* Inline preview: the same surface in the page flow */
+.pana-popover[data-static] {
+  position: static;
+  display: block;
+  animation: none;
+}
+
+/* Close control for keyboard and screen reader users: hidden until focused */
+.pana-popover__close {
+  position: absolute;
+  clip-path: inset(50%);
+}
+.pana-popover__close:focus {
+  position: relative;
+  display: flex;
+  width: fit-content;
+  margin-top: var(--pana-space-3);
+  clip-path: none;
+}
+
+@media (forced-colors: active) {
+  .pana-popover { outline: 1px solid CanvasText; }
+}
+/* components/segmentedcontrol/segmentedcontrol.css */
+/*
+ * SegmentedControl: a single-choice switcher for views or modes.
+ *
+ *   <div class="pana-segmented" role="radiogroup" aria-label="View">
+ *     <button type="button" role="radio" class="pana-segmented__item" aria-checked="true" tabindex="0">Board</button>
+ *     <button type="button" role="radio" class="pana-segmented__item" aria-checked="false" tabindex="-1">List</button>
+ *   </div>
+ *   Sizes: pana-segmented--sm / md / --lg = control height 32 / 40 / 48 outer (item = height - 2*pad)
+ *   Fill: pana-segmented--fill stretches segments equally across the container
+ *   Icon: a pana-icon inside the item (14/16/18 by size)
+ *   segmentedcontrol.js: click and arrow keys move the selection, fires "change".
+ */
+
+
+
+
+.pana-segmented {
+  --_pad: var(--pana-space-1);
+  --_radius: var(--pana-radius-16);
+  --_h: calc(var(--pana-control-height-md) - 2 * var(--_pad));
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pana-space-0-5);
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+  padding: var(--_pad);
+  border-radius: var(--_radius);
+  /* Same look as Tabs: warm muted track, white card selected pill. */
+  background-color: var(--pana-color-background-muted);
+  font-family: var(--pana-font-family);
+}
+.pana-segmented--sm { --_h: calc(var(--pana-control-height-sm) - 2 * var(--_pad)); }
+.pana-segmented--lg { --_h: calc(var(--pana-control-height-lg) - 2 * var(--_pad)); }
+.pana-segmented--lg > .pana-segmented__item { padding: 0 var(--pana-space-4); font-size: var(--pana-font-size-large); line-height: var(--pana-font-line-height-large); }
+.pana-segmented--fill { display: flex; width: 100%; }
+.pana-segmented--fill > .pana-segmented__item { flex: 1 1 0; min-width: max-content; }
+
+.pana-segmented__item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--pana-space-1);
+  min-width: 0;
+  height: var(--_h);
+  padding: 0 var(--pana-space-3);
+  margin: 0;
+  border: 0;
+  border-radius: max(0px, calc(var(--_radius) - var(--_pad)));
+  background-color: transparent;
+  z-index: 1;
+  color: var(--pana-color-text-secondary);
+  font: inherit;
+  font-size: var(--pana-font-size-body);
+  font-weight: var(--pana-font-weight-medium);
+  line-height: var(--pana-font-line-height-body);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--pana-motion-duration-fast) var(--pana-motion-ease),
+              color var(--pana-motion-duration-fast) var(--pana-motion-ease);
+}
+.pana-segmented--sm > .pana-segmented__item { padding: 0 var(--pana-space-2); }
+.pana-segmented__item > .pana-icon { width: 16px; height: 16px; flex-shrink: 0; }
+.pana-segmented--sm > .pana-segmented__item > .pana-icon { width: 14px; height: 14px; }
+.pana-segmented--lg > .pana-segmented__item > .pana-icon { width: 18px; height: 18px; }
+.pana-segmented__label { overflow: hidden; text-overflow: ellipsis; }
+
+@media (any-hover: hover) and (any-pointer: fine) {
+  .pana-segmented__item:hover:where(html:not([data-pana-input="touch"]) *):not(:disabled, [aria-disabled="true"], [aria-checked="true"]) {
+    background-image: linear-gradient(var(--pana-color-state-hover), var(--pana-color-state-hover));
+  }
+}
+.pana-segmented__item:is(:active, [data-pana-pressed]):where(html:not([data-pana-touch-cancelled]) *):not(:disabled, [aria-disabled="true"], [aria-checked="true"]) {
+  background-image: linear-gradient(var(--pana-color-state-pressed), var(--pana-color-state-pressed));
+}
+.pana-segmented__item[aria-checked="true"] {
+  background-color: var(--pana-color-background-card);
+  box-shadow: var(--pana-shadow-xs), 0 0 0 var(--pana-border-width) var(--pana-color-border-subtle);
+  color: var(--pana-color-text-primary);
+  font-weight: var(--pana-font-weight-semibold);
+}
+.pana-segmented__item:focus-visible {
+  outline: var(--pana-focus-ring-width) solid var(--pana-color-focus-ring);
+  outline-offset: var(--pana-focus-ring-offset);
+}
+.pana-segmented__item:is(:disabled, [aria-disabled="true"]) { opacity: 0.5; cursor: default; }
+
+/* Sliding thumb (PACO segment lens): JS adds .has-pana-thumb and moves it;
+   the selected item then goes transparent so only the thumb paints. */
+.pana-segmented__thumb {
+  position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none;
+  border-radius: max(0px, calc(var(--_radius) - var(--_pad)));
+  background-color: var(--pana-color-background-card);
+  box-shadow: var(--pana-shadow-xs), 0 0 0 var(--pana-border-width) var(--pana-color-border-subtle);
+  visibility: hidden;
+}
+.pana-segmented.has-pana-thumb > .pana-segmented__thumb { visibility: visible; }
+.pana-segmented.has-pana-thumb > .pana-segmented__item[aria-checked="true"] { background-color: transparent; box-shadow: none; }
+.pana-segmented.has-pana-thumb > .pana-segmented__item:is(:active, [data-pana-pressed]):where(html:not([data-pana-touch-cancelled]) *) { background-color: transparent; }
+@media (any-hover: hover) and (any-pointer: fine) {
+  .pana-segmented.has-pana-thumb > .pana-segmented__item:hover:where(html:not([data-pana-input="touch"]) *) { background-color: transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) { .pana-segmented__item { transition: none; } }
+@media (forced-colors: active) {
+  .pana-segmented { border: 1px solid CanvasText; }
+  .pana-segmented__thumb { display: none; }
+  .pana-segmented.has-pana-thumb > .pana-segmented__item[aria-checked="true"],
+  .pana-segmented__item[aria-checked="true"] { forced-color-adjust: none; background-color: Highlight; color: HighlightText; }
+}
+/* components/contextmenu/contextmenu.css */
+/*
+ * ContextMenu: the Dropdown menu, opened at the pointer
+ * on right-click / long-press / Shift+F10 / the Menu key.
+ *
+ *   <li data-pana-context-menu='[{"label":"Reply"},{"type":"divider"},{"label":"Delete","destructive":true}]'>…</li>
+ *   or PanaContextMenu.attach(el, items, onSelect)
+ *
+ * Items use the Dropdown menu rows (.pana-menu, .pana-menu__item, --destructive, __divider).
+ */
+
+
+
+
+
+.pana-context-menu {
+  position: fixed;
+  z-index: 1000;
+  min-width: 180px;
+  max-height: min(300px, calc(100dvh - 2 * var(--pana-space-4)));
+  overflow-y: auto;
+}
+.pana-context-menu[hidden] { display: none; }
+/* components/avatargroup/avatargroup.css */
+/*
+ * Avatar group: a row of overlapping avatars with a "+N" count.
+ *
+ *   <div class="pana-avatar-group pana-avatar-group--sm" role="group" aria-label="Board members">
+ *     <span class="pana-avatar" role="img" aria-label="Riley"><span class="pana-avatar__initials">C</span></span>
+ *     …
+ *     <span class="pana-avatar-group__more" role="img" aria-label="4 more">+4</span>
+ *   </div>
+ *
+ * The group sets size and shape for every avatar in it:
+ * --xsm, --sm, md (default), --lg, --xl and --rounded, --square.
+ */
+
+.pana-avatar-group {
+  --pana-avatar-size: 36px;
+  --_overlap: calc(var(--pana-avatar-size) / 4);
+  --_shape: var(--pana-radius-full);
+
+  display: flex;
+  align-items: center;
+  padding-left: var(--_overlap);
+}
+
+/* Each item gets a ring in the surface color so the overlap reads clearly */
+.pana-avatar-group > * {
+  box-sizing: content-box;
+  margin-left: calc(var(--_overlap) * -1);
+  border: 2px solid var(--pana-color-background-surface);
+  border-radius: var(--_shape);
+  background-clip: padding-box;
+}
+
+/* Avatars are see-through by default; in a group they sit on the surface
+   color so the one underneath does not show through */
+.pana-avatar-group > .pana-avatar {
+  background-color: var(--pana-color-background-surface);
+  background-image: linear-gradient(var(--pana-color-neutral), var(--pana-color-neutral));
+}
+
+.pana-avatar-group__more {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--pana-avatar-size);
+  height: var(--pana-avatar-size);
+  padding: 0 var(--pana-space-2);
+  box-sizing: border-box;
+  background-color: var(--pana-color-background-surface);
+  background-image: linear-gradient(var(--pana-color-neutral), var(--pana-color-neutral));
+  background-clip: padding-box;
+  color: var(--pana-color-text-secondary);
+  font-family: var(--pana-font-family);
+  font-size: max(12px, calc(var(--pana-avatar-size) * 0.35));
+  font-weight: var(--pana-font-weight-medium);
+  line-height: 1.5;
+}
+/* min-width counts the ring too, so the count is never narrower than an avatar */
+.pana-avatar-group > .pana-avatar-group__more {
+  box-sizing: border-box;
+  min-width: calc(var(--pana-avatar-size) + 4px);
+  height: calc(var(--pana-avatar-size) + 4px);
+}
+
+/* Sizes */
+.pana-avatar-group--xsm { --pana-avatar-size: 20px; }
+.pana-avatar-group--sm  { --pana-avatar-size: 24px; }
+.pana-avatar-group--lg  { --pana-avatar-size: 48px; }
+.pana-avatar-group--xl  { --pana-avatar-size: 128px; }
+
+/* Shapes */
+.pana-avatar-group--rounded { --_shape: var(--pana-radius-element); }
+.pana-avatar-group--square  { --_shape: 0; }

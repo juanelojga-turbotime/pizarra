@@ -46,9 +46,12 @@ class ManifestTest(unittest.TestCase):
 
     def test_every_call_is_declared_and_handled(self):
         app = load_module("pizarra_app_manifest", os.path.join(BACKEND, "app.py"))
+        hot = load_module("pizarra_hot_manifest", os.path.join(BACKEND, "hot.py"))
         declared = {n: "query" for n in self.m.get("queries", {})}
         declared.update({n: "event" for n in self.m.get("events", {})})
         handled = {n: kind for n, (_, kind) in app.CALLS.items()}
+        self.assertFalse(set(handled) & set(hot.CALLS), "a call is handled twice")
+        handled.update({n: kind for n, (_, kind) in hot.CALLS.items()})
         self.assertEqual(declared, handled)
 
     def test_every_url_param_the_gui_reads_is_in_links(self):

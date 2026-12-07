@@ -147,15 +147,15 @@ Why two: after every successful event, the platform tells every open copy of the
 Both do the same steps (`pull` skips step 2):
 
 1. Read the caller from the platform (section 6) and find their role on the board. Refuse if they are not a member or the board is in Trash.
-2. Apply `changes` in one transaction. Refuse a change the role does not allow. Stamp accepted changes with the next board version.
-3. Write the caller's presence file, and read everyone's presence files seen in the last 10 seconds.
-4. Return the elements changed since `since_version`, the board version, the caller's role, everyone's presence, the board's vote round if any, and which of the caller's changes were refused. If the caller is too far behind, or the reply would be too big, return `reload: true` instead.
+2. Write the caller's presence file, and read everyone's presence files seen in the last 10 seconds. This comes before the changes, so the selection lock sees who holds what.
+3. Apply `changes` in one transaction. Refuse a change the role does not allow. Stamp accepted changes with the next board version.
+4. Return the elements changed since `since_version`, the board version, the caller's role, everyone else's presence, the caller's own id and holds (`me`, `holding`), the board's vote round if any, and which of the caller's changes were refused. If the caller is too far behind, or the reply would be too big, return `reload: true` instead. The order of these checks is in `pizarra-backend.md`, section 8.
 
 If nothing changed and the caller sends no changes, return "no change" straight away, using only the board version.
 
 ### Rules inside sync
 
-- **The selection lock comes first.** Presence carries `holding`: the ids of what the person has selected. A change from anyone else to a held element is refused as `held` while the hold is fresh, 5 seconds after its last renewal. Selecting anything in a table holds the whole table. If two people hold the same element, the earlier one keeps it. A Pana's `sync` holds the elements it changed for those 5 seconds, so others see "<person>'s Pana" on them.
+- **The selection lock comes first.** Presence carries `holding`: the ids of what the person has selected. A change from anyone else to a held element is refused as `held` while the hold is fresh, 5 seconds after its last renewal. Selecting anything in a table holds the whole table. If two people hold the same element, the earlier one keeps it, and on a tie the lower caller id. Replies carry each hold's first time, so every browser comes to the same answer. A Pana's `sync` holds the elements it changed for those 5 seconds, so others see "<person>'s Pana" on them.
 - **Last write wins per field, as a backstop.** A change carries only the fields it changes, and the server merges them into the stored element. It decides only the rare case the selection lock does not catch.
 - **Tables.** Cells are merged per cell; rows and columns are added, deleted and moved by list operations on the server. Both stay because they are safe to repeat, though only one person works on a table at a time.
 - **Safe to repeat.** Every change gives the same result if it arrives twice, so a retry needs no batch id.
@@ -248,8 +248,8 @@ The full rights table is in `pizarra-product.md`, section 3. Roles rank viewer <
 
 | Call | Inputs | Returns |
 |---|---|---|
-| `pull` (query) | board_id, since_version, presence | changes, version, presence |
-| `sync` (event) | board_id, since_version, changes, presence | changes, version, presence, refused |
+| `pull` (query) | board_id, since_version, presence | changes, version, role, presence, me, holding, vote, reload |
+| `sync` (event) | board_id, since_version, changes, presence | as `pull`, plus refused and ids |
 | `list_boards` | none | boards the caller belongs to, with role |
 | `get_board` | board_id, cursor | a page of elements, plus the caller's role; repeated until done so each reply stays under about 1.5 MB |
 | `create_board` | name | board; the caller owns it; manager or admin |
@@ -324,7 +324,7 @@ The full rights table is in `pizarra-product.md`, section 3. Roles rank viewer <
 
 - **First build step: the caller check.** A tiny first release that shows the `TRICK_CALLER_*` values, opened by the host and by one guest who also has Pizarra installed. Pana confirmed the values from its server code; this checks them live and over several days. The guest is a teammate who gets read access to this repo. Step 1 of `pizarra-plan.md`.
 - **Check: the payload cap.** Step 1 measures the largest event field that gets through. The design assumes about 100 KB per field (`pizarra-backend.md`, section 2).
-- **Gate: load.** `pull` and `sync` with about 20 simulated people on the 2 vCPU host, tested in the first test steps of the build against a side-by-side `.beta` install, with the lean Python start (section 5). The script and a proposed pass mark are in `pizarra-backend.md`, section 15. Also check what the data-changed signal costs when 20 people send changes. If it fails, polling slows for everyone.
+- **Gate: load.** `pull` and `sync` with about 20 simulated people on the 2 vCPU host, tested in the first test steps of the build against a side-by-side `.beta` install, with the lean Python start (section 5). The script (`tests/load.py`) and the pass mark are in `pizarra-backend.md`, section 15; the speed script (`tests/e2e/speed.mjs`) is in `pizarra-frontend.md`, section 22. Also check what the data-changed signal costs when 20 people send changes. If it fails, polling slows for everyone.
 - **Check: language, paste and keys.** In the first build step, find out how a trick reads Pana's language setting, whether the `paste` event arrives, and which shortcut keys reach the frame.
 - **Gate: smoothness.** The targets in `pizarra-product.md`, section 6.10, measured on the real host in the first test steps.
 - **Risk: the owner or the admin can delete a board.** Trash keeps it 15 days. Data in Trash still counts against the trick's storage.

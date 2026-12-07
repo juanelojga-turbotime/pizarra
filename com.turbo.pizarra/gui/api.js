@@ -93,5 +93,12 @@ export function makeApi(trick, { setTimer = setTimeout, clearTimer = clearTimeou
     setPerson: (personId, displayName, manager) =>
       call('event', 'set_person', { person_id: personId, display_name: displayName, manager: !!manager }),
     removePerson: (personId) => call('event', 'remove_person', { person_id: personId }),
+
+    // The sync loop (section 7). changes and presence travel as JSON strings;
+    // since_version is a string in the query and an integer in the event.
+    pull: (boardId, sinceVersion, presence) =>
+      call('query', 'pull', { board_id: str(boardId), since_version: str(sinceVersion), presence: JSON.stringify(presence) }),
+    sync: (boardId, sinceVersion, changesJson, presence) =>
+      call('event', 'sync', { board_id: boardId, since_version: sinceVersion, changes: changesJson, presence: JSON.stringify(presence) }),
   };
 }

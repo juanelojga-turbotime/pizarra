@@ -1,0 +1,141 @@
+"""The element format and its checks (pizarra-backend.md, section 6).
+
+Step 3 knows one type, the sticky. Later steps add their types to TYPES. The
+server checks the merged element after every create and set, never only the
+fields sent, and refuses unknown fields so a typo is never stored.
+"""
+import json
+import math
+
+from core import limits, zkey
+from core.errors import Fail
+from core.inputs import is_element_id
+
+TINTS = ("blue", "cyan", "green", "orange", "pink", "purple", "red", "teal", "yellow")
+COMMON = ("id", "type", "x", "y", "w", "h", "z", "locked")
+SERVER_SET = ("author", "author_name", "author_via")
+# Fields stored as columns, not in `data`.
+COLUMNS = ("id", "type", "z")
+IMMUTABLE = ("id", "type") + SERVER_SET
+
+TYPES = {
+    "sticky": ("color", "wide", "text", "show_author"),
+}
+
+LINK_PREFIXES = ("http://", "https://", "mailto:")
+LISTS = ("bullet", "number")
+
+
+def encode(value):
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+
+def _bad(detail):
+    return Fail("bad_input", detail)
+
+
+def _number(el, key):
+    v = el.get(key)
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+        raise _bad("%s must be a number." % key)
+    return v
+
+
+def _bool(el, key):
+    if not isinstance(el.get(key), bool):
+        raise _bad("%s must be true or false." % key)
+
+
+def _int(v):
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def check_text(text, what="text"):
+    """A text object: {"s": string, "marks": [...]}."""
+    if not isinstance(text, dict) or set(text) != {"s", "marks"}:
+        raise _bad("%s must be {s, marks}." % what)
+    s, marks = text["s"], text["marks"]
+    if not isinstance(s, str):
+        raise _bad("%s.s must be a string." % what)
+    if len(s) > limits.MAX_TEXT:
+        raise Fail("too_large", "%s is longer than %d characters." % (what, limits.MAX_TEXT))
+    if not isinstance(marks, list):
+        raise _bad("%s.marks must be a list." % what)
+    lines = s.count("\n") + 1
+    for mark in marks:
+        if not isinstance(mark, dict):
+            raise _bad("A mark must be an object.")
+        keys = set(mark)
+        if keys == {"bold"} or keys == {"link", "href"}:
+            span = mark.get("bold", mark.get("link"))
+            if (not isinstance(span, list) or len(span) != 2 or not all(_int(v) for v in span)
+                    or not 0 <= span[0] < span[1] <= len(s)):
+                raise _bad("A mark's range is not inside the text.")
+            if "href" in mark:
+                href = mark["href"]
+                if (not isinstance(href, str) or len(href) > limits.MAX_HREF
+                        or not href.lower().startswith(LINK_PREFIXES)):
+                    raise _bad("A link must start with http://, https:// or mailto:.")
+        elif keys == {"line", "list", "level"}:
+            if (not _int(mark["line"]) or not 0 <= mark["line"] < lines
+                    or mark["list"] not in LISTS or not _int(mark["level"])
+                    or not 1 <= mark["level"] <= 3):
+                raise _bad("A list mark is not valid.")
+        else:
+            raise _bad("Unknown mark.")
+
+
+def check(el):
+    """Checks a whole element (columns, data and server-set fields together)."""
+    if not isinstance(el, dict):
+        raise _bad("An element must be an object.")
+    kind = el.get("type")
+    if kind not in TYPES:
+        raise _bad("type must be one of: %s." % ", ".join(sorted(TYPES)))
+    allowed = set(COMMON) | set(SERVER_SET) | set(TYPES[kind])
+    unknown = sorted(set(el) - allowed)
+    if unknown:
+        raise _bad("Unknown field: %s." % unknown[0])
+    missing = [k for k in COMMON + TYPES[kind] if k not in el]
+    if missing:
+        raise _bad("Missing field: %s." % missing[0])
+    if not is_element_id(el["id"]):
+        raise _bad("id is not an element id.")
+    for key in ("x", "y"):
+        if abs(_number(el, key)) > limits.MAX_POS:
+            raise _bad("%s is too far from the centre." % key)
+    for key in ("w", "h"):
+        v = _number(el, key)
+        if not 0 < v <= limits.MAX_SIZE:
+            raise _bad("%s must be above 0 and at most %d." % (key, limits.MAX_SIZE))
+    if not zkey.valid(el["z"]):
+        raise _bad("z is not a z key.")
+    _bool(el, "locked")
+    if kind == "sticky":
+        if el["color"] not in TINTS:
+            raise _bad("color must be a tint name.")
+        _bool(el, "wide")
+        _bool(el, "show_author")
+        check_text(el["text"])
+    if len(encode(el).encode("utf-8")) > limits.MAX_ELEMENT_BYTES:
+        raise Fail("too_large", "The element would be larger than %d bytes." % limits.MAX_ELEMENT_BYTES)
+
+
+def split(el):
+    """(type, z, data JSON) for storage."""
+    data = {k: v for k, v in el.items() if k not in COLUMNS}
+    return el["type"], el["z"], encode(data)
+
+
+def join(id_, type_, z, data):
+    el = json.loads(data)
+    el.update({"id": id_, "type": type_, "z": z})
+    return el
+
+
+def element_out(id_, type_, data, z, version, updated_by, via, deleted=0):
+    """An element as pull, sync and get_board send it."""
+    el = json.loads(data)
+    el.update({"id": id_, "type": type_, "z": z, "version": version,
+               "updated_by": updated_by, "via": via, "deleted": bool(deleted)})
+    return el

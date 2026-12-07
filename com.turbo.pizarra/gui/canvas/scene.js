@@ -1,6 +1,8 @@
-// Draws the scene layer (pizarra-frontend.md, section 9). Step 2: the board
-// background and the dot grid only. Elements are drawn from step 3.
+// Draws the scene layer (pizarra-frontend.md, section 9): the board background,
+// the dot grid, then the elements in view, in z order.
 import { DOT_SPACING, DOT_MIN_PX } from '../limits.js';
+import { viewRect } from './camera.js';
+import { drawSticky } from './draw/sticky.js';
 
 // The spacing of dots in board units at this zoom: every other dot is skipped
 // while dots would be closer than DOT_MIN_PX on screen.
@@ -10,7 +12,11 @@ export function dotSpacing(zoom) {
   return s;
 }
 
-export function drawScene(ctx, cam, width, height, tokens) {
+export const byZ = (a, b) => (a.z < b.z ? -1 : a.z > b.z ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+// world: { visible(rect) -> elements, skip: Set of ids drawn on the overlay,
+//          editing: id whose text the editor shows, layout, authorLabel(el) }
+export function drawScene(ctx, cam, width, height, tokens, world) {
   ctx.fillStyle = tokens.body;
   ctx.fillRect(0, 0, width, height);
   const s = dotSpacing(cam.zoom);
@@ -26,4 +32,16 @@ export function drawScene(ctx, cam, width, height, tokens) {
     }
   }
   ctx.fill();
+  if (!world) return;
+  const els = world.visible(viewRect(cam, width, height)).sort(byZ);
+  ctx.save();
+  ctx.setTransform(ctx.getTransform().scale(cam.zoom, cam.zoom).translate(-cam.x, -cam.y));
+  for (const el of els) {
+    if (world.skip.has(el.id)) continue;
+    if (el.type === 'sticky') {
+      drawSticky(ctx, el, cam.zoom, tokens, world.layout,
+        { hideText: el.id === world.editing, authorLabel: world.authorLabel });
+    }
+  }
+  ctx.restore();
 }
