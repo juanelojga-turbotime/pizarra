@@ -62,7 +62,7 @@ From `pana-platform.md`, section 2.
 
 - **One process per call.** The server runs `bash <handler>` in the trick folder for every query and event. There is no long-running process, no WebSocket and no push. Live features poll.
 - **Inputs in environment variables.** Event fields arrive as `TRICK_PAYLOAD_<KEY>`, each one JSON-encoded (a string keeps its quotes). Query parameters arrive as `TRICK_PARAM_<KEY>`, always raw strings. No stdin, no arguments.
-- **About 2 MB per call**, for the whole environment. Over that the server answers 413.
+- **About 100 KB per input field.** Each event field and query parameter is its own environment variable, and Linux refuses to start a program when one variable is over 128 KiB. The handler never runs; Pana answers with an error. So Pizarra keeps every field under about 100 KB once encoded. The whole environment is capped at about 2 MB; over that the server answers 413. Replies go out on stdout and have no such cap. (Found 7 Dec 2026 from keypaste, which hit it; step 1 measures it on the host.)
 - **30 seconds per call.** Over that the server answers 504 and kills the handler.
 - **Output** is one JSON document on stdout and exit 0. A non-zero exit or bad JSON gives a 500 with a generic message. Stderr goes only to the server's log.
 - **Field types** in the manifest are only `string`, `integer`, `number` and `boolean`. There is no list or object type. Every key in an event schema is required.
@@ -616,7 +616,8 @@ All in `core/limits.py`, so they can be raised later in one place.
 | Text per element (each `text`, `label`, each table cell) | 10,000 characters | `too_large` |
 | Table size | 50 rows × 20 columns | `too_large` |
 | Changes per `sync` call | 2,000 | `limit_reached` |
-| Encoded size of one call's input | 1.8 MB | `too_large` |
+| Encoded size of one input field (`changes`, `presence`, `element_ids`, each as the server receives it) | 100 KB | `too_large` |
+| Encoded size of one element after a change | 90 KB, so it fits in one call | `too_large` |
 | Board, section and template names | 100 characters | `too_large` |
 | Display names | 60 characters | `too_large` |
 | Members per board | 100 | `limit_reached` |
@@ -673,7 +674,7 @@ Tests stay out of `gui/`, because everything under `gui/` is served and scanned 
 
 ### The load gate
 
-`tests/load.py` fakes about 20 people on one board against a side-by-side `<trick id>.beta` install on the host (its own empty data folder; never the live trick). Each fake person pulls once a second with presence; a few of them send `sync` calls with small changes; one sends a Pana-sized batch of 200 creates every minute. It runs for 5 minutes and reports the median and 95th percentile time of `pull` and `sync`, errors, and the host's CPU use.
+`tests/load.py` fakes about 20 people on one board against a side-by-side `<trick id>.beta` install on the host (its own empty data folder; never the live trick). Each fake person pulls once a second with presence; a few of them send `sync` calls with small changes; one sends a Pana-sized batch of 200 creates every minute, split into calls under 100 KB. It runs for 5 minutes and reports the median and 95th percentile time of `pull` and `sync`, errors, and the host's CPU use.
 
 Proposed pass mark, to confirm on the first run: 95th percentile under 250 ms for `pull` and under 500 ms for `sync`, no errors, and the trick's handlers using under half of the host's CPU. If it fails, section 16 applies.
 
@@ -683,7 +684,7 @@ Proposed pass mark, to confirm on the first run: 95th percentile under 250 ms fo
 bash tests/run.sh
 ```
 
-- Pana runs this on the host after each build step. Each build step's "Done when" includes it passing.
+- It runs locally and in GitHub Actions for every pull request, and Pana runs it on the host against `.beta` for the steps that need a host check (`pizarra-plan.md`, section 3). Each build step's "Done when" includes it passing.
 - **GitHub Actions** in the trick's repo runs the same command on every pull request, with Python 3.12 and Node 22 to match the host, so Juan sees a failure before merging. Backstage does not read GitHub checks; this is for Juan, not for Backstage.
 - The load gate runs by hand, on the host, in the first test steps and after any change to `hot.py` or `core/`.
 

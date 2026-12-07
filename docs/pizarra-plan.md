@@ -1,0 +1,262 @@
+# Pizarra: implementation plan for the MVP
+
+Status: agreed with Juan, 7 Dec 2026, in a grill-me session. No code yet.
+
+This file says in what order the MVP is built, and how each step gets from a branch to Juan's Pana. What the MVP does is in `pizarra-product.md`. How it is built is in `pizarra-tech.md`, `pizarra-backend.md` and `pizarra-frontend.md`. If this plan and those documents disagree about behaviour, they win and this plan is fixed.
+
+## Contents
+
+1. Decisions
+2. Where things live
+3. The loop for each step
+4. Testing on and off the host
+5. The steps
+6. Every MVP feature and its step
+7. Changes to make outside this repo
+
+## 1. Decisions
+
+Agreed with Juan on 7 Dec 2026.
+
+| # | Topic | Decision |
+|---|---|---|
+| 1 | Who writes the code | Claude Code writes it directly in this repo. There are no build prompts for Pana. Pana runs the code on the host and answers the live checks. |
+| 2 | Where the code lives | `com.turbo.pizarra/` at the root of this repo, next to `docs/`. Backstage watches this repo as well as the keypaste one (Backstage can watch several repos; stated by Juan, 7 Dec 2026). |
+| 3 | Branches | Every pull request, docs only or code, goes into `release/next`. `release/next` is the GitHub default branch. `main` moves only by fast-forward from `release/next`, at a Production release. |
+| 4 | Running it locally | `dev/server.py` at the repo root runs the real handlers with Pana's environment contract. It never ships. Section 4. |
+| 5 | How the steps are cut | Thin vertical slices. Each step goes through back end, front end and tests, and ends as a release Juan can open and use. |
+| 6 | The risky parts first | Sync, the load gate and the smoothness gate are proven in step 3, before most features. Both are hard gates: step 4 does not start until they pass. |
+| 7 | Step 1 | Ships under the real trick id, `com.turbo.pizarra`, version 0.1.0, as a probe screen. The probe stays reachable later as `?probe=1`. |
+| 8 | The step-1 guest | A teammate, named later, gets read access to this repo and installs Pizarra from `release/next` with their own Backstage. |
+| 9 | Host checks | A side-by-side `com.turbo.pizarra.beta` install is used for step 1, step 3, and every step after the first real use. Small early steps merge after local tests. |
+| 10 | Production | `main` gets its first Pizarra release only after all MVP steps are done and an internal pilot passes. Client workshops start after that. |
+| 11 | Payload cap | About 100 KB per event field or query parameter, not 2 MB per call. Section 4 and the backend design, section 2. |
+| 12 | Pana's Notepad | No more syncing docs to the Notepad. The old notes are replaced by one pointer note. Section 7. |
+| 13 | Dates | No calendar dates. Each step has a size (S, M or L). The merge date is written in when a step lands. |
+
+## 2. Where things live
+
+| Thing | Where |
+|---|---|
+| The trick's code | `com.turbo.pizarra/` in this repo. Only this folder reaches installs. |
+| The local dev server | `dev/` in this repo, outside the trick folder. |
+| The design documents and this plan | `docs/` in this repo. |
+| Board data | The trick's data folder on each host's Pana. Never in git. |
+| The design system files | `com.turbo.pizarra/gui/design/`, copied from `ultr4nerd/pana-design-system` v0.1.0 with a `source.json` listing the components, the way keypaste did. Never edited by hand. |
+
+The trick folder follows `pizarra-backend.md`, section 3, and `pizarra-frontend.md`, section 3. `SKILL.md` exists from step 1 and grows with each step; it is complete in step 10.
+
+The manifest `version` follows the steps: `0.<step>.0`, with the patch number for fixes. Step 3b, if it happens, is `0.3.1`. The first Production release is `1.0.0`.
+
+## 3. The loop for each step
+
+1. Claude Code writes the step on a feature branch off `release/next`, in this repo.
+2. The unit and integration tests pass locally (`bash com.turbo.pizarra/tests/run.sh`), and the step works in the browser against `dev/server.py`.
+3. Claude Code opens a pull request into `release/next`. It holds the code, the tests, `SKILL.md`, and any doc change the step needs. GitHub Actions runs the same tests.
+4. When the step needs a host check (decision 9): Juan installs the branch side by side as `com.turbo.pizarra.beta` in Backstage. Then Juan pastes a short message into Pana's chat, written by Claude Code in the pull request, that asks Pana to run the tests and the flows against `.beta` and report the output, changing nothing. Any platform fact that comes back goes into `pana-platform.md` with the date and a mark.
+5. Juan reads the pull request and merges it. His Pana tracks `release/next` and installs it within 30 minutes.
+6. The step's merge date is written into section 5.
+
+Rules:
+
+- Bump `version` in `manifest.json` in every step. Backstage shows it.
+- Every migration is additive and numbered. A pull request that adds one says whether a rollback to the release before stays safe.
+- Do not merge while a session is running on a board that matters. Autoupdate could change the trick mid-session.
+- A doc change that changes behaviour updates `pizarra-product.md` and the tech, backend or frontend design in the same pull request.
+
+## 4. Testing on and off the host
+
+| Where | What runs | What it proves |
+|---|---|---|
+| Claude Code's machine | `node --test` for the GUI logic, Python `unittest` for the back end, the handlers through `scripts/run.sh` | Logic, rules, retries, migrations, limits |
+| Claude Code's machine, `dev/server.py` | The real GUI and the real handlers, several fake people in several tabs, `agent-browser` flows | Screens, sync between people, text lock, offline, roles |
+| GitHub Actions | The same unit and integration tests, Python 3.12 and Node 22 to match the host | Nothing breaks before merge |
+| The host, `.beta` install | `tests/run.sh`, the flows, the speed script, `tests/load.py` | The real gateway, SDK, caller values, speed and load |
+| The host, live install | Juan and the step-1 guest, by hand | Real use |
+
+### `dev/server.py`
+
+Python standard library only. It:
+
+- serves `com.turbo.pizarra/gui/` at `/tricks/com.turbo.pizarra/`, and rewrites `{{CP_BASE_URL}}/sdk/trick.v3.js` to a small local SDK stand-in with the same `query`, `sendEvent` and `notify`;
+- answers `_api/queries/<name>` and `_api/events/<name>` by running `bash scripts/run.sh` with `TRICK_QUERY` or `TRICK_EVENT`, `TRICK_PARAM_*`, `TRICK_PAYLOAD_*` (each JSON-encoded, as Pana does) and `TRICK_APP_SUPPORT` pointing at a local data folder;
+- refuses any single variable over 128 KiB and a whole environment over 2 MiB, the way Linux and Pana do, and gives the same status codes (400, 404, 413, 500, 504 after 30 seconds);
+- fakes the caller per tab: `?as=host` gives `TRICK_CALLER_ROLE=owner`; `?as=ana@example.com` gives a guest with that email and a fixed id, so host, editor and viewer can be open side by side;
+- posts the `mano-trick-data-changed` message to open tabs after each successful event, as Pana does.
+
+It is a stand-in, not a copy of Pana. Anything it cannot prove (the real token, the frame, the real SDK) is checked on `.beta`.
+
+### The payload cap
+
+Every event field and every query parameter arrives as its own environment variable. Linux refuses to start a program when one variable is over 128 KiB, so the handler never runs and Pana answers with an error. The whole environment is capped at about 2 MB. Pizarra therefore keeps every field under about 100 KB once encoded:
+
+- `sync.js` splits a batch so its `changes` stay under 100 KB, as well as under 2,000 changes.
+- The server refuses any change that makes one element pass 90 KB encoded (`too_large`). A table full of long text is the case this catches.
+- `SKILL.md` tells a Pana to send at most about 100 KB of changes per call, so a batch of 500 stickies goes in several calls.
+- Replies come back on stdout, which has no such cap. They stay under about 1.5 MB.
+
+Step 1 measures the real cap on the host.
+
+## 5. The steps
+
+Each step lists what it builds, the gates or checks it settles, its size, and "Done when". Every "Done when" also includes: `tests/run.sh` passes locally and in GitHub Actions; `SKILL.md` describes what the step added; the strings exist in English and Spanish; both themes work; any platform fact found is written into `pana-platform.md`.
+
+### Step 1. Probe (0.1.0, S)
+
+The first release. It proves the platform before Pizarra is built on it.
+
+- **Back end.** `manifest.json`, `install.sh` (data folder, `pizarra.db` in WAL mode, the migration runner, `001_init.sql` with the full schema of `pizarra-backend.md` section 4), `uninstall.sh` (leaves the data alone), `scripts/run.sh`, `backend/app.py` with `overview` and two probe calls: a `probe` query that returns the `TRICK_CALLER_*` values and the environment sizes, and a `probe_echo` event that takes one string field and answers its length.
+- **Front end.** `gui/index.html` with the SDK, `app.js`, `api.js`, the design system files, and a probe screen built from design system components.
+- **Tooling.** `dev/server.py`, `tests/run.sh`, the GitHub Actions workflow.
+- **Manifest links.** `board` and `probe`.
+- **Checks on the host**, written into `pana-platform.md` with the date:
+  - the `TRICK_CALLER_*` values for the host, and for the teammate as a guest who also has Pizarra installed; checked again over several days;
+  - the largest `probe_echo` field that gets through, and the error above it;
+  - how a trick reads Pana's language setting, and how it hears about a theme change;
+  - whether the `paste` event arrives with text;
+  - which shortcut keys reach the frame (Space, Delete, the letters, Shift+1, Ctrl or Cmd with Z, C, V, D, A, B, Shift+L);
+  - whether `beforeunload` warns inside the frame;
+  - whether `mano-trick-data-changed` reaches the host's frame and the guest's frame;
+  - whether `install.sh` gets `TRICK_APP_SUPPORT`, and that running it twice changes nothing;
+  - that the server rewrites the SDK URL in the inline script.
+- **Before it.** The teammate gets read access to this repo. Juan adds this repo to Backstage.
+- **Done when.** Backstage installs `com.turbo.pizarra` from `release/next` on Juan's Pana, and Backstage's health check passes. The teammate opens it through a share and through their own install. Every check above has an answer in `pana-platform.md`, and `pizarra-tech.md` and `pizarra-frontend.md` are updated where an answer changes the design.
+- **Merged:** not yet.
+
+### Step 2. Skeleton, roles and members (0.2.0, L)
+
+An empty Pizarra you can move around in, with the rules on who can do what.
+
+- **Back end.** `core/db.py`, `caller.py`, `errors.py`, `limits.py`; identity binding and the minimum role for every call (`pizarra-backend.md`, section 11). Calls: `list_boards`, `create_board`, `rename_board`, `set_host_name`, `get_board` with paging, `list_members`, `set_member`, `remove_member`.
+- **Front end.** Boot, language, theme, routing, Back. `strings/`, `limits.js`, `canvas/view.js`, `camera.js`, `grid.js`, `tokens.js`, `scene.js` (empty), `tools/hand.js`; `ui/list.js`, `newboard.js` (blank board only), `toolbar.js` (shell), `zoom.js`, `members.js`, `notices.js`.
+- **Product features.** Infinite canvas, pan, zoom and zoom to fit, back to content, board list, members panel, the error texts for every code.
+- **Done when.** The host creates and renames a board, adds the teammate as editor and another person as viewer, and each of them sees the board in their list with the right role. Someone not added gets `not_member`. Every row of the role table has a test as host and as a guest.
+- **Merged:** not yet.
+
+### Step 3. Stickies and live sync (0.3.0, L), with the two gates
+
+The heart of Pizarra: people work on one board together.
+
+- **Back end.** `hot.py` with `pull` and `sync`; `core/model.py`, `changes.py` (`create`, `set`, `delete`), `zkey.py`, `presence.py` and the text lock; board versions, tombstones and `reload`. The 90 KB element cap and the 100 KB field cap.
+- **Front end.** `store.js`, `sync.js` (polling, batching, splitting, back-off), `ids.js`; `text/model.js`, `layout.js`, `editor.js`, `dom.js` for plain text; `canvas/overlay.js`, `draw/sticky.js`, far zoom, the Pana glow; `tools/select.js`, `tools/sticky.js`; `ui/who.js`, `ui/options.js` (sticky colours and widths).
+- **Product features.** Sticky note, colours, two widths and growing height, author name, quick-add a neighbour sticky, select, move and nudge, resize, delete, layer order, live changes, who is here, text lock, autosave, "Not saved, retrying".
+- **Tests.** The flows 1 to 6 of `pizarra-frontend.md`, section 22, against `dev/server.py` and on `.beta`. `tests/load.py` and the speed script, on `.beta`.
+- **Gate: load.** With about 20 fake people for 5 minutes: 95th percentile of `pull` under 250 ms and of `sync` under 500 ms, no errors, Pizarra's handlers under half of the host's CPU. Also measured: what the data-changed signal costs.
+- **Gate: smoothness.** A board with 500 elements opens in under 2 seconds; 95% of frames under 16 ms while panning and zooming with 1,000 elements. Other people's changes show within about 1 second.
+- **Done when.** Juan and the teammate work on one board from two Panas: each sees the other's stickies within about a second, the text lock holds, an offline host shows the Banner and nothing is lost. Both gates pass, with the numbers written into `pana-platform.md`.
+- **Merged:** not yet.
+
+### Step 3b. Fast `pull` and `sync` (0.3.1, M), only if the load gate fails
+
+- `pull` and `sync` move to the static Go binary of `pizarra-backend.md`, section 16, built in GitHub Actions and committed. Only `run.sh` changes.
+- **Done when.** The same integration tests pass against the binary, and the load gate passes.
+- **Merged:** not needed so far.
+
+### Step 4. Shapes, text boxes and rich text (0.4.0, M)
+
+- **Front end.** `draw/shape.js`, `draw/text.js`, `tools/shape.js`, `tools/text.js`; the formatting bar; bold, lists and links in `text/`.
+- **Back end.** The shape and text types and their checks in `core/model.py`.
+- **Product features.** Shapes, text inside a shape, fill, text box, bold, lists and links.
+- **Done when.** Every shape can be drawn, filled, resized and written in. Bold, lists and links survive a reload and show the same for another person. Links open in a new tab, for viewers too. The line-breaking tests pass.
+- **Merged:** not yet.
+
+### Step 5. Arrows (0.5.0, M)
+
+- **Front end.** `canvas/route.js`, `draw/arrow.js`, `tools/arrow.js`.
+- **Back end.** The arrow type, its ends, and what happens to an arrow when an end's element is deleted.
+- **Product features.** Arrow tool, straight or elbow, label.
+- **Done when.** Arrows stay attached while either end moves, for both people. Labels can be edited. Deleting an end leaves a free end.
+- **Merged:** not yet.
+
+### Step 6. Sections and lock (0.6.0, M)
+
+- **Front end.** `draw/section.js`, `tools/section.js`; moving a section moves what is inside its frame; the lock option.
+- **Back end.** The section type; the `locked` rule in `sync`.
+- **Product features.** Section, section colour, lock and unlock.
+- **Done when.** Moving a section moves its contents for everyone. A locked element refuses changes from everyone except unlocking, and flow 5 (refused change) passes.
+- **Merged:** not yet.
+
+### Step 7. Tables (0.7.0, M)
+
+- **Back end.** The `table` change (insert, delete and move rows and columns) and cell changes, last write wins per cell; the table size limit.
+- **Front end.** `draw/table.js`, `tools/table.js`, cell editing with the text editor.
+- **Product features.** Basic table.
+- **Done when.** Two people add rows at the same spot and both rows survive. Typing in two different cells at once loses nothing. A table that would pass 90 KB is refused with a clear message.
+- **Merged:** not yet.
+
+### Step 8. Undo, clipboard and templates (0.8.0, M)
+
+Undo comes after every element type exists, so it covers them all at once.
+
+- **Front end.** `history.js` and the inverse of each change; copy, paste (through the `paste` event, or the fallback step 1 found), duplicate; `ui/templates.js`; insert a template; save as template.
+- **Back end.** `list_templates`, `get_template`, `create_board_from_template`, `save_template`, `delete_template`; the built-in template files (blank, brainstorm, retro, in English and Spanish).
+- **Product features.** Undo and redo, copy, paste and duplicate, built-in templates, your own templates, insert a template onto a board.
+- **Done when.** Undo and redo work for every kind of change, including when someone else changed the element since. A paste of 200 stickies is split into calls under 100 KB and lands whole. A board made from each built-in template looks right in both languages.
+- **Merged:** not yet.
+
+### Step 9. Board menu, Trash and housekeeping (0.9.0, S)
+
+- **Back end.** `duplicate_board`, `delete_board`, `restore_board`, `list_trash`, `housekeeping`; housekeeping inside normal calls.
+- **Front end.** `ui/menu.js`, `ui/trash.js`.
+- **Product features.** Trash; the board menu (rename, duplicate, delete).
+- **Done when.** A deleted board shows in Trash with its days left and can be restored. Housekeeping removes old Trash, old tombstones and old presence, and a client that is too far behind reloads cleanly.
+- **Merged:** not yet.
+
+### Step 10. Pana from chat (0.10.0, M)
+
+- **Back end.** `read_board_text`; creates from a Pana, where the server fills in what the Pana leaves out (`core/place.py`, grid placement inside a section).
+- **Skill doc.** `SKILL.md` complete: every call, the 100 KB rule, asking before deleting, remembering what it added so "undo that" works, the worked examples of `pizarra-product.md` section 6.9, and the weekly housekeeping routine.
+- **Product features.** Pana from chat.
+- **Done when.** On `.beta`, Juan's Pana makes a retro board with members, adds ideas as stickies in a named section, groups them by theme, draws a flow from a description, summarises the board, and undoes its last change in one step. The teammate's Pana does the same as an editor on Juan's board.
+- **Merged:** not yet.
+
+### Step 11. Export, phone and finishing (0.11.0, M)
+
+- **Front end.** `png.js`, `ui/export.js`; `phone.js`; `ui/help.js` (shortcuts panel), `ui/tips.js`, the hint on an empty board; `ui/mirror.js` (the hidden list); keyboard use of the toolbar and every dialog; the contrast check of every preset colour.
+- **Product features.** PNG export, phones, languages, themes and access for everyone, hint on an empty board, shortcuts panel, first-use tips.
+- **Done when.** Flows 7 and 8 pass. Every screen matches its mockup in both themes and at each window size. The speed script still passes at 500 and 1,000 elements.
+- **Merged:** not yet.
+
+### Step 12. Pilot and first Production release (1.0.0)
+
+- An internal team session on Juan's Pana, run from `release/next`, with at least three people and their Panas.
+- Fixes from the pilot go through the normal loop as `0.11.x`.
+- **Done when.** The pilot runs without data loss and every MVP feature in section 6 has been used. Then `release/next` is fast-forwarded into `main` as `1.0.0`, and teammates may install Production. Client workshops start after this.
+- **Merged:** not yet.
+
+## 6. Every MVP feature and its step
+
+From `pizarra-product.md`, section 6. A feature added there needs a row here.
+
+| Product section | Feature | Step |
+|---|---|---|
+| 6.1 | Infinite canvas; pan; zoom and zoom to fit; back to content | 2 |
+| 6.1 | Select; move and nudge; resize; delete; layer order | 3 |
+| 6.1 | Copy, paste and duplicate; undo and redo | 8 |
+| 6.1 | Toolbar and shortcuts | 2 (shell), each step adds its tool, 11 (shortcuts panel) |
+| 6.2 | Sticky note; colours; two widths and growing height; author name; quick-add | 3 |
+| 6.3 | Shapes; text inside a shape; fill; text box; bold, lists and links | 4 |
+| 6.4 | Arrow tool; straight or elbow; label | 5 |
+| 6.5 | Basic table | 7 |
+| 6.6 | Section; section colour; lock and unlock | 6 |
+| 6.7 | Live changes; who is here; text lock; autosave | 3 |
+| 6.7 | Board list; members panel | 2 |
+| 6.7 | Trash | 9 |
+| 6.8 | Built-in templates; your own templates; insert a template | 8 |
+| 6.8 | PNG export | 11 |
+| 6.9 | Pana from chat | 10 |
+| 6.10 | Smooth to use | 3 (gate), checked again in 11 |
+| 6.11 | Phones | 11 |
+| 6.12 | Languages and themes | 2, then every step |
+| 6.12 | Keyboard and contrast | 11 |
+| 6.13 | Hint on an empty board; shortcuts panel; first-use tips | 11 |
+
+## 7. Changes to make outside this repo
+
+Juan does these; Claude Code only prepares them.
+
+- **Backstage.** Add this repo to Backstage before step 1. Install `com.turbo.pizarra` from it, tracking `release/next`.
+- **GitHub.** Give the step-1 teammate read access to this repo.
+- **Pana's Notepad.** Replace `notes/pizarra-spec.md` and `notes/pizarra-prompts.md` with one note, `notes/pizarra.md`:
+
+  > Pizarra is built from the GitHub repo juanelojga-turbotime/pizarra (trick folder `com.turbo.pizarra/`). The old spec and build prompts are obsolete. How to use Pizarra from chat is in the trick's skill doc.

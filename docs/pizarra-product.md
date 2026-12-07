@@ -116,10 +116,10 @@ This section explains the limits that shape the features. The detail is in `pana
 - **A text lock.** While someone types in a sticky, shape, text box or table cell, others see "<name> is editing" and cannot change that text. This avoids the most common conflict.
 - **Everything saves by itself.** There is no save button.
 - **Pana shares the whole trick, Pizarra limits each board.** A share in Pana gives access to the trick, always with "edit" rights. Which boards a guest sees, and whether they may edit, is Pizarra's own check.
-- **Development and releases go through Backstage and GitHub.** Pana builds the trick. Each finished step is saved with the Backstage trick, which opens a pull request on a private GitHub repo. Juan merges it there. The Development channel follows the `release/next` branch and the Production channel follows `main`. Going back means pinning an earlier release in Backstage. The full loop is in `pizarra-tech.md`, section 12.
+- **Development and releases go through Backstage and GitHub.** Claude Code writes the trick in this repo, `juanelojga-turbotime/pizarra`, and opens a pull request for each finished step. Juan merges it there, and Backstage installs it. The Development channel follows the `release/next` branch and the Production channel follows `main`. Going back means pinning an earlier release in Backstage. The full loop is in `pizarra-tech.md`, section 12.
 - **Guests always see the host's release.** They use the host's live copy, so there is nothing for them to install or update. Teammates who host their own boards install Pizarra from the repo through Backstage.
 - **Code and data are separate.** Backstage versions the code only. Board data stays in the trick's data folder on the host's Pana across releases and must be backed up separately.
-- **Size limits.** One call carries about 2 MB and must finish in 30 seconds. Very large boards are loaded in parts.
+- **Size limits.** One call carries about 100 KB of changes and must finish in 30 seconds. Big batches are sent in several calls, and very large boards are loaded in parts.
 
 ## 5. Look and feel: the Pana design system
 
@@ -1070,13 +1070,12 @@ They are still in the repo's git history, in commit `0e01ff9` and earlier.
 This document says what Pizarra does for the person using it. The removed files also said how to build it. Where that part stands now:
 
 - **Technical design and build rules.** Written again for the MVP in `pizarra-tech.md`: build rules, the data model, the `pull` and `sync` calls, roles per call, the list of queries and events, and the gates.
-- **Build prompts.** Not written yet. Juan asked to wait. One prompt per step for Pana, each with a "Done when" line. The old ones do not match the MVP in section 6. New ones are needed for the MVP, Phase 2 and Phase 3, and each one with a screen should name the design system components from section 5.
+- **Build prompts.** Not needed any more: Claude Code writes the code directly (decided 7 Dec 2026). The order of the MVP's build steps, each with a "Done when" line, is in `pizarra-plan.md`. Phase 2 and Phase 3 will get their own plans.
 - **The gates.** The load test (section 11, item 6) and the live check of the caller's identity (item 5). Fullscreen is no longer a gate, because presenting moved to Phase 2.
 
 ### Pana's Notepad
 
-- Pana's Notepad still holds `notes/pizarra-spec.md` and `notes/pizarra-prompts.md`, the old versions. Removing the files here does not remove them there. Until Juan replaces or deletes them, Pana would build the old v1 from them.
-- This document is not in the Notepad yet.
+- Pana's Notepad still holds `notes/pizarra-spec.md` and `notes/pizarra-prompts.md`, the old versions. Juan replaces them with one pointer note (`pizarra-plan.md`, section 7). The docs here are not synced to the Notepad any more.
 
 ## 13. Sources
 
