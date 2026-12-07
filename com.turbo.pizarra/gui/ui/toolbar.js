@@ -1,0 +1,47 @@
+// The bottom toolbar (pizarra-frontend.md, section 10, "Tools"). Step 2 is the
+// shell: the hand tool only. Each later step adds its tool here. The toolbar shows
+// only what the caller's role allows; a viewer gets the hand tool too.
+import { h } from './dom.js';
+import { icon } from '../icons.js';
+
+export const TOOLS = [
+  { id: 'hand', key: 'H', icon: 'hand', label: 'tool.hand', role: 'viewer' },
+];
+
+export function makeToolbar({ t, role, onTool }) {
+  const allowed = TOOLS.filter((tool) => role === 'editor' || tool.role === 'viewer');
+  const buttons = allowed.map((tool) => {
+    const name = t(tool.label);
+    const b = h('button', { type: 'button', className: 'pana-button pana-toggle-button pana-icon-button',
+      'aria-pressed': 'false', value: tool.id, 'aria-label': name, 'aria-keyshortcuts': tool.key },
+    icon(tool.icon, 'pana-icon'));
+    window.PanaTooltip?.attach(b, t('tool.withKey', { name, key: tool.key }));
+    return b;
+  });
+  const group = h('div', { className: 'pana-button-group pana-toggle-button-group pana-button-group--elevated board-toolbar',
+    role: 'group', 'aria-label': t('toolbar.label'), 'data-type': 'single' }, buttons);
+  window.PanaToggleButtonGroup?.attach(group);
+  let current = null;
+
+  function setTool(id) {
+    current = id;
+    for (const b of buttons) b.setAttribute('aria-pressed', String(b.value === id));
+  }
+  group.addEventListener('pana-change', (e) => {
+    const value = e.detail.value;
+    if (!value) { setTool(current); return; } // one tool is always on
+    setTool(value);
+    onTool(value);
+  });
+  setTool(allowed[0]?.id || null);
+  return {
+    el: group,
+    tool: () => current,
+    setTool,
+    keyFor(key) { return allowed.find((tool) => tool.key.toLowerCase() === key.toLowerCase())?.id || null; },
+    setDisabled(off) {
+      if (off) group.setAttribute('aria-disabled', 'true');
+      else group.removeAttribute('aria-disabled');
+    },
+  };
+}

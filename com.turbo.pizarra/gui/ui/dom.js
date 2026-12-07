@@ -1,0 +1,41 @@
+// A tiny element builder. Text is always set as text, never as HTML, so board
+// names and display names can never become markup.
+export function h(tag, attrs = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v);
+    else if (k === 'className') el.className = v;
+    else if (k === 'style' && typeof v === 'object') {
+      for (const [prop, val] of Object.entries(v)) el.style.setProperty(prop.startsWith('--') ? prop : prop.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`), val);
+    }
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  el.append(...children.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false));
+  return el;
+}
+
+let uid = 0;
+export function newId(prefix) {
+  uid += 1;
+  return `${prefix}-${uid}`;
+}
+
+// A spinner, from the design system (sizes and dash arrays from its gallery).
+export function spinner(label, size = 'lg') {
+  const r = size === 'lg' ? 9 : 7;
+  const dash = size === 'lg' ? '21.206 35.343' : '16.493361431346415 27.48893571891069';
+  const svgNs = 'http://www.w3.org/2000/svg';
+  const ring = (cls, extra) => {
+    const svg = document.createElementNS(svgNs, 'svg');
+    svg.setAttribute('class', cls);
+    svg.setAttribute('aria-hidden', 'true');
+    const c = document.createElementNS(svgNs, 'circle');
+    c.setAttribute('cx', '50%'); c.setAttribute('cy', '50%'); c.setAttribute('r', String(r));
+    if (extra) c.setAttribute('stroke-dasharray', extra);
+    svg.append(c);
+    return svg;
+  };
+  return h('span', { className: `pana-spinner pana-spinner--${size}`, role: 'progressbar', 'aria-label': label },
+    ring('pana-spinner__track'), ring('pana-spinner__arc', dash));
+}

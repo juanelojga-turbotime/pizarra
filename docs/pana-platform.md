@@ -137,7 +137,17 @@ Juan's repo `github.com/juanelojga/pana-system-design` documents how to build a 
 ## 3. Sharing a trick
 
 - Pana has trick sharing: you share a trick with another person who has their own Pana. (Stated)
-- The guest's Pana serves the screen; every call goes through the platform to the host's Pana. (Stated)
+- ~~The guest's Pana serves the screen; every call goes through the platform to the host's Pana. (Stated)~~ Overturned 7 Dec 2026: the screen also comes from the host (below).
+
+### A guest without the trick installed (asked 7 Dec 2026, 1:53pm)
+
+Setup asked about: Ana has Pizarra installed, Ben has his own Pana but not Pizarra. Pana read the sharing code. Not tested on a live share.
+
+- Ben uses Pizarra without installing it. Only the host must have it installed; sharing refuses otherwise. (Confirmed from code: `collab_shared.py`, `call_host`, `create_share`)
+- Ana shares and approves the hold, and the control plane records the share. Ben accepting only records his answer and refreshes his local list of usable shares. Nothing lands on Ben's Pana: no files, no `install.sh`, no data folder. (Confirmed from code: `collab_shared.py`, `answer`, `refresh`)
+- The `gui/` files come from Ana's Pana: Ben's launcher tile points at Ana's host, which serves them. (Server side confirmed from code, `server.py` `_collab_trick_card`; the app side of the fetch is Unverified)
+- Ben's calls run on Ana's Pana, on Ana's live data. Ben's Pana gets a short-lived guest token; Ana's Pana checks the allowed list on every call (queries read, events write), logs it, and runs the handler as a guest call. (Confirmed from code: `collab_guest.py`, `guest_route`, `caller_env`)
+- When Ana updates Pizarra, Ben gets the new screen, docs and handlers at once, with nothing to do. (Confirmed from code; whether the browser caches the old screen is Unverified)
 - Guests use the host's live copy, so they always see whatever version the host has installed, immediately. (Confirmed by Pana, 3 Dec)
 - Guests need their own Pana. There is no public route and there are no public links. (Stated)
 - A trick shared with you shows in your sidebar with the sharer's email and "Pending invitation". Opening it asks "Join <trick>?" and says the sharer "invited you to view and edit this trick", with Decline and Accept. (Observed, 4 Dec 2026, on the Design System trick shared by Camila)
@@ -296,6 +306,8 @@ Step 1 of `pizarra-plan.md` answers the caller, language, theme, paste, keys, `b
 - Meeting on 4 Dec, 2:30 to 3pm, with Ramírez. Spock's side researches competitors (Miro, Mural, tldraw, Excalidraw) and the Figma API. Juan's side covers what the team uses in FigJam today and the must-have features.
 
 ## Log
+
+- 7 Dec 2026, 1:54pm: Pana read the sharing code. A guest uses a shared trick without installing it; the screen, handlers and data all stay on the host (section 3). This overturns "the guest's Pana serves the screen".
 
 - 7 Dec 2026, later: Step 1 probe (0.1.1) built in this repo. Design system v0.1.0 read: the language rule (17 Nov 2026), the `pana:theme` message and the `studio design` output added (sections 2 and 6). The shell's `install.sh` used `MANO_USER_DIR` (section 2). The host checks are still to run.
 

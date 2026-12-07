@@ -15,7 +15,23 @@
     "switch",
     "textinput",
     "textarea",
-    "icon"
+    "icon",
+    "iconbutton",
+    "tooltip",
+    "infotip",
+    "card",
+    "emptystate",
+    "skeleton",
+    "spinner",
+    "dialog",
+    "bottomsheet",
+    "list",
+    "avatar",
+    "selector",
+    "dropdown",
+    "buttongroup",
+    "togglebutton",
+    "togglebuttongroup"
   ],
   "sha256": {
     "fonts/LICENSES.md": "30d261ab9943380f3487adf9786f5794f33b72a3ff549d9776d34b7b42c15c7d",
@@ -23,7 +39,7 @@
     "fonts/inter-latin.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
     "fonts/jetbrainsmono-latin-ext.woff2": "505dfba8ecbe77e82765f36d317ed7ef4ac42719dc5f4ae68d1c483fd22d0d14",
     "fonts/jetbrainsmono-latin.woff2": "14425ba9c695763c1547f48a206b7aa60350a33ae23de09f0407877f3fcd89eb",
-    "pana.css": "c05dd756e0e5895d88446e3726b72a72dc22ca3e000c3e89b44847a8847e09dc",
-    "pana.js": "0c55e46f952ecb7e75d688feb19381a81f944e53298bf85ae6f0cba0a43e7eaf"
+    "pana.css": "420950f5dce4759a778efdb02a30215cf7c3eb46c083d2415e1e1d83d5b4e9ab",
+    "pana.js": "82407e12ee65176053e86539525802326bfaf3018494a90667591621c59bc8c2"
   }
 }

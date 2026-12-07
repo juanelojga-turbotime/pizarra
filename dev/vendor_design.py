@@ -6,7 +6,7 @@ it takes only the components Pizarra uses, from one tagged release of
 github.com/ultr4nerd/pana-design-system, and writes
 
   gui/design/pana.css     tokens, fonts, reset, base, then each component's CSS
-  gui/design/pana.js      pana-base.js, then each component's JS
+  gui/design/pana.js      pana-base.js, pana-icons.js (Hugeicons), then each component's JS
   gui/design/fonts/       the font files and their licences
   gui/design/source.json  where it came from, and a sha256 of every file
 
@@ -31,7 +31,11 @@ REPO = "ultr4nerd/pana-design-system"
 TAG = "v0.1.0"
 # The components Pizarra uses so far. Each later step adds its own.
 COMPONENTS = ["group", "button", "badge", "statusdot", "banner", "toast",
-              "switch", "textinput", "textarea", "icon"]
+              "switch", "textinput", "textarea", "icon",
+              # step 2: board list, new board, members, toolbar shell, zoom
+              "iconbutton", "tooltip", "infotip", "card", "emptystate", "skeleton",
+              "spinner", "dialog", "bottomsheet", "list", "avatar", "selector",
+              "dropdown", "buttongroup", "togglebutton", "togglebuttongroup"]
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "com.turbo.pizarra", "gui", "design")
@@ -62,7 +66,8 @@ def css_bundle(design):
 
 
 def js_bundle(design):
-    files = [os.path.join(design, "js", "pana-base.js")]
+    files = [os.path.join(design, "js", "pana-base.js"),
+             os.path.join(design, "js", "pana-icons.js")]
     for comp in COMPONENTS:
         p = os.path.join(design, "components", comp, comp + ".js")
         if os.path.exists(p):

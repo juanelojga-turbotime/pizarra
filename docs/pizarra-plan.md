@@ -122,7 +122,7 @@ The first release built from this plan. It replaces the shell's "Coming soon" sc
   - that the linked trick switches to the Development channel and autoupdates from this repo's `release/next`.
 - **Before it.** Done on 7 Dec 2026: Juan linked `com.turbo.pizarra` to this repo in Backstage. Still to do: the teammate gets read access to this repo; Juan switches the trick from Production to Development, tracking `release/next` (decision 10).
 - **Done when.** Backstage installs `com.turbo.pizarra` 0.1.1 by autoupdate from `release/next` on Juan's Pana, on the Development channel, and Backstage's health check passes. The teammate opens it through a share and through their own install. Every check above has an answer in `pana-platform.md`, and `pizarra-tech.md` and `pizarra-frontend.md` are updated where an answer changes the design.
-- **Merged:** not yet.
+- **Merged:** 7 Dec 2026 (PR #9). The checks on the host are still to run; step 2 started before them (Juan's choice) and keeps the fallbacks for language, theme and keys until the answers come in.
 
 ### Step 2. Skeleton, roles and members (0.2.0, L)
 
