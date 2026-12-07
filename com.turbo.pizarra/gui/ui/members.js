@@ -120,6 +120,14 @@ export function openMembers({ t, api, board, onLeave, onRoleLost }) {
       try {
         await api.setMember(board.id, m.email, m.display_name, role);
         toast(t(role === 'editor' ? 'members.nowEditor' : 'members.nowViewer', { name: m.display_name }));
+        if (you && role === 'viewer') {
+          // You made yourself a viewer: the list is closed to you now, so go
+          // straight to the board's View only state, without an error Toast.
+          gone = true;
+          panel.close();
+          onRoleLost?.();
+          return;
+        }
       } catch (err) {
         fail(err);
       }

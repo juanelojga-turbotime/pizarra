@@ -15,7 +15,12 @@ test('the start screen', () => {
 test('a ?board= not in the caller\'s own list is never used', () => {
   assert.deepEqual(pickStart({ board: 'CCCCCCCCCCCCCCCC' }, boards), { screen: 'list', notice: 'list.notAvailable' });
   assert.deepEqual(pickStart({ board: '<script>' }, []), { screen: 'list', notice: 'list.notAvailable' });
-  assert.deepEqual(pickStart({ board: 'AAAAAAAAAAAAAAAA' }, null), { screen: 'list', notice: 'list.notAvailable' });
+});
+
+test('a list that did not load keeps the ?board= link and gives no notice', () => {
+  assert.deepEqual(pickStart({ board: 'AAAAAAAAAAAAAAAA' }, null), { screen: 'failed' });
+  assert.deepEqual(pickStart({}, null), { screen: 'failed' });
+  assert.deepEqual(pickStart({ probe: '1' }, null), { screen: 'probe' });
 });
 
 test('board addresses keep the other parameters', () => {

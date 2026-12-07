@@ -132,8 +132,13 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
 
   // pizarra-frontend.md, section 8: page by page, drawn as they arrive. The
   // catch-up pull after the last page comes with the sync loop in step 3.
+  let loadedOnce = false; // a reload (after a role change) keeps the current view
   async function load() {
     grid.clear();
+    if (loading.hidden) {
+      loading.replaceChildren(spinner(t('common.loading')));
+      loading.hidden = false;
+    }
     let cursor = '';
     let first = true;
     try {
@@ -154,7 +159,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
           if (box) grid.set(el.id, box);
         }
         if (first) {
-          canvas.setCamera(savedCamera || fit([...grid.boxes.values()], canvas.width, canvas.height));
+          if (!loadedOnce) canvas.setCamera(savedCamera || fit([...grid.boxes.values()], canvas.width, canvas.height));
           first = false;
         }
         cursor = page.next_cursor || '';
@@ -167,6 +172,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     }
     if (!touched) canvas.setCamera(fit([...grid.boxes.values()], canvas.width, canvas.height));
     else canvas.setCamera(canvas.camera);
+    loadedOnce = true;
     loading.hidden = true;
     toolbar.setDisabled(false);
     area.focus({ preventScroll: true });

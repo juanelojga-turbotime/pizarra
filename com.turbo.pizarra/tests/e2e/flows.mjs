@@ -5,7 +5,8 @@
 //   3. Ana and Ben each see the board in their list with their role; Ben gets
 //      "View only" and no board menu;
 //   4. Eve, not a member, gets an empty list and a Toast for a ?board= link;
-//   5. after the host removes Ben, his ?board= link no longer opens it.
+//   5. after the host removes Ben, his ?board= link no longer opens it;
+//   6. Ana makes herself a viewer and stays on the board, View only.
 //   node tests/e2e/flows.mjs
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -136,6 +137,25 @@ try {
   ab('open', `${base}?as=ben@example.com&board=${boardId}`);
   await toastSeen('This board is not available to you.');
   console.log('ok flow 5: a removed member can no longer open the board');
+
+  // 6. Ana makes herself a viewer: she stays on the board, View only, with her
+  //    zoom kept and no error Toast.
+  ab('open', `${base}?as=ana@example.com&board=${boardId}`);
+  await until(`${q('.board-loading')}.hidden && ${q('.board-top__end button')}`);
+  click('.board-zoom button:nth-child(3)');
+  await until(`${q('.board-zoom__value')}.textContent === '125%'`);
+  click('.board-top__end button');
+  await until(`[...document.querySelectorAll('dialog[open] .members-row')].length === 2`);
+  evalJs(`[...document.querySelectorAll('dialog[open] .members-row')].find(r => r.textContent.includes('Ana (you)')).querySelector('[role=combobox]').click(), true`);
+  await until(`${byText('dialog[open] [role=option]', 'Viewer')}`);
+  evalJs(`${byText('dialog[open] [role=option]', 'Viewer')}.click(), true`);
+  await toastSeen('Ana is now a viewer.');
+  await until(`!${q('dialog[open]')} && ${q('.board-loading')}.hidden && ${q('.board-notices .pana-banner')}`);
+  assert.equal(evalJs("new URLSearchParams(location.search).get('board')"), boardId);
+  assert.equal(evalJs(`!!${q('.board-menu')} || !!${q('.board-top__end button')}`), false, 'no board menu once a viewer');
+  assert.equal(evalJs(`${q('.board-zoom__value')}.textContent`), '125%');
+  assert.equal(evalJs(`[...document.querySelectorAll('.pana-toast')].some(t => t.textContent.includes("not change it"))`), false, 'no error Toast');
+  console.log('ok flow 6: an editor who makes themselves a viewer stays on the board, View only');
   console.log('flows: all passed');
 } finally {
   try { ab('close'); } catch { /* already closed */ }

@@ -14,6 +14,19 @@ export function renderListLoading(view, t) {
         style: { '--pana-skeleton-index': String(i) } }))));
 }
 
+// The list could not load: say why, with a Retry, instead of an empty list.
+export function renderListFailure(view, t, err, onRetry) {
+  view.replaceChildren(
+    h('header', { className: 'list-header' }, h('h1', { className: 'list-title' }, t('list.title'))),
+    h('div', { className: 'pana-empty-state' },
+      h('div', { className: 'pana-empty-state__text' },
+        h('p', { className: 'pana-empty-state__description' },
+          t(err && err.code === 'offline' ? 'error.offline' : 'error.internal'))),
+      h('div', { className: 'pana-empty-state__actions' },
+        h('button', { type: 'button', className: 'pana-button pana-button--secondary', onClick: onRetry },
+          t('common.retry')))));
+}
+
 export function renderList({ view, t, lang, data, onOpen, onNew, onRename }) {
   const { boards, is_host: isHost, host_name: hostName } = data;
   const header = h('header', { className: 'list-header' },

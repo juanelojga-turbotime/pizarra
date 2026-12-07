@@ -5,7 +5,7 @@ import { makeApi } from './api.js';
 import { pickLanguage, makeT } from './i18n.js';
 import { startProbe } from './probe.js';
 import { boardSearch, pickStart } from './nav.js';
-import { renderList, renderListLoading } from './ui/list.js';
+import { renderList, renderListFailure, renderListLoading } from './ui/list.js';
 import { openNewBoard, openRename } from './ui/newboard.js';
 import { openBoard } from './ui/board.js';
 import { toast, toastError } from './ui/notices.js';
@@ -39,13 +39,19 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
     document.body.classList.remove('screen-board');
   }
 
+  let loadError = null; // why the last list_boards failed
   async function loadBoards() {
     try {
       return await api.listBoards();
     } catch (err) {
+      loadError = err;
       toastError(t, err);
       return null;
     }
+  }
+
+  function showListFailure() {
+    renderListFailure(view, t, loadError, () => showList());
   }
 
   async function showList(data) {
@@ -56,7 +62,7 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
       data = await loadBoards();
     }
     if (token !== listToken || screen) return;
-    if (!data) data = { boards: [], is_host: false, host_name: '' };
+    if (!data) { showListFailure(); return; }
     renderList({
       view, t, lang, data,
       onOpen: (board) => {
@@ -105,13 +111,13 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
   await document.fonts?.ready;
   renderListLoading(view, t);
   const data = await loadBoards();
-  if (!data) {
-    // The list did not load (offline, ...): keep ?board= so a reload can still
-    // open it, and say nothing about the board being unavailable.
-    showList();
+  const first = pickStart(p, data ? data.boards : null);
+  if (first.screen === 'failed') {
+    // The list did not load (offline, ...): ?board= stays in the address so a
+    // reload or Retry can still open it.
+    showListFailure();
     return;
   }
-  const first = pickStart(p, data.boards);
   if (first.screen === 'board') {
     history.replaceState({ board: first.board }, '', boardSearch(location.search, first.board));
     showBoard(first.board);
