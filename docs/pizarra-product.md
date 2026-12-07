@@ -112,7 +112,7 @@ This section explains the limits that shape the features. The detail is in `pana
 - **Boards live on the host's Pana.** If the host's Pana is offline, its boards are offline. Nobody can open them until it is back.
 - **Your own changes show at once.** What you do appears in your browser straight away and is saved in the background. You never wait for the server to see your own change.
 - **Other people's changes arrive by asking, not by pushing.** Pana has no live channel for tricks. Each open board asks the host's Pana for news about once per second. So other people's changes appear after about one second, not instantly.
-- **Last write wins, per object.** If two people change the same sticky in the same second, the later change stays. Two people changing different objects never conflict. In a table, each cell counts as its own object.
+- **Last write wins, per property of an object.** If two people change the same thing on the same sticky in the same second, for example its text, the later change stays. If one moves a sticky while another changes its colour, both changes stay. Two people changing different objects never conflict. In a table, each cell counts as its own object, and two people adding rows at once both keep theirs.
 - **A lock on text.** While someone types in a sticky, shape, text box or table cell, others see "<name> is editing" and cannot change that text. This avoids the most common conflict.
 - **Everything saves by itself.** There is no save button.
 - **Pana shares the whole trick, Pizarra limits each board.** A share in Pana gives access to the trick, always with "edit" rights. Which boards a guest sees, and whether they may edit, is Pizarra's own check.
@@ -411,7 +411,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 - **What it is.** Everyone on the board sees everyone's changes.
 - **How you use it.** Nothing to do. It is always on.
-- **Rules.** Your own change shows at once on your screen. It reaches others within about one second. When a browser tab is in the background it asks for news less often, every 3 to 5 seconds. If two people change the same object at once, the later change stays.
+- **Rules.** Your own change shows at once on your screen. It reaches others within about one second. When a browser tab is in the background it asks for news less often, every 3 to 5 seconds. If two people change the same property of the same object at once, the later change stays; changes to different properties both stay.
 - **Who.** Everyone.
 - **Different from FigJam.** FigJam is instant. Pizarra is about one second behind for other people's changes.
 - **Depends on.** The load test with about 20 people (section 11, item 6).
@@ -504,6 +504,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 - **Rules.**
   - **Pana acts as you.** It has your role on that board and nothing more. If you are a viewer, it can only read and summarise. It is not a member of the board.
   - **Pana asks before deleting.** It tells you in chat what it would delete and waits for your yes.
+  - **Pana does not need to place things itself.** It can say which section new items go in, or leave it out; Pizarra lays them out in a neat grid inside that section, growing it if needed, or beside the board's content.
   - **Changes land all at once.** What Pana adds appears in one step. Everyone sees it about one second later, with a soft glow on the new items that fades after about 2 seconds. To take it back, ask your Pana to undo its last change: it remembers what it added and removes it in one step, without asking again.
   - **Its changes are labelled.** "Who is here" and the author name show "<person>'s Pana" (best effort: a Pana that does not label its changes shows as its person, with the same rights).
   - **It answers in chat** with a short summary of what it did and a card that opens the board at the right place.

@@ -1,8 +1,10 @@
 # Pizarra: technical design for the MVP
 
-Status: draft for Juan, 4 Dec 2026. No code yet. Updated the same evening for the smaller MVP agreed after the planning meeting with Ramírez's side. Updated 5 Dec 2026 with the trick platform facts from the pana-system-design repo (manifest, handlers, SDK, host, frame).
+Status: draft for Juan, 4 Dec 2026. No code yet. Updated the same evening for the smaller MVP agreed after the planning meeting with Ramírez's side. Updated 5 Dec 2026 with the trick platform facts from the pana-system-design repo (manifest, handlers, SDK, host, frame), and again the same day to match the backend design.
 
 This file says how the MVP is built. What the MVP does is in `pizarra-product.md`, section 6. If the two disagree about behaviour, the product document wins. The build prompts are not written yet.
+
+The back end is designed in full in `pizarra-backend.md`: handlers, database, the change format, every call, errors, limits, housekeeping and tests. This file keeps the overview; the two must agree.
 
 It covers the MVP only. Section 11 lists what Phase 2 will add, so the MVP does not block it. Section 12 says how the code is developed and versioned with Backstage and GitHub.
 
@@ -21,8 +23,8 @@ Every build step follows these.
 - Light and dark themes both work. Every state of every control is designed.
 - The Pana app owns the frame. The trick shows no title heading, no back button, no close button and no chat box.
 - All interface strings live in the `en` and `es` string files. Nothing is hard-coded.
-- Back end: Python standard library with SQLite (no packages: the host has no `pip`), except `pull` and `sync`, which must not start Python (section 5). The platform always runs a handler with `bash`, so every query and event points to one bash wrapper that starts the right program.
-- Every handler prints JSON and exits 0. A failure is `{"ok": false, "error": "..."}`, never a non-zero exit, so the screen can show it. Details go to stderr, which only the server log sees.
+- Back end: Python standard library with SQLite (no packages: the host has no `pip`). `pull` and `sync` use a lean Python start; a static binary replaces them only if the load gate fails (section 5). The platform always runs a handler with `bash`, so every query and event points to one bash wrapper that starts the right program.
+- Every handler prints JSON and exits 0. A failure is `{"ok": false, "error": "<code>", "detail": "..."}`, never a non-zero exit, so the screen can show it. The screen shows its own English or Spanish text for each code; the codes are in `pizarra-backend.md`, section 12. Details go to stderr, which only the server log sees.
 - No third-party scripts in the GUI, and no CDN. The trick's frame has no sandbox and no CSP, so any script there could read the person's token. Text from the board is drawn or set as text, never as HTML.
 - Every call reads who is calling from the platform (section 6) and refuses what that person's role does not allow.
 - Every payload stays under 2 MB. Every handler finishes well inside 30 seconds.
@@ -40,8 +42,8 @@ A trick is a folder:
 | Skill doc | How a Pana uses Pizarra from chat, its own or a guest's. See section 9. |
 | Install and uninstall scripts | Install creates the data folder and the SQLite database, runs migrations and sets the scripts as executable. Backstage runs it again on every update, so running it twice must change nothing. Uninstall leaves the data folder alone unless asked; the platform's sample uninstall deletes it, Pizarra's does not. |
 | `gui/` | The screens: static HTML, JS modules, CSS, the string files, and `gui/design/` with the design system files. |
-| Handlers | One bash wrapper, `scripts/run.sh`, named as the handler of every query and event. It starts `backend/app.py` (one Python dispatcher with a function per call) or, for `pull` and `sync`, the fast program in `bin/`. |
-| Data folder | `pizarra.db` (SQLite) and `presence/<board_id>.json`. Not versioned by Backstage. |
+| Handlers | One bash wrapper, `scripts/run.sh`, named as the handler of every query and event. It starts `backend/app.py` (one Python dispatcher with a function per call) or, for `pull` and `sync`, `backend/hot.py` with a lean Python start. |
+| Data folder | `pizarra.db` (SQLite, WAL mode) and `presence/<board_id>/<caller>.json`, one file per person. Not versioned by Backstage. |
 
 The GUI runs in an iframe in Pana's panel and talks to the handlers through the trick SDK. `Trick({ id })` gives `query(name, params)`, `sendEvent(name, payload)` and `notify(msg)`, nothing else. A query is a GET with its parameters in the URL; an event is a POST with a JSON body. A failed request throws; a handler's `{"ok": false}` does not, so `api.js` checks both. Details are in `pana-platform.md`, section 2, "Build details".
 
@@ -83,24 +85,27 @@ The design system has no canvas component, so the board is built new, from token
 SQLite in the data folder. Created on install, with numbered migrations.
 
 ```
-boards(id, name, host_id, created_at, version, deleted_at)
+meta(key, value)
 host(display_name)
+boards(id, name, created_at, version, floor_version, element_count, deleted_at)
 members(board_id, email, caller_id, display_name, role)
     role: editor | viewer
-elements(board_id, id, type, data_json, z, version, updated_by, via, updated_at, deleted)
-templates(id, name, data_json, created_by, created_at, builtin)
+elements(board_id, id, type, data, z, version, updated_by, via, updated_at, deleted)
+templates(id, name, data, created_by, created_at)
 ```
 
-- `boards.version` is a counter. Every accepted change takes the next number.
+- `boards.version` is a counter. Each `sync` call that changes something takes the next number, shared by all its changes.
+- Built-in templates are JSON files shipped with the code, not rows. `templates` holds people's own templates only.
+- The exact tables, settings and migrations are in `pizarra-backend.md`, sections 4 and 5.
 - `boards.deleted_at` is set when a board goes to Trash. A board in Trash is refused by every call except `restore_board` and `list_trash`. Boards whose `deleted_at` is older than 15 days are deleted for good, rows and all, the next time any handler runs (or by a daily routine).
 - `members` is keyed by email, because editors add people by email. `caller_id` is filled the first time that person calls, and from then on both must match.
 - The host is not a row in `members`. Any call with `TRICK_CALLER_ROLE=owner` is the host, who is an editor on every board and cannot be removed. The host's calls carry no id or email, so the host's display name is kept in the one-row `host` table, typed once in the members panel, and the host's caller id in presence and `updated_by` is the fixed value `host`.
 - `elements.version` is the board version at which the element last changed.
-- `elements.deleted` is a flag, not a row delete, so a deletion can travel through `sync`.
+- `elements.deleted` is a flag, not a row delete, so a deletion can travel through `sync`. These tombstones are removed after 24 hours; `boards.floor_version` then rises, and a client further behind is told to reload.
 - `elements.z` is a fractional index, so two people inserting between the same neighbours do not collide.
 - `elements.updated_by` is the caller id; `via` is `pana` when the change came from a Pana that said so, else empty.
 - `members.display_name` is typed in the members panel. Pana gives no names (confirmed), so it is the only name.
-- Presence is not in SQLite. It is in `presence/<board_id>.json`, written with a temp file and a rename so a reader never sees half a file.
+- Presence is not in SQLite. Each person has their own file, `presence/<board_id>/<caller>.json`, written only by that person's calls with a temp file and a rename. So two calls at the same moment never overwrite each other's presence.
 
 ### Element data
 
@@ -134,15 +139,17 @@ Both do the same steps (`pull` skips step 2):
 
 1. Read the caller from the platform (section 6) and find their role on the board. Refuse if they are not a member or the board is in Trash.
 2. Apply `changes` in one transaction. Refuse a change the role does not allow. Stamp accepted changes with the next board version.
-3. Write the caller's presence into the presence file and drop entries older than 10 seconds.
-4. Return the elements changed since `since_version`, the board version, everyone's presence, and which of the caller's changes were refused.
+3. Write the caller's presence file, and read everyone's presence files seen in the last 10 seconds.
+4. Return the elements changed since `since_version`, the board version, the caller's role, everyone's presence, and which of the caller's changes were refused. If the caller is too far behind, or the reply would be too big, return `reload: true` instead.
 
 If nothing changed and the caller sends no changes, return "no change" straight away, using only the version number.
 
 ### Rules inside sync
 
-- **Last write wins per element.** A change replaces the stored element. The one exception is a table cell (next rule).
-- **Table cells.** A change may carry `cells_patch` instead of a full table: only the cells that changed. The handler merges it into the stored table, so two people typing in different cells of one table never overwrite each other.
+- **Last write wins per field.** A change carries only the fields it changes, and the server merges them into the stored element. So a move never undoes someone else's text edit.
+- **Table cells** are merged per cell, so two people typing in different cells of one table never overwrite each other. Rows and columns are added, deleted and moved by list operations on the server, so two people adding rows both keep theirs.
+- **Safe to repeat.** Every change gives the same result if it arrives twice, so a retry needs no batch id.
+- **Panas may leave fields out.** A Pana's create may leave out id, z, size and position; the server fills them in and places new elements in a grid, inside a named section or beside the content. The change format is in `pizarra-backend.md`, section 7.
 - **Viewers** send presence through `pull` only. Any element change from a viewer is refused.
 - **Locks.** A change to an element whose `locked` is true is refused, unless the change only sets `locked` to false. Any editor may lock and unlock.
 - **Text lock.** Presence carries `editing: <element id>` or `editing: <element id>/<cell>`. A change to that text from anyone else is refused while the lock is fresh. A lock is fresh for 5 seconds after its last renewal.
@@ -163,7 +170,7 @@ The manifest has only `string`, `integer`, `number` and `boolean` fields, with n
 
 ### Presence file contents
 
-Per person: caller id, display name, colour, `editing`, last seen. When the change came from a Pana: `via: "pana"` and a short note such as "added 20 items", kept for a few seconds. No cursor positions in the MVP.
+One file per person, written only by that person's calls: caller id, display name, colour, `editing`, when the editing started, last seen. When the change came from a Pana: `via: "pana"` and a short note such as "added 20 items", kept for a few seconds. No cursor positions in the MVP.
 
 ### Your own changes first
 
@@ -173,13 +180,13 @@ Per person: caller id, display name, colour, `editing`, last seen. When the chan
 
 ### The fast handler
 
-`pull` is called about once a second by every open board. Python costs 30 to 50 ms just to start. With 20 people that is up to one CPU second every second, half of the 2 vCPU host, before any work. So `pull` and `sync` are one small program that does not start Python. It needs SQLite and JSON.
+`pull` is called about once a second by every open board. Python costs 30 to 50 ms just to start. With 20 people that is up to one CPU second every second, half of the 2 vCPU host, before any work. So `pull` and `sync` must start as fast as possible.
 
-What the host offers (checked on staging, 5 Dec 2026): `bash`, `python3` 3.12, `node` (version not checked), `jq` and the `sqlite3` command. There is no compiler: no `cargo`, `go` or `gcc`. Every handler starts through `bash` anyway.
+What the host offers (checked on staging, 5 Dec 2026): `bash`, `python3` 3.12, Node 22, `jq` and the `sqlite3` command. There is no compiler: no `cargo`, `go` or `gcc`. Every handler starts through `bash` anyway.
 
-- **Plan: a static Go or Rust binary** for `x86_64` Linux (Rust: `x86_64-unknown-linux-musl`; Go: `CGO_ENABLED=0`, with a pure-Go SQLite driver), saved in the trick's folder as `bin/pizarra-sync` with the executable bit. Starting it costs a few milliseconds.
-- **It cannot be built on the host.** Pana cannot compile it where it builds the trick. It is built on Juan's computer or by a GitHub Actions job in the trick's repo, and committed. Each build step that changes it says how it was built.
-- **The first test step measures** three options on the host: the binary, Python started with `-I -S` and only `sqlite3` and `json` imported, and `node`. If the lean Python start meets the load gate (section 10), use it and drop the binary, because it keeps everything buildable by Pana.
+- **Plan (decided 5 Dec 2026): a lean Python start.** `pull` and `sync` run in `backend/hot.py`, started with `python3 -I -S`, importing only `os`, `sys`, `json`, `sqlite3`, `time` and Pizarra's own small modules. This keeps everything buildable by Pana.
+- **Fallback: a static Go binary** for `x86_64` Linux (`CGO_ENABLED=0`, with a pure-Go SQLite driver), saved as `bin/pizarra-sync`, only if the lean start fails the load gate (section 10). It follows the same contract and passes the same integration tests. It cannot be built on the host: it is built by a GitHub Actions job in the trick's repo or on Juan's computer, and committed.
+- Details: `pizarra-backend.md`, sections 3 and 16.
 
 ### Undo
 
@@ -213,9 +220,9 @@ The full rights table is in `pizarra-product.md`, section 3.
 
 | Call | Minimum role |
 |---|---|
-| `pull`, `get_board`, `list_boards`, `list_templates`, `get_template` | viewer |
+| `pull`, `get_board`, `read_board_text`, `list_boards`, `list_templates`, `get_template` | viewer |
 | `sync` element changes, `set_member`, `remove_member`, `list_members`, `rename_board`, `duplicate_board`, `delete_board`, `restore_board`, `list_trash`, `save_template`, `delete_template` | editor |
-| `create_board`, `create_board_from_template` | host only |
+| `create_board`, `create_board_from_template`, `set_host_name`, `overview`, `housekeeping` | host only |
 
 - `list_boards` returns only boards where the caller is a member, and all boards for the host.
 - Nobody can remove the host or give the host a role.
@@ -239,13 +246,17 @@ The full rights table is in `pizarra-product.md`, section 3.
 | `set_member` | board_id, email, display_name, role | ok |
 | `remove_member` | board_id, email | ok |
 | `list_members` | board_id | members |
-| `save_template` | board_id, name, elements | template; the caller must be an editor of board_id |
+| `save_template` | board_id, name, element_ids | template copied from the board on the server (an empty list means the whole board); the caller must be an editor of board_id |
 | `list_templates` | none | built-in and saved templates; refused to a caller who is a member of no board |
 | `get_template` | template_id | elements |
+| `read_board_text` (query) | board_id | the board as plain text grouped by section, for Panas |
+| `set_host_name` | display_name | ok; host only |
+| `overview` (query) | none | schema version and counts, for Backstage's health check; host only |
+| `housekeeping` | none | ok; host only, called by a weekly routine |
 | `delete_template` | board_id, template_id | ok; the caller must be an editor of board_id |
 
-- Every call except `pull` and the read-only queries is an event; `list_boards`, `get_board`, `list_members`, `list_trash`, `list_templates` and `get_template` are queries.
-- Lists and objects as inputs (`changes`, `presence`, `elements`) are one `string` field holding JSON. Query inputs are strings; numbers are parsed in the handler. See section 5, "Field types".
+- Every call except `pull` and the read-only queries is an event; `list_boards`, `get_board`, `read_board_text`, `list_members`, `list_trash`, `list_templates`, `get_template` and `overview` are queries.
+- Lists and objects as inputs (`changes`, `presence`, `element_ids`) are one `string` field holding JSON. Query inputs are strings; numbers are parsed in the handler. See section 5, "Field types".
 - "Insert template onto a board" is `get_template` followed by ordinary changes through `sync`, with new ids.
 - Built-in templates are Blank, Brainstorm and Retro, in English and Spanish.
 - A Pana uses the same calls. To add many elements it sends them in one `sync` call, split into several calls only to stay under 2 MB.
@@ -286,14 +297,14 @@ The full rights table is in `pizarra-product.md`, section 3.
 ## 10. Gates and risks
 
 - **First build step: the caller check.** A tiny version that shows the `TRICK_CALLER_*` values, opened by the host and by one guest who also has Pizarra installed. Pana confirmed the values from its server code; this checks them live and over several days. Needs Juan's OK to share.
-- **Gate: load.** `pull` and `sync` with about 20 simulated people on the 2 vCPU host, tested in the first test steps of the build, with the runtime chosen in section 5. Also check what the data-changed signal costs when 20 people send changes. If it fails, polling slows for everyone.
+- **Gate: load.** `pull` and `sync` with about 20 simulated people on the 2 vCPU host, tested in the first test steps of the build against a side-by-side `.beta` install, with the lean Python start (section 5). The script and a proposed pass mark are in `pizarra-backend.md`, section 15. Also check what the data-changed signal costs when 20 people send changes. If it fails, polling slows for everyone.
 - **Check: language, paste and keys.** In the first build step, find out how a trick reads Pana's language setting, whether the `paste` event arrives, and which shortcut keys reach the frame.
 - **Gate: smoothness.** The targets in `pizarra-product.md`, section 6.10, measured on the real host in the first test steps.
 - **Risk: any editor can delete a board.** Trash keeps it 15 days. Data in Trash still counts against the trick's storage.
 - **Risk: host offline** means its boards are offline.
 - **Risk: the fast program.** If the binary is chosen, Pana cannot rebuild it on the host. A change to it needs a build outside the host and a commit.
 - **Risk: Pana reads the screen.** Pana gets a text snapshot of every trick screen. Board content drawn on the canvas is likely not in it, so a Pana reads a board through `get_board`, as the skill doc says. Not tested.
-- **Risk: data is not versioned.** Board data needs its own backup. A simple one: a routine or a button that copies `pizarra.db` to a dated file.
+- **Risk: data is not versioned.** Board data needs its own backup. Backup moved to Phase 2 (decided 5 Dec 2026). In the MVP, only Backstage's copy before each version switch and Pizarra's copy before each migration protect it.
 - **Risk: Pana costs.** A busy board with Panas working may wake the host's Pana; whether that costs the host tokens is **unknown**.
 - **Asks to the platform team:** a push channel for tricks; view-only shares; a marker on calls that says a Pana made them; public guest links, later.
 

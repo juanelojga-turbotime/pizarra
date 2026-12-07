@@ -2,7 +2,7 @@
 
 Everything we know about Pana that matters for building Pizarra. Read this before asking Pana anything. When Pana answers something new, add it here with the date.
 
-Last updated: 5 Dec 2026.
+Last updated: 5 Dec 2026 (testing guide read the same day).
 
 How to read the confidence marks:
 
@@ -93,8 +93,8 @@ Juan's repo `github.com/juanelojga/pana-system-design` documents how to build a 
 **The host** (Confirmed, command run on the staging host, 5 Dec 2026; other Panas may differ)
 
 - Ubuntu 24.04, `x86_64`, glibc 2.39, 2 cores, about 3.8 GB RAM.
-- Installed: `python3` 3.12.3 (SQLite 3.45.1), `node` (version not checked), `jq`, the `sqlite3` command.
-- Missing: `pip3`, `uv`, `cargo`, `rustc`, `go`, `bun`, `deno`, `wasmtime`. So Python means standard library only, and Rust or Go means committing a prebuilt static binary (`x86_64-unknown-linux-musl` for Rust). No trick does that yet.
+- Installed: `python3` 3.12.3 (SQLite 3.45.1), Node 22 with npm, `jq` 1.7, the `sqlite3` command, and `agent-browser` (drives a headless Chromium). (Node version and `agent-browser`: Confirmed by Pana on the host, pana-system-design `docs/testing.md`, 5 Dec 2026)
+- Missing: `pip3`, `uv`, `cargo`, `rustc`, `go`, `bun`, `deno`, `wasmtime`, and also pytest, vitest, jest, bats, Playwright and `gh` (Confirmed, same source). Nothing runs `npm install` when a trick is installed. So Python means standard library only, and Rust or Go means committing a prebuilt static binary (`x86_64-unknown-linux-musl` for Rust). No trick does that yet.
 
 **The GUI SDK** (Confirmed, `/sdk/trick.v3.js` read directly)
 
@@ -200,6 +200,9 @@ Backstage is a trick that keeps other tricks in a GitHub repo.
 - Backstage calls also time out at 30 s, so large repos can fail. (Stated)
 - Backstage does not follow git submodules, so `gui/design/` must hold real files. Hand-made zip files are refused, and installing from a raw git URL is not supported. (Stated, pana-system-design repo, 5 Dec 2026)
 - Backstage watches one repo, set for the whole Pana. Switching it affects every trick installed from that repo. (Stated, same source)
+- Side by side installs the branch as `<id>.beta` with **its own empty data folder**, so a test build never touches live data. (Stated, Backstage's skill doc, via pana-system-design `docs/testing.md`, 5 Dec 2026)
+- Backstage does not read GitHub checks. On a branch or pull request it installs the trick and runs its own health check (manifest valid, handlers present, a query named `overview` answering 200), and rolls back on failure. (Confirmed from Backstage's code, same source) So a cheap `overview` query is worth having; GitHub Actions is only for the person merging.
+- The installer refuses a trick whose manifest `id` is not the folder name, and fails if `install.sh` does not exit 0 within 30 s. (Confirmed, installer code, same source)
 - **Data is not versioned.** Only code and settings go to git. The trick's data folder stays on the Pana across version switches and is backed up before each switch, but never pushed. Back it up separately. (Confirmed with keypaste: 1,210 data files unchanged after a switch)
 - Juan's Backstage currently points at the private repo for keypaste. No repo is set for Pizarra yet.
 
@@ -259,7 +262,7 @@ Ask Pana or test, then move the answer into the sections above.
 - Whether a trick's back end can call outside services. Matters for link preview cards (Phase 2). Not for import: the Figma API is ruled out. The pana-system-design repo says the network is not restricted, but only as an inference.
 - Language: do tricks follow Pana's language setting, or pick from `navigator.languages` as the design system says? Pizarra plans English and Spanish either way.
 - `mano-trick-data-changed`: does it reach a guest's frame, and does it carry the trick id or the share id? Pizarra sends an event about once a second per open board, so check that it does not make every open frame reload.
-- The `node` version on the host, and whether other Panas match staging.
+- ~~The `node` version on the host.~~ Node 22 (5 Dec 2026). Still open: whether other Panas match staging.
 - Whether `install.sh` gets `TRICK_APP_SUPPORT`.
 
 ## 8. Asking Pana
@@ -288,4 +291,5 @@ Ask Pana or test, then move the answer into the sections above.
 - 4 Dec 2026, 7:29pm: Pana read the platform's server code (guest token check, handler runner, share tool, launcher). Caller identity on shared calls confirmed (`TRICK_CALLER_*`). Own copy plus shared copy gives two entries with no clash. Shares are always "edit" today.
 - 4 Dec 2026, 7:41pm: Pana answered seven questions on Panas acting on tricks, their own and shared ones (section 3). Agent calls look the same as clicks to the handler.
 - 4 Dec 2026, 8:13pm: Pana answered five questions on one list of own and shared boards (section 3). From the code: a handler can likely list accepted shares and call a shared trick through a local, undocumented endpoint. This overturns the earlier "Ben cannot see Ana's boards in his own Pizarra".
+- 5 Dec 2026, later: Read the new testing guide in `pana-system-design` (`docs/testing.md`). Node 22, `agent-browser`, `.beta` installs with their own data, Backstage's `overview` health check and installer checks added (sections 2 and 4).
 - 5 Dec 2026: Read Juan's `pana-system-design` repo (getting started, GUI and backend guides, built from the SDK file, Pana's reading of the server code and validator, and a check on the staging host). Manifest format, handler contract, SDK calls, host runtimes and the frame's permissions added (section 2, "Build details"). Local storage confirmed. Section 7 updated.
