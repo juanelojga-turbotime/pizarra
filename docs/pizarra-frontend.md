@@ -1,6 +1,6 @@
 # Pizarra: frontend design for the MVP
 
-Status: draft for Juan, 7 Dec 2026. Written from a question session with Juan the same day. Updated the same evening for the FigJam design review: the selection lock, the admin and owner roles, voting, and no templates in the MVP.
+Status: draft for Juan, 7 Dec 2026. Written from a question session with Juan the same day. Updated the same evening for the FigJam design review: the selection lock, the admin and owner roles, voting, and no templates in the MVP. Then for access by Pana user: the People list, managers and picking members.
 
 This file says how Pizarra's front end is built: the files under `gui/`, how a board is drawn, how people edit it, how the browser talks to the back end, the screens, the strings, and the tests. It stands on its own, so a builder can work from it without the other documents open. Where it repeats `pizarra-tech.md` or `pizarra-backend.md`, they must say the same thing.
 
@@ -143,8 +143,10 @@ gui/
 
 | Screen | Mockup | Notes |
 |---|---|---|
-| Board list | `Main.dc.html` | Card per board, EmptyState when none, Skeleton while loading. "New board" for everyone. "Trash" for owners and the admin. |
-| New board | `NewBoard.dc.html` | Name and, for a guest, their display name (section 15). The mockup still shows the template picker, which left the MVP on 7 Dec 2026; the canvas needs updating. |
+| Board list | `Main.dc.html` | Card per board, EmptyState when none, Skeleton while loading. "New board" for managers and the admin. "Trash" for owners and the admin. "People" for the admin. |
+| Your name | none yet | First visit only: when `list_boards` answers `my_name: null` for a guest, a Dialog asks the name others will see and sends `set_my_name` (section 15). |
+| New board | `NewBoard.dc.html` | Name only (section 15). The mockup still shows the template picker, which left the MVP on 7 Dec 2026; the canvas needs updating. |
+| People | none yet | The admin's People list (section 15). The mockups have no screen for it yet; the canvas needs one. |
 | Board | `Board.dc.html`, `Workshop.dc.html` | The canvas, the toolbar, "who is here", the zoom control. |
 | Members | `Members.dc.html` | Dialog or BottomSheet over the board. |
 | Phone | `Phone.dc.html` | Section 16. |
@@ -490,10 +492,12 @@ Every control outside the canvas is a design system component, used with its doc
 - **Options popover** for the selection: colour (nine tint swatches), sticky width (SegmentedControl), show author (Switch), text size (SegmentedControl), arrow style (SegmentedControl), fill including "No fill". Shows only what applies to every selected element. One change for the whole selection, one undo step.
 - **ContextMenu** on right-click, always with the same items in a Dropdown on a "More" IconButton next to the options popover: bring to front, send to back, lock or unlock, create section, duplicate, copy, delete.
 - **Board menu** (Dropdown at the top left of the board): rename (owner and admin), export, members.
-- **Board list cards**: name, last change, role Badge (Admin, Owner, Editor, Viewer), a Dropdown with rename, duplicate, delete (owner and admin only). Delete asks with an AlertDialog.
+- **Board list cards**: name, last change, role Badge (Admin, Owner, Editor, Viewer), a Dropdown with rename, duplicate, delete (owner and admin only; duplicate also needs `is_manager`). Delete asks with an AlertDialog.
 - **Trash**: Dialog or BottomSheet with a List, "Restore" on each row and the days left.
-- **New board**: Dialog or BottomSheet with a name TextInput and, for a guest, a "Your name" TextInput filled from `my_name` in `list_boards`. "Create" sends `create_board` and opens the board. No templates; the dialog says "Ask your Pana for a ready layout".
-- **Members**: everyone on the board can open it; only the owner and the admin see the controls. The admin row first, then the owner row, then the rest. For the owner and the admin: a TextInput for the email, one for the display name, a Selector for the role (Editor or Viewer), "Add"; on each other row a role Selector, a remove IconButton and "Make owner" in a Dropdown, which asks with an AlertDialog and sends `set_owner`. The owner row has no remove button. An InfoTip says the person also needs the trick shared with them in Pana: "Ask your admin." The admin sees a field for their own display name in the admin row (`set_admin_name`).
+- **Your name** (first visit): Dialog with one TextInput, "What should others call you?", and "Continue", which sends `set_my_name`. It cannot be skipped, because names come only from the People list. A person added from the Circle already has a name and never sees it.
+- **New board**: shown only when `is_admin` or `is_manager`. Dialog or BottomSheet with a name TextInput. "Create" sends `create_board` and opens the board. No templates; the dialog says "Ask your Pana for a ready layout".
+- **Members**: everyone on the board can open it; only the owner and the admin see the controls. The admin row first, then the owner row, then the rest, each with name, email under it, role Badge, and "Not joined yet" when not joined. For the owner and the admin: a searchable Selector over `list_people` (by name and email, without the people already on the board), a Selector for the role (Editor or Viewer), "Add", which sends `set_member` with the picked person's email. Nobody types an email. On each other row: a role Selector, a remove IconButton and, for managers only, "Make owner" in a Dropdown, which asks with an AlertDialog and sends `set_owner`. The owner row has no remove button. An InfoTip under the picker: "Not in the list? Ask your admin to share Pizarra with them in Pana."
+- **People** (admin only, from the board list): Dialog or BottomSheet with a List from `list_people`: name, email under it, a "Not joined yet" Badge when not joined, a "Manager" Switch (`set_person`), and a Dropdown with rename and remove. Remove asks with an AlertDialog ("They leave every board. Their boards become yours. To stop their access in Pana, also stop the share there.") and sends `remove_person`. The admin's own name is a field at the top (`set_admin_name`). "Add from Circle" opens a Dialog from `read_circle` with a checkbox per person not yet listed, and sends one `set_person` per person picked. An InfoTip says sharing Pizarra with someone new is done in Pana's share panel.
 - **Banner** for lasting states: "Can't reach the host", "View only", "Best on a computer", and the voting bar. **Toast** for things just done: "Copied", "Board duplicated", "Deleted" with Undo, and refusals.
 
 ## 16. The phone view
@@ -536,7 +540,10 @@ The interface shows its own text for each code. The English and Spanish texts li
 | Code | Shown as | Where |
 |---|---|---|
 | `not_member` | "You're no longer on this board." | Toast, back to the list |
-| `identity_mismatch` | "This board is linked to another Pana account with your email. Ask the board's owner to add you again." | Toast, back to the list |
+| `identity_mismatch` | "Your email is linked to another Pana account here. Ask your admin." | Toast, back to the list |
+| `not_manager` | "Only managers can do this. Ask your admin." | Toast |
+| `not_in_people` | "This person isn't in the People list any more." | Toast; the picker reloads |
+| `circle_unavailable` | "Can't read your Circle right now. People will appear when they open Pizarra." | Inline, in the "Add from Circle" dialog |
 | `board_in_trash` | "This board is in Trash." | Toast, back to the list |
 | `role_refused` | "Your role on this board doesn't allow that." | Toast |
 | `admin_only` | "Only the admin can do this." | Toast |
@@ -602,7 +609,7 @@ Against `dev/server.py` while building, and on the host against the side-by-side
 7. Phone view at a touch-only viewport: no tools, pinch zoom works, the Banner shows.
 8. Viewer: no tools, links open, can vote.
 9. Voting: one session starts a round; both vote; neither sees the other's dots; after "End vote" both see the same totals; a third session that joins late gets all its votes.
-10. Roles: a guest creates a board and is its owner; hands it over; the old owner can no longer remove members.
+10. Roles: a guest opens Pizarra once, types their name and appears in the admin's People list; a guest who is not a manager sees no "New board"; the admin marks them as a manager; they create a board and own it, add a person picked from the People list, hand the board to another manager; the old owner can no longer remove members.
 
 ### Speed script
 

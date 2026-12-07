@@ -37,15 +37,23 @@ The Pana that holds the **Boards** and serves Pizarra to everyone on them. For a
 _Avoid_: Owner, server
 
 **Admin**:
-The person who runs the **Host**'s Pana. The Admin is on every **Board** without being added, cannot be removed, and can see and manage every Board. Admin is not a **Role**: it comes with the Host, not with a Board.
-_Avoid_: Host (for the person), owner, superuser, root
+The person who runs the **Host**'s Pana. The Admin is above everyone: on every **Board** without being added, cannot be removed, and can see and manage every Board. The Admin alone shares Pizarra with a person's Pana, keeps the **People** list and decides who is a **Manager**. Admin is not a **Role**: it comes with the Host, not with a Board.
+_Avoid_: Host (for the person), owner, root
 
 **Guest**:
-A person other than the **Admin** who reaches the **Host**'s Pizarra from their own Pana. A Guest may be a **Member** of no Board yet. Any Guest can create a Board.
+A person other than the **Admin** who reaches the **Host**'s Pizarra from their own Pana, because the Admin shared Pizarra with them. A Guest may be a **Member** of no Board yet.
 _Avoid_: Visitor, collaborator, external user
 
+**People**:
+The list, kept by the **Admin** on the **Host**, of the people whose Pana can use the Host's Pizarra. A person joins it on their first visit, or earlier when the Admin adds them from the Host's Circle. Each person is known by their Pana user, never by a typed email. **Owners** pick **Members** from this list.
+_Avoid_: Users, contacts, directory, team
+
+**Manager**:
+A person on the **People** list whom the **Admin** allowed to manage boards: create **Boards**, own them and add **Members** to them. A Manager sees the Boards they own and the ones they are a Member of, nothing else.
+_Avoid_: Creator, editor, admin, board admin
+
 **Member**:
-A person who has a **Role** on one given **Board**. A Member added by email cannot get in until the **Admin** has also shared Pizarra with them.
+A person from the **People** list who has a **Role** on one given **Board**.
 _Avoid_: Participant, collaborator, user
 
 **Role**:
@@ -53,7 +61,7 @@ What a **Member** may do on one **Board**: **Owner**, **Editor** or **Viewer**. 
 _Avoid_: Permission, access level
 
 **Owner**:
-The one **Member** who runs a **Board**: the person who created it, or to whom it was handed. The Owner changes the content, adds and removes Members, changes their Roles, and renames, duplicates, deletes and restores the Board. Each Board has exactly one Owner.
+The one **Member** who runs a **Board**: the **Manager** who created it, or the Manager to whom it was handed. The Owner changes the content, adds and removes Members, changes their Roles, and renames, duplicates, deletes and restores the Board. Each Board has exactly one Owner.
 _Avoid_: Creator, host, admin
 
 **Editor**:

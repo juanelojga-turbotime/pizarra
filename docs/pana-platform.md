@@ -188,6 +188,26 @@ Pana read the sharing code and the trick building docs. Not tested on a live sha
 - Ben's own Pizarra screen probably cannot open Ana's boards directly. A shared trick's sidebar card takes no parameters, so there is no deep link into a board. The guest pass is made inside Ben's Pana and never reaches a screen, so an embedded copy of Ana's screen could not load her data. (No deep link and no guest pass for a screen: confirmed from code. Embedding: Unverified, Pana found no framing rules and did not read the launcher code)
 - One team Pana hosting Pizarra for everyone works on paper. No limit on people per share and no rate limit. Every call tells the handler who made it. Every guest call adds a line to the host's audit log, with no rotation seen, so the log grows forever. The guest pass lifetime is set by the platform; its value is not known. If the host is offline, everyone loses access at once. (Confirmed from code, unless marked)
 
+### Picking people by their Pana user (asked 7 Dec 2026, 4:03pm)
+
+Setup asked about: one company host shares Pizarra with teammates. Inside Pizarra the admin grants some people the right to manage boards, and owners add people to boards, picking them by their Pana user instead of typing an email. Pana read the sharing code. Not tested on a live share.
+
+- The host's handler can list the host's own shares only through a local owner endpoint: share id, trick, guest email and state (accepted or pending). No user id and no display name. It answers only calls from the same machine and is not documented for tricks, so a handler could use it but it is unsupported. (Confirmed from code)
+- There is no directory of Pana users. The closest is the Circle list, the people whose Pana talks to yours: name and email only, no user id and no avatar. Any trick on the same Pana can read it. It is not the whole team, only the people the host has connected with. (Confirmed from code; that the share panel's picker uses it: Stated)
+- `TRICK_CALLER_ID` is the right key for a person. It is the platform's user id from the guest pass, and the share is bound to it, not to the email. (Confirmed from code) Whether a person's email can change while the id stays: Unverified, nothing in the code shows it.
+- The share list and the Circle give emails only, so a trick learns a person's user id on their first call. (Confirmed from code)
+- A trick cannot start or revoke a share, from its screen or its handler. The host must tap it in the share panel, or ask from chat and confirm there. (Confirmed from code)
+- A call carries no display name or handle: only role, user id, email and permission. (Confirmed from code)
+
+Follow-up on the Circle, 7 Dec 2026, 4:08pm:
+
+- A handler reads the Circle with an ordinary query on the Circle trick: `GET /tricks/com.pana.panas/_api/queries/get_circle`, over HTTP on the same machine. No SDK. (Confirmed from code)
+- It returns `people`: a list of name and email, sorted by name, live connections only. Blocked, pending, declined and demo entries, and entries without an email, are left out. No user id, no avatar, no connection id. (Confirmed from code)
+- A call from the same machine needs no login; the server trusts loopback. (Confirmed from code) The host's own screen gets through with his normal session. (Inferred from the route, Unverified live)
+- Not documented for tricks: only the Circle trick's own docs list it, as the share panel's guest picker. (Stated for the picker; absence from the trick building guide confirmed)
+- A guest's call to the host's Pizarra runs on the host, so `get_circle` returns the host's Circle, not the guest's. (Confirmed from code)
+- A guest's screen cannot call `get_circle`: a guest pass opens only the one shared trick's API. (Confirmed from code)
+
 ### Panas acting on tricks (asked 4 Dec 2026, 7:41pm)
 
 Pana read the server's trick handler runner, the guest login check and the share tool's host call code.

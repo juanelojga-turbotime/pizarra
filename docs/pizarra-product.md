@@ -1,6 +1,6 @@
 # Pizarra: what the trick will do
 
-Status: draft for Juan, 4 Dec 2026. Collaboration, hosting, roles, voting and templates updated on 7 Dec 2026, after the FigJam design review with Camila.
+Status: draft for Juan, 4 Dec 2026. Collaboration, hosting, roles, voting and templates updated on 7 Dec 2026, after the FigJam design review with Camila. Access by Pana user, the People list and managers added the same day.
 
 This is the source of truth for what Pizarra will do. It was first agreed with Juan in a question-by-question session on 4 Dec 2026. The same evening the MVP was cut down and the scope settled again, after the planning meeting with Ramírez's side at 2:30pm and a second question-by-question session. It replaces the old spec, the old build prompts and the old features overview, which were removed from this repo on 4 Dec 2026 so they cannot cause confusion. Section 12 says what they held and what still has to be written. How the MVP is built is in `pizarra-tech.md`.
 
@@ -75,18 +75,29 @@ Phase 2 and Phase 3 features get a shorter block.
 
 ### Who can join
 
+- Access goes from Pana to Pana. A person joins through their own Pana, never through a typed email or a link.
 - A guest is anyone other than the admin who reaches the host's Pizarra from their own Pana. A guest does not install Pizarra.
-- Two things must be true for a guest to open a board: the admin shared the Pizarra trick with them in Pana, and the board's owner added their email to it.
+- Two things must be true for a guest to open a board: the admin shared the host's Pizarra with the person's Pana, and the board's owner added the person to the board from the People list.
 - A person without Pana cannot join. They watch someone's shared screen.
 - There are no public links, no anonymous visitors and no "anyone with the link" option. This holds in every phase.
 
+### The admin, managers and the People list
+
+- **The admin is the superuser.** The admin sees and manages every board, and decides who may manage boards. Decided 7 Dec 2026.
+- **The People list** is the host's list of the people whose Pana can use its Pizarra. Each person is known by their Pana user. A person joins the list on their first visit to the host's Pizarra. The admin can also add someone earlier from the host's Circle, the people the host's Pana is connected with. That person is then linked to their Pana user on their first visit. Only the admin sees and changes the full list.
+- **Managers.** In the People list, the admin marks some people as managers. Only managers and the admin can create boards. A manager owns the boards they create and adds people to them.
+- **What each person sees.** The admin sees every board on the host. A manager sees the boards they own and the boards they are a member of. Everyone else sees only the boards they are a member of. Nobody sees the host's other boards.
+- **A trick cannot share itself.** Pana lets only the host share a trick, from the share panel or from chat. So the admin always shares Pizarra in Pana, and Pizarra cannot do it for them.
+
 ### How someone gets in, step by step
 
-1. The admin shares the Pizarra trick with the person in Pana, once. The person sees the host's Pizarra in their sidebar with "Pending invitation" and accepts it once.
-2. From then on the person can create their own boards on the host (see Roles).
-3. To join a board someone else made, the board's owner opens the members panel and adds the person's email with a role.
-4. The person opens the host's Pizarra from their sidebar. They see only the boards they are a member of, with their role. They never see the host's other boards.
-5. The members panel reminds owners of step 1 ("ask your admin"), because adding an email alone is not enough.
+1. The admin shares the host's Pizarra with the person's Pana, once, in Pana's share panel. The person sees the host's Pizarra in their sidebar with "Pending invitation" and accepts it once.
+2. The person opens the host's Pizarra once. Pizarra adds them to the People list, linked to their Pana user, and asks the name others will see. If the admin added them from the Circle before, they are already on the list with their Circle name.
+3. To let the person create boards, the admin marks them as a manager in the People list.
+4. To bring the person onto a board, the board's owner opens the members panel, picks them from the People list and gives them a role.
+5. The person opens the host's Pizarra from their sidebar. They see only their boards, with their role.
+
+Someone the admin added from the Circle can be put on boards before their first visit. They show as "Not joined yet" until they accept the share and open Pizarra. The members panel reminds owners that a person missing from the list needs the admin ("Ask your admin").
 
 If the person also hosts boards of their own, their sidebar shows their own Pizarra and one more entry for each host who shared with them. These are separate: in the MVP your own Pizarra does not list boards that live on someone else's Pana. With one company host this is rare. One list of your own and shared boards is planned for Phase 2, after a test (see 7.1).
 
@@ -94,12 +105,12 @@ If the person also hosts boards of their own, their sidebar shows their own Piza
 
 Pana shares a trick in two ways. Pizarra uses both, for different things.
 
-- **Collaborate** is how people join boards. The admin shares the host's Pizarra with a person. That person then uses the host's live copy: they see the boards they are a member of and work on them, but they cannot change Pizarra's code, skills or routines. Steps 1 to 5 above are this.
+- **Collaborate** is how people join boards. The admin shares the host's Pizarra with a person's Pana. That person then uses the host's live copy: they see their boards and work on them, but they cannot change Pizarra's code, skills or routines. Steps 1 to 5 above are this.
 - **Publish** is how a person working alone, or another company, gets their own Pizarra. They receive an empty copy: the code only, with no boards and no members. They install it and become its host and admin. Publish never carries a board's content. Moving a board from one host to another is "Copy between hosts", in Phase 2 (see 7.1).
 
 ### Roles
 
-Each board has one owner, any number of editors and any number of viewers. Roles are set per board: the same person can be the owner of one board, an editor on another and a viewer on a third. The admin is above the roles and is on every board.
+Each board has one owner, any number of editors and any number of viewers. Roles are set per board: the same person can be the owner of one board, an editor on another and a viewer on a third. The admin is above the roles and is on every board. Being a manager is not a role on a board: it is the admin's permission to create and own boards.
 
 | What you can do | Admin | Owner | Editor | Viewer |
 |---|---|---|---|---|
@@ -112,14 +123,18 @@ Each board has one owner, any number of editors and any number of viewers. Roles
 | Hand the board to another member | yes | yes | no | no |
 | Rename and duplicate the board | yes | yes | no | no |
 | Delete the board (to Trash) and restore it | yes | yes | no | no |
+| Share Pizarra with a person's Pana, in Pana | yes | no | no | no |
+| Keep the People list and choose managers | yes | no | no | no |
 | See and manage every board on the host | yes | no | no | no |
 
-- **Anyone the admin shared Pizarra with can create a board.** The person who creates a board becomes its owner. If the admin creates one, the admin is its owner.
+- **Only managers and the admin create boards.** The person who creates a board becomes its owner. If the admin creates one, the admin is its owner. Creating and duplicating boards is the manager's permission, so it is not in the table above.
 - **One owner per board.** The owner runs the board. The owner cannot be removed from it; the role changes only through a handover.
-- **Handing a board over.** The owner can make another member the owner, after a confirmation. The old owner becomes an editor. The admin can also make any member the owner, for example when the owner has left the company.
+- **Handing a board over.** The owner can make another member the owner, after a confirmation, if that member is a manager. The old owner becomes an editor. The admin can also make any member the owner, for example when the owner has left the company; the admin first marks them as a manager if they are not one.
+- **Taking the manager mark away.** The person keeps owning the boards they own, but can no longer create boards. The admin can hand those boards to someone else (proposed).
+- **Removing a person from the People list.** The admin removes them from every board. Their boards go to the admin, who can hand them on. Pizarra cannot stop the Pana share; the admin also stops it in Pana's share panel. If the share is still there and the person opens Pizarra again, they are back on the list, with no boards and not a manager (proposed).
 - **The admin** is shown in every members list, cannot be removed and cannot be given a role. The admin can open any board, fix its members and restore anything from Trash.
 - **Everyone else sees only their boards.** The board list shows only the boards you are a member of, and Pizarra refuses any call about another board.
-- **Every call is checked.** The platform tells the host's Pizarra who is calling: the admin, or a guest with their Pana user id and email. The server sets this, so it cannot be faked. Pizarra checks that against the board's member list and role on every call. The interface also hides what your role cannot do.
+- **Every call is checked.** The platform tells the host's Pizarra who is calling: the admin, or a guest with their Pana user id and email. The server sets this, so it cannot be faked. Pizarra finds the person in the People list by their Pana user, then checks the board's member list and role on every call. The interface also hides what your role cannot do.
 - **A Pana is not a member.** Your Pana acts as you, with your role on that board, and nothing more (see 6.9).
 - **A phone is always view-only**, whatever your role (see 6.11).
 
@@ -179,7 +194,8 @@ The meeting of 4 Dec asked for a board that people who care about design enjoy l
 | Confirm deleting a board | AlertDialog |
 | Trash | Dialog or BottomSheet with a List of deleted boards, each with "Restore" |
 | New table: rows and columns | Popover with NumberInput |
-| Members panel | Dialog or BottomSheet, with TextInput for the email, Selector for the role, List for the members, Avatar and Badge for name and role |
+| Members panel | Dialog or BottomSheet, with a searchable Selector to pick a person from the People list, Selector for the role, List for the members, Avatar and Badge for name and role |
+| People list (admin) | Dialog or BottomSheet, with List of people, Switch for "Manager", Badge for "Not joined yet", Dropdown for rename and remove, and a Dialog with checkboxes for "Add from Circle" |
 | "Who is here" | AvatarGroup, with "+N" when there are many |
 | "Copied", "Board duplicated", "Undo" after delete | Toast |
 | "Host is offline", "View only", "Not saved, retrying", "Best on a computer" | Banner |
@@ -317,7 +333,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 - **What it is.** The name of the person who made the sticky, shown small in its bottom corner.
 - **How you use it.** It appears by itself. A switch in the options hides or shows it, for one sticky or for a whole selection.
-- **Rules.** The name is the display name typed in the members panel, because Pana gives Pizarra the caller's email and id but not a name. A sticky made by a Pana shows "<person>'s Pana". Hiding the name does not remove who wrote it from the data; an editor can show it again.
+- **Rules.** The name is the person's name in the People list, because Pana gives Pizarra the caller's email and id but not a name. A sticky made by a Pana shows "<person>'s Pana". Hiding the name does not remove who wrote it from the data; an editor can show it again.
 - **Who.** Editor can toggle it.
 
 #### Quick-add a neighbour sticky
@@ -454,9 +470,9 @@ The board looks clean and flat. It does not imitate hand drawing.
 #### Board list
 
 - **What it is.** The home screen of Pizarra: the boards on this Pizarra that you are a member of.
-- **How you use it.** Open Pizarra. Click a board to open it. "New board" creates an empty board. Each board's menu has rename, duplicate and delete. For a ready layout, ask your Pana (see 6.9).
-- **Rules.** The list shows only the boards you are a member of; the admin sees every board on the host. Creating a board makes you its owner. Duplicate copies the content, not the members, and the person who duplicates becomes the owner of the copy. Boards hosted by other people are in their shared Pizarra in your sidebar, not in this list.
-- **Who.** Everyone sees their boards. Anyone the admin shared Pizarra with creates boards. The owner and the admin rename, duplicate and delete.
+- **How you use it.** Open Pizarra. Click a board to open it. "New board" creates an empty board; only managers and the admin see it. Each board's menu has rename, duplicate and delete. For a ready layout, ask your Pana (see 6.9).
+- **Rules.** The list shows only the boards you are a member of, which for a manager includes the boards they own; the admin sees every board on the host. Creating a board makes you its owner. Duplicate copies the content, not the members, and the person who duplicates becomes the owner of the copy. Boards hosted by other people are in their shared Pizarra in your sidebar, not in this list.
+- **Who.** Everyone sees their boards. Managers and the admin create boards. The owner and the admin rename and delete; duplicating also needs the manager mark, because it creates a board.
 
 #### Trash
 
@@ -474,9 +490,18 @@ The board looks clean and flat. It does not imitate hand drawing.
 #### Members panel
 
 - **What it is.** The list of people on one board, with their roles.
-- **How you use it.** Click "Members" on the board. Type an email and a display name, choose Editor or Viewer, click Add. Change a role with the selector next to a name. Remove a person with the button on their row. To hand the board over, choose "Make owner" on a member's row and confirm. The admin shows as the first row and the owner as the second, each with a display name they type once (proposed).
-- **Rules.** A role change applies at once, without the person reloading. Removing someone closes the board for them. The admin cannot be removed. The owner cannot be removed; after a handover the old owner becomes an editor. The panel reminds you that the person also needs the trick shared with them in Pana; only the admin can do that.
+- **How you use it.** Click "Members" on the board. Pick a person from the People list by name, choose Editor or Viewer, click Add. Change a role with the selector next to a name. Remove a person with the button on their row. To hand the board over, choose "Make owner" on a manager's row and confirm. The admin shows as the first row and the owner as the second.
+- **Rules.** You pick people; you never type an email. A role change applies at once, without the person reloading. Removing someone closes the board for them. The admin cannot be removed. The owner cannot be removed; after a handover the old owner becomes an editor. Only a manager can be made owner. A person added from the Circle who has not opened Pizarra yet shows "Not joined yet". If someone is missing from the list, the panel says "Ask your admin": only the admin can share Pizarra with a person's Pana and add them.
 - **Who.** Everyone on the board can open the list. The owner and the admin change it.
+
+#### People list
+
+- **What it is.** The admin's list of the people whose Pana can use this host's Pizarra, and who among them is a manager.
+- **How you use it.** The admin opens "People" from the board list. Each row shows a name, the email under it, "Not joined yet" or "Joined", and a "Manager" switch. "Add from Circle" lists the host's Circle and adds the people picked. The row's menu has rename and remove. To share Pizarra with someone new, the admin uses Pana's share panel; the list says so.
+- **Rules.** A person joins the list on their first visit, linked to their Pana user, and types the name others will see; or the admin adds them earlier from the Circle with their Circle name, and they are linked on their first visit. Each person is known by their Pana user; an email that matches a person already linked to another Pana user is refused. Turning on "Manager" lets the person create and own boards; turning it off keeps the boards they own. Removing a person takes them off every board, and the admin owns their boards. Adding someone to the list does not share Pizarra with them in Pana. Decided 7 Dec 2026.
+- **Who.** The admin. Managers see the list only as the picker in the members panel.
+- **Different from FigJam.** FigJam invites by email and has an organisation admin with seats. Pizarra uses Pana users: no emails are typed and there are no seats.
+- **Depends on.** Reading the host's Circle (section 11, item 14). If it fails, people join the list only on their first visit.
 
 ### 6.8 Output
 
@@ -503,7 +528,7 @@ The MVP has no templates. Built-in templates, your own templates and inserting a
   - "Draw the onboarding flow." Pana draws shapes and arrows from a description.
   - "Start a vote on which ideas go first, 3 votes each." Pana starts a round (see 6.14). Later: "Which three won? Put them in a 'Next' section."
 - **Rules.**
-  - **Pana acts as you.** It has your role on that board and nothing more. If you are a viewer, it can only read and summarise. It is not a member of the board.
+  - **Pana acts as you.** It has your role on that board and nothing more. If you are a viewer, it can only read and summarise. It creates boards only if you are a manager, and adds only people from the People list. It is not a member of the board.
   - **Pana asks before deleting.** It tells you in chat what it would delete and waits for your yes.
   - **Pana does not need to place things itself.** It can say which section new items go in, or leave it out; Pizarra lays them out in a neat grid inside that section, growing it if needed, or beside the board's content.
   - **Changes land all at once.** What Pana adds appears in one step. Everyone sees it about one second later, with a soft glow on the new items that fades after about 2 seconds. To take it back, ask your Pana to undo its last change: it remembers what it added and removes it in one step, without asking again.
@@ -1008,7 +1033,7 @@ This is the full inventory from the six tutorial videos and from Figma's help pa
 
 | FigJam feature | Phase |
 |---|---|
-| Invite by email | MVP |
+| Invite by email | MVP, by Pana user: the admin shares Pizarra in Pana, owners pick people from the People list |
 | View and edit permissions | MVP (owner, editor and viewer, plus the admin) |
 | Transfer ownership of a board | MVP (owner or admin) |
 | Trash for deleted boards | MVP (15 days) |
@@ -1019,7 +1044,8 @@ This is the full inventory from the six tutorial videos and from Figma's help pa
 | One list of own and shared boards | 2, after a test |
 | Anyone with the link, passwords | No |
 | Embed a board elsewhere | No |
-| Seats, plans, admin controls | No |
+| Seats, plans | No |
+| Admin controls | MVP (People list and managers) |
 
 ### AI
 
@@ -1070,8 +1096,9 @@ This is the full inventory from the six tutorial videos and from Figma's help pa
 | 11 | Pana rebuilds a FigJam board well from its PDF and CSV | Phase 3 import | Pana imports stickies and tables from CSV only; layout is rebuilt by hand. |
 | 12 | Whether a guest's change also wakes the host's Pana, which would cost the host tokens | Cost of busy boards | Ask the platform team. |
 | 13 | A trick's back end can list the shares its person accepted and call a shared Pizarra through Pana's local share route | One list of own and shared boards (Phase 2) | Shared boards stay in their own sidebar entries. Ask the platform team for a documented call. |
+| 14 | The host's Pizarra can read the host's Circle with `get_circle` on the Circle trick | "Add from Circle" in the People list | People join the list only on their first visit. Pana confirmed the call from code on 7 Dec 2026; it is local only and not documented for tricks, so it can change. |
 
-The caller's name is settled: Pana gives a trick the caller's id and email, not a name or an avatar. Names are the display names typed in the members panel.
+The caller's name is settled: Pana gives a trick the caller's id and email, not a name or an avatar. Names come from the People list: the Circle name, or the name a person types on their first visit.
 
 ### Details the writer filled in (marked "proposed")
 
@@ -1083,7 +1110,9 @@ Juan did not decide these in the session. Each is a default that can be changed.
 - The table tool has a button but no key.
 - Duplicating a board does not copy its members.
 - Changes made while the host is offline wait in the browser and are sent later.
-- The admin and the owner each type their own display name once, in the members panel, where they show as the first two rows.
+- The admin types their own display name once, in the People list. Everyone else's name is their Circle name or the name they type on their first visit.
+- Taking the manager mark away keeps the boards the person owns.
+- Removing a person from the People list gives their boards to the admin. If their Pana share is still there and they open Pizarra again, they are back on the list with no boards.
 - "Ask your Pana to undo its last change" removes what it added without asking again, because you asked for it.
 - "Import a CSV or a list as stickies" lays the stickies out in a grid.
 - In a table cell, Tab moves to the next cell; list lines there are indented with the formatting bar.
