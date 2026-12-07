@@ -1,4 +1,5 @@
 #!/bin/bash
-APP_SUPPORT="${MANO_USER_DIR:-$HOME}/app_support/com.turbo.pizarra"
-rm -rf "$APP_SUPPORT"
-rm -rf "$(dirname "$0")/state"
+# Pizarra keeps its data folder on uninstall (pizarra-backend.md, section 5):
+# boards are not versioned anywhere else. Delete the folder by hand if you mean it.
+echo "Pizarra: the data folder was left in place." >&2
+exit 0

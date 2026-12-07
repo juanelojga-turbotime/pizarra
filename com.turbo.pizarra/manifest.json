@@ -1,15 +1,27 @@
 {
   "id": "com.turbo.pizarra",
   "name": "Pizarra",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "icon": "hugeicons:pen-tool-03",
-  "links": {},
-  "app_support_dir": "com.turbo.pizarra",
-  "events": {},
+  "links": {
+    "board": "the id of a board, from list_boards; read on boot and looked up before use",
+    "probe": "1 opens the probe screen, which checks what the platform gives the trick"
+  },
+  "events": {
+    "probe_echo": {
+      "schema": { "text": "string" },
+      "handler": "scripts/run.sh"
+    }
+  },
   "queries": {
     "overview": {
       "params": {},
-      "handler": "scripts/query_overview.sh",
+      "handler": "scripts/run.sh",
+      "returns": "object"
+    },
+    "probe": {
+      "params": {},
+      "handler": "scripts/run.sh",
       "returns": "object"
     }
   }

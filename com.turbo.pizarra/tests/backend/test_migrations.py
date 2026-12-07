@@ -1,0 +1,96 @@
+import os
+import sqlite3
+import tempfile
+from unittest import mock
+
+from helpers import BACKEND, TrickCase, load_module
+
+db = load_module("pizarra_db", os.path.join(BACKEND, "core", "db.py"))
+
+
+class MigrationsTest(TrickCase):
+    install = False
+
+    def setUp(self):
+        super().setUp()
+        os.environ["TRICK_APP_SUPPORT"] = self.data
+        self.addCleanup(os.environ.pop, "TRICK_APP_SUPPORT", None)
+
+    def test_schema_version_matches_the_files(self):
+        self.assertEqual(db.migration_files()[-1][0], db.SCHEMA_VERSION)
+        numbers = [n for n, _ in db.migration_files()]
+        self.assertEqual(numbers, list(range(1, len(numbers) + 1)), "numbered without gaps")
+
+    def test_connect_migrates_a_missing_database(self):
+        conn = db.connect()
+        self.assertEqual(db.user_version(conn), db.SCHEMA_VERSION)
+        self.assertEqual(conn.execute("PRAGMA journal_mode").fetchone()[0], "wal",
+                         "a database made by a handler gets WAL too")
+        conn.close()
+
+    def test_applies_missing_files_in_order_with_a_copy_first(self):
+        folder = tempfile.mkdtemp(dir=self.tmp)
+        with open(os.path.join(folder, "001_a.sql"), "w") as f:
+            f.write("CREATE TABLE a (x INTEGER); -- one\nINSERT INTO a VALUES (1);\n")
+        with open(os.path.join(folder, "002_b.sql"), "w") as f:
+            f.write("ALTER TABLE a ADD COLUMN y TEXT NOT NULL DEFAULT 'b';\n")
+        with mock.patch.object(db, "MIGRATIONS", folder):
+            conn = db.open_db()
+            with mock.patch.object(db, "migration_files", lambda: [(1, os.path.join(folder, "001_a.sql"))]):
+                self.assertEqual(db.migrate(conn), 1)
+            self.assertFalse(os.path.exists(os.path.join(self.data, "backups")),
+                             "no copy for a fresh database")
+            self.assertEqual(db.migrate(conn), 2)
+            self.assertEqual(conn.execute("SELECT x, y FROM a").fetchall(), [(1, "b")])
+            copies = os.listdir(os.path.join(self.data, "backups"))
+            self.assertEqual(len(copies), 1)
+            self.assertTrue(copies[0].startswith("pre-migration-002-"))
+            self.assertEqual(db.migrate(conn), 2, "nothing left to do")
+            conn.close()
+
+    def test_a_database_ahead_of_the_code_is_left_alone(self):
+        conn = db.connect()
+        conn.execute("PRAGMA user_version = 99")
+        self.assertEqual(db.migrate(conn), 99)
+        conn.close()
+        conn = db.connect()
+        self.assertEqual(db.user_version(conn), 99)
+        conn.close()
+
+    def test_a_failed_migration_rolls_back(self):
+        folder = tempfile.mkdtemp(dir=self.tmp)
+        with open(os.path.join(folder, "001_bad.sql"), "w") as f:
+            f.write("CREATE TABLE ok (x INTEGER);\nTHIS IS NOT SQL;\n")
+        with mock.patch.object(db, "MIGRATIONS", folder):
+            conn = db.open_db()
+            with self.assertRaises(sqlite3.Error):
+                db.migrate(conn)
+            self.assertEqual(db.user_version(conn), 0)
+            self.assertIsNone(conn.execute("SELECT name FROM sqlite_master WHERE name='ok'").fetchone())
+            conn.close()
+
+    def test_keeps_the_last_three_copies(self):
+        conn = db.connect()
+        folder = os.path.join(self.data, "backups")
+        os.makedirs(folder)
+        for i in range(5):
+            open(os.path.join(folder, "pre-migration-00%d-20260101-00000%d.db" % (i, i)), "w").close()
+        db.backup(conn, self.data, 7)
+        copies = sorted(os.listdir(folder))
+        self.assertEqual(len(copies), 3)
+        self.assertTrue(copies[-1].startswith("pre-migration-007-"))
+        conn.close()
+
+    def test_statements_split(self):
+        sql = "CREATE TABLE t (a TEXT DEFAULT ';');\n-- note\nINSERT INTO t VALUES ('x;y');\n-- end\n"
+        self.assertEqual(len(db.statements(sql)), 2)
+
+    def test_a_last_statement_without_semicolon_is_refused(self):
+        with self.assertRaises(ValueError):
+            db.statements("CREATE TABLE a (x);\n-- add the index\nCREATE INDEX i ON a (x)\n")
+
+    def test_connect_makes_a_missing_data_folder(self):
+        os.environ["TRICK_APP_SUPPORT"] = os.path.join(self.tmp, "not", "made", "yet")
+        conn = db.connect()
+        self.assertEqual(db.user_version(conn), db.SCHEMA_VERSION)
+        conn.close()

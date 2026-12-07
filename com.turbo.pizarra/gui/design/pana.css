@@ -1,0 +1,1876 @@
+/* Pana design system 0.1.0, built by dev/vendor_design.py. Do not edit. */
+/* css/tokens.css */
+/* Pana design tokens and native typography defaults.
+ * Theme: <html data-theme="light|dark">; omitted follows the system.
+ * See ../DESIGN.md for usage. */
+
+@layer reset, pana-ds-base, pana-ds-theme;
+
+:root {
+  color-scheme: light;
+
+  /* Color: surfaces */
+  --pana-color-background-body: #F9F8F6;
+  --pana-color-background-surface: #FEFEFC;
+  --pana-color-background-secondary: #1B23301A;
+  --pana-color-backdrop: #00000017; /* ~9% black, no blur */
+  --pana-color-border: #1B23301A;
+  --pana-color-border-subtle: #1B23300D;
+
+  /* Color: text */
+  --pana-color-text-primary: #1B2330;
+  --pana-color-text-secondary: #60656D;
+
+  /* Color: intent */
+  --pana-color-accent: #1B2330;
+  --pana-color-on-accent: #F9F8F6;
+  --pana-color-danger: #9D3432;
+  --pana-color-on-danger: #FFFFFF;
+
+  /* Color: layer state-* over the existing background, never replace it.
+     Use background-image: linear-gradient(var(--pana-color-state-hover), var(--pana-color-state-hover)).
+     fill-* and overlay-* remain aliases for older callers. */
+  --pana-color-state-hover: #5F412111;
+  --pana-color-state-pressed: #5F412120;
+  --pana-color-state-selected: #5F41211C; /* hover family, one shade deeper: marks the current row while another is hovered */
+  --pana-color-fill-hover: var(--pana-color-state-hover);
+  --pana-color-fill-pressed: var(--pana-color-state-pressed);
+  --pana-color-overlay-hover: var(--pana-color-state-hover);
+  --pana-color-overlay-pressed: var(--pana-color-state-pressed);
+  --pana-color-focus-ring: #2C5A86;
+
+  /* Shadows */
+  --pana-shadow-low: 0 2px 5px rgb(27 35 48 / 2.5%), 0 12px 32px rgb(27 35 48 / 9%);
+  --pana-shadow-high: 0 24px 80px rgb(27 35 48 / 16%);
+  --pana-shadow-xs: 0 1px 3px rgb(27 35 48 / 10%), 0 1px 1px rgb(27 35 48 / 4%);
+  --pana-shadow-medium: 0 2px 5px rgb(27 35 48 / 2.5%), 0 12px 32px rgb(27 35 48 / 9%);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --pana-color-background-body: #262422;
+  --pana-color-background-surface: #322F2C;
+  --pana-color-background-secondary: #F3EADF38;
+  --pana-color-backdrop: #0000008C;
+  --pana-color-border: #F3EADF38;
+  --pana-color-border-subtle: #F3EADF1F;
+  --pana-color-text-primary: #F3EADF;
+  --pana-color-text-secondary: #BFB6AB;
+  --pana-color-accent: #9EC0E0;
+  --pana-color-on-accent: #262422;
+  --pana-color-danger: #E3918A;
+  --pana-color-on-danger: #262422;
+  --pana-color-state-hover: #06020026;
+  --pana-color-state-selected: #0602003C;
+  --pana-color-state-pressed: #06020055;
+  --pana-color-focus-ring: #9EC0E0;
+  --pana-shadow-low: 0 2px 5px rgb(0 0 0 / 10%), 0 12px 32px rgb(0 0 0 / 26%);
+  --pana-shadow-high: 0 24px 80px rgb(0 0 0 / 35%);
+  --pana-shadow-xs: 0 1px 3px rgb(0 0 0 / 30%), 0 1px 1px rgb(0 0 0 / 15%);
+  --pana-shadow-medium: 0 2px 5px rgb(0 0 0 / 10%), 0 12px 32px rgb(0 0 0 / 26%);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --pana-color-background-body: #262422;
+    --pana-color-background-surface: #322F2C;
+    --pana-color-background-secondary: #F3EADF38;
+    --pana-color-backdrop: #0000008C;
+    --pana-color-border: #F3EADF38;
+    --pana-color-border-subtle: #F3EADF1F;
+    --pana-color-text-primary: #F3EADF;
+    --pana-color-text-secondary: #BFB6AB;
+    --pana-color-accent: #9EC0E0;
+    --pana-color-on-accent: #262422;
+    --pana-color-danger: #E3918A;
+    --pana-color-on-danger: #262422;
+    --pana-color-state-hover: #06020026;
+    --pana-color-state-selected: #0602003C;
+    --pana-color-state-pressed: #06020055;
+    --pana-color-focus-ring: #9EC0E0;
+    --pana-shadow-low: 0 2px 5px rgb(0 0 0 / 10%), 0 12px 32px rgb(0 0 0 / 26%);
+    --pana-shadow-high: 0 24px 80px rgb(0 0 0 / 35%);
+  --pana-shadow-xs: 0 1px 3px rgb(0 0 0 / 30%), 0 1px 1px rgb(0 0 0 / 15%);
+    --pana-shadow-medium: 0 2px 5px rgb(0 0 0 / 10%), 0 12px 32px rgb(0 0 0 / 26%);
+  }
+}
+
+:root {
+  /* Spacing, 4px scale */
+  --pana-space-0-5: 2px;
+  --pana-space-1: 4px;
+  --pana-space-1-5: 6px;
+  --pana-space-2: 8px;
+  --pana-space-3: 12px;
+  --pana-space-4: 16px;
+  --pana-space-5: 20px;
+  --pana-space-7: 28px;
+  --pana-border-width: 1px;
+  /* Inline padding of a comfortable list row; shared with .pana-section__title so titles align with row text. */
+  --pana-list-row-padding-inline: var(--pana-space-4);
+  --pana-list-row-min-height: 48px;
+  --pana-list-row-trailing-time-width: 5ch;
+  --pana-list-pill-inset: 6px;
+
+  /* Radius: primitive scale in 4px steps (8-24) plus full. Every role token aliases a step. */
+  --pana-radius-8: 8px;
+  --pana-radius-12: 12px;
+  --pana-radius-16: 16px;
+  --pana-radius-20: 20px;
+  --pana-radius-24: 24px;
+  --pana-radius-28: 28px;
+  --pana-radius-full: 9999px;
+  /* Focus ring around inline text (links, editable titles): a hairline-tight 2px. */
+  --pana-radius-focus-text: 2px;
+  --pana-radius-element: var(--pana-radius-12);
+  --pana-radius-inner: var(--pana-radius-8);
+  --pana-radius-container: var(--pana-radius-20);
+  /* Bottom sheet (iOS 26 HIG): 28px corners, 56px header, flush to the bottom and side edges on phones, top corners only. */
+  --pana-radius-sheet: var(--pana-radius-28);
+  --pana-sheet-header-height: 56px;
+  --pana-sheet-float-inset: var(--pana-space-2);
+  --pana-sheet-close-size: var(--pana-control-height-sm);
+  --pana-radius-container-inner: calc(var(--pana-radius-container) - var(--pana-border-width));
+  --pana-radius-pill-flush: calc(var(--pana-radius-container-inner) - var(--pana-list-pill-inset));
+  /* Controls: one squarish radius for buttons, icon buttons, toggles, button groups, fields,
+     tokens/chips and the segmented control. Only a large primary button is a pill. */
+  --pana-radius-control: var(--pana-radius-12);
+  /* Text fields (input, textarea, select-like triggers): same as every control. */
+  --pana-radius-field: var(--pana-radius-control);
+  /* Soft: a wrapped (2+ line) tooltip and the toast. Card-like, smaller than container. */
+  /* Tracks (Tabs, SegmentedControl): rounder outer shell; pill = track - pad. */
+  /* Control height scale: outer height of every clickable control (button, segmented,
+     tabs, text field). Same size = same height, so mixed controls align in a row. */
+  --pana-control-height-sm: 32px;
+  --pana-control-height-md: 40px;
+  --pana-control-height-lg: 52px;
+  --pana-field-height: var(--pana-control-height-md);
+  /* Token (chip) heights: lg fills a md field minus its 4px inset. */
+  --pana-token-height-sm: 24px;
+  --pana-token-height-md: 28px;
+  --pana-token-height-lg: 32px;
+  --pana-field-padding: 8px 12px;
+  /* Field anatomy spacing: label -> helper -> field -> message. Same in every state. */
+  /* Menus and listboxes: radii nest. Item radius = panel radius - panel inset, so the hover
+     row follows the panel's curve instead of floating inside it as a pill. */
+  --pana-menu-inset: var(--pana-space-1);
+  --pana-radius-menu: var(--pana-radius-element);
+  --pana-radius-menu-item: calc(var(--pana-radius-menu) - var(--pana-menu-inset));
+
+  /* Typography */
+  --pana-font-family: "Inter", system-ui, sans-serif;
+  /* Serif face for EmptyState/drawer titles and opt-in display typography. */
+  --pana-font-family-serif: "Zodiak", Georgia, serif;
+  --pana-font-family-code: "JetBrains Mono", ui-monospace, monospace;
+  /* Type scale: 7 styles (size / line height / weight).
+     Display 32/38 bold, Title 24/30 semibold, Heading 20/26 semibold,
+     Large 17/24 medium, Body 15/22 regular, Secondary 13/18 regular,
+     Caption 11/14 medium. */
+  --pana-font-family-display: var(--pana-font-family-serif);
+  --pana-font-size-display: 32px;
+  --pana-font-line-height-display: 38px;
+  --pana-font-weight-display: var(--pana-font-weight-medium);
+  --pana-font-family-title: var(--pana-font-family-serif);
+  --pana-font-size-title: 24px;
+  --pana-font-line-height-title: 30px;
+  --pana-font-weight-title: var(--pana-font-weight-medium);
+  --pana-font-size-heading: 20px;
+  --pana-font-line-height-heading: 26px;
+  --pana-font-weight-heading: var(--pana-font-weight-semibold);
+  --pana-font-size-large: 17px;
+  --pana-font-line-height-large: 24px;
+  --pana-font-weight-large: var(--pana-font-weight-medium);
+  --pana-font-size-body: 15px;
+  --pana-font-line-height-body: 22px;
+  --pana-font-weight-body: var(--pana-font-weight-regular);
+  --pana-font-size-secondary: 13px;
+  --pana-font-line-height-secondary: 18px;
+  --pana-font-weight-secondary: var(--pana-font-weight-regular);
+  --pana-font-size-caption: 11px;
+  --pana-font-line-height-caption: 14px;
+  --pana-font-weight-caption: var(--pana-font-weight-medium);
+  --pana-font-weight-regular: 400;
+  --pana-font-weight-medium: 500;
+  --pana-font-weight-semibold: 600;
+  --pana-font-weight-bold: 700;
+
+  /* Focus ring */
+  --pana-focus-ring-width: 2px;
+  --pana-focus-ring-offset: 3px;
+  /* One soft focus ring, drawn as a halo (box-shadow) so it hugs the control's radius. */
+  --pana-focus-ring-soft: 0 0 0 3px color-mix(in srgb, var(--pana-color-focus-ring) 28%, transparent);
+
+  /* Motion */
+  --pana-motion-ease: cubic-bezier(0.24, 1, 0.4, 1);
+  --pana-motion-duration-fast: 175ms;
+  --pana-motion-ease-exit: cubic-bezier(0.3, 0, 0.6, 0.6);
+  --pana-motion-duration-enter: 550ms;
+  --pana-motion-duration-spin: 730ms;
+}
+
+/*
+ * More colors. These use light-dark(), which follows the color-scheme
+ * set above, so each one is written once for both themes.
+ */
+:root {
+  --pana-color-background-card: light-dark(#FEFEFC, #322F2C);
+  --pana-color-background-popover: light-dark(#FEFEFC, #322F2C);
+  --pana-color-background-muted: light-dark(#F2F0EC, #322F2C);
+  /* Card--muted: recessed, between body and card in both themes (dark muted otherwise equals card) */
+  --pana-color-background-card-muted: light-dark(#F2F0EC, #2B2826);
+  /* Sheet / dialog surface: warm off-white, white grouped cards sit inset on it */
+  --pana-color-background-sheet: light-dark(#F4F2EE, #262422);
+  --pana-color-background-group: light-dark(#FFFFFF, #322F2C);
+  --pana-color-background-inverted: light-dark(#1B2330, #F3EADF);
+  --pana-color-border-strong: light-dark(#1B233029, #F3EADF2E);
+  --pana-color-accent-muted: light-dark(#E2EAF1, #45403A);
+  --pana-color-text-disabled: light-dark(#A9A79E, #8A827A);
+  --pana-color-text-link: light-dark(#2E5C8A, #9EC0E0);
+  --pana-color-track: light-dark(#D9DDE1, #5E5750);
+  --pana-color-skeleton: light-dark(#1B23300A, #F3EADF14);
+  --pana-color-neutral: light-dark(#1B23301A, #F3EADF38);
+
+  /* Inset rings: field hover by status */
+  --pana-shadow-inset-success: inset 0 0 0 2px rgba(38, 167, 86, 0.3);
+  --pana-shadow-inset-warning: inset 0 0 0 2px rgba(226, 164, 0, 0.3);
+  --pana-shadow-inset-error: inset 0 0 0 2px rgba(227, 25, 59, 0.3);
+
+  /* Status, solid */
+  --pana-color-info: light-dark(#2E5C8A, #9EC0E0);
+  --pana-color-on-info: light-dark(#FFFFFF, #262422);
+  --pana-color-success: light-dark(#3E7045, #A4C49A);
+  --pana-color-on-success: light-dark(#FFFFFF, #262422);
+  --pana-color-warning: #D9A44D;
+  --pana-color-on-warning: light-dark(#1B2330, #262422);
+
+  /* Status, muted (tinted background + readable text) */
+  --pana-color-info-muted: light-dark(#E2EAF1, #45403A);
+  --pana-color-on-info-muted: light-dark(#2E5C8A, #9EC0E0);
+  --pana-color-success-muted: light-dark(#80A86F33, #A4C49A33);
+  --pana-color-on-success-muted: light-dark(#3E7045, #A4C49A);
+  --pana-color-warning-muted: #D9A44D33;
+  --pana-color-on-warning-muted: light-dark(#7A5418, #D9A44D);
+  /* StatusDot: bright saturated signal colors, readable on light and dark surfaces */
+  --pana-color-status-accent:  light-dark(#2F80D9, #4A9BF0);
+  --pana-color-status-warning: light-dark(#F2A20C, #F7B32B);
+  --pana-color-status-error:   light-dark(#E5383B, #F25255);
+  --pana-color-danger-muted: light-dark(#D3746E33, #E3918A33);
+  --pana-color-on-danger-muted: light-dark(#5B2230, #E3918A);
+
+  /* Tints: label colors for badges, tags, avatars */
+  --pana-tint-blue: light-dark(#E2EAF1, #45403A);        --pana-tint-on-blue: light-dark(#2E5C8A, #9EC0E0);
+  --pana-tint-cyan: #03A7D733;        --pana-tint-on-cyan: light-dark(#014975, #A1EEF9);
+  --pana-tint-green: #24BB5E33;       --pana-tint-on-green: light-dark(#09441F, #A5F690);
+  --pana-tint-orange: #F2790233;      --pana-tint-on-orange: light-dark(#6B2203, #FDB876);
+  --pana-tint-pink: #E638B333;        --pana-tint-on-pink: light-dark(#650053, #FEADE3);
+  --pana-tint-purple: #7952FF33;      --pana-tint-on-purple: light-dark(#3E0697, #B3B0FE);
+  --pana-tint-red: #E3193B33;         --pana-tint-on-red: light-dark(#7B0210, #FFB2B8);
+  --pana-tint-teal: #0DB7AF33;        --pana-tint-on-teal: light-dark(#083943, #40DCCD);
+  --pana-tint-yellow: #E2A40033;      --pana-tint-on-yellow: light-dark(#753F07, #FBCE03);
+  --pana-tint-gray: light-dark(#E9E8E5, #45403A); --pana-tint-on-gray: light-dark(#1B2330, #E7EAED);
+
+  --pana-space-6: 24px;
+  --pana-space-8: 32px;
+
+  /* Chat */
+  --pana-radius-chat: var(--pana-radius-20);
+  /* Chat bubble, matches the Pana app: borderless rounded rectangle, no tail.
+     Text bubble 20px corners, media/file bubble 24px; padding 12px block / 16px inline.
+     Consecutive bubbles from the same side: the touching corners tighten to 8px.
+     Text 15px, line-height 1.4. */
+  --pana-radius-chat-bubble: var(--pana-radius-20);
+  --pana-radius-chat-bubble-grouped: var(--pana-radius-8);
+  --pana-chat-bubble-padding: 12px 16px;
+  --pana-chat-bubble-padding-block: 12px;
+  --pana-chat-bubble-padding-inline: 16px;
+  --pana-chat-bubble-line-height: 1.4;
+  --pana-chat-bubble-time-width: 52px;
+  /* Peer bubble: warm neutral (main chat #F0EEEA) */
+  --pana-color-chat-bubble-peer: light-dark(#F0EEEA, #2E2B28);
+  /* User bubble: Pana app --paco-message-out (dusty blue light, warm dark) */
+  --pana-color-chat-bubble-user: light-dark(#DFE7EE, #3A4450);
+  --pana-color-chat-read-ticks: #29527F;
+  --pana-color-icon-success: var(--pana-tint-on-green);
+  --pana-color-icon-error: var(--pana-tint-on-red);
+  --pana-motion-duration-medium: 410ms;
+}
+
+/* desktop row inset */
+@media (min-width: 900px) { :root { --pana-list-row-padding-inline: var(--pana-space-6, 24px); } }
+
+
+/* Native typography in pana-ds-base; component and page styles take precedence. */
+@layer pana-ds-base {
+  :where(h1, h2, h3, h4, h5, h6) {
+    display: block;
+    margin: 0;
+    color: var(--pana-color-text-primary);
+    font-family: var(--pana-font-family);
+    font-weight: var(--pana-font-weight-semibold);
+    overflow-wrap: break-word;
+  }
+  :where(h1) { font-family: var(--pana-font-family-title); font-weight: var(--pana-font-weight-title); font-size: var(--pana-font-size-title);   line-height: var(--pana-font-line-height-title); }
+  :where(h2) { font-size: var(--pana-font-size-heading); line-height: var(--pana-font-line-height-heading); }
+  :where(h3) { font-size: var(--pana-font-size-large);   line-height: var(--pana-font-line-height-large); }
+  :where(h4) { font-size: var(--pana-font-size-body);    line-height: var(--pana-font-line-height-body); }
+  :where(h5, h6) { font-size: var(--pana-font-size-caption); line-height: var(--pana-font-line-height-caption); }
+  :where(body) {
+    font-family: var(--pana-font-family);
+    font-size: var(--pana-font-size-body);
+    line-height: var(--pana-font-line-height-body);
+  }
+  :where(p) { margin: 0; overflow-wrap: break-word; }
+  :where(small) {
+    color: var(--pana-color-text-secondary);
+    font-size: var(--pana-font-size-caption);
+    line-height: var(--pana-font-line-height-caption);
+  }
+}
+/* css/fonts.css */
+/* Fonts: self-hosted @font-face rules (see fonts/LICENSES.md). No third-party requests. */
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("fonts/inter-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("fonts/inter-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 400; font-display: swap; src: url("fonts/jetbrainsmono-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 400; font-display: swap; src: url("fonts/jetbrainsmono-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+/* Zodiak (serif) is NOT bundled: its ITF Free Font License redistribution terms are not verified for a public repo.
+   --pana-font-family-serif falls back to Georgia. See fonts/LICENSES.md for how to add it locally. */
+/* css/reset.css */
+:root{color-scheme:light dark}:root[data-theme="light"]{color-scheme:light}:root[data-theme="dark"]{color-scheme:dark}@layer reset, pana-ds-base, pana-ds-theme;
+
+/* Global reset with zero-specificity selectors in the lowest-priority layer.
+ * Component and page styles override it; base.css supplies native element styles.
+ */
+
+@layer reset, pana-ds-base, pana-ds-theme;
+
+@layer reset {
+
+  /* Box model */
+
+  :where(*), :where(*)::before, :where(*)::after {
+    box-sizing: border-box;
+  }
+
+  /* Zero-width solid borders let components set border-width alone. */
+  :where(*), :where(*)::before, :where(*)::after {
+    border-width: 0;
+    border-style: solid;
+    border-color: currentColor;
+  }
+
+  /* Document */
+
+  :where(html) {
+    line-height: 1.5;
+    -webkit-text-size-adjust: 100%;
+    tab-size: 4;
+    color-scheme: light dark;
+  }
+
+  :where(body) {
+    margin: 0;
+    line-height: inherit;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Typography */
+
+  :where(h1, h2, h3, h4, h5, h6) {
+    font-size: inherit;
+    font-weight: inherit;
+  }
+
+  :where(h1, h2, h3, h4, h5, h6, p, blockquote, figure, pre, dl, dd) {
+    margin: 0;
+  }
+
+  :where(a) {
+    color: inherit;
+    text-decoration: inherit;
+  }
+
+  :where(b, strong) {
+    font-weight: bolder;
+  }
+
+  :where(code, kbd, samp, pre) {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+      'Liberation Mono', 'Courier New', monospace;
+    font-size: 1em;
+  }
+
+  :where(small) {
+    font-size: 80%;
+  }
+
+  /* Keep sub/sup from affecting line height. */
+  :where(sub, sup) {
+    font-size: 75%;
+    line-height: 0;
+    position: relative;
+    vertical-align: baseline;
+  }
+
+  :where(sub) {
+    bottom: -0.25em;
+  }
+
+  :where(sup) {
+    top: -0.5em;
+  }
+
+  /* Lists */
+
+  :where(ol, ul, menu) {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* Media */
+
+  :where(img, svg, video, canvas, audio, iframe, embed, object) {
+    display: block;
+    vertical-align: middle;
+  }
+
+  :where(img, video) {
+    max-width: 100%;
+    height: auto;
+  }
+
+  /* Forms */
+
+  :where(button, input, optgroup, select, textarea) {
+    font: inherit;
+    color: inherit;
+    margin: 0;
+    padding: 0;
+  }
+
+  :where(button, [type='button'], [type='reset'], [type='submit']) {
+    -webkit-appearance: button;
+    appearance: button;
+    background-color: transparent;
+    background-image: none;
+  }
+
+  :where(button, [role='button']) {
+    cursor: pointer;
+  }
+
+  /* Use a consistent default cursor for native and ARIA-disabled controls. */
+  :where(:disabled, [aria-disabled='true']) {
+    cursor: default;
+  }
+
+  :where(textarea) {
+    resize: vertical;
+  }
+
+  /* Normalize Firefox placeholder opacity. */
+  :where(input, textarea)::placeholder {
+    opacity: 1;
+    color: var(--pana-color-text-secondary, light-dark(#4E606F, #AAAFB5));
+  }
+
+  /* Keep Chromium datalist markers centered despite inherited line height. */
+  :where([list])::-webkit-calendar-picker-indicator {
+    line-height: 1;
+  }
+
+  :where([type='search'])::-webkit-search-decoration,
+  :where([type='search'])::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+  }
+
+  :where(fieldset) {
+    margin: 0;
+    padding: 0;
+  }
+
+  :where(legend) {
+    padding: 0;
+  }
+
+  /* Tables */
+
+  :where(table) {
+    text-indent: 0;
+    border-color: inherit;
+    border-collapse: collapse;
+  }
+
+  /* Miscellaneous */
+
+  :where(hr) {
+    height: 0;
+    color: inherit;
+    border-top-width: 1px;
+  }
+
+  :where(summary) {
+    display: list-item;
+  }
+
+  :where(dialog) {
+    padding: 0;
+    outline: none;
+  }
+
+  /* Preserve until-found so browser search can reveal hidden content. */
+  :where([hidden]:not([hidden='until-found' i])) {
+    display: none;
+  }
+
+  :where(html) {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Color scheme */
+
+  /* data-theme controls native UI and light-dark(); omitted follows the system. */
+  :where(html[data-theme="light"]) {
+    color-scheme: light;
+  }
+
+  :where(html[data-theme="dark"]) {
+    color-scheme: dark;
+  }
+
+  :where(html:not([data-theme])) {
+    color-scheme: light dark;
+  }
+
+  /* Inverted surfaces */
+
+  /* Resolve light-dark() for explicitly light or dark surfaces. */
+  :where([data-pana-ds-media="dark"]) {
+    color-scheme: dark;
+  }
+
+  :where([data-pana-ds-media="light"]) {
+    color-scheme: light;
+  }
+}
+/* css/base.css */
+/* Base: native elements and layout utilities. Load after tokens, fonts, reset.
+ * Usage: ../README.md, Native elements and utilities. */
+
+/* Layered (pana-ds-base) like the native text styles in tokens.css, so any
+   component or page rule wins however often this file is imported. */
+@layer reset, pana-ds-base, pana-ds-theme;
+@layer pana-ds-base {
+
+/* Links: classless <a>, or pana-link for explicit variants and button links.
+ * --truncate ellipsizes pana-link__label; aria-disabled blocks pointer interaction. */
+:where(a:not([class])),
+.pana-link {
+  --_c: var(--pana-color-text-link);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pana-space-0-5);
+  padding: 0;
+  border: none;
+  background-color: transparent;
+  color: var(--_c);
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  text-align: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  transition-property: color, text-decoration;
+  transition-duration: var(--pana-motion-duration-fast);
+  transition-timing-function: var(--pana-motion-ease);
+}
+.pana-link--primary   { --_c: var(--pana-color-text-primary); }
+.pana-link--secondary { --_c: var(--pana-color-text-secondary); }
+.pana-link--inherit   { --_c: inherit; color: inherit; }
+@media (any-hover: hover) and (any-pointer: fine) {
+  .pana-link:hover:where(html:not([data-pana-input="touch"]) *):where(:not(:disabled, [aria-disabled="true"])) {
+    color: color-mix(in srgb, var(--_c), light-dark(black, white) 15%);
+    text-decoration: underline;
+  }
+  .pana-link--inherit:hover:where(html:not([data-pana-input="touch"]) *):where(:not(:disabled, [aria-disabled="true"])) { color: inherit; }
+}
+.pana-link--underline { text-decoration: underline; }
+.pana-link--standalone {
+  font-size: var(--pana-font-size-body);
+  line-height: var(--pana-font-line-height-body);
+}
+.pana-link:is(:disabled, [aria-disabled="true"]) {
+  opacity: 0.5;
+  cursor: default;
+  pointer-events: none;
+}
+.pana-link--truncate { max-width: 100%; min-width: 0; }
+.pana-link--truncate > .pana-link__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pana-link:focus-visible:where(html:not([data-pana-input="touch"]) *) {
+  outline: var(--pana-focus-ring-width) solid var(--pana-color-focus-ring);
+  outline-offset: var(--pana-focus-ring-offset);
+  border-radius: var(--pana-radius-focus-text);
+}
+@media (any-hover: hover) and (any-pointer: fine) {
+  :where(a:not([class])):hover:where(html:not([data-pana-input="touch"]) *) {
+    color: color-mix(in srgb, var(--_c), light-dark(black, white) 15%);
+    text-decoration: underline;
+  }
+}
+:where(a:not([class])):focus-visible:where(html:not([data-pana-input="touch"]) *) {
+  outline: var(--pana-focus-ring-width) solid var(--pana-color-focus-ring);
+  outline-offset: var(--pana-focus-ring-offset);
+  border-radius: var(--pana-radius-focus-text);
+}
+
+/* Separators: <hr> has an implicit role; vertical rules need aria-orientation="vertical". */
+:where(hr) {
+  --_line: var(--pana-color-border);
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--pana-border-width);
+  margin: 0;
+  border: 0;
+  background-color: var(--_line);
+  color: inherit;
+}
+.pana-hr--strong { --_line: var(--pana-color-border-strong); }
+.pana-hr--vertical {
+  align-self: stretch;
+  width: var(--pana-border-width);
+  height: auto;
+}
+
+/* Section: opt-in pana-section band; plain <section> remains untouched. */
+.pana-section {
+  box-sizing: border-box;
+  height: 100%;
+  padding: var(--pana-section-padding, var(--pana-space-4));
+  background-color: var(--pana-color-background-surface);
+}
+
+.pana-section--muted {
+  background-color: var(--pana-color-background-muted);
+}
+
+.pana-section--transparent {
+  background-color: transparent;
+}
+
+/* Section titles align with card row text: card padding + row inline padding. */
+.pana-section__title {
+  margin: 0 0 var(--pana-space-2);
+  font-family: var(--pana-font-family-title);
+  font-size: var(--pana-font-size-title);
+  line-height: var(--pana-font-line-height-title);
+  font-weight: var(--pana-font-weight-title);
+  /* Default: above a padded card holding a dense list (card padding + row padding). */
+  padding-inline: calc(var(--pana-card-padding, var(--pana-space-4)) + var(--pana-space-2));
+}
+/* Above a flush card (comfortable list): card border + shared row inline padding,
+ * so the title's left edge equals the row text start at every width. */
+.pana-section__title:has(+ .pana-card--flush),
+.pana-section__title--flush {
+  /* Left edge sits where the card corner radius ends. */
+  padding-inline: var(--pana-radius-container);
+  color: var(--pana-color-text-secondary);
+  font-family: var(--pana-font-family-code);
+  font-size: var(--pana-font-size-secondary);
+  font-weight: var(--pana-font-weight-regular);
+  line-height: var(--pana-font-line-height-body);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* Layout and accessibility utilities. */
+
+/* Visually hidden content remains accessible to screen readers.
+ * Use clip rect for broad support; pin top-left and disable pointer/selection
+ * so positioned ancestors cannot reveal it or let it intercept clicks. */
+.pana-visually-hidden {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-style: none;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Layout fills parent height with a fixed header and scrolling content.
+ * Stacks use token gaps; --between distributes items and --wrap allows wrapping. */
+/* Layout */
+.pana-layout {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 0;
+}
+
+.pana-layout__header {
+  flex-shrink: 0;
+  box-sizing: border-box;
+  padding: var(--pana-space-3);
+}
+
+.pana-layout__header--divider {
+  border-bottom: var(--pana-border-width) solid var(--pana-color-border);
+}
+
+.pana-layout__content {
+  flex: 1 1 0;
+  box-sizing: border-box;
+  min-height: 0;
+  padding: var(--pana-space-2);
+  overflow-y: auto;
+}
+
+/* Stacks */
+.pana-hstack,
+.pana-vstack {
+  display: flex;
+  gap: var(--_gap, 0);
+  min-width: 0;
+}
+
+.pana-hstack {
+  flex-direction: row;
+  align-items: center;
+}
+
+.pana-vstack {
+  flex-direction: column;
+}
+
+.pana-stack--gap-1 { --_gap: var(--pana-space-1); }
+.pana-stack--gap-2 { --_gap: var(--pana-space-2); }
+.pana-stack--gap-3 { --_gap: var(--pana-space-3); }
+.pana-stack--gap-4 { --_gap: var(--pana-space-4); }
+
+.pana-stack--between { justify-content: space-between; }
+.pana-stack--wrap    { flex-wrap: wrap; }
+
+/* Form layout: vertical by default; --horizontal uses equal columns.
+ * --horizontal-labels pairs labels and controls, stacking at 480px and below. */
+.pana-form-layout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pana-space-4);
+  min-width: 0;
+  margin: 0;
+}
+.pana-form-layout--horizontal {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+}
+.pana-form-layout--horizontal-labels {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--pana-space-3) var(--pana-space-4);
+  align-items: start;
+}
+/* Each Field dissolves into the grid: labels column 1, control column 2 */
+.pana-form-layout--horizontal-labels > .pana-field { display: contents; }
+.pana-form-layout--horizontal-labels > .pana-field > .pana-field__labels {
+  grid-column: 1;
+  /* line the label text up with the input text: border + space-1 */
+  padding-top: calc(var(--pana-border-width) + var(--pana-space-1));
+}
+.pana-form-layout--horizontal-labels > .pana-field > :not(.pana-field__labels) { grid-column: 2; min-width: 0; }
+.pana-form-layout--horizontal-labels > :not(.pana-field) { grid-column: 1 / -1; }
+.pana-form-layout--horizontal-labels > .pana-form-layout__actions { grid-column: 2; }
+
+.pana-form-layout__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pana-space-2);
+}
+.pana-form-layout__actions--end { justify-content: flex-end; }
+
+@media (max-width: 480px) {
+  .pana-form-layout--horizontal-labels { display: flex; flex-direction: column; gap: var(--pana-space-4); align-items: stretch; }
+  .pana-form-layout--horizontal-labels > .pana-field { display: flex; }
+  .pana-form-layout--horizontal-labels > .pana-field > .pana-field__labels { padding-top: 0; }
+}
+}
+/* components/group/group.css */
+/*
+ * Group: a titled set of rows on one card, like a page of Pana's Settings.
+ * A page stacks groups; dialogs and bottom sheets use the same markup (they import this file).
+ *
+ *   <section class="pana-group" aria-labelledby="g-account">
+ *     <h2 class="pana-group__label" id="g-account">Account</h2>
+ *     <div class="pana-group__card">
+ *       <div class="pana-group__row"><span>Name</span><span class="pana-group__value">Ana</span></div>
+ *       <a class="pana-group__row" href="#connection"><span>Connection</span><span class="pana-group__value">Connected</span>
+ *         <svg class="pana-icon pana-icon--sm pana-group__chevron" …data-icon="arrow-right-01">…</svg></a>
+ *     </div>
+ *     <p class="pana-group__helper">Pana uses this name when it writes for you.</p>
+ *   </section>
+ *
+ * Parts: __label (the section title, uppercase secondary text), __card, __row (a <div>, or an <a> or
+ * <button> that opens or does something), __value (trailing muted text), __chevron, __helper.
+ * A row holds any control at its end: a Switch, a Selector, a Button.
+ */
+
+
+
+
+.pana-group { margin: 0; }
+.pana-group + .pana-group { margin-top: var(--pana-space-6); }
+/* Wins over host typography (e.g. .pana-markdown h4) through specificity. */
+.pana-group > .pana-group__label,
+.pana-markdown .pana-group > .pana-group__label {
+  margin: 0 0 var(--pana-space-2); padding-inline: var(--pana-space-4);
+  font-family: var(--pana-font-family-code); font-size: var(--pana-font-size-secondary);
+  font-weight: var(--pana-font-weight-medium); line-height: var(--pana-font-line-height-secondary);
+  text-transform: uppercase; letter-spacing: 0.06em; color: var(--pana-color-text-secondary);
+}
+.pana-group__card {
+  background-color: var(--pana-color-background-group);
+  border-radius: var(--pana-radius-container); overflow: hidden;
+}
+.pana-group__row {
+  position: relative; isolation: isolate;
+  display: flex; align-items: center; gap: var(--pana-space-3);
+  min-height: var(--pana-sheet-header-height); padding: var(--pana-space-3) var(--pana-space-4);
+  color: var(--pana-color-text-primary);
+}
+/* Keep row geometry; paint inset dividers independently of the hover surface. */
+.pana-group__row + .pana-group__row { border-top: var(--pana-border-width) solid transparent; }
+.pana-group__row + .pana-group__row::after {
+  content: ""; position: absolute; top: calc(-1 * var(--pana-border-width));
+  inset-inline: var(--pana-space-4);
+  border-top: var(--pana-border-width) solid var(--pana-color-border-subtle);
+  pointer-events: none;
+}
+.pana-group__row > :first-child { flex: 1; min-width: 0; }
+:is(a, button).pana-group__row {
+  width: 100%; box-sizing: border-box; border-inline: 0; border-bottom: 0; margin: 0;
+  background-color: transparent; font: inherit; text-align: start; text-decoration: none; cursor: pointer;
+}
+:is(a, button).pana-group__row:first-child { border-top: 0; }
+/* Match contained List's inset surface, without moving Group content. */
+:is(a, button).pana-group__row::before {
+  content: ""; position: absolute; inset: 0 var(--pana-list-pill-inset);
+  z-index: -1; border-radius: var(--pana-radius-pill-flush); pointer-events: none;
+  background-image: linear-gradient(var(--_group-state, transparent), var(--_group-state, transparent));
+}
+:is(a, button).pana-group__row:first-child::before { top: var(--pana-list-pill-inset); }
+:is(a, button).pana-group__row:last-child::before { bottom: var(--pana-list-pill-inset); }
+:is(a, button).pana-group__row:focus-visible:where(html:not([data-pana-input="touch"]) *):not(:disabled, [aria-disabled="true"]) {
+  --_group-state: var(--pana-color-state-hover); outline: none;
+}
+:is(a, button).pana-group__row:focus-visible:where(html:not([data-pana-input="touch"]) *):not(:disabled, [aria-disabled="true"])::before {
+  outline: var(--pana-focus-ring-width) solid var(--pana-color-focus-ring);
+}
+:is(a, button).pana-group__row:focus:where(html[data-pana-input="touch"] *) { outline: none; }
+@media (any-hover: hover) and (any-pointer: fine) {
+  :is(a, button).pana-group__row:hover:where(html:not([data-pana-input="touch"]) *):not(:disabled, [aria-disabled="true"]) { --_group-state: var(--pana-color-state-hover); }
+  :is(a, button).pana-group__row:hover:where(html:not([data-pana-input="touch"]) *):not(:disabled, [aria-disabled="true"])::after,
+  :is(a, button).pana-group__row:hover:where(html:not([data-pana-input="touch"]) *):not(:disabled, [aria-disabled="true"]) + .pana-group__row::after { opacity: 0; }
+}
+:is(a, button).pana-group__row:is(:active, [data-pana-pressed]):where(html:not([data-pana-touch-cancelled]) *):not(:disabled, [aria-disabled="true"]) { --_group-state: var(--pana-color-state-pressed); }
+:is(a, button).pana-group__row:focus-visible:where(html:not([data-pana-input="touch"]) *):not(:disabled, [aria-disabled="true"])::after,
+:is(a, button).pana-group__row:focus-visible:where(html:not([data-pana-input="touch"]) *):not(:disabled, [aria-disabled="true"]) + .pana-group__row::after,
+:is(a, button).pana-group__row:is(:active, [data-pana-pressed]):where(html:not([data-pana-touch-cancelled]) *):not(:disabled, [aria-disabled="true"])::after,
+:is(a, button).pana-group__row:is(:active, [data-pana-pressed]):where(html:not([data-pana-touch-cancelled]) *):not(:disabled, [aria-disabled="true"]) + .pana-group__row::after { opacity: 0; }
+.pana-group__value { flex: none; color: var(--pana-color-text-secondary); }
+.pana-group__chevron { flex: none; color: var(--pana-color-text-secondary); }
+.pana-group__helper {
+  margin: var(--pana-space-2) 0 0; padding-inline: var(--pana-space-4);
+  font-size: var(--pana-font-size-secondary); color: var(--pana-color-text-secondary);
+}
+
+@media (forced-colors: active) { .pana-group__card { border: 1px solid CanvasText; } }
+/* components/button/button.css */
+/*
+ * Button
+ *
+ *   <button class="pana-button pana-button--primary">Save</button>
+ *
+ * Variants: --primary (default), --secondary, --ghost, --destructive
+ * Sizes:    --sm, --md (default), --lg
+ * Elevation: --elevation-low, --elevation-med, --elevation-high (floating / FAB)
+ * States:   :disabled or aria-disabled="true"; aria-busy="true" shows a spinner
+ */
+
+
+
+
+/* Button-only tokens: inverted (near-black) primary,
+   neutral secondary, solid danger destructive. Shared accent/danger untouched. */
+:root {
+  --pana-button-primary-bg: var(--pana-color-background-inverted);
+  --pana-button-primary-fg: var(--pana-color-on-accent);
+  --pana-button-primary-hover: color-mix(in srgb, var(--pana-color-on-accent) 10%, transparent);
+  --pana-button-primary-pressed: color-mix(in srgb, var(--pana-color-on-accent) 20%, transparent);
+  --pana-button-secondary-bg: var(--pana-color-neutral);
+  --pana-button-secondary-fg: var(--pana-color-text-primary);
+  --pana-button-ghost-fg: var(--pana-color-text-primary);
+  --pana-button-destructive-bg: var(--pana-color-danger);
+  --pana-button-destructive-fg: var(--pana-color-on-danger);
+  --pana-button-focus-ring: var(--pana-color-background-inverted);
+}
+
+.pana-button {
+  --_bg: var(--pana-button-primary-bg);
+  --_fg: var(--pana-button-primary-fg);
+  --_ring: var(--pana-button-focus-ring);
+  --_hover: var(--pana-color-state-hover);
+  --_pressed: var(--pana-color-state-pressed);
+
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--pana-space-2);
+  box-sizing: border-box;
+  height: var(--pana-control-height-md);
+  max-width: 100%;
+  padding: 0 var(--pana-space-4);
+  border: 0;
+  border-radius: var(--pana-radius-control);
+  background-color: var(--_bg);
+  color: var(--_fg);
+  font-family: var(--pana-font-family);
+  font-size: var(--pana-font-size-body);
+  font-weight: var(--pana-font-weight-medium);
+  line-height: var(--pana-font-line-height-body);
+  white-space: nowrap;
+  /* Never let a flex parent squash a button below its size (a column that overflows
+     would otherwise shrink it to its 20px line box). */
+  flex-shrink: 0;
+  cursor: pointer;
+  transition-property: background-color, background-image, color, opacity;
+  transition-duration: var(--pana-motion-duration-fast);
+  transition-timing-function: var(--pana-motion-ease);
+}
+
+/* Variants */
+.pana-button--primary {
+  --_hover: var(--pana-button-primary-hover);
+  --_pressed: var(--pana-button-primary-pressed);
+}
+.pana-button:not(.pana-button--secondary):not(.pana-button--ghost):not(.pana-button--destructive) {
+  --_hover: var(--pana-button-primary-hover);
+  --_pressed: var(--pana-button-primary-pressed);
+}
+.pana-button--secondary {
+  --_bg: var(--pana-button-secondary-bg);
+  --_fg: var(--pana-button-secondary-fg);
+}
+.pana-button--ghost {
+  --_bg: transparent;
+  --_fg: var(--pana-button-ghost-fg);
+}
+.pana-button--destructive {
+  --_bg: var(--pana-button-destructive-bg);
+  --_fg: var(--pana-button-destructive-fg);
+  --_ring: var(--pana-color-danger);
+}
+
+/* Icon, icon-only, trailing content, link, full width */
+.pana-button > svg { width: 16px; height: 16px; flex: none; }
+.pana-button__end { margin-left: var(--pana-space-1); opacity: 0.7; }
+a.pana-button { text-decoration: none; }
+.pana-button--full { display: flex; width: 100%; }
+
+/* Sizes */
+.pana-button--sm {
+  height: var(--pana-control-height-sm);
+  padding-inline: var(--pana-space-3);
+}
+.pana-button--lg {
+  height: var(--pana-control-height-lg);
+  padding-inline: var(--pana-space-6);
+  font-size: var(--pana-font-size-large);
+  line-height: var(--pana-font-line-height-large);
+}
+
+/* Icon buttons: ONE size and shape everywhere (close, back, more, clear…): a 32px
+   rounded square with the control radius (a circle when --lg). --icon-only and .pana-icon-button are the same
+   thing; --sm / --lg do not change an icon button, so headers never mix sizes. */
+.pana-button.pana-button--icon-only,
+.pana-button.pana-icon-button,
+.pana-button.pana-button--icon-only:is(.pana-button--sm, .pana-button--lg),
+.pana-button.pana-icon-button:is(.pana-button--sm, .pana-button--lg) {
+  width: var(--pana-icon-button-size, 32px);
+  height: var(--pana-icon-button-size, 32px);
+  padding: 0;
+  border-radius: var(--pana-radius-control);
+}
+
+/* Every large button is a full pill (any variant, text or icon-only). sm and md stay squarish. */
+.pana-button.pana-button--lg {
+  border-radius: var(--pana-radius-full);
+}
+
+/* Interaction */
+@media (any-hover: hover) and (any-pointer: fine) {
+  .pana-button:hover:where(html:not([data-pana-input="touch"]) *) {
+  background-image: linear-gradient(var(--_hover), var(--_hover));
+}
+}
+.pana-button:is(:active, [data-pana-pressed]):where(html:not([data-pana-touch-cancelled]) *) {
+  background-image: linear-gradient(var(--_pressed), var(--_pressed));
+}
+.pana-button:focus { outline: none; }
+/* Keyboard only: one soft halo. Transparent outline keeps a ring in forced-colors mode. */
+.pana-button:focus-visible:where(html:not([data-pana-input="touch"]) *) {
+  outline: var(--pana-focus-ring-width) solid transparent;
+  outline-offset: 0;
+  box-shadow: var(--pana-focus-ring-soft);
+}
+
+/* Disabled and busy: keep the button in the tab order, block the action */
+.pana-button:disabled,
+.pana-button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+  background-image: none;
+}
+.pana-button[aria-busy="true"] {
+  opacity: 1;
+  color: transparent;
+}
+.pana-button[aria-busy="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 14px;
+  height: 14px;
+  background-color: var(--_fg);
+  /* A 135 degree arc with round caps */
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Ccircle cx='7' cy='7' r='5' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-dasharray='11.78 19.63'/%3E%3C/svg%3E");
+  animation: pana-button-spin var(--pana-motion-duration-spin) linear infinite;
+}
+
+@keyframes pana-button-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pana-button { transition: none; }
+}
+
+/* Elevation: raises a floating button above content */
+.pana-button--elevation-low  { box-shadow: var(--pana-shadow-low); }
+.pana-button--elevation-med  { box-shadow: var(--pana-shadow-medium); }
+.pana-button--elevation-high { box-shadow: var(--pana-shadow-high); }
+/* components/badge/badge.css */
+/*
+ * Badge: a short status or label pill.
+ *
+ *   <span class="pana-badge pana-badge--success">Done</span>
+ *
+ * Status:  neutral (default), --info, --success, --warning, --error
+ * Tints:   --blue, --cyan, --green, --orange, --pink, --purple,
+ *          --red, --teal, --yellow (soft background, dark text)
+ * Size:    --sm, a compact count pill (stays round for one digit), sized for
+ *          section titles and list rows: <span class="pana-badge pana-badge--sm pana-badge--info">3</span>
+ * A leading <svg> icon is sized for you.
+ */
+
+
+
+
+.pana-badge {
+  --_bg: var(--pana-color-neutral);
+  --_fg: var(--pana-color-text-primary);
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--pana-space-1);
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: var(--pana-radius-full);
+  background-color: var(--_bg);
+  color: var(--_fg);
+  font-family: var(--pana-font-family);
+  font-size: var(--pana-font-size-secondary);
+  font-weight: var(--pana-font-weight-medium);
+  line-height: var(--pana-font-line-height-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+
+.pana-badge > svg {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+}
+
+/* Size: compact count pill. Ignores the case and family of a mono/caps parent (section titles). */
+.pana-badge--sm {
+  min-width: 20px;
+  min-height: 20px;
+  padding: 0 6px;
+  font-family: var(--pana-font-family);
+  font-size: var(--pana-font-size-caption);
+  line-height: var(--pana-font-line-height-caption);
+  text-transform: none;
+  letter-spacing: normal;
+  font-variant-numeric: tabular-nums;
+}
+/* Status */
+.pana-badge--info    { --_bg: var(--pana-color-info);    --_fg: var(--pana-color-on-info); }
+.pana-badge--success { --_bg: var(--pana-color-success); --_fg: var(--pana-color-on-success); }
+.pana-badge--warning { --_bg: var(--pana-color-warning); --_fg: var(--pana-color-on-warning); }
+.pana-badge--error   { --_bg: var(--pana-color-danger);  --_fg: var(--pana-color-on-danger); }
+
+/* Tints */
+.pana-badge--blue   { --_bg: var(--pana-tint-blue);   --_fg: var(--pana-tint-on-blue); }
+.pana-badge--cyan   { --_bg: var(--pana-tint-cyan);   --_fg: var(--pana-tint-on-cyan); }
+.pana-badge--green  { --_bg: var(--pana-tint-green);  --_fg: var(--pana-tint-on-green); }
+.pana-badge--orange { --_bg: var(--pana-tint-orange); --_fg: var(--pana-tint-on-orange); }
+.pana-badge--pink   { --_bg: var(--pana-tint-pink);   --_fg: var(--pana-tint-on-pink); }
+.pana-badge--purple { --_bg: var(--pana-tint-purple); --_fg: var(--pana-tint-on-purple); }
+.pana-badge--red    { --_bg: var(--pana-tint-red);    --_fg: var(--pana-tint-on-red); }
+.pana-badge--teal   { --_bg: var(--pana-tint-teal);   --_fg: var(--pana-tint-on-teal); }
+.pana-badge--yellow { --_bg: var(--pana-tint-yellow); --_fg: var(--pana-tint-on-yellow); }
+/* components/statusdot/statusdot.css */
+/*
+ * StatusDot: an 8px colored dot for a state.
+ *
+ *   <span class="pana-status-dot pana-status-dot--success" role="img" aria-label="Done"></span>
+ *
+ * Variants: neutral (default), --accent, --success, --warning, --error
+ */
+
+
+
+
+.pana-status-dot {
+  --_dot: var(--pana-color-text-secondary);
+
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--_dot);
+}
+
+.pana-status-dot--accent  { --_dot: var(--pana-color-status-accent); }
+.pana-status-dot--success { --_dot: var(--pana-color-success); }
+.pana-status-dot--warning { --_dot: var(--pana-color-status-warning); }
+.pana-status-dot--error   { --_dot: var(--pana-color-status-error); }
+
+/* High contrast mode drops backgrounds; keep the dot visible as a ring */
+@media (forced-colors: active) {
+  .pana-status-dot {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+}
+/* components/banner/banner.css */
+/* Banner: an inline status message with optional actions and dismiss. */
+
+
+
+
+.pana-banner-frame {
+  display: flex;
+  flex-direction: column;
+  font-family: inherit;
+}
+
+.pana-banner-frame--low {
+  border-radius: var(--pana-radius-control);
+  box-shadow: var(--pana-shadow-low);
+}
+
+.pana-banner-frame--med {
+  border-radius: var(--pana-radius-control);
+  box-shadow: var(--pana-shadow-medium);
+}
+
+.pana-banner-frame--high {
+  border-radius: var(--pana-radius-control);
+  box-shadow: var(--pana-shadow-high);
+}
+
+.pana-banner {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  column-gap: var(--pana-space-2);
+  row-gap: var(--pana-space-3);
+  padding: var(--pana-space-3) var(--pana-space-4);
+  border-radius: var(--pana-radius-control);
+  background: var(--pana-color-background-muted);
+  color: var(--pana-color-text-primary);
+  font: var(--pana-font-size-body)/var(--pana-font-line-height-body) var(--pana-font-family);
+}
+
+.pana-banner--section {
+  border-radius: 0;
+}
+
+.pana-banner--center {
+  align-items: center;
+}
+
+.pana-banner--info {
+  background: var(--pana-color-info-muted);
+  color: var(--pana-color-on-info-muted);
+}
+
+.pana-banner--success {
+  background: var(--pana-color-success-muted);
+  color: var(--pana-color-on-success-muted);
+}
+
+.pana-banner--warning {
+  background: var(--pana-color-warning-muted);
+  color: var(--pana-color-on-warning-muted);
+}
+
+.pana-banner--error {
+  background: var(--pana-color-danger-muted);
+  color: var(--pana-color-on-danger-muted);
+}
+
+.pana-banner--neutral {
+  background: var(--pana-color-background-muted);
+  color: var(--pana-color-text-primary);
+}
+
+.pana-banner__icon-wrap {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+}
+
+.pana-banner__icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--pana-space-5);
+  height: var(--pana-space-5);
+  font-size: var(--pana-space-5);
+}
+
+.pana-banner__icon svg {
+  width: 1em;
+  height: 1em;
+}
+
+.pana-banner__content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pana-banner__title {
+  margin: 0;
+  color: inherit;
+  font-size: var(--pana-font-size-body);
+  font-weight: var(--pana-font-weight-semibold);
+  line-height: var(--pana-font-line-height-body);
+  overflow-wrap: anywhere;
+}
+
+.pana-banner__description {
+  margin: 0;
+  color: inherit;
+  font-size: var(--pana-font-size-caption);
+  font-weight: var(--pana-font-weight-regular);
+  line-height: var(--pana-font-line-height-body);
+  overflow-wrap: anywhere;
+}
+
+.pana-banner__end {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--pana-space-2);
+  max-width: 100%;
+  margin-block: calc(-1 * (var(--pana-space-3) - var(--pana-space-2)));
+  margin-inline-start: calc(-1 * var(--pana-space-2));
+  color: inherit;
+}
+
+.pana-banner--neutral .pana-banner__description {
+  color: var(--pana-color-text-secondary);
+}
+
+.pana-banner__dismiss {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--pana-space-7);
+  height: var(--pana-space-7);
+  padding: 0;
+  border: 0;
+  margin-inline-start: auto;
+  margin-block: calc(-1 * var(--pana-space-1));
+  margin-inline-end: calc(-1 * var(--pana-space-2));
+  border-radius: var(--pana-radius-control);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.pana-banner__dismiss svg {
+  width: var(--pana-space-4);
+  height: var(--pana-space-4);
+}
+
+@media (any-hover: hover) and (any-pointer: fine) {
+  .pana-banner__dismiss:hover:where(html:not([data-pana-input="touch"]) *) {
+  background-image: linear-gradient(var(--pana-color-state-hover), var(--pana-color-state-hover));
+}
+}
+
+.pana-banner__dismiss:is(:active, [data-pana-pressed]):where(html:not([data-pana-touch-cancelled]) *) {
+  background-image: linear-gradient(var(--pana-color-state-pressed), var(--pana-color-state-pressed));
+}
+
+.pana-banner__dismiss:focus-visible {
+  outline: var(--pana-focus-ring-width) solid var(--pana-color-focus-ring);
+  outline-offset: var(--pana-focus-ring-offset);
+}
+
+@media (forced-colors: active) {
+  .pana-banner {
+    outline: var(--pana-border-width) solid CanvasText;
+    outline-offset: calc(-1 * var(--pana-border-width));
+  }
+}
+/* components/toast/toast.css */
+/*
+ * Toast: a short-lived inverted message, bottom center.
+ *
+ *   PanaToast.show({ message: 'Conversation archived', action: 'Undo', onAction: fn, duration: 5000 })
+ *
+ * toast.js creates <div class="pana-toast-region" aria-live="polite"> once and
+ * stacks <div class="pana-toast" role="status"> in it. Hovering pauses the timer.
+ */
+
+
+
+
+.pana-toast-region {
+  position: fixed;
+  inset: auto 0 max(var(--pana-space-4), env(safe-area-inset-bottom)) 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: var(--pana-space-2);
+  padding: 0 var(--pana-space-4);
+  pointer-events: none;
+}
+.pana-toast {
+  display: flex;
+  align-items: center;
+  gap: var(--pana-space-3);
+  box-sizing: border-box;
+  width: 400px;
+  max-width: 100%;
+  padding: var(--pana-space-3) var(--pana-space-4);
+  border-radius: var(--pana-radius-12);
+  background-color: var(--pana-color-background-inverted);
+  color: var(--pana-color-background-body);
+  box-shadow: var(--pana-shadow-medium);
+  font: var(--pana-font-size-body)/var(--pana-font-line-height-body) var(--pana-font-family);
+  pointer-events: auto;
+  transition: opacity var(--pana-motion-duration-enter) var(--pana-motion-ease), transform var(--pana-motion-duration-enter) var(--pana-motion-ease);
+}
+.pana-toast--entering, .pana-toast--leaving { opacity: 0; transform: translateY(var(--pana-space-2)); }
+.pana-toast__message { flex: 1; min-width: 0; }
+.pana-toast__action, .pana-toast__close {
+  flex-shrink: 0;
+  border: 0;
+  border-radius: var(--pana-radius-control);
+  background: transparent;
+  color: inherit;
+  font: var(--pana-font-weight-semibold) var(--pana-font-size-body)/var(--pana-font-line-height-body) var(--pana-font-family);
+  cursor: pointer;
+}
+.pana-toast__action { margin-block: calc(-1 * var(--pana-space-1)); padding: var(--pana-space-1) var(--pana-space-2); }
+.pana-toast__close { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: var(--pana-radius-inner); padding: 0; margin-inline-end: calc(-1 * var(--pana-space-2)); }
+@media (any-hover: hover) and (any-pointer: fine) {
+  .pana-toast__action:hover:where(html:not([data-pana-input="touch"]) *),
+.pana-toast__close:hover:where(html:not([data-pana-input="touch"]) *) { background-color: color-mix(in srgb, currentColor 14%, transparent); }
+}
+.pana-toast__action:focus-visible, .pana-toast__close:focus-visible { outline: var(--pana-focus-ring-width) solid currentColor; outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { .pana-toast { transition: opacity var(--pana-motion-duration-fast) linear; transform: none !important; } }
+@media (forced-colors: active) { .pana-toast { border: 1px solid CanvasText; } }
+/* components/switch/switch.css */
+/*
+ * Switch: an on/off toggle on a native checkbox with role="switch".
+ *
+ *   <label class="pana-switch-field">
+ *     <input type="checkbox" role="switch" class="pana-switch" checked>
+ *     <span class="pana-switch-field__labels">
+ *       <span class="pana-switch-field__label">Notifications</span>
+ *       <span class="pana-switch-field__description">Optional second line</span>
+ *     </span>
+ *   </label>
+ *   Sizes: md (40x24, thumb 16 -> 20 on), pana-switch--sm (32x20, thumb 14 -> 16 on)
+ *   Disabled: disabled or aria-disabled="true" (0.5 opacity)
+ *   Label start: pana-switch-field--label-start puts the switch at the end of the row
+ */
+
+
+
+
+.pana-switch {
+  --_pad: 4px;
+  --_thumb: 16px;
+  --_thumb-on: 20px;
+  --_travel: 14px;
+  appearance: none;
+  position: relative;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 40px;
+  height: 24px;
+  margin: 0;
+  border: 0;
+  border-radius: var(--pana-radius-full);
+  background-color: var(--pana-tint-gray);
+  vertical-align: middle;
+  cursor: pointer;
+  transition: background-color var(--pana-motion-duration-fast) var(--pana-motion-ease);
+}
+.pana-switch--sm { --_pad: 2px; --_thumb: 14px; --_thumb-on: 16px; --_travel: 12px; width: 32px; height: 20px; }
+
+.pana-switch::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  inset-inline-start: var(--_pad);
+  width: var(--_thumb);
+  height: var(--_thumb);
+  border-radius: var(--pana-radius-full);
+  background-color: var(--pana-color-background-surface);
+  box-shadow: var(--pana-shadow-low);
+  transform: translateY(-50%);
+  transition-property: transform, width, height;
+  transition-duration: var(--pana-motion-duration-fast);
+  transition-timing-function: var(--pana-motion-ease);
+}
+.pana-switch:checked { background-color: var(--pana-color-accent); }
+.pana-switch:checked::before {
+  width: var(--_thumb-on);
+  height: var(--_thumb-on);
+  transform: translate(var(--_travel), -50%);
+}
+[dir="rtl"] .pana-switch:checked::before { transform: translate(calc(-1 * var(--_travel)), -50%); }
+
+@media (any-hover: hover) and (any-pointer: fine) {
+  .pana-switch:hover:where(html:not([data-pana-input="touch"]) *):not(:disabled, [aria-disabled="true"]),
+.pana-switch-field:hover:where(html:not([data-pana-input="touch"]) *) .pana-switch:not(:disabled, [aria-disabled="true"]) {
+    background-image: linear-gradient(var(--pana-color-state-hover), var(--pana-color-state-hover));
+  }
+  .pana-switch:checked:hover:where(html:not([data-pana-input="touch"]) *):not(:disabled, [aria-disabled="true"]),
+.pana-switch-field:hover:where(html:not([data-pana-input="touch"]) *) .pana-switch:checked:not(:disabled, [aria-disabled="true"]) {
+    background-image: none;
+    background-color: color-mix(in srgb, var(--pana-color-accent), light-dark(black, white) 15%);
+  }
+}
+.pana-switch:is(:active, [data-pana-pressed]):where(html:not([data-pana-touch-cancelled]) *):not(:disabled, [aria-disabled="true"]) {
+  background-image: linear-gradient(var(--pana-color-state-pressed), var(--pana-color-state-pressed));
+}
+.pana-switch:focus-visible {
+  outline: var(--pana-focus-ring-width) solid var(--pana-color-focus-ring);
+  outline-offset: var(--pana-focus-ring-offset);
+}
+.pana-switch:is(:disabled, [aria-disabled="true"]) { opacity: 0.5; cursor: default; }
+
+/* Field: switch + label (gap space-2), label medium secondary like Field */
+.pana-switch-field {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pana-space-2);
+  font-family: var(--pana-font-family);
+  cursor: pointer;
+}
+.pana-switch-field--label-start { display: flex; flex-direction: row-reverse; justify-content: space-between; }
+.pana-switch-field__labels { display: flex; flex-direction: column; min-width: 0; }
+.pana-switch-field__label {
+  /* Same tokens as .pana-list__title / __description so switch rows match list rows. */
+  color: var(--pana-color-text-primary);
+  font-size: var(--pana-font-size-body);
+  font-weight: var(--pana-font-weight-medium);
+  line-height: var(--pana-font-line-height-body);
+}
+.pana-switch-field__description {
+  color: var(--pana-color-text-secondary);
+  font-size: var(--pana-font-size-caption);
+  line-height: var(--pana-font-line-height-body);
+}
+.pana-switch-field:has(.pana-switch:is(:disabled, [aria-disabled="true"])) { cursor: default; }
+.pana-switch-field:has(.pana-switch:is(:disabled, [aria-disabled="true"])) .pana-switch-field__label { color: var(--pana-color-text-disabled); }
+
+@media (prefers-reduced-motion: reduce) { .pana-switch, .pana-switch::before { transition: none; } }
+@media (forced-colors: active) {
+  .pana-switch { border: 1px solid CanvasText; }
+  .pana-switch:checked { background-color: Highlight; }
+  .pana-switch::before { background-color: CanvasText; }
+  .pana-switch:checked::before { background-color: HighlightText; }
+}
+/* components/textinput/textinput.css */
+/* TextInput and shared Field labels/status.
+ * See README.md for markup, sizes, states, and accessible labeling. */
+
+
+
+
+/* Field */
+.pana-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pana-space-2);
+  min-width: 0;
+  isolation: isolate;
+  font-family: var(--pana-font-family);
+}
+.pana-field__labels {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--pana-space-0-5);
+  text-align: start;
+}
+.pana-field__label {
+  display: flex;
+  align-items: center;
+  gap: var(--pana-space-1);
+  justify-content: flex-start;
+  color: var(--pana-color-text-primary);
+  font-size: var(--pana-font-size-body);
+  font-weight: var(--pana-font-weight-medium);
+  line-height: var(--pana-font-line-height-body);
+  cursor: pointer;
+}
+/* isLabelHidden: still names the control for screen readers */
+.pana-field__label--hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.pana-field--disabled .pana-field__label {
+  color: var(--pana-color-text-disabled);
+  cursor: default;
+}
+.pana-field__marker,
+.pana-field__description {
+  color: var(--pana-color-text-secondary);
+  font-size: var(--pana-font-size-caption);
+  font-weight: var(--pana-font-weight-regular);
+  line-height: var(--pana-font-line-height-body);
+}
+.pana-field__info {
+  display: inline-flex;
+  color: var(--pana-color-text-secondary);
+  cursor: default;
+}
+
+/* Input + status message stack in a column: plain colored text under the field */
+.pana-field__control {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pana-space-1);
+}
+/* Status as a direct child of .pana-field (TextArea, detached): same field->message gap */
+.pana-field > .pana-field__status {
+  margin-top: calc(var(--pana-space-1) - var(--pana-space-2));
+}
+/* No visible label or helper: reserve no gap above the field */
+.pana-field__labels:not(:has(> :not(.pana-field__label--hidden))) { display: contents; }
+
+.pana-field__status {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--pana-space-1);
+  margin: 0;
+  padding: 0;
+  background: none;
+  font-size: var(--pana-font-size-caption);
+  line-height: var(--pana-font-line-height-body);
+  overflow-wrap: anywhere;
+}
+/* --detached kept for compatibility; it now renders the same as the default */
+.pana-field__status > .pana-icon { height: 20px; flex-shrink: 0; }
+.pana-field__status--error   { color: var(--pana-color-on-danger-muted); }
+.pana-field__status--warning { color: var(--pana-color-on-warning-muted); }
+.pana-field__status--success { color: var(--pana-color-on-success-muted); }
+
+/* Input box */
+.pana-text-input {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--pana-space-2);
+  box-sizing: border-box;
+  min-height: var(--pana-field-height);
+  padding: var(--pana-field-padding);
+  border: var(--pana-border-width) solid var(--pana-color-border-strong);
+  border-radius: var(--pana-radius-field);
+  background-color: var(--pana-color-background-surface);
+  box-shadow: none;
+  cursor: text;
+  transition: border-color var(--pana-motion-duration-fast) var(--pana-motion-ease),
+              box-shadow var(--pana-motion-duration-fast) var(--pana-motion-ease);
+}
+.pana-text-input--sm { min-height: var(--pana-control-height-sm); padding-block: 4px; }
+.pana-text-input--lg { min-height: var(--pana-control-height-lg); padding-block: 12px; }
+/* Search fields: same box as every text input (md 40, 10px field radius, same border); size modifiers still apply. */
+
+@media (any-hover: hover) and (any-pointer: fine) {
+  .pana-text-input:hover:where(html:not([data-pana-input="touch"]) *):not(:focus-within, .pana-text-input--disabled) {
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--pana-color-border-strong) 30%, transparent);
+  }
+  .pana-text-input--error:hover:where(html:not([data-pana-input="touch"]) *):not(:focus-within, .pana-text-input--disabled) { box-shadow: var(--pana-shadow-inset-error); }
+  .pana-text-input--warning:hover:where(html:not([data-pana-input="touch"]) *):not(:focus-within, .pana-text-input--disabled) { box-shadow: var(--pana-shadow-inset-warning); }
+  .pana-text-input--success:hover:where(html:not([data-pana-input="touch"]) *):not(:focus-within, .pana-text-input--disabled) { box-shadow: var(--pana-shadow-inset-success); }
+}
+.pana-text-input:focus-within { border-color: var(--pana-color-focus-ring); }
+/* One soft halo, outside the border, keyboard/typing focus only */
+.pana-text-input:has(:focus-visible) { box-shadow: var(--pana-focus-ring-soft); }
+.pana-text-input--error,   .pana-text-input--error:focus-within   { border-color: var(--pana-color-on-danger-muted); }
+.pana-text-input--warning, .pana-text-input--warning:focus-within { border-color: var(--pana-color-on-warning-muted); }
+.pana-text-input--success, .pana-text-input--success:focus-within { border-color: var(--pana-color-on-success-muted); }
+
+.pana-text-input--disabled,
+.pana-text-input--disabled:focus-within {
+  border-color: var(--pana-color-border-strong);
+  box-shadow: none;
+  opacity: 0.5;
+  cursor: default;
+}
+/* A disabled input stays focusable (aria-disabled), so it still shows a ring */
+.pana-text-input--disabled:has(:focus-visible) {
+  outline: var(--pana-focus-ring-width) solid var(--pana-color-focus-ring);
+  outline-offset: var(--pana-focus-ring-offset);
+}
+
+.pana-text-input__input {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--pana-color-text-primary);
+  font-family: var(--pana-font-family);
+  font-size: var(--pana-font-size-body);
+  line-height: var(--pana-font-line-height-body);
+}
+.pana-text-input__input::placeholder { color: var(--pana-color-text-secondary); }
+.pana-text-input--disabled .pana-text-input__input { cursor: default; }
+/* iOS zooms into focused fields under 16px */
+@media (pointer: coarse) {
+  @supports (-webkit-touch-callout: none) {
+    .pana-text-input__input { font-size: max(1rem, var(--pana-font-size-body)); }
+  }
+}
+
+.pana-text-input > .pana-icon { flex-shrink: 0; }
+
+/* Clear: a ghost IconButton trimmed to a 20px row */
+/* In-field exception to the one icon-button size: it sits inside the 32px input. */
+.pana-text-input .pana-button.pana-text-input__clear:is(.pana-icon-button, .pana-button--icon-only) {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  padding: 0;
+}
+.pana-text-input__clear[hidden] { display: none; }
+
+/* Busy: a small spinner, a 10px ring with a 2px stroke */
+.pana-text-input__spinner {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.pana-text-input__spinner circle:first-child { stroke: var(--pana-color-track); }
+.pana-text-input__spinner circle:last-child {
+  stroke: var(--pana-color-accent);
+  stroke-dasharray: 11.78 19.63;
+  transform-origin: center;
+  animation: pana-text-input-spin var(--pana-motion-duration-spin) linear infinite;
+}
+@keyframes pana-text-input-spin {
+  from { transform: rotate(-90deg); }
+  to   { transform: rotate(270deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pana-text-input { transition: none; }
+}
+@media (forced-colors: active) {
+  .pana-text-input:focus-within { border-color: Highlight; }
+}
+
+/* Native search clear hidden: the component ships its own __clear button. */
+.pana-text-input__input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }
+.pana-text-input__clear[hidden] { display: none; }
+
+/* Expandable search: a ghost icon button that becomes a search field in place.
+   <div class="pana-search-toggle" [data-open]><button class="pana-button pana-button--ghost pana-icon-button pana-search-toggle__button">…</button><div class="pana-text-input pana-search-toggle__field">…</div></div>
+   Closed: only the button shows. Open: the field fills the row. The app toggles data-open (open on click, close on Esc or blur when empty). */
+.pana-search-toggle { display: flex; align-items: center; min-width: 0; flex: none; }
+.pana-search-toggle > .pana-search-toggle__field { display: none; }
+.pana-search-toggle[data-open] { flex: 1 1 auto; }
+.pana-search-toggle[data-open] > .pana-search-toggle__button { display: none; }
+.pana-search-toggle[data-open] > .pana-search-toggle__field { display: flex; flex: 1 1 auto; min-width: 0; }
+/* Replacing search: in a toolbar, an open .pana-search-toggle--replace hides every sibling until it closes. */
+:has(> .pana-search-toggle--replace[data-open]) > :not(.pana-search-toggle) { display: none !important; }
+/* Trailing search group: <div class="pana-search-group">[other ghost buttons]<div class="pana-search-toggle pana-search-toggle--replace">…</div></div>
+   Sits at the row's end (leading items left, group right). Open replacing search fills the whole row,
+   hiding the group's siblings and the row's other children. */
+.pana-search-group { display: flex; align-items: center; gap: var(--pana-space-2); margin-inline-start: auto; min-width: 0; flex: none; }
+.pana-search-group:has(> .pana-search-toggle[data-open]) { flex: 1 1 auto; margin-inline-start: 0; }
+:has(> .pana-search-group > .pana-search-toggle--replace[data-open]) > :not(.pana-search-group) { display: none !important; }
+
+/* Labels are static, above the field: .pana-field > .pana-field__labels > .pana-field__label,
+ * then the control, then status. Use .pana-field__label--hidden where the value already says what the field is. */
+/* components/textarea/textarea.css */
+/*
+ * TextArea: multi-line text field. Uses the Field label
+ * and status from textinput.css.
+ *
+ *   <div class="pana-field">
+ *     <div class="pana-field__labels">
+ *       <label class="pana-field__label" for="reply">Message</label>
+ *       <span class="pana-field__description" id="reply-d">Enter your message below.</span>
+ *     </div>
+ *     <div class="pana-text-area">
+ *       <textarea class="pana-text-area__control" id="reply" rows="4" placeholder="Type your message here." aria-describedby="reply-d" data-pana-autosize></textarea>
+ *     </div>
+ *   </div>
+ *
+ * States: --error, --warning, --success, --disabled. Resize: vertical (default),
+ * --resize-none. data-pana-autosize grows with content (textarea.js).
+ */
+
+
+
+
+
+.pana-text-area {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  border: var(--pana-border-width) solid var(--pana-color-border-strong);
+  border-radius: var(--pana-radius-field);
+  background-color: var(--pana-color-background-surface);
+  transition: border-color var(--pana-motion-duration-fast) var(--pana-motion-ease),
+              box-shadow var(--pana-motion-duration-fast) var(--pana-motion-ease);
+}
+.pana-text-area:focus-within { border-color: var(--pana-color-accent); box-shadow: inset 0 0 0 2px var(--pana-color-accent-muted); }
+.pana-text-area__control {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 88px;
+  margin: 0;
+  padding: var(--pana-field-padding);
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--pana-color-text-primary);
+  font-family: var(--pana-font-family);
+  font-size: max(16px, var(--pana-font-size-body));
+  line-height: var(--pana-font-line-height-body);
+  resize: vertical;
+}
+@media (pointer: fine) { .pana-text-area__control { font-size: var(--pana-font-size-body); } }
+.pana-text-area__control::placeholder { color: var(--pana-color-text-secondary); }
+.pana-text-area--resize-none .pana-text-area__control { resize: none; }
+.pana-text-area--error,
+.pana-text-area--error:focus-within { border-color: var(--pana-color-on-danger-muted); }
+.pana-text-area--error:focus-within { box-shadow: var(--pana-shadow-inset-error); }
+
+.pana-text-area--warning { border-color: var(--pana-color-warning); }
+.pana-text-area--success { border-color: var(--pana-color-success); }
+.pana-text-area--disabled { background-color: var(--pana-color-background-muted); }
+.pana-text-area--disabled .pana-text-area__control { color: var(--pana-color-text-disabled); cursor: not-allowed; }
+@media (forced-colors: active) { .pana-text-area:focus-within { border-color: Highlight; } }
+
+/* Status sits under the text area via the shared Field rule (space-1). */
+/* components/icon/icon.css */
+/*
+ * Icon: an inline SVG sized and colored to fit text and controls.
+ *
+ * All icons come from Huge Icons. Never hand-draw or use another library.
+ * (Free stroke-rounded set, vendored in icons/hugeicons/ and js/pana-icons.js.)
+ *
+ *   <svg class="pana-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"
+ *        data-icon="add-01"><path d="..." stroke="currentColor" stroke-width="1.5" .../></svg>
+ *
+ * Sizes:  --xsm (12px), --sm (16px), md (default, 20px), --lg (24px)
+ * Colors: inherits the text color by default; --primary, --secondary,
+ *         --disabled, --accent, --success, --warning, --error
+ */
+
+
+
+
+.pana-icon {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  color: inherit;
+}
+
+/* Sizes */
+.pana-icon--xsm { width: 12px; height: 12px; }
+.pana-icon--sm  { width: 16px; height: 16px; }
+.pana-icon--lg  { width: 24px; height: 24px; }
+
+/* Colors */
+.pana-icon--primary   { color: var(--pana-color-text-primary); }
+.pana-icon--secondary { color: var(--pana-color-text-secondary); }
+.pana-icon--disabled  { color: var(--pana-color-text-disabled); }
+.pana-icon--accent    { color: var(--pana-color-accent); }
+.pana-icon--success   { color: var(--pana-tint-on-green); }
+.pana-icon--warning   { color: var(--pana-tint-on-yellow); }
+.pana-icon--error     { color: var(--pana-tint-on-red); }
+/* Hue icons: status colors by hue */
+.pana-icon--yellow    { color: var(--pana-color-warning); }
+.pana-icon--red       { color: var(--pana-color-danger); }
+.pana-icon--blue      { color: var(--pana-color-text-link); }

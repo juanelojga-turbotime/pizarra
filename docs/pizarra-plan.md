@@ -42,7 +42,7 @@ Agreed with Juan on 7 Dec 2026.
 | The local dev server | `dev/` in this repo, outside the trick folder. |
 | The design documents and this plan | `docs/` in this repo. |
 | Board data | The trick's data folder on each host's Pana. Never in git. |
-| The design system files | `com.turbo.pizarra/gui/design/`, copied from `ultr4nerd/pana-design-system` v0.1.0 with a `source.json` listing the components, the way keypaste did. Never edited by hand. |
+| The design system files | `com.turbo.pizarra/gui/design/` (`pana.css`, `pana.js`, `fonts/`, `source.json`), built by `dev/vendor_design.py` from `ultr4nerd/pana-design-system` v0.1.0, taking only the components used. Never edited by hand; a test checks the hashes in `source.json`. |
 
 The trick folder follows `pizarra-backend.md`, section 3, and `pizarra-frontend.md`, section 3. `SKILL.md` exists from step 1 and grows with each step; it is complete in step 10.
 
@@ -105,8 +105,8 @@ Each step lists what it builds, the gates or checks it settles, its size, and "D
 
 The first release built from this plan. It replaces the shell's "Coming soon" screen and proves the platform before Pizarra is built on it.
 
-- **Back end.** `manifest.json`, `install.sh` (data folder, `pizarra.db` in WAL mode, the migration runner, `001_init.sql` with the full schema of `pizarra-backend.md` section 4), `uninstall.sh` (leaves the data alone), `scripts/run.sh`, `backend/app.py` with `overview` and two probe calls. `scripts/run.sh` replaces the shell's `scripts/query_overview.sh`, and `overview` answers from the database as `pizarra-backend.md`, section 10, says, instead of the shell's fixed zeros. The probe calls are a `probe` query that returns the `TRICK_CALLER_*` values and the environment sizes, and a `probe_echo` event that takes one string field and answers its length.
-- **Front end.** `gui/index.html` with the SDK, `app.js`, `api.js`, the design system files, and a probe screen built from design system components.
+- **Back end.** `manifest.json`, `install.sh` (data folder, `pizarra.db` in WAL mode, the migration runner, `001_init.sql` with the full schema of `pizarra-backend.md` section 4), `uninstall.sh` (leaves the data alone), `scripts/run.sh`, `backend/app.py` with `overview` and two probe calls. `scripts/run.sh` replaces the shell's `scripts/query_overview.sh`, and `overview` answers from the database as `pizarra-backend.md`, section 10, says, instead of the shell's fixed zeros. A first `core/db.py` (open, migrate, copy before a migration) and `core/errors.py` start here, because `install.sh` and every handler need them; step 2 extends them. The manifest drops the shell's `app_support_dir`, so the data folder follows the trick id and a `.beta` install gets its own. The probe calls are a `probe` query that returns the `TRICK_CALLER_*` values and the environment sizes, and a `probe_echo` event that takes one string field and answers its length.
+- **Front end.** `gui/index.html` with the SDK, `app.js`, `api.js`, the design system files, and a probe screen built from design system components. The probe has a "Copy the report" button, so the answers can be written into `pana-platform.md`.
 - **Tooling.** `dev/server.py`, `tests/run.sh`, the GitHub Actions workflow.
 - **Manifest links.** `board` and `probe`.
 - **Checks on the host**, written into `pana-platform.md` with the date:

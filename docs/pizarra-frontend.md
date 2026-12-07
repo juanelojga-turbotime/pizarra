@@ -112,7 +112,7 @@ gui/
   phone.js                the read-only phone view
   png.js                  PNG export
   strings/en.js, strings/es.js
-  design/                 the design system files, added with `studio design`, never edited by hand
+  design/                 the design system files, built by dev/vendor_design.py, never edited by hand
 ```
 
 ### Rules for the modules
