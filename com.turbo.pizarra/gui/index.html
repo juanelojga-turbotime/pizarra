@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Pizarra</title>
+<script>
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme === 'dark' ? 'dark' : 'light';
+}
+(function bootTheme() {
+  let theme = new URLSearchParams(location.search).get('theme');
+  if (theme !== 'light' && theme !== 'dark') {
+    theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  applyTheme(theme);
+  window.addEventListener('message', event => {
+    if (event.source === parent && event.data && event.data.type === 'pana:theme') {
+      applyTheme(event.data.theme);
+    }
+  });
+  parent.postMessage({ type: 'pana:theme-request' }, '*');
+})();
+// Deep-link params from a chat trick card (send_trick.sh --params). Declare each
+// one you read under "links" in manifest.json, or no card can send it. Anyone
+// can build this URL, so treat every value as untrusted: validate an id against
+// your own data before acting on it, and never use it as a path unchecked.
+function readParams() {
+  const out = {};
+  for (const [key, value] of new URLSearchParams(location.search)) {
+    if (key !== 'theme') out[key] = value;
+  }
+  return out;
+}
+window.trickParams = readParams();
+</script>
+<style data-trick-fonts>
+@font-face {
+  font-family: 'Zodiak';
+  src:url('{{CP_BASE_URL}}/sdk/zodiak-400-normal.woff2');
+  font-weight: 400;
+  font-display: swap;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'Zodiak';
+  src:url('{{CP_BASE_URL}}/sdk/zodiak-400-italic.woff2');
+  font-weight: 400;
+  font-display: swap;
+  font-style: italic;
+}
+@font-face {
+  font-family: 'Zodiak';
+  src:url('{{CP_BASE_URL}}/sdk/zodiak-700-normal.woff2');
+  font-weight: 700;
+  font-display: swap;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src:url('{{CP_BASE_URL}}/sdk/inter-400-normal.ttf');
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src:url('{{CP_BASE_URL}}/sdk/inter-500-normal.ttf');
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src:url('{{CP_BASE_URL}}/sdk/inter-600-normal.ttf');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src:url('{{CP_BASE_URL}}/sdk/jetbrains-mono-400-normal.ttf');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src:url('{{CP_BASE_URL}}/sdk/jetbrains-mono-500-normal.ttf');
+}
+</style>
+  <link rel="stylesheet" href="design/theme.css">
+  <script src="design/components.js"></script>
+  <style>
+    html, body { height: 100%; margin: 0; }
+    body {
+      background: var(--theme-bg);
+      color: var(--theme-text);
+      font-family: var(--font-body);
+      font-size: 14px;
+      line-height: 1.5;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 32px;
+      box-sizing: border-box;
+      text-align: center;
+    }
+    .name {
+      margin: 0;
+      font-family: var(--font-display);
+      font-weight: 400;
+      font-size: 36px;
+      line-height: 1.1;
+      letter-spacing: -0.01em;
+      text-wrap: balance;
+    }
+    .note {
+      margin: 24px auto 0;
+      max-width: 34ch;
+      color: var(--theme-text-muted);
+      font-size: 14px;
+      line-height: 1.5;
+      text-wrap: pretty;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1 class="name">Pizarra</h1>
+    <p class="note">This one is not ready yet. Ask me about it and we will shape it together.</p>
+  </main>
+
+</body>
+</html>
