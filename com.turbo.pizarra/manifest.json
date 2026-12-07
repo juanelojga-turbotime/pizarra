@@ -1,0 +1,16 @@
+{
+  "id": "com.turbo.pizarra",
+  "name": "Pizarra",
+  "version": "0.1.0",
+  "icon": "hugeicons:pen-tool-03",
+  "links": {},
+  "app_support_dir": "com.turbo.pizarra",
+  "events": {},
+  "queries": {
+    "overview": {
+      "params": {},
+      "handler": "scripts/query_overview.sh",
+      "returns": "object"
+    }
+  }
+}
