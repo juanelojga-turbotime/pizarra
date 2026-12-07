@@ -2,7 +2,7 @@
 
 Pizarra is a whiteboard trick for Pana, meant to replace the team's FigJam subscription for internal work and client workshops. It aims at the full range of FigJam, reached in phases: MVP, Phase 2, Phase 3.
 
-Status: building. The plan is agreed (7 Dec 2026). Step 1 (probe, 0.1.1, PR #9) and step 2 (skeleton, roles and members, 0.2.0, PR #10) are merged. Step 3 is split in two pull requests: 3A (0.2.1) brings step 2's code in line with the new roles, managers and the People list, and its follow-up (0.2.2, issue #14) knows people by their Pana user, not by email; 3B (0.3.0) adds stickies, live sync and the two gates. Step 1's checks on the host are still to run.
+Status: building. The plan is agreed (7 Dec 2026). Step 1 (probe, 0.1.1, PR #9) and step 2 (skeleton, roles and members, 0.2.0, PR #10) are merged. Step 3 is split in two pull requests: 3A (0.2.1) brings step 2's code in line with the new roles, managers and the People list, and its follow-up (0.2.2, issue #14) knows people by their Pana user, not by email; 3B (0.3.0) adds stickies, live sync and the two gates; issue #17 (0.3.2) makes the quick-add pluses clickable and leaves the side handle as the only width switch. Step 1's checks on the host are still to run.
 
 ## What is where
 

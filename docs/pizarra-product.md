@@ -326,7 +326,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 #### Two widths and growing height
 
 - **What it is.** A sticky is either square or wide. Its height grows as you type.
-- **How you use it.** Drag the side handle to switch between square and wide, or choose the width in the options.
+- **How you use it.** Select the sticky and click its side handle, the circle on the middle of its right edge, to switch between square and wide. The side handle is the only way to change the width.
 - **Rules.** There are only these two widths. A long paragraph makes the note taller, never wider.
 - **Who.** Editor.
 

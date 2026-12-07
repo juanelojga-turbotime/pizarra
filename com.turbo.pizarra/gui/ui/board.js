@@ -117,10 +117,6 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   const options = makeOptions({
     t, view: canvas,
     onColor: (c) => { lastColor = c; applySelected((el) => ({ color: c })); },
-    onWidth: (wide) => applySelected((el) => {
-      const w = stickyWidth(wide);
-      return { wide, w, h: heightFor({ ...el, w }) };
-    }),
     onAuthor: (on) => applySelected((el) => ({ show_author: on, h: heightFor({ ...el, show_author: on }) })),
     onMenu,
   });
@@ -537,6 +533,13 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     held: () => Object.fromEntries([...held].map(([id, p]) => [id, p.name])),
     presence: () => (lastReply ? lastReply.presence : []),
     camera: () => ({ ...canvas.camera }),
+    hover: () => state.hover,
+    zoomTo: (z) => zoomTo(z),
+    // Put this board point in the middle of the screen, at the current zoom.
+    lookAt: (bx, by) => {
+      const z = canvas.camera.zoom;
+      canvas.setCamera({ ...canvas.camera, x: bx - canvas.width / 2 / z, y: by - canvas.height / 2 / z }, true);
+    },
     role: () => role,
     status: () => status,
     version: () => (sync ? sync.version : null),

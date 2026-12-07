@@ -1,13 +1,16 @@
 // The options bar for the selection, and the menu that mirrors the right-click
 // menu (pizarra-frontend.md, section 15; mockup Board.dc.html). For stickies:
-// the nine colour swatches, Square or Wide, Show author, and "More" with Bring
-// to front, Send to back and Delete. It shows only what applies to every
-// selected element, and each choice sends one change for the whole selection.
+// the nine colour swatches, Show author, and "More" with Bring to front, Send
+// to back and Delete. A sticky's width switches only with its side handle
+// (select.js). It shows only what applies to every selected element, and each
+// choice sends one change for the whole selection. Over stickies it keeps clear
+// of the quick-add pluses, so the top and bottom plus stay clickable.
 import { h, newId as domId, popupBag } from './dom.js';
 import { icon } from '../icons.js';
 import { SWATCHES } from '../canvas/tokens.js';
 import { toScreen } from '../canvas/camera.js';
 import { boundsOf } from '../canvas/camera.js';
+import { plusReach } from '../canvas/overlay.js';
 
 export function menuItems(t) {
   return [
@@ -18,7 +21,7 @@ export function menuItems(t) {
   ];
 }
 
-export function makeOptions({ t, view, onColor, onWidth, onAuthor, onMenu }) {
+export function makeOptions({ t, view, onColor, onAuthor, onMenu }) {
   const root = h('div', { className: 'board-options', role: 'toolbar', 'aria-label': t('options.label') });
   root.hidden = true;
   view.domLayer.append(root);
@@ -39,15 +42,6 @@ export function makeOptions({ t, view, onColor, onWidth, onAuthor, onMenu }) {
           'aria-pressed': String(c === color), onClick: () => onColor(c),
         })));
       parts.push(swatches);
-      const wide = all((e) => e.wide) ? 'wide' : all((e) => !e.wide) ? 'square' : null;
-      const seg = h('div', { className: 'pana-segmented pana-segmented--sm', role: 'radiogroup', 'aria-label': t('options.width') },
-        ['square', 'wide'].map((v) => h('button', {
-          type: 'button', role: 'radio', className: 'pana-segmented__item', 'data-value': v,
-          'aria-checked': String(v === wide), tabindex: v === (wide || 'square') ? '0' : '-1',
-        }, t(`options.${v}`))));
-      seg.addEventListener('change', (e) => onWidth(e.detail.value === 'wide'));
-      parts.push(seg);
-      window.PanaSegmented?.bind(seg);
       const id = domId('author');
       const sw = h('input', { type: 'checkbox', role: 'switch', className: 'pana-switch pana-switch--sm', id,
         checked: all((e) => e.show_author), onChange: (e) => onAuthor(e.target.checked) });
@@ -69,7 +63,8 @@ export function makeOptions({ t, view, onColor, onWidth, onAuthor, onMenu }) {
     const [x, y] = toScreen(cam, b.x + b.w / 2, b.y);
     const w = root.offsetWidth;
     const left = Math.max(8, Math.min(view.width - w - 8, x - w / 2));
-    const top = y - root.offsetHeight - 14 < 56 ? toScreen(cam, 0, b.y + b.h)[1] + 14 : y - root.offsetHeight - 14;
+    const gap = els.every((e) => e.type === 'sticky') ? Math.max(14, plusReach(cam.zoom) + 4) : 14;
+    const top = y - root.offsetHeight - gap < 56 ? toScreen(cam, 0, b.y + b.h)[1] + gap : y - root.offsetHeight - gap;
     root.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
   }
 
