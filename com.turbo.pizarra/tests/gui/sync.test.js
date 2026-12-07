@@ -48,7 +48,8 @@ function fakeApi(version = 0) {
     },
     async sync(board, since, changes, presence) {
       const list = JSON.parse(changes);
-      calls.push({ name: 'sync', since, changes: list, bytes: changes.length, presence });
+      // The host counts the field as it arrives: the JSON string, escaped again.
+      calls.push({ name: 'sync', since, changes: list, bytes: Buffer.byteLength(JSON.stringify(changes)), presence });
       if (api.fail) throw api.fail;
       api.v += 1;
       const accepted = list.filter((c) => !api.refuse.includes(c.op === 'create' ? c.el.id : c.id));
@@ -68,7 +69,7 @@ function setup(opts = {}) {
   const sync = makeSync({
     api, store, boardId: 'B', since: 0,
     setTimer: clock.setTimer, clearTimer: clock.clearTimer, now: clock.now,
-    holding: () => ['h1'],
+    holding: () => opts.holding ?? ['h1'],
     hidden: () => !!opts.hidden,
     onStatus: (s) => seen.status.push(s),
     onRefused: (r) => seen.refused.push(...r),
@@ -86,10 +87,47 @@ test('idle pulls every second, every four seconds when hidden, with presence', a
   await clock.advance(PULL_MS * 3);
   assert.equal(calls.filter((c) => c.name === 'pull').length, 4);
   assert.deepEqual(calls[0].presence, { holding: ['h1'], via: '', note: '' });
-  const hidden = setup({ hidden: true });
+  const hidden = setup({ hidden: true, holding: [] });
   hidden.sync.start();
   await hidden.clock.advance(PULL_HIDDEN_MS * 2);
   assert.equal(hidden.calls.length, 3);
+});
+
+test('a hidden tab that holds something still pulls every second, so its hold stays fresh', async () => {
+  const { clock, calls, sync } = setup({ hidden: true });
+  sync.start();
+  await clock.advance(PULL_MS * 3);
+  assert.equal(calls.length, 4);
+});
+
+test('an internal error is not sent again forever: the batch is dropped', async () => {
+  const { clock, store, api, calls, sync, seen } = setup();
+  sync.start();
+  await clock.advance(0);
+  api.fail = new ApiError('internal', 'boom', 200);
+  store.apply([{ op: 'create', el: el('a') }]);
+  sync.kick();
+  await clock.advance(BATCH_MS);
+  assert.equal(store.busy(), false);
+  assert.equal(seen.errors[0].code, 'internal');
+  api.fail = null;
+  await clock.advance(PULL_MS * 2);
+  assert.equal(calls.filter((c) => c.name === 'sync').length, 1);
+});
+
+test('flush sends every unsent change, in as many calls as needed', async () => {
+  const { clock, store, calls, sync } = setup();
+  sync.start();
+  await clock.advance(0);
+  const text = { s: '"'.repeat(5000), marks: [] };
+  for (let i = 0; i < 40; i++) store.apply([{ op: 'create', el: el(`f${String(i).padStart(18, '0')}`, { text }) }]);
+  sync.flush();
+  await clock.advance(0);
+  const syncs = calls.filter((c) => c.name === 'sync');
+  assert.ok(syncs.length >= 2);
+  for (const s of syncs) assert.ok(s.bytes < MAX_FIELD_BYTES, `${s.bytes}`);
+  assert.equal(syncs.reduce((n, s) => n + s.changes.length, 0), 40);
+  assert.equal(store.hasPending(), false);
 });
 
 test('changes are batched after 50 ms into one sync, then the version moves', async () => {
@@ -183,7 +221,8 @@ test('big batches are split under the field cap', async () => {
   const { clock, store, calls, sync } = setup();
   sync.start();
   await clock.advance(0);
-  const text = { s: 'x'.repeat(5000), marks: [] };
+  // Quotes double when the field is escaped: the split must count that.
+  const text = { s: '"a\n'.repeat(1500), marks: [] };
   for (let i = 0; i < 40; i++) store.apply([{ op: 'create', el: el(`e${String(i).padStart(18, '0')}`, { text }) }]);
   sync.kick();
   await clock.advance(BATCH_MS * 10);

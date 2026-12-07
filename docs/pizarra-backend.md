@@ -531,7 +531,7 @@ The server adds the rest when it writes the file:
  "holding": {"<element id>": 1733400000.5, ...}, "via": "", "note": "", "seen": 1733400003.2}
 ```
 
-- `holding` becomes a map from each id to the time the person first held it. An id the person already held keeps its old time; a new id gets the current time.
+- `holding` becomes a map from each id to the time the person first held it. An id the person already held keeps its old time; a new id gets the current time. If the person's file was 5 seconds old or more (their holds had lapsed), every id counts as new, so someone who held an element meanwhile keeps it.
 - `name` comes from `people.display_name` or the `host` row, never from the caller.
 - `color` is picked from the nine tints by a stable hash of the caller id, so a person keeps the same colour.
 - `note` is kept for 5 seconds after it was last sent, then dropped from the file on the next write.

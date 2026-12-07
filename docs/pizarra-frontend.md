@@ -205,7 +205,7 @@ Each error code maps to one string key (section 20). A handler's English `detail
 | Typing | The editor queues a text `set` about once a second while there is new text (section 11). |
 | Nothing to send | `pull` every 1 second. |
 | `mano-trick-data-changed` arrives | `pull` at once, at most once per 250 ms. |
-| `document.hidden` | `pull` every 4 seconds. |
+| `document.hidden` | `pull` every 4 seconds, or every second while I hold something, so my hold stays fresh (it lasts 5 seconds). |
 | `offline` | Back off: 1, 2, 4, then 5 seconds between tries. The Banner "Can't reach <host>'s Pizarra. Your changes will be sent when it's back." shows. |
 | A `sync` is in flight | No `pull`: the `sync` reply already brings the news. Changes queued meanwhile wait for the next `sync`. |
 
@@ -234,12 +234,12 @@ Each error code maps to one string key (section 20). A handler's English `detail
 - `offline`, `server_error`: the batch stays pending, unchanged, and is sent again with back-off. Every change is safe to repeat, so resending is always fine. Pending elements show a small "Not saved, retrying" mark on the overlay after the first failure.
 - `not_member`, `board_in_trash`: the board closes, the person goes back to the list, and a Toast says why.
 - `identity_mismatch`: same, with its own text.
-- `limit_reached`, `too_large`: the batch is dropped as a whole and undone on screen, with a Toast. The undo steps for it are removed.
+- `limit_reached`, `too_large`, `internal`: the batch is dropped as a whole and undone on screen, with a Toast. The undo steps for it are removed. `internal` is not sent again: the host failed on these changes, and a retry would fail the same way and hold up everything behind it.
 - `share_ended`: nothing to do; Pana closes the trick.
 
 ### Big batches
 
-A paste can be large. Before sending, `sync.js` splits the pending list so each call's encoded `changes` field stays under 100 KB and 2,000 changes, keeping order. A single element over 90 KB cannot be sent; it is refused on screen with the `too_large` text. Creates go before the `set`s and arrows that refer to them.
+A paste can be large. Before sending, `sync.js` splits the pending list so each call's encoded `changes` field stays under 100 KB and 2,000 changes, keeping order. The size counted is the field as the host gets it: the JSON of the changes, escaped once more as a JSON string. When the board closes, every unsent batch is sent at once. A single element over 90 KB cannot be sent; it is refused on screen with the `too_large` text. Creates go before the `set`s and arrows that refer to them.
 
 ### Reload
 

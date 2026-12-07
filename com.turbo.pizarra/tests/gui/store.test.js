@@ -72,7 +72,9 @@ test('batches split by count and bytes, in order', () => {
   const first = s.takeBatch(2, 1e6, sizeOf);
   assert.deepEqual(first.map((c) => c.el.id), ['e0', 'e1']);
   s.confirm();
-  const second = s.takeBatch(10, 1200, sizeOf);
+  // Room for exactly two: each change, its comma, and the brackets.
+  const one = sizeOf({ op: 'create', el: s.get('e2') });
+  const second = s.takeBatch(10, 2 + 2 * (one + 1), sizeOf);
   assert.deepEqual(second.map((c) => c.el.id), ['e2', 'e3']);
 });
 

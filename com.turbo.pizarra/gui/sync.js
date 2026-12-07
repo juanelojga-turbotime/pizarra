@@ -8,16 +8,22 @@
 // sent again after 1, 2, 4, then every 5 seconds; every change is safe to repeat.
 import {
   BATCH_MS, PULL_MS, PULL_HIDDEN_MS, HINT_MS, BACKOFF_MS,
-  MAX_CHANGES, MAX_FIELD_BYTES, MAX_ELEMENT_BYTES,
+  MAX_CHANGES, MAX_FIELD_BYTES,
 } from './limits.js';
 
 // Errors that close the board (section 7, "Errors").
 export const LEAVE = new Set(['not_member', 'board_in_trash', 'identity_mismatch', 'not_found']);
-// Errors after which the call is sent again unchanged.
-export const RETRY = new Set(['offline', 'server_error', 'internal']);
+// Errors after which the call is sent again unchanged. Not `internal`: the
+// host failed on these changes, and sending them again would fail the same way
+// and hold up everything queued behind them.
+export const RETRY = new Set(['offline', 'server_error']);
 
 const utf8 = new TextEncoder();
-export const sizeOf = (change) => utf8.encode(JSON.stringify(change)).length;
+// A change's size as the host counts it: `changes` travels as a JSON string,
+// so its JSON is escaped once more (quotes, backslashes, new lines).
+export const sizeOf = (change) => utf8.encode(JSON.stringify(JSON.stringify(change))).length - 2;
+// Room for the rest of the field, under the host's cap.
+const BATCH_BYTES = MAX_FIELD_BYTES - 1000;
 
 export function makeSync({
   api, store, boardId, since = 0,
@@ -53,7 +59,9 @@ export function makeSync({
     if (timer !== null) clearTimer(timer);
     if (ms === undefined) {
       if (failures) ms = BACKOFF_MS[Math.min(failures, BACKOFF_MS.length) - 1];
-      else ms = store.hasPending() ? BATCH_MS : (hidden() ? PULL_HIDDEN_MS : PULL_MS);
+      // A hidden tab pulls less, unless it holds something: a hold lasts only
+      // HOLD_SECONDS after the last call that renewed it.
+      else ms = store.hasPending() ? BATCH_MS : (hidden() && !holding().length ? PULL_HIDDEN_MS : PULL_MS);
     }
     timer = setTimer(tick, ms);
   }
@@ -67,8 +75,8 @@ export function makeSync({
       let reply;
       if (store.hasPending()) {
         sending = true;
-        const batch = store.takeBatch(MAX_CHANGES, MAX_FIELD_BYTES - 1000, sizeOf);
-        const tooBig = batch.filter((c) => sizeOf(c) > MAX_ELEMENT_BYTES + 1000);
+        const batch = store.takeBatch(MAX_CHANGES, BATCH_BYTES, sizeOf);
+        const tooBig = batch.filter((c) => sizeOf(c) > BATCH_BYTES);
         if (tooBig.length) {
           // One element over the cap can never be sent: refuse it on screen.
           const refused = tooBig.map((c) => ({ id: c.op === 'create' ? c.el.id : c.id, code: 'too_large' }));
@@ -157,11 +165,15 @@ export function makeSync({
       paused = false;
       schedule(0);
     },
-    // The board is closing: send what is unsent now, without waiting.
+    // The board is closing: send everything unsent now, in as many calls as it
+    // takes, without waiting. Every change is safe to repeat.
     flush() {
-      if (stopped || !store.hasPending()) return;
-      const batch = store.takeBatch(MAX_CHANGES, MAX_FIELD_BYTES - 1000, sizeOf);
-      api.sync(boardId, version, JSON.stringify(batch), { holding: [], via: '', note: '' }).catch(() => {});
+      if (stopped) return;
+      while (store.hasPending()) {
+        const batch = store.takeBatch(MAX_CHANGES, BATCH_BYTES, sizeOf);
+        if (!batch.length) break;
+        api.sync(boardId, version, JSON.stringify(batch), { holding: [], via: '', note: '' }).catch(() => {});
+      }
     },
     get version() { return version; },
     get status() { return status; },

@@ -160,6 +160,20 @@ class PresenceTest(Clocked):
         self.ok(self.at(103, "pull", ANA, presence={"holding": [self.eid]}))
         self.assertEqual(self.ok(self.at(104, "pull", MIA))["presence"][0]["holding"], {self.eid: self.base + 100})
 
+    def test_a_lapsed_hold_starts_again_from_now(self):
+        # Ana holds, then is gone for a minute; Mia takes the sticky meanwhile.
+        self.ok(self.at(100, "pull", ANA, presence={"holding": [self.eid]}))
+        for t in range(110, 160, 4):  # Mia keeps polling, so her hold stays fresh
+            self.ok(self.at(t, "pull", MIA, presence={"holding": [self.eid]}))
+        # Ana comes back still holding it: her time is now, so Mia keeps it.
+        r = self.ok(self.at(160, "pull", ANA, presence={"holding": [self.eid]}))
+        self.assertEqual(r["holding"], {self.eid: self.base + 160})
+        self.assertEqual(r["presence"][0]["holding"], {self.eid: self.base + 110})
+        hold = {"holding": [self.eid]}
+        self.assertEqual(self.ok(self.at(161, "sync", MIA, changes=[set_(self.eid, x=1)], presence=hold))["refused"], [])
+        r = self.ok(self.at(161, "sync", ANA, changes=[set_(self.eid, x=2)], presence=hold))
+        self.assertEqual(r["refused"][0]["code"], "held")
+
     def test_a_viewer_holds_nothing(self):
         self.ok(self.at(100, "pull", BEN, presence={"holding": [self.eid]}))
         self.assertEqual(self.ok(self.at(101, "pull", ANA))["presence"][0]["holding"], {})

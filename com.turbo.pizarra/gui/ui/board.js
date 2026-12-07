@@ -108,7 +108,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
 
   function onTool(tool) {
     hand.update();
-    canvas.overlay.style.cursor = tool === 'sticky' ? 'crosshair' : canvas.overlay.style.cursor;
+    canvas.overlay.style.cursor = tool === 'sticky' ? 'crosshair' : '';
     if (tool !== 'select' && tool !== 'sticky') setSelection(new Set());
   }
 

@@ -93,6 +93,11 @@ def write(board_id, caller_id, name, given, can_hold=True, holding_override=None
     path = os.path.join(folder, file_name(caller_id))
     old = _read_file(path) or {}
     old_holding = old.get("holding") if isinstance(old.get("holding"), dict) else {}
+    seen = old.get("seen")
+    if not isinstance(seen, (int, float)) or now - seen >= limits.HOLD_SECONDS:
+        # The holds lapsed: someone else may hold these since. Held again, they
+        # count from now, never from before the gap.
+        old_holding = {}
     if holding_override is not None:
         ids = holding_override
     elif given is None:
