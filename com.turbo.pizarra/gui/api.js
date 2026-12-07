@@ -84,12 +84,15 @@ export function makeApi(trick, { setTimer = setTimeout, clearTimer = clearTimeou
     renameBoard: (boardId, name) => call('event', 'rename_board', { board_id: boardId, name }),
     setAdminName: (displayName) => call('event', 'set_admin_name', { display_name: displayName }),
     setMyName: (displayName) => call('event', 'set_my_name', { display_name: displayName }),
-    setMember: (boardId, email, role) => call('event', 'set_member', { board_id: boardId, email, role }),
-    removeMember: (boardId, email) => call('event', 'remove_member', { board_id: boardId, email }),
-    setOwner: (boardId, email) => call('event', 'set_owner', { board_id: boardId, email }),
-    setPerson: (email, displayName, manager) =>
-      call('event', 'set_person', { email, display_name: displayName, manager: !!manager }),
-    removePerson: (email) => call('event', 'remove_person', { email }),
+    // People are named by their Pizarra person id. The email travels only in
+    // add_person, from the Circle to the handler: nobody types it.
+    setMember: (boardId, personId, role) => call('event', 'set_member', { board_id: boardId, person_id: personId, role }),
+    removeMember: (boardId, personId) => call('event', 'remove_member', { board_id: boardId, person_id: personId }),
+    setOwner: (boardId, personId) => call('event', 'set_owner', { board_id: boardId, person_id: personId }),
+    addPerson: (email, displayName) => call('event', 'add_person', { email, display_name: displayName }),
+    setPerson: (personId, displayName, manager) =>
+      call('event', 'set_person', { person_id: personId, display_name: displayName, manager: !!manager }),
+    removePerson: (personId) => call('event', 'remove_person', { person_id: personId }),
 
     // The sync loop (section 7). changes and presence travel as JSON strings;
     // since_version is a string in the query and an integer in the event.

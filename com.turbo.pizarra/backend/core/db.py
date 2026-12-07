@@ -12,7 +12,7 @@ import time
 ID_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
 
 # The number of the last migration this code knows. A test checks it matches the files.
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 BACKUPS_KEPT = 3
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -134,7 +134,7 @@ def backup(conn, folder, number):
 
 
 def new_id(length=16):
-    """A board or template id: random A-Za-z0-9 from os.urandom (section 4, "Ids")."""
+    """A board, person or template id: random A-Za-z0-9 from os.urandom (section 4, "Ids")."""
     out = []
     while len(out) < length:
         for b in os.urandom(length * 2):

@@ -63,6 +63,12 @@ def board_id_of(value):
     return value
 
 
+def person_id_of(value):
+    if not is_board_id(value):  # a person id has the same shape as a board id
+        raise Fail("bad_input", "person_id is not a person id.")
+    return value
+
+
 def version_of(value, what="since_version"):
     """A board version: an integer, 0 or more. A query sends it as a string."""
     if isinstance(value, str):

@@ -10,11 +10,11 @@ Release 0.3.0 adds **stickies and live sync** to the roles of the MVP. Managers 
 ## People and roles
 
 - The **admin** is the person whose Pana runs Pizarra (Juan). The admin sees every board and can do everything on it.
-- The **People list** holds everyone who may use Pizarra on this Pana, by email. A guest joins it on their first visit; the admin can also add people by hand or from their Circle. Only the admin changes it.
+- The **People list** holds everyone who may use Pizarra on this Pana. Each person has a Pizarra person id (`id`), and calls name people by it. A guest joins the list on their first visit; the admin can also add people from their Circle. Only the admin changes it.
 - A **manager** is a person in the People list with the manager mark. Only managers and the admin create boards.
 - Each board has one **owner**: the manager who created it (an admin board has none). The owner renames the board, adds and removes members, and can hand the board to another manager. The old owner stays as an editor.
 - An **editor** changes the board's content; a **viewer** can only look.
-- A guest's email is matched trimmed and in lower case. Their Pana user id is tied to their People row on their first call. A call from the same email with another id, or from the same id with another email, gets `identity_mismatch`; the admin fixes it by removing the person from the People list and adding them again.
+- A person is their Pana user. On a guest's first call, their email (trimmed, lower case) finds the row the admin added from the Circle, and their Pana user id is tied to it; after that only the Pana user id counts, so a changed email keeps the same person. If that email's row is already tied to another Pana user, the call gets `identity_mismatch`; the admin fixes it by removing that person from the People list.
 
 ## Calls
 
@@ -25,8 +25,8 @@ Every call answers one JSON object. A failure is `{"ok": false, "error": "<code>
 - `list_boards` (no inputs, anyone): `boards`, each with `id`, `name`, `role` (`admin`, `owner`, `editor` or `viewer`), `updated_at` (Unix seconds), `element_count`; newest first. All boards for the admin, only their own boards for a guest. Also `is_admin`, `is_manager`, `admin_name` and `my_name` (null until the guest has given a name).
 - `get_board` (`board_id`, `cursor`; viewer): one page of the board's elements. Send an empty `cursor` first, then the `next_cursor` of each answer until it is null. Answers `board` (`id`, `name`), `role`, `as_of` (the board version these pages are from), `elements`, `next_cursor`.
 - `pull` (`board_id`, `since_version`, `presence`; viewer): what changed since a board version. Answers `version`, `role`, `changes` (whole elements changed since then, each with `version` and `deleted`), `presence` (the others who are here), `me`, `holding`, `vote` (null for now) and `reload`. When `reload` is true, read the board again with `get_board`. Send `since_version` `"0"` and an empty `presence` to read everything on a small board.
-- `list_members` (`board_id`; viewer): `members`, the admin row first (`admin: true`), then the owner (`owner: true`), then the rest by name. Each has `email`, `display_name`, `role`, `manager`, `joined`. Also `me`: the caller's email, or `"admin"`.
-- `list_people` (no inputs; managers, and owners of a live board): `people`, each with `email`, `display_name`, `joined`. The admin also gets `manager`, `source` (`visit` or `circle`) and `seen_at`.
+- `list_members` (`board_id`; viewer): `members`, the admin row first (`admin: true`), then the owner (`owner: true`), then the rest by name. Each has `id` (the person id; null for the admin row), `display_name`, `role`, `manager`, `joined`. No email. Also `me`: the caller's person id, or `"admin"`.
+- `list_people` (no inputs; managers, and owners of a live board): `people`, each with `id`, `display_name`, `joined`. The admin also gets `email`, `manager`, `source` (`visit` or `circle`) and `seen_at`.
 - `read_circle` (no inputs; admin only): the admin's Circle from the Panas trick, as `people` with `display_name`, `email`, and `listed` (already in the People list). Fails with `circle_unavailable` when the Circle cannot be read.
 - `overview` (no inputs; admin only): a cheap health check for Backstage: `trick`, `version`, `schema_version`, `boards`, `elements`, `db_bytes`.
 - `probe` (no inputs, anyone): what the platform gives this call. For checking the platform only.
@@ -35,13 +35,14 @@ Every call answers one JSON object. A failure is `{"ok": false, "error": "<code>
 
 - `create_board` (`name`; manager or admin): a new empty board. Answers `board`.
 - `rename_board` (`board_id`, `name`; owner).
-- `set_member` (`board_id`, `email`, `role`; owner): adds a person from the People list to the board, or changes their role. `role` is `editor` or `viewer`. Answers `member`.
-- `remove_member` (`board_id`, `email`; owner). The owner cannot be removed.
-- `set_owner` (`board_id`, `email`; owner): hands the board to another member who is a manager.
+- `set_member` (`board_id`, `person_id`, `role`; owner): adds a person from the People list to the board, or changes their role. `role` is `editor` or `viewer`. Answers `member`.
+- `remove_member` (`board_id`, `person_id`; owner). The owner cannot be removed.
+- `set_owner` (`board_id`, `person_id`; owner): hands the board to another member who is a manager.
 - `set_my_name` (`display_name`; any guest): the name others see for the caller.
 - `set_admin_name` (`display_name`; admin only): the name others see for the admin.
-- `set_person` (`email`, `display_name`, `manager`; admin only): adds a person to the People list, or changes their name and manager mark. `manager` is a boolean. For a person already listed, an empty `display_name` keeps their stored name.
-- `remove_person` (`email`; admin only): takes the person off every board and out of the People list. Boards they owned go back to the admin.
+- `add_person` (`email`, `display_name`; admin only): adds a person from the admin's Circle to the People list, with the email `read_circle` gave. Adding someone already listed answers them unchanged. Answers `person`.
+- `set_person` (`person_id`, `display_name`, `manager`; admin only): changes a listed person's name and manager mark. `manager` is a boolean. An empty `display_name` keeps their stored name. Answers `person`.
+- `remove_person` (`person_id`; admin only): takes the person off every board and out of the People list. Boards they owned go back to the admin.
 - `probe_echo` (`text`; anyone): answers the length of `text` and stores nothing.
 - `sync` (`board_id`, `since_version` as an integer, `changes`, `presence`; editor): changes to the board's elements. `changes` is a JSON list in a string, `presence` a JSON object in a string (empty string for none). Answers as `pull`, plus `refused` (each refused change's `id` and `code`) and `ids`. A call that changes something moves the board version by one. Changes are accepted or refused one by one.
 
@@ -65,9 +66,9 @@ Names are trimmed and must not be empty: a board name has at most 100 characters
 
 - `no_caller`: the call has no caller, or a guest call has no id or email.
 - `not_member`: the guest is not on this board (also when it does not exist).
-- `identity_mismatch`: the email is tied to another Pana user, or this Pana user is tied to another email.
+- `identity_mismatch`: on a first call, the caller's email matches a person already tied to another Pana user.
 - `not_manager`: only managers can do this (create a board, or receive one).
-- `not_in_people`: the email is not in the People list. Ask the admin to add it first.
+- `not_in_people`: the person id is not in the People list. Ask the admin to add the person first.
 - `circle_unavailable`: the Circle could not be read.
 - `role_refused`: the caller's role on the board is too low for this call.
 - `admin_only`: only the admin can do this.
@@ -84,6 +85,6 @@ Later releases add `vote_running`, `no_vote`, `no_votes_left` and `not_votable`;
 ## Rules for any Pana using Pizarra
 
 - Keep every input field under about 100 KB. Each field travels in its own environment variable, and Linux refuses one over 128 KiB.
-- Ask Juan before anything outward-facing. Adding or removing a member or a person, a manager mark or a new owner changes who can see or run a board, so do it only when Juan asks, with the exact email and role.
+- Ask Juan before anything outward-facing. Adding or removing a member or a person, a manager mark or a new owner changes who can see or run a board, so do it only when Juan asks, naming the person and the role. Find the person's id with `list_people`.
 - Reading calls (`list_boards`, `get_board`, `pull`, `list_members`, `list_people`, `overview`) are safe when Juan asks how Pizarra or a board is doing.
 - Change a board's content only when Juan asks, and tell him what you changed. Read the board first (`get_board`) so new stickies do not cover old ones.

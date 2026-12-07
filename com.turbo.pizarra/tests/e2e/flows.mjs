@@ -104,8 +104,9 @@ try {
     click('.board-top__end button');
     await until(q('dialog[open] .members-list'));
   }
-  async function addPerson(email, role) {
-    fill('dialog[open] .members-pick input', email);
+  // Pick a person by name: the members panel shows and searches names only.
+  async function addPerson(name, role) {
+    fill('dialog[open] .members-pick input', name);
     if (role === 'Viewer') {
       // Open the role Selector and pick Viewer, trying again while its list renders.
       await until(`(() => { const c = ${q('dialog[open] .members-add .members-role [role=combobox]')};
@@ -115,7 +116,7 @@ try {
         return false; })()`);
     }
     submit('dialog[open] .members-add');
-    await until(rowWith(email));
+    await until(rowWith(name));
   }
 
   // 1. Boot, empty list, the admin's name, create a board, open it. English strings.
@@ -166,11 +167,13 @@ try {
   const boardId = evalJs("new URLSearchParams(location.search).get('board')");
   await openMembers();
   assert.equal(evalJs(`[...document.querySelectorAll('dialog[open] .members-row .pana-badge')].map(e => e.textContent).join(',')`), 'Admin,Owner');
-  await addPerson('ana@example.com', 'Editor');
-  await addPerson('ben@example.com', 'Viewer');
+  await addPerson('Ana', 'Editor');
+  await addPerson('Ben', 'Viewer');
   const rows = `[...document.querySelectorAll('dialog[open] .members-row')].map(r => r.querySelector('.pana-list__title').textContent + ':' + (r.querySelector('[role=combobox]')?.textContent.trim() || r.querySelector('.pana-badge').textContent)).join(',')`;
   try {
     await until(`${rows} === 'Juan:Admin,Mia (you):Owner,Ana:Editor,Ben:Viewer'`, 5000);
+    assert.equal(evalJs(`document.querySelector('dialog[open]').textContent.includes('@')`), false,
+      'the members panel shows no email');
   } catch (err) {
     console.log('members rows:', evalJs(rows), evalJs(`[...document.querySelectorAll('.pana-toast')].map(t => t.textContent).join('|')`));
     throw err;
@@ -214,7 +217,7 @@ try {
   // 7. Mia removes Ben; his link stops working.
   ab('open', `${base}?as=mia@example.com&board=${boardId}`);
   await openMembers();
-  await clickWhen(`${rowWith('ben@example.com')}?.querySelector('button[aria-label^="Remove"]')`);
+  await clickWhen(`${rowWith('Ben')}?.querySelector('button[aria-label^="Remove"]')`);
   await toastSeen('Ben was removed.');
   ab('open', `${base}?as=ben@example.com&board=${boardId}`);
   await toastSeen('This board is not available to you.');
@@ -229,7 +232,7 @@ try {
   await toastSeen('Ana can now create boards.');
   ab('open', `${base}?as=mia@example.com&board=${boardId}`);
   await openMembers();
-  await clickWhen(`${rowWith('ana@example.com')}?.querySelector('button[aria-label^="More for"]')`);
+  await clickWhen(`${rowWith('Ana')}?.querySelector('button[aria-label^="More for"]')`);
   await until(byText('[role=menuitem]', 'Make owner'));
   evalJs(`${byText('[role=menuitem]', 'Make owner')}.click(), true`);
   await until(q('dialog.pana-dialog--alert[open] button[value=confirm]'));
@@ -238,7 +241,7 @@ try {
   await until(`!${q('dialog[open]')} && ${q('.board-loading')}.hidden`);
   await openMembers();
   assert.equal(evalJs(`!!${q('dialog[open] .members-add')}`), false, 'the old owner lost the controls');
-  assert.equal(evalJs(`${rowWith('ana@example.com')}.querySelector('.pana-badge').textContent`), 'Owner');
+  assert.equal(evalJs(`${rowWith('Ana')}.querySelector('.pana-badge').textContent`), 'Owner');
   ab('open', `${base}?as=ana@example.com`);
   assert.equal(await until(cardRole), 'Retro|Owner');
   console.log('ok flow 8: the admin makes Ana a manager; Mia hands the board over and becomes an editor');

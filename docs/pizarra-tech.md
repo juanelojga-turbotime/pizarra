@@ -89,10 +89,10 @@ SQLite in the data folder. Created on install, with numbered migrations.
 ```
 meta(key, value)
 host(display_name)                      -- the admin's display name
-boards(id, name, created_at, version, floor_version, element_count, deleted_at, owner_email)
-people(email, caller_id, display_name, manager, source, added_at, seen_at)
+boards(id, name, created_at, version, floor_version, element_count, deleted_at, owner_email, owner_id)
+people(email, caller_id, display_name, manager, source, added_at, seen_at, id)
     source: visit | circle
-members(board_id, email, caller_id, display_name, role)
+members(board_id, email, caller_id, display_name, role, person_id)
     role: editor | viewer
 elements(board_id, id, type, data, z, version, updated_by, via, updated_at, deleted)
 templates(id, name, data, created_by, created_at)      -- from 001, unused in the MVP
@@ -104,10 +104,10 @@ votes(round_id, voter, element_id, count)
 - There are no templates in the MVP. The `templates` table from migration 001 stays, unused, because migrations never drop tables.
 - The exact tables, settings and migrations are in `pizarra-backend.md`, sections 4 and 5.
 - `boards.deleted_at` is set when a board goes to Trash. A board in Trash is refused by every call except `restore_board` and `list_trash`. Boards whose `deleted_at` is older than 15 days are deleted for good, rows and all, the next time any handler runs (or by a daily routine).
-- **`people` is the People list** (migration 002). Each row is one person whose Pana can use the host's Pizarra. It is keyed by email, because that is all the Circle and Pana's share list give before a first visit; `caller_id`, the person's Pana user id, is filled on their first call, and from then on both must match. A guest's first call adds their row if there is none (`source: visit`). The admin adds rows from the host's Circle (`source: circle`). `manager` is 1 for the people the admin allowed to create and own boards.
-- `members` is keyed by email too, and an email must be in `people` before it can be added to a board. Owners pick people; they never type an email. `members.caller_id` and `members.display_name` are no longer used: identity and names live in `people`. The columns stay because migrations only add.
+- **`people` is the People list** (migration 002). Each row is one person whose Pana can use the host's Pizarra, with a Pizarra **person id** (`id`, migration 003). A person is their Pana user: `caller_id` (`TRICK_CALLER_ID`) is filled on their first call, and from then on the person is found by it alone. The email is only a hidden key for that first call: a Circle entry and a Pana share carry an email and no Pana user id (`pana-platform.md`, section 3), so a row the admin added from the Circle is matched by email once, then bound. A guest's first call adds their row if there is none (`source: visit`). The admin adds rows from the host's Circle (`source: circle`). `manager` is 1 for the people the admin allowed to create and own boards. Decided by Juan, 7 Dec 2026 (issue #14).
+- `members` points at people by `person_id`, and a person must be in `people` before they can be added to a board. Every call between the screen and the handlers names a person by person id; only `add_person` carries an email, taken from the Circle. Owners pick people by name; nobody types an email, and only the admin's People list shows one. `members.email` and `boards.owner_email` are kept in step with the person ids so the release before can still read the data; `members.caller_id` and `members.display_name` are no longer used. The columns stay because migrations only add.
 - **The admin** is on every board but is not stored as a row in `members`. Any call with `TRICK_CALLER_ROLE=owner` is the admin (the platform's `owner` is the person who runs the host's Pana, not a board's owner). The admin can do everything on every board and cannot be removed. The admin's calls carry no id or email, so the admin's display name is kept in the one-row `host` table, typed once, and the admin's caller id in presence and `updated_by` is the fixed value `admin`.
-- **A board's owner** is `boards.owner_email`, which points at a `members` row with role `editor`; null means the admin owns the board. A handover changes only this column. `members.role` keeps its two values because migrations only add.
+- **A board's owner** is `boards.owner_id`, the person id of a `members` row with role `editor`; null means the admin owns the board. A handover changes only this column. `members.role` keeps its two values because migrations only add.
 - **Votes** are stored with their voter, so votes left can be counted, but no call returns who voted for what. A board keeps at most one round: the running one, or the last ended one with its results.
 - `elements.version` is the board version at which the element last changed.
 - `elements.deleted` is a flag, not a row delete, so a deletion can travel through `sync`. These tombstones are removed after 24 hours; `boards.floor_version` then rises, and a client further behind is told to reload.
@@ -219,7 +219,7 @@ The platform sets these values on every call, from a signed token checked by the
 | `TRICK_CALLER_PERMISSION` | not set | always `edit` today |
 
 - The platform's `owner` is Pizarra's **admin**: the person who runs the host's Pana. It is on every board with every right, and cannot be removed or given a role. A board's **owner** is a different thing, kept by Pizarra (section 4).
-- A guest is first found in `people` by email and then also by `caller_id` (added or bound on their first call). Their role on a board comes only from `members`, and is `owner` when their email is the board's `owner_email`. Whether they may create boards comes from `people.manager`. `TRICK_CALLER_PERMISSION` is ignored, because Pana shares are always "edit".
+- A guest is found in `people` by `caller_id`. Only on their first call, when no row has their `caller_id` yet, does the email count: it binds the row the admin added from the Circle, or a new row is added. If that email's row is already bound to another Pana user, the call is refused (`identity_mismatch`). Their role on a board comes only from `members`, and is `owner` when their person id is the board's `owner_id`. Whether they may create boards comes from `people.manager`. `TRICK_CALLER_PERMISSION` is ignored, because Pana shares are always "edit".
 - The handler cannot tell a person's click from their Pana's action. Both arrive the same way. This is fine: a Pana has its person's rights. The one place it matters is voting: Panas do not vote, which is enforced only when the Pana labels itself with `via: "pana"`, and by the skill doc.
 - If `TRICK_CALLER_ROLE` is missing, the call is refused.
 
@@ -236,7 +236,7 @@ The full rights table is in `pizarra-product.md`, section 3. Roles rank viewer <
 | `end_vote` | the round's starter, or owner |
 | `set_member`, `remove_member`, `set_owner`, `rename_board`, `delete_board`, `restore_board`, `list_trash` | owner |
 | `duplicate_board` | owner, and a manager |
-| `set_person`, `remove_person`, `read_circle`, `set_admin_name`, `overview`, `housekeeping` | admin only |
+| `add_person`, `set_person`, `remove_person`, `read_circle`, `set_admin_name`, `overview`, `housekeeping` | admin only |
 
 - Anyone who can reach the trick is someone the admin shared Pizarra with in Pana; the platform refuses everyone else. Pizarra cannot share itself: a trick cannot start or revoke a share (`pana-platform.md`, section 3).
 - "Manager" is not a role on a board. It is `people.manager`, set by the admin. The admin passes every manager check. The person who creates a board becomes its owner. `set_owner` only hands a board to a manager.
@@ -258,10 +258,10 @@ The full rights table is in `pizarra-product.md`, section 3. Roles rank viewer <
 | `delete_board` | board_id | ok; the board goes to Trash |
 | `restore_board` | board_id | ok |
 | `list_trash` | none | boards in Trash that the caller owns (all, for the admin), with days left |
-| `set_member` | board_id, email, role | ok; the email must be in `people` |
-| `remove_member` | board_id, email | ok; refuses the owner |
-| `set_owner` | board_id, email | ok; hands the board to a manager; the old owner becomes an editor |
-| `list_members` | board_id | members, the admin first, then the owner |
+| `set_member` | board_id, person_id, role | ok; the person must be in `people` |
+| `remove_member` | board_id, person_id | ok; refuses the owner |
+| `set_owner` | board_id, person_id | ok; hands the board to a manager; the old owner becomes an editor |
+| `list_members` | board_id | members (person id, name, role, manager, joined; no email), the admin first, then the owner |
 | `read_board_text` (query) | board_id | the board as plain text grouped by section, for Panas, with vote totals once a round has ended |
 | `start_vote` | board_id, prompt, votes_each | the round |
 | `vote` | board_id, element_id, delta, via | the caller's votes and votes left |
@@ -269,9 +269,10 @@ The full rights table is in `pizarra-product.md`, section 3. Roles rank viewer <
 | `clear_vote_results` | board_id | ok |
 | `set_admin_name` | display_name | ok; admin only |
 | `set_my_name` | display_name | ok; a guest's own name in `people`, asked on the first visit |
-| `list_people` (query) | none | the People list: name, email, joined; also `manager` for the admin; manager, admin, or the owner of a live board |
-| `set_person` | email, display_name, manager | ok; adds or updates a person (an empty name keeps the stored one); admin only |
-| `remove_person` | email | ok; takes the person off every board, their boards go to the admin; admin only |
+| `list_people` (query) | none | the People list: person id, name, joined; also email and `manager` for the admin; manager, admin, or the owner of a live board |
+| `add_person` | email, display_name | the person; adds someone from the Circle (the email comes from `read_circle`); safe to repeat; admin only |
+| `set_person` | person_id, display_name, manager | the person; updates name and manager mark (an empty name keeps the stored one); admin only |
+| `remove_person` | person_id | ok; takes the person off every board, their boards go to the admin; admin only |
 | `read_circle` (query) | none | the host's Circle (name, email), marking who is already in `people`; admin only |
 | `overview` (query) | none | schema version and counts, for Backstage's health check; admin only |
 | `housekeeping` | none | ok; admin only, called by a weekly routine |
