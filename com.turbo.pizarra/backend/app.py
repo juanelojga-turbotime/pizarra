@@ -224,21 +224,27 @@ def get_board(caller):
         raise Fail("bad_input", "cursor is not an element id.")
     with db.Opened() as conn:
         role = board_role(conn, caller, board_id)
-        name, as_of = conn.execute(
-            "SELECT name, version FROM boards WHERE id = ?", (board_id,)).fetchone()
-        rows = conn.execute(
-            "SELECT id, type, data, z, version, updated_by, via FROM elements "
-            "WHERE board_id = ? AND deleted = 0 AND id > ? ORDER BY id",
-            (board_id, cursor))
-        elements, size, next_cursor = [], 2000, None
-        for row in rows:
-            el = element_out(*row)
-            el_size = len(json.dumps(el, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) + 1
-            if elements and size + el_size > limits.MAX_REPLY_BYTES:
-                next_cursor = elements[-1]["id"]
-                break
-            elements.append(el)
-            size += el_size
+        # One read transaction, so as_of and the page come from one WAL snapshot.
+        conn.execute("BEGIN")
+        try:
+            name, as_of = conn.execute(
+                "SELECT name, version FROM boards WHERE id = ?", (board_id,)).fetchone()
+            rows = conn.execute(
+                "SELECT id, type, data, z, version, updated_by, via FROM elements "
+                "WHERE board_id = ? AND deleted = 0 AND id > ? ORDER BY id",
+                (board_id, cursor))
+            elements, size, next_cursor = [], 2000, None
+            for row in rows:
+                el = element_out(*row)
+                el_size = len(json.dumps(el, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) + 1
+                if elements and size + el_size > limits.MAX_REPLY_BYTES:
+                    next_cursor = elements[-1]["id"]
+                    break
+                elements.append(el)
+                size += el_size
+            rows.close()
+        finally:
+            conn.execute("COMMIT")
     return {"board": {"id": board_id, "name": name}, "role": role, "as_of": as_of,
             "elements": elements, "next_cursor": next_cursor}
 

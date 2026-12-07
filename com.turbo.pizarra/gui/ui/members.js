@@ -19,6 +19,14 @@ const LEAVE = new Set(['not_member', 'board_in_trash', 'identity_mismatch', 'not
 // (the panel) and recorded in `layers`, to be dropped on the next render.
 function roleSelector(t, value, label, onChange, home, layers) {
   const id = newId('role');
+  if (!window.PanaSelector?.attach) {
+    // The design system's Selector is missing: a plain select still works.
+    const select = h('select', { id },
+      ['editor', 'viewer'].map((r) => h('option', { value: r, selected: r === value }, t(`role.${r}`))));
+    select.addEventListener('change', () => onChange(select.value));
+    return { el: h('span', { className: 'members-role' },
+      h('label', { className: 'pana-selector-label', for: id }, label), select), control: null };
+  }
   const button = h('button', { id, className: 'pana-selector__value', type: 'button', role: 'combobox' },
     h('span', {}, t(`role.${value}`)));
   const el = h('span', { className: 'members-role' },
@@ -26,7 +34,7 @@ function roleSelector(t, value, label, onChange, home, layers) {
     h('div', { className: 'pana-selector pana-selector--sm' }, button,
       icon('arrow-down-01', 'pana-icon pana-icon--sm pana-icon--secondary')));
   const options = ['editor', 'viewer'].map((r) => ({ value: r, label: t(`role.${r}`) }));
-  const control = window.PanaSelector.attach(button, options, value, onChange);
+  const control = window.PanaSelector?.attach(button, options, value, onChange);
   if (control && control.el && home) {
     home.append(control.el);
     layers.push(control.el);
