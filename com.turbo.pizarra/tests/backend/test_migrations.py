@@ -117,15 +117,18 @@ class Migration002Test(TrickCase):
             [("B" * 16, "ana@example.com", "user_ana", "Ana", "editor"),
              ("C" * 16, "ana@example.com", "user_ana", "Ana T", "viewer"),
              ("B" * 16, "ben@example.com", None, "Ben", "viewer"),
-             ("C" * 16, "eve@example.com", "user_eve", "Eve", "editor")])
+             ("C" * 16, "eve@example.com", "user_eve", "Eve", "editor"),
+             # The same Pana user bound under a second email on another board.
+             ("C" * 16, "evey@example.com", "user_eve", "Eve Two", "viewer")])
         self.assertEqual(db.migrate(conn), 2)
         people = conn.execute("SELECT email, caller_id, display_name, manager, source FROM people "
                               "ORDER BY email").fetchall()
         self.assertEqual(people, [("ana@example.com", "user_ana", "Ana", 0, "visit"),
                                   ("ben@example.com", None, "Ben", 0, "circle"),
-                                  ("eve@example.com", "user_eve", "Eve", 0, "visit")])
+                                  ("eve@example.com", "user_eve", "Eve", 0, "visit"),
+                                  ("evey@example.com", None, "Eve Two", 0, "circle")])
         self.assertEqual(conn.execute("SELECT COUNT(*) FROM boards WHERE owner_email IS NULL").fetchone()[0], 2)
-        self.assertEqual(conn.execute("SELECT COUNT(*) FROM members").fetchone()[0], 4, "members are kept")
+        self.assertEqual(conn.execute("SELECT COUNT(*) FROM members").fetchone()[0], 5, "members are kept")
         for table in ("vote_rounds", "votes"):
             self.assertIsNotNone(conn.execute("SELECT name FROM sqlite_master WHERE name = ?", (table,)).fetchone())
         self.assertTrue(any(n.startswith("pre-migration-002-") for n in os.listdir(os.path.join(self.data, "backups"))))

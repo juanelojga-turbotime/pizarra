@@ -231,7 +231,7 @@ The full rights table is in `pizarra-product.md`, section 3. Roles rank viewer <
 |---|---|
 | `pull`, `get_board`, `read_board_text`, `list_members`, `vote` | viewer |
 | `list_boards`, `set_my_name` | anyone who can reach the trick |
-| `create_board`, `list_people` | manager |
+| `create_board`, `list_people` | manager (`list_people` also the owner of a live board) |
 | `sync` element changes, `start_vote`, `clear_vote_results` | editor |
 | `end_vote` | the round's starter, or owner |
 | `set_member`, `remove_member`, `set_owner`, `rename_board`, `delete_board`, `restore_board`, `list_trash` | owner |
@@ -269,7 +269,7 @@ The full rights table is in `pizarra-product.md`, section 3. Roles rank viewer <
 | `clear_vote_results` | board_id | ok |
 | `set_admin_name` | display_name | ok; admin only |
 | `set_my_name` | display_name | ok; a guest's own name in `people`, asked on the first visit |
-| `list_people` (query) | none | the People list: name, email, joined; also `manager` for the admin; manager or admin |
+| `list_people` (query) | none | the People list: name, email, joined; also `manager` for the admin; manager, admin, or the owner of a live board |
 | `set_person` | email, display_name, manager | ok; adds or updates a person; admin only |
 | `remove_person` | email | ok; takes the person off every board, their boards go to the admin; admin only |
 | `read_circle` (query) | none | the host's Circle (name, email), marking who is already in `people`; admin only |

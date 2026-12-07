@@ -61,7 +61,8 @@ export function openPeople({ t, api, adminName, onChanged }) {
   async function setManager(p, on, sw) {
     sw.setAttribute('aria-disabled', 'true');
     try {
-      await api.setPerson(p.email, p.display_name || p.email.split('@')[0], on);
+      // An empty name keeps the stored one: a guest who has not typed theirs yet is still asked.
+      await api.setPerson(p.email, p.display_name || '', on);
       toast(t(on ? 'people.nowManager' : 'people.noLongerManager', { name: p.display_name || p.email }));
     } catch (err) {
       toastError(t, err);

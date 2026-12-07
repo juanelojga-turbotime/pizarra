@@ -51,3 +51,11 @@ INSERT OR IGNORE INTO people (email, caller_id, display_name, source, added_at)
   FROM members m
   WHERE m.caller_id IS NULL
   ORDER BY m.email, m.board_id;
+
+-- Any email still missing: one Pana user bound under two emails in step 2. The
+-- second email cannot keep that user id (caller_id is unique), so it joins as an
+-- unbound row and its members stay usable; that user gets identity_mismatch on it.
+INSERT OR IGNORE INTO people (email, caller_id, display_name, source, added_at)
+  SELECT m.email, NULL, m.display_name, 'circle', CAST(strftime('%s', 'now') AS INTEGER)
+  FROM members m
+  ORDER BY m.email, m.board_id;

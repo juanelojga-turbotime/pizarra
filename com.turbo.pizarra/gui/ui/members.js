@@ -98,7 +98,6 @@ export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
       people = list.people;
       render();
     } catch (err) {
-      if (err.code === 'not_in_people') { load(); return; }
       fail(err);
     }
   }

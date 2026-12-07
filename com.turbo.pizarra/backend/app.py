@@ -446,17 +446,23 @@ def bool_of(value, what):
 
 def set_person(caller):
     """Adds a person to the People list (as from the Circle, not yet bound), or
-    changes the name and manager mark of one already there."""
+    changes the name and manager mark of one already there. An empty name keeps
+    the stored one, so the Manager switch never names someone who has not typed
+    their own name yet."""
     admin_only(caller)
     email = email_of(payload("email"))
-    name = check_text(payload("display_name"), "display_name", limits.MAX_DISPLAY_NAME)
+    name = check_text(payload("display_name"), "display_name", limits.MAX_DISPLAY_NAME, empty_ok=True)
     manager = bool_of(payload("manager"), "manager")
     now = int(time.time())
     with db.Opened() as conn:
         with db.Write(conn):
-            row = conn.execute("SELECT caller_id, source, seen_at FROM people WHERE email = ?",
-                               (email,)).fetchone()
+            row = conn.execute("SELECT caller_id, source, seen_at, display_name FROM people "
+                               "WHERE email = ?", (email,)).fetchone()
+            if row is not None and not name:
+                name = row[3]
             if row is None:
+                if not name:
+                    raise Fail("bad_input", "display_name must not be empty.")
                 count = conn.execute("SELECT COUNT(*) FROM people").fetchone()[0]
                 if count >= limits.MAX_PEOPLE:
                     raise Fail("limit_reached", "The People list has at most %d people." % limits.MAX_PEOPLE)

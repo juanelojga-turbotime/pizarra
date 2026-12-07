@@ -185,6 +185,14 @@ class PeopleTest(BoardCase):
         self.ok(self.person("ana@example.com", "Ana T.", False))
         self.assertEqual(self.call("create_board", "event", payload={"name": "N"}, **ANA)["error"], "not_manager")
 
+    def test_set_person_with_an_empty_name_keeps_the_stored_one(self):
+        r = self.ok(self.person("cy@example.com", "", True))["person"]
+        self.assertEqual((r["display_name"], r["manager"]), ("Cy", True))
+        # Ana visited but never typed a name: the Manager switch must not name her.
+        r = self.ok(self.person("ana@example.com", "", True))["person"]
+        self.assertEqual((r["display_name"], r["manager"]), ("", True))
+        self.assertIsNone(self.ok(self.call("list_boards", **ANA))["my_name"], "so she is still asked")
+
     def test_an_owner_who_is_no_longer_a_manager_still_picks_people(self):
         self.ok(self.person("mia@example.com", "Mia", False))
         self.ok(self.call("list_people", **MIA))

@@ -69,7 +69,8 @@ PERSON = "SELECT email, caller_id, display_name, manager, seen_at FROM people WH
 
 def _mismatch():
     return Fail("identity_mismatch",
-                "Another Pana account is linked to this email here. Ask the admin.")
+                "This email or this Pana account is already linked to someone else "
+                "in the People list. Ask the admin.")
 
 
 def person(conn, caller, touch=True):
