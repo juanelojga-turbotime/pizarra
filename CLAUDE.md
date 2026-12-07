@@ -17,6 +17,7 @@ Status: planning done, build about to start. The plan is agreed (7 Dec 2026). `c
 - `dev/` (from step 1): the local dev server that runs the real handlers with Pana's environment contract. Never ships.
 - `docs/pana-platform.md`: everything known about Pana and its trick platform, with a confidence mark on each fact, plus the open questions and the project context.
 - `docs/mockups/`: a copy of the "Pizarra mockups" Design canvas on claude.ai, which shows the six MVP screens. Edit the canvas, not these files, and then copy the files here again. Keep the mockups in step with the product document.
+- `docs/flows/`: one PNG per flow of the built trick (0.2.0, step 2): screenshots of the dev server with the queries and events each step makes. Sample data only. Taken 7 Dec 2026; they show the trick as built, not the plan.
 - `docs/research/figjam-videos/`: transcripts of six FigJam tutorial videos (five English, one Spanish). The raw material behind the feature list. Reference only: do not edit them.
 
 ## How Pizarra gets built
