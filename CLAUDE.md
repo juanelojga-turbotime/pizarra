@@ -2,11 +2,11 @@
 
 Pizarra is a whiteboard trick for Pana, meant to replace the team's FigJam subscription for internal work and client workshops. It aims at the full range of FigJam, reached in phases: MVP, Phase 2, Phase 3.
 
-Status: planning done, build about to start. The plan is agreed (7 Dec 2026). `com.turbo.pizarra/` holds Pana's empty shell (0.1.0, "Coming soon", PR #7); step 1 of the plan replaces it.
+Status: building. The plan is agreed (7 Dec 2026). Step 1 (probe, 0.1.1, PR #9) and step 2 (skeleton, roles and members, 0.2.0, PR #10) are merged. Step 3 is next; it starts by bringing step 2's code in line with the new roles and the People list. Step 1's checks on the host are still to run.
 
 ## What is where
 
-- `GLOSSARY.md`: the domain words every document uses (Element, Arrow, Section, Lock, Text lock, Board version, Release, Host, Guest, Member, roles), with the words to avoid. Use these words in every doc and in the code; change the glossary first if a term changes.
+- `GLOSSARY.md`: the domain words every document uses (Element, Arrow, Section, Lock, Selection lock, Board version, Release, Host, Admin, Guest, People, Manager, Member, roles including Owner, Voting round, Vote), with the words to avoid. Use these words in every doc and in the code; change the glossary first if a term changes.
 - `docs/pizarra-product.md`: what Pizarra will do, feature by feature: people and roles, the Pana design system, the MVP in detail, Phase 2, Phase 3, what is not planned, the master list of FigJam features with their phase, and the open platform risks. The source of truth for scope.
 - `docs/pizarra-backend.md`: the MVP back end in full, standalone: handlers, database, change format, sync and presence, every call, errors, limits, housekeeping and tests. Written 5 Dec 2026. It must agree with `pizarra-tech.md`.
 - `docs/pizarra-frontend.md`: the MVP front end in full, standalone: modules, drawing, text editing, the sync loop, undo, screens, strings, errors shown and tests. Written 7 Dec 2026. It must agree with `pizarra-tech.md` and `pizarra-backend.md`.
@@ -30,7 +30,7 @@ Status: planning done, build about to start. The plan is agreed (7 Dec 2026). `c
 ## Working rules
 
 - Before asking Pana a platform question, read `docs/pana-platform.md`. Ask only what is missing, and write the answer into that file straight away with the date and a confidence mark (confirmed, stated, unverified, observed).
-- Pana's chat is at `https://stage.dontfuckwithsancho.com`. Juan must be signed in. Phrase questions as "questions only, don't build, change or send anything".
+- Pana's chat is at `https://stage.dontfuckwithsancho.com`. Juan must be signed in. Phrase questions as "questions only, don't build, change or send anything". Use the `ask-pana` skill (`.claude/skills/ask-pana/`): it starts every session with `/new` and waits for it to finish before asking.
 - Never press the reply buttons on other pending messages in Pana's chat, and never answer other people through it. Those are Juan's decisions.
 - Keep the product document and the technical design in step: a behaviour changed in one must be changed in the other.
 - Keep the product document and the plan in step: a feature added to `pizarra-product.md` section 6 needs a row in `pizarra-plan.md` section 6, and its step's "Done when" must cover it.

@@ -1,6 +1,6 @@
 # Pizarra: frontend design for the MVP
 
-Status: draft for Juan, 7 Dec 2026. No code yet. Written from a question session with Juan the same day.
+Status: draft for Juan, 7 Dec 2026. Written from a question session with Juan the same day. Updated the same evening for the FigJam design review: the selection lock, the admin and owner roles, voting, and no templates in the MVP. Then for access by Pana user: the People list, managers and picking members.
 
 This file says how Pizarra's front end is built: the files under `gui/`, how a board is drawn, how people edit it, how the browser talks to the back end, the screens, the strings, and the tests. It stands on its own, so a builder can work from it without the other documents open. Where it repeats `pizarra-tech.md` or `pizarra-backend.md`, they must say the same thing.
 
@@ -26,8 +26,8 @@ It covers the MVP only. Section 22 lists what Phase 2 will need, so the MVP does
 10. Pointer, keys and tools
 11. Editing text
 12. Undo and redo
-13. Copy, paste, duplicate and templates
-14. Presence, "who is here" and the text lock
+13. Copy, paste and duplicate
+14. Presence, "who is here" and the selection lock
 15. Panels, menus and dialogs
 16. The phone view
 17. PNG export
@@ -46,20 +46,21 @@ Agreed with Juan on 7 Dec 2026.
 | # | Topic | Decision |
 |---|---|---|
 | 1 | This document | Standalone, MVP only, with Phase 2 hooks at the end. `pizarra-tech.md` keeps the overview. |
-| 2 | Layers | Two stacked Canvas 2D layers: a **scene** layer for the elements and an **overlay** layer for selection, handles, hover dots, "is editing" badges and the Pana glow. A thin DOM layer on top holds only the text editor and the anchors for popovers. |
+| 2 | Layers | Two stacked Canvas 2D layers: a **scene** layer for the elements and an **overlay** layer for selection, handles, hover dots, other people's selection borders, my vote dots and the Pana glow. A thin DOM layer on top holds only the text editor and the anchors for popovers. |
 | 3 | Editing text | A DOM `contenteditable` box laid exactly over the element, while the canvas skips that text. Pizarra converts between the DOM and its text object itself. The canvas breaks lines with the same rules as the browser, so text does not jump when editing starts or ends. |
-| 4 | Sending typed text | Live: a `set` of the text about once a second while the person types, and one more when they finish. Click-away sends `editing: null` at once. |
+| 4 | Sending typed text | Live: a `set` of the text about once a second while the person types, and one more when they finish. Click-away sends an empty `holding` at once. |
 | 5 | Sending a drag | Once, when the person lets go. Others see the elements jump to the new place about a second later. |
 | 6 | Unsent changes | In memory only. If there are unsent changes, closing or reloading the tab shows the browser's "leave this page?" warning. |
 | 7 | Zoomed far out | Below 30% zoom the board is drawn simply: boxes in their colours and text as soft grey lines. Section names and arrows stay. |
 | 8 | Tests | Logic in modules without the DOM, tested with `node --test`. A short list of flows and a speed script, driven by `agent-browser`. |
 | 9 | Undo after others' changes | Undo puts a field back only if it still holds the value I set. Otherwise it skips that field, and a Toast says someone changed it after me. |
-| 10 | Losing a text lock race | My editor closes and what I typed is dropped. A Toast says who is editing. |
+| 10 | Losing a selection lock race | The element leaves my selection; an open editor closes and what I typed is dropped. A Toast says who has it. Updated 7 Dec 2026, when the selection lock replaced the text lock. |
 | 11 | Elbow arrows | The route avoids its own two end elements only. It may cross other elements. |
 | 12 | Board content outside the canvas | A visually hidden DOM list of the elements in view (at most 300), for screen readers, keyboard users and Pana's screen read. |
 | 13 | Opening a big board | Each `get_board` page is drawn as it arrives. Tools wait until the last page and the catch-up pull are in. |
 | 14 | Copy | Elements go to Pizarra's in-memory clipboard; their text also goes to the system clipboard as plain text. No elements on the system clipboard (copy between hosts is Phase 2). |
 | 15 | Smaller defaults | Accepted as written in sections 4 to 20. |
+| 16 | Voting mode | A mode of the board, not a tool: while I am in it, a click votes instead of selecting. My votes are drawn on the overlay and seen only by me. Added 7 Dec 2026. |
 
 ## 2. Platform facts that shape the front end
 
@@ -107,7 +108,7 @@ gui/
   tools/                  select.js, hand.js, sticky.js, text.js, shape.js, arrow.js, section.js, table.js
   ui/                     list.js, newboard.js, toolbar.js, options.js (options popover and
                           right-click menu), menu.js (board menu), zoom.js,
-                          members.js, trash.js, templates.js, export.js, who.js, help.js,
+                          members.js, trash.js, vote.js (vote dialog, bar and results), export.js, who.js, help.js,
                           tips.js, notices.js (Banner and Toast), mirror.js (hidden list)
   phone.js                the read-only phone view
   png.js                  PNG export
@@ -142,8 +143,10 @@ gui/
 
 | Screen | Mockup | Notes |
 |---|---|---|
-| Board list | `Main.dc.html` | Card per board, EmptyState when none, Skeleton while loading. "New board" for the host only. "Trash" for editors. |
-| New board | `NewBoard.dc.html` | Template picker (section 15). |
+| Board list | `Main.dc.html` | Card per board, EmptyState when none, Skeleton while loading. "New board" for managers and the admin. "Trash" for owners and the admin. "People" for the admin. |
+| Your name | none yet | First visit only: when `list_boards` answers `my_name: null` for a guest, a Dialog asks the name others will see and sends `set_my_name` (section 15). |
+| New board | `NewBoard.dc.html` | Name only (section 15). The mockup still shows the template picker, which left the MVP on 7 Dec 2026; the canvas needs updating. |
+| People | none yet | The admin's People list (section 15). The mockups have no screen for it yet; the canvas needs one. |
 | Board | `Board.dc.html`, `Workshop.dc.html` | The canvas, the toolbar, "who is here", the zoom control. |
 | Members | `Members.dc.html` | Dialog or BottomSheet over the board. |
 | Phone | `Phone.dc.html` | Section 16. |
@@ -209,19 +212,20 @@ Each error code maps to one string key (section 20). A handler's English `detail
 ### Every request carries
 
 - `board_id` and `since_version`, the highest board version this browser has seen.
-- `presence`: always the full JSON, `{"editing": <id, "<table id>/<row id>:<col id>" or null>, "via": "", "note": ""}`. It is small, so there is no "no change" shortcut from the browser.
+- `presence`: always the full JSON, `{"holding": [<ids of my selection; a table's id while I type in one of its cells>], "via": "", "note": ""}`. A viewer always sends an empty list. At most 1,000 ids, so there is no "no change" shortcut from the browser.
 
 ### Every reply
 
 - `version` becomes the new `since_version`.
 - `changes` go into the store (section 6).
-- `role` is compared with the current role. A change redraws the toolbar and the menus at once. Becoming a viewer closes an open editor, clears the selection and drops queued changes, with a Toast.
-- `presence` goes to "who is here" and the text lock (section 14).
+- `role` (`admin`, `owner`, `editor` or `viewer`) is compared with the current role. A change redraws the toolbar and the menus at once. Becoming a viewer closes an open editor, clears the selection and drops queued changes, with a Toast.
+- `presence` goes to "who is here" and the selection lock (section 14).
+- `vote` goes to the voting bar and the overlay (section 10, "Voting mode").
 - `reload: true` starts a reload (below).
 
 ### A `sync` reply also has
 
-- `refused`: for each refused change, its pending entry is dropped and the element goes back to the server copy on screen. Its step is taken out of the undo history. One Toast sums up all refusals in that reply, with the text of the most common code ("This element is locked", "Ana is editing this text", ...).
+- `refused`: for each refused change, its pending entry is dropped and the element goes back to the server copy on screen. Its step is taken out of the undo history. One Toast sums up all refusals in that reply, with the text of the most common code ("This element is locked", "Ana has this selected", ...).
 - `ids`: not used by the browser, which always sends its own ids.
 
 ### Errors
@@ -234,7 +238,7 @@ Each error code maps to one string key (section 20). A handler's English `detail
 
 ### Big batches
 
-A paste or template insert can be large. Before sending, `sync.js` splits the pending list so each call's encoded `changes` field stays under 100 KB and 2,000 changes, keeping order. A single element over 90 KB cannot be sent; it is refused on screen with the `too_large` text. Creates go before the `set`s and arrows that refer to them.
+A paste can be large. Before sending, `sync.js` splits the pending list so each call's encoded `changes` field stays under 100 KB and 2,000 changes, keeping order. A single element over 90 KB cannot be sent; it is refused on screen with the `too_large` text. Creates go before the `set`s and arrows that refer to them.
 
 ### Reload
 
@@ -339,7 +343,7 @@ Elements that arrive in a pull with `via: "pana"`, and that this browser had not
 
 | Tool | Key | Notes |
 |---|---|---|
-| Select | V | Click, Shift-click, box select (skips locked elements, does not take a section unless the box contains all of it), Ctrl or Cmd plus A. |
+| Select | V | Click, Shift-click, box select (skips locked elements and what others hold, does not take a section unless the box contains all of it), Ctrl or Cmd plus A (also skips what others hold). A click on an element someone else holds does nothing and shows a Tooltip with their name. At most 1,000 elements: a bigger box select keeps the first 1,000 and a Toast says so. |
 | Hand | H | |
 | Sticky | S | Click places a sticky in the last used colour and opens its editor. |
 | Text | T | Click for a growing box, drag for a fixed width. |
@@ -347,6 +351,7 @@ Elements that arrive in a pull with `via: "pana"`, and that this browser had not
 | Arrow | A | Drag from an element; anchor dots show on the element under the pointer. Drop on a dot to attach, on empty board for a free end. Locked elements show no dots. |
 | Section | F | Drag a frame. |
 | Table | button only | Popover with two NumberInputs (rows, columns), then click to place. |
+| Vote | button only | Opens the vote dialog when no round runs; while one runs, enters voting mode (below). |
 
 - Escape returns to Select. After placing one element the tool returns to Select, except the sticky tool, which stays for quick writing.
 - The toolbar shows only what the role allows. A viewer gets the hand tool, zoom, fit and the shortcuts panel, and can open links.
@@ -358,6 +363,7 @@ Elements that arrive in a pull with `via: "pana"`, and that this browser had not
 - **Resize** handles depend on the type: stickies have one side handle that switches between the two widths; shapes and sections resize freely (Shift keeps the proportions); text boxes change width; tables resize by their column lines; arrows show end handles instead.
 - **On release**, one `store.apply` with a `set` of `x`, `y`, `w`, `h` for each element that changed. One undo step.
 - Other people's changes arriving never clear my selection. An element in my selection that someone deletes leaves it.
+- **My selection is my hold.** `sync.js` sends the selection's ids as `holding` with every request, so others see my border and the server refuses their changes to it (section 14).
 
 ### Delete
 
@@ -372,6 +378,17 @@ Elements that arrive in a pull with `via: "pana"`, and that this browser had not
 - Never bound: Cmd or Ctrl plus K (the SDK's).
 - Lock and unlock: Ctrl or Cmd plus Shift plus L. Duplicate: Ctrl or Cmd plus D. Fit: Shift plus 1. Shortcuts panel: "?".
 
+### Voting mode
+
+- **Starting.** The Vote button opens a Dialog (BottomSheet when narrow): a TextInput for the prompt and a NumberInput for votes each (3, from 1 to 20). "Start" sends `start_vote`. Shown to everyone who can edit.
+- **The bar.** While a round runs, a Banner at the top of the board shows the prompt, "You have 3 of 5 votes left" (or "No votes left"), "Leave vote", and "End vote" when the `vote` object says `can_end`. Everyone who opens the board enters voting mode, viewers included.
+- **Voting.** In voting mode the select tool is replaced: a click on a sticky, shape or text box sends `vote` with `delta: 1`; a click on one of my dots sends `delta: -1`. Locked elements and elements others hold can get votes. A click on an arrow, a section or a table shows a Tooltip, "You can't vote on this". My selection is cleared on entering, so I hold nothing while I vote.
+- **My dots.** The overlay draws one dot per vote in my colour on the element's top-right corner, from `vote.mine`. Nobody else's dots exist in the browser: the server never sends them.
+- **Leaving and coming back.** "Leave vote" goes back to the select tool; the bar stays, with "Vote" to come back. Other people's changes keep arriving in both.
+- **Ending.** "End vote" sends `end_vote`. When `vote.ended` is true, the bar shows the prompt and "Clear results" (for everyone who can edit), which sends `clear_vote_results`. Each element in `vote.totals` gets a Badge with its count; the three highest get the Badge's accent variant. Results are drawn in PNG exports.
+- **Undo** never touches votes. Vote calls are events, outside `store.apply` and the history.
+- **Phone view:** the bar and the results show; voting is not possible there.
+
 ## 11. Editing text
 
 ### The editor
@@ -379,7 +396,7 @@ Elements that arrive in a pull with `via: "pana"`, and that this browser had not
 - Double-click (or Enter on a selected element) opens `text/editor.js`: a `contenteditable` `div` placed over the element in the DOM layer. It uses the same font family, size, line height and padding as the canvas, scaled by the zoom with a CSS transform. The canvas skips drawing that element's text while it is open.
 - For a table cell, the editor covers the cell. Tab moves to the next cell, Shift plus Tab to the previous one.
 - Click-away, Escape, or a tool change closes it.
-- Before opening, the editor checks presence (section 14). If someone else holds a fresh text lock on it, it does not open, and a Tooltip says "<name> is editing".
+- The element must be in my selection, so I already hold it (section 14). Opening the editor on a table cell holds the whole table.
 
 ### The text object
 
@@ -403,14 +420,14 @@ A small Popover above the editor: bold, bullet list, numbered list, indent, outd
 
 - While the editor is open and the text has changed, the editor queues one `set` of `text` about once a second, and one more when it closes.
 - When the text makes a sticky, shape or table taller, `h` is sent in the same `set`. Never `x` or `y` with text.
-- Presence says `editing: <id>` (or `<table id>/<row id>:<col id>`) while the editor is open. Every pull renews the text lock. Closing sends `editing: null` at once, through the next `sync`, or an immediate `pull` if nothing is queued.
+- My hold on the element is renewed by every pull while the editor is open. Closing the editor keeps the element selected; clicking away empties `holding` at once, through the next `sync`, or an immediate `pull` if nothing is queued.
 
-### Losing the text lock
+### Losing the selection lock
 
-If, while my editor is open, presence shows someone else editing the same text with an earlier `editing_since`, or my text `set` comes back refused as `text_locked`:
+If presence shows someone else holding an element in my selection since earlier than me, or a change of mine comes back refused as `held`:
 
-- The editor closes. What I typed is dropped, and the element goes back to the server's copy.
-- A Toast says "<name> is editing this."
+- The element leaves my selection. An open editor on it closes, what I typed is dropped, and the element goes back to the server's copy.
+- A Toast says "<name> has this selected."
 
 ## 12. Undo and redo
 
@@ -437,7 +454,7 @@ If, while my editor is open, presence shows someone else editing the same text w
 - Steps refused by the server are removed from the history (section 7).
 - A Pana's changes are never in this history (product 6.9).
 
-## 13. Copy, paste, duplicate and templates
+## 13. Copy, paste and duplicate
 
 ### Copy
 
@@ -457,21 +474,15 @@ If, while my editor is open, presence shows someone else editing the same text w
 
 Cmd or Ctrl plus D, or Alt-drag: a copy and paste in one step, offset by one grid step (or at the drop point).
 
-### Insert a template
-
-"Insert template" in the board menu: pick one, then click where it goes. `get_template`, then the same steps as paste. Built-in templates come in the person's language.
-
-### Save as template
-
-Select some elements, or nothing for the whole board, then "Save as template". A Dialog asks for a name. `save_template` with the selected ids (an empty list for the whole board).
-
-## 14. Presence, "who is here" and the text lock
+## 14. Presence, "who is here" and the selection lock
 
 - Every `pull` and `sync` reply carries everyone's presence, minus my own.
 - **Who is here**: an AvatarGroup at the top right of the board, one Avatar per person, their initial in their colour (the tint from the server), with "+N" after 5. Tooltip with the name.
 - **A Pana at work**: when a presence entry has `via: "pana"`, the Avatar's tooltip and a small Badge say "<name>'s Pana" and its `note` ("added 20 items") for as long as the server keeps it.
-- **The text lock on screen**: an element (or cell) someone else is editing gets a badge on the overlay: "<name> is editing", in their colour. My editor will not open on it.
-- The host's own `TRICK_CALLER_*` data is never shown; names come only from the server's presence.
+- **The selection lock on screen**: every element another person holds gets a 2 px border in their colour on the overlay, with a small name tag at its top-left: "<name>", or "<name>'s Pana" when `via` is `pana`. A held table gets one border around the whole table. Viewers see the borders too.
+- **What I cannot do on a held element**: select it, move it, resize it, restyle it, delete it or type in it. It is still a target for arrows and for my votes.
+- **Two people, one element**: if presence shows someone else holding an element in my selection since earlier than me, I lose it (section 11, "Losing the selection lock").
+- The admin's own `TRICK_CALLER_*` data is never shown; names come only from the server's presence.
 
 ## 15. Panels, menus and dialogs
 
@@ -479,20 +490,22 @@ Every control outside the canvas is a design system component, used with its doc
 
 - **Dialog on wide screens, BottomSheet on narrow ones**: below 600 px of board width.
 - **Options popover** for the selection: colour (nine tint swatches), sticky width (SegmentedControl), show author (Switch), text size (SegmentedControl), arrow style (SegmentedControl), fill including "No fill". Shows only what applies to every selected element. One change for the whole selection, one undo step.
-- **ContextMenu** on right-click, always with the same items in a Dropdown on a "More" IconButton next to the options popover: bring to front, send to back, lock or unlock, create section, duplicate, copy, delete, save as template.
-- **Board menu** (Dropdown at the top left of the board): rename, insert template, export, members, save as template.
-- **Board list cards**: name, last change, role Badge, a Dropdown with rename, duplicate, delete (editors only). Delete asks with an AlertDialog.
+- **ContextMenu** on right-click, always with the same items in a Dropdown on a "More" IconButton next to the options popover: bring to front, send to back, lock or unlock, create section, duplicate, copy, delete.
+- **Board menu** (Dropdown at the top left of the board): rename (owner and admin), export, members.
+- **Board list cards**: name, last change, role Badge (Admin, Owner, Editor, Viewer), a Dropdown with rename, duplicate, delete (owner and admin only; duplicate also needs `is_manager`). Delete asks with an AlertDialog.
 - **Trash**: Dialog or BottomSheet with a List, "Restore" on each row and the days left.
-- **New board**: Dialog or BottomSheet with a name TextInput and the template list (built-in in the person's language, then saved ones, with delete on saved ones for editors).
-- **Members**: the host row first; then a TextInput for the email, one for the display name, a Selector for the role, "Add". Each row: Avatar, name, email, role Selector, remove IconButton. An InfoTip says the person also needs the trick shared with them in Pana, which only the host can do. The host sees a field for their own display name in the host row (`set_host_name`).
-- **Banner** for lasting states: "Can't reach the host", "View only", "Best on a computer". **Toast** for things just done: "Copied", "Board duplicated", "Deleted" with Undo, and refusals.
+- **Your name** (first visit): Dialog with one TextInput, "What should others call you?", and "Continue", which sends `set_my_name`. It cannot be skipped, because names come only from the People list. A person added from the Circle already has a name and never sees it.
+- **New board**: shown only when `is_admin` or `is_manager`. Dialog or BottomSheet with a name TextInput. "Create" sends `create_board` and opens the board. No templates; the dialog says "Ask your Pana for a ready layout".
+- **Members**: everyone on the board can open it; only the owner and the admin see the controls. The admin row first, then the owner row, then the rest, each with name, email under it, role Badge, and "Not joined yet" when not joined. For the owner and the admin: a searchable Selector over `list_people` (by name and email, without the people already on the board), a Selector for the role (Editor or Viewer), "Add", which sends `set_member` with the picked person's email. Nobody types an email. On each other row: a role Selector, a remove IconButton and, for managers only, "Make owner" in a Dropdown, which asks with an AlertDialog and sends `set_owner`. The owner row has no remove button. An InfoTip under the picker: "Not in the list? Ask your admin to share Pizarra with them in Pana."
+- **People** (admin only, from the board list): Dialog or BottomSheet with a List from `list_people`: name, email under it, a "Not joined yet" Badge when not joined, a "Manager" Switch (`set_person`), and a Dropdown with rename and remove. Remove asks with an AlertDialog ("They leave every board. Their boards become yours. To stop their access in Pana, also stop the share there.") and sends `remove_person`. The admin's own name is a field at the top (`set_admin_name`). "Add from Circle" opens a Dialog from `read_circle` with a checkbox per person not yet listed, and sends one `set_person` per person picked. An InfoTip says sharing Pizarra with someone new is done in Pana's share panel.
+- **Banner** for lasting states: "Can't reach the host", "View only", "Best on a computer", and the voting bar. **Toast** for things just done: "Copied", "Board duplicated", "Deleted" with Undo, and refusals.
 
 ## 16. The phone view
 
 - `phone.js` uses the same store, sync loop and renderer, with no tools, no selection and no editor.
 - Board list and a board. One finger pans, two fingers pan and pinch to zoom, a "Fit" button. Tapping a link in text opens it in a new tab.
 - A Banner: "Best on a computer".
-- It still polls, so it shows live changes. Presence is sent with `editing: null`, so the person shows in "who is here".
+- It still polls, so it shows live changes, other people's selection borders and vote results. Presence is sent with an empty `holding`, so the person shows in "who is here".
 - No first-use tips, no shortcuts panel.
 
 ## 17. PNG export
@@ -501,7 +514,7 @@ Every control outside the canvas is a design system component, used with its doc
 - `png.js` draws on an offscreen canvas with the same scene code, at 1× or 2×, plus a margin, always in full detail (no far-zoom drawing), on the body background colour of the current theme.
 - If the picture would pass the browser's canvas limit (16,384 px a side, or 268 million pixels in total, whichever comes first), it is scaled down to fit and a Toast says so.
 - Downloaded as `<board name>.png` through a link with `download`.
-- The Export item is shown to editors only (a rule of the interface, not a security boundary).
+- The Export item is shown to everyone who can edit (a rule of the interface, not a security boundary).
 
 ## 18. Languages, themes and access for everyone
 
@@ -527,12 +540,20 @@ The interface shows its own text for each code. The English and Spanish texts li
 | Code | Shown as | Where |
 |---|---|---|
 | `not_member` | "You're no longer on this board." | Toast, back to the list |
-| `identity_mismatch` | "This board is linked to another Pana account with your email. Ask an editor to add you again." | Toast, back to the list |
+| `identity_mismatch` | "Your email is linked to another Pana account here. Ask your admin." | Toast, back to the list |
+| `not_manager` | "Only managers can do this. Ask your admin." | Toast |
+| `not_in_people` | "This person isn't in the People list any more." | Toast; the picker reloads |
+| `circle_unavailable` | "Can't read your Circle right now. People will appear when they open Pizarra." | Inline, in the "Add from Circle" dialog |
 | `board_in_trash` | "This board is in Trash." | Toast, back to the list |
-| `role_refused` | "You can view this board, not change it." | Toast |
-| `host_only` | "Only the host can do this." | Toast |
+| `role_refused` | "Your role on this board doesn't allow that." | Toast |
+| `admin_only` | "Only the admin can do this." | Toast |
+| `owner_fixed` | "The owner can't be removed. Hand the board over first." | Toast |
 | `locked` | "This element is locked." | Toast |
-| `text_locked` | "{name} is editing this text." | Toast |
+| `held` | "{name} has this selected." | Toast |
+| `vote_running` | "A vote is already running on this board." | Toast |
+| `no_vote` | "The vote has ended." | Toast |
+| `no_votes_left` | "You have no votes left." | Toast |
+| `not_votable` | "You can't vote on this." | Toast |
 | `not_found` | "Someone deleted this." | Toast |
 | `bad_input` | "That didn't work. Try again." | Toast; the detail goes to the console |
 | `too_large` | "That's too big for one board." | Toast |
@@ -562,7 +583,7 @@ Following the testing guide in `github.com/juanelojga/pana-system-design` (`docs
 
 ```
 tests/
-  gui/store.test.js       pending on top of the server copy, merging in the queue, board versions
+  gui/store.test.js       pending on top of the server copy, merging in the queue, board versions, holds and losing a hold
   gui/sync.test.js        one request in flight, batching, back-off, refused, reload, splitting
   gui/history.test.js     every inverse, skipping fields others changed, refused steps removed
   gui/text.test.js        the text model, numbering, link rules, line breaking with a stub measure
@@ -582,11 +603,13 @@ Against `dev/server.py` while building, and on the host against the side-by-side
 1. Boot, board list, create a board, open it.
 2. Add a sticky, type, close; reload and see it saved.
 3. Two browser sessions on one board: a change in one shows in the other within 2 seconds. The target is about 1 second (`pizarra-product.md`, section 6.10); the extra second is margin for the test tool.
-4. Text lock: one session types; the other sees the badge and cannot open the editor.
+4. Selection lock: one session selects a sticky and types; the other sees the border with the name and cannot select, move or type in it.
 5. Refused change: lock an element in one session; a move in the other is undone with a Toast.
 6. Offline: block the host's calls; the Banner shows, changes wait, and are sent when calls are allowed again.
 7. Phone view at a touch-only viewport: no tools, pinch zoom works, the Banner shows.
-8. Viewer: no tools, links open.
+8. Viewer: no tools, links open, can vote.
+9. Voting: one session starts a round; both vote; neither sees the other's dots; after "End vote" both see the same totals; a third session that joins late gets all its votes.
+10. Roles: a guest opens Pizarra once, types their name and appears in the admin's People list; a guest who is not a manager sees no "New board"; the admin marks them as a manager; they create a board and own it, add a person picked from the People list, hand the board to another manager; the old owner can no longer remove members.
 
 ### Speed script
 
@@ -629,7 +652,8 @@ To do in the first build step, and write into `pana-platform.md` with the date:
 
 - **The editor and the canvas drifting apart.** If the browser's line breaking and `text/layout.js` disagree, text jumps a little when editing starts or ends. The line breaking tests and a flow that compares both cover the common cases; iOS WebKit may differ.
 - **Speed on slow machines.** The targets are for a normal laptop. Far-zoom drawing is the main help on slow ones.
-- **A lost text lock race drops text.** Chosen on purpose (decision 10); the window is about one second wide.
+- **A lost selection lock race drops text.** Chosen on purpose (decision 10); the window is about one second wide.
+- **Select all holds the whole board.** Ctrl or Cmd plus A, then a slow drag, blocks everyone else for as long as it lasts. Accepted: it is what the selection lock means. The 1,000-element cap bounds the presence file.
 - **Unsent changes are in memory only.** A browser crash while the host is offline loses them. The leave warning covers a normal close, if it works in the frame.
 - **The hidden list costs** up to 300 DOM nodes, updated a few times a second. It is capped and only updates when the view changes.
-- **Design system gaps.** The swatch row for colours and the "is editing" badge are not components. They are built from tokens, as `DESIGN.md` allows, and proposed to the design system later.
+- **Design system gaps.** The swatch row for colours, the selection name tag and the vote dots are not components. They are built from tokens, as `DESIGN.md` allows, and proposed to the design system later.

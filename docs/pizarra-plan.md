@@ -1,6 +1,6 @@
 # Pizarra: implementation plan for the MVP
 
-Status: agreed with Juan, 7 Dec 2026, in a grill-me session. Updated the same day after Backstage got one repo per trick and Pana's empty shell (0.1.0) was merged as PR #7. No Pizarra code yet beyond the shell.
+Status: agreed with Juan, 7 Dec 2026, in a grill-me session. Updated the same day after Backstage got one repo per trick and Pana's empty shell (0.1.0) was merged as PR #7, and again after the FigJam design review and the move to Pana users (the People list and managers). Step 1 (0.1.1) and step 2 (0.2.0) are merged; step 3 is next.
 
 This file says in what order the MVP is built, and how each step gets from a branch to Juan's Pana. What the MVP does is in `pizarra-product.md`. How it is built is in `pizarra-tech.md`, `pizarra-backend.md` and `pizarra-frontend.md`. If this plan and those documents disagree about behaviour, they win and this plan is fixed.
 
@@ -44,7 +44,7 @@ Agreed with Juan on 7 Dec 2026.
 | Board data | The trick's data folder on each host's Pana. Never in git. |
 | The design system files | `com.turbo.pizarra/gui/design/` (`pana.css`, `pana.js`, `fonts/`, `source.json`), built by `dev/vendor_design.py` from `ultr4nerd/pana-design-system` v0.1.0, taking only the components used. Never edited by hand; a test checks the hashes in `source.json`. |
 
-The trick folder follows `pizarra-backend.md`, section 3, and `pizarra-frontend.md`, section 3. `SKILL.md` exists from step 1 and grows with each step; it is complete in step 10.
+The trick folder follows `pizarra-backend.md`, section 3, and `pizarra-frontend.md`, section 3. `SKILL.md` exists from step 1 and grows with each step; it is complete in step 11.
 
 The manifest `version` follows the steps: `0.<step>.0`, with the patch number for fixes. Step 1 is the one exception: it is `0.1.1`, because `0.1.0` is the shell. Step 3b, if it happens, is `0.3.1`. The first Production release is `1.0.0`.
 
@@ -69,7 +69,7 @@ Rules:
 | Where | What runs | What it proves |
 |---|---|---|
 | Claude Code's machine | `node --test` for the GUI logic, Python `unittest` for the back end, the handlers through `scripts/run.sh` | Logic, rules, retries, migrations, limits |
-| Claude Code's machine, `dev/server.py` | The real GUI and the real handlers, several fake people in several tabs, `agent-browser` flows | Screens, sync between people, text lock, offline, roles |
+| Claude Code's machine, `dev/server.py` | The real GUI and the real handlers, several fake people in several tabs, `agent-browser` flows | Screens, sync between people, selection lock, voting, offline, roles |
 | GitHub Actions | The same unit and integration tests, Python 3.12 and Node 22 to match the host | Nothing breaks before merge |
 | The host, `.beta` install | `tests/run.sh`, the flows, the speed script, `tests/load.py` | The real gateway, SDK, caller values, speed and load |
 | The host, live install | Juan and the step-1 guest, by hand | Real use |
@@ -81,7 +81,7 @@ Python standard library only. It:
 - serves `com.turbo.pizarra/gui/` at `/tricks/com.turbo.pizarra/`, and rewrites `{{CP_BASE_URL}}/sdk/trick.v3.js` to a small local SDK stand-in with the same `query`, `sendEvent` and `notify`;
 - answers `_api/queries/<name>` and `_api/events/<name>` by running `bash scripts/run.sh` with `TRICK_QUERY` or `TRICK_EVENT`, `TRICK_PARAM_*`, `TRICK_PAYLOAD_*` (each JSON-encoded, as Pana does) and `TRICK_APP_SUPPORT` pointing at a local data folder;
 - refuses any single variable over 128 KiB and a whole environment over 2 MiB, the way Linux and Pana do, and gives the same status codes (400, 404, 413, 500, 504 after 30 seconds);
-- fakes the caller per tab: `?as=host` gives `TRICK_CALLER_ROLE=owner`; `?as=ana@example.com` gives a guest with that email and a fixed id, so host, editor and viewer can be open side by side;
+- fakes the caller per tab: `?as=admin` gives `TRICK_CALLER_ROLE=owner` (the platform's word for the admin); `?as=ana@example.com` gives a guest with that email and a fixed id, so the admin, an owner, an editor and a viewer can be open side by side;
 - posts the `mano-trick-data-changed` message to open tabs after each successful event, as Pana does.
 
 It is a stand-in, not a copy of Pana. Anything it cannot prove (the real token, the frame, the real SDK) is checked on `.beta`.
@@ -120,7 +120,7 @@ The first release built from this plan. It replaces the shell's "Coming soon" sc
   - whether `install.sh` gets `TRICK_APP_SUPPORT`, and that running it twice changes nothing;
   - that the server rewrites the SDK URL in the inline script;
   - that the linked trick switches to the Development channel and autoupdates from this repo's `release/next`.
-- **Before it.** Done on 7 Dec 2026: Juan linked `com.turbo.pizarra` to this repo in Backstage. Still to do: the teammate gets read access to this repo; Juan switches the trick from Production to Development, tracking `release/next` (decision 10).
+- **Before it.** Done on 7 Dec 2026: Juan linked `com.turbo.pizarra` to this repo in Backstage. Still to do: the teammate gets read access to this repo; Juan switches the trick from Production to Development, tracking `release/next` (decision 3).
 - **Done when.** Backstage installs `com.turbo.pizarra` 0.1.1 by autoupdate from `release/next` on Juan's Pana, on the Development channel, and Backstage's health check passes. The teammate opens it through a share and through their own install. Every check above has an answer in `pana-platform.md`, and `pizarra-tech.md` and `pizarra-frontend.md` are updated where an answer changes the design.
 - **Merged:** 7 Dec 2026 (PR #9). The checks on the host are still to run; step 2 started before them (Juan's choice) and keeps the fallbacks for language, theme and keys until the answers come in.
 
@@ -132,19 +132,20 @@ An empty Pizarra you can move around in, with the rules on who can do what.
 - **Front end.** Boot, language, theme, routing, Back. `strings/`, `limits.js`, `canvas/view.js`, `camera.js`, `grid.js`, `tokens.js`, `scene.js` (empty), `tools/hand.js`; `ui/list.js`, `newboard.js` (blank board only), `toolbar.js` (shell), `zoom.js`, `members.js`, `notices.js`.
 - **Product features.** Infinite canvas, pan, zoom and zoom to fit, back to content, board list, members panel, the error texts for every code.
 - **Done when.** The host creates and renames a board, adds the teammate as editor and another person as viewer, and each of them sees the board in their list with the right role. Someone not added gets `not_member`. Every row of the role table has a test as host and as a guest.
-- **Merged:** not yet.
+- **Merged:** 7 Dec 2026 (PR #10). The flow images in `docs/flows/` came in PR #11. It was built with two roles and host-only board creation; step 3 brings it in line with the new roles and the People list.
 
 ### Step 3. Stickies and live sync (0.3.0, L), with the two gates
 
 The heart of Pizarra: people work on one board together.
 
-- **Back end.** `hot.py` with `pull` and `sync`; `core/model.py`, `changes.py` (`create`, `set`, `delete`), `zkey.py`, `presence.py` and the text lock; board versions, tombstones and `reload`. The 90 KB element cap and the 100 KB field cap.
-- **Front end.** `store.js`, `sync.js` (polling, batching, splitting, back-off), `ids.js`; `text/model.js`, `layout.js`, `editor.js`, `dom.js` for plain text; `canvas/overlay.js`, `draw/sticky.js`, far zoom, the Pana glow; `tools/select.js`, `tools/sticky.js`; `ui/who.js`, `ui/options.js` (sticky colours and widths, and the right-click menu with bring to front, send to back and delete; later steps add their items to it).
-- **Product features.** Sticky note, colours, two widths and growing height, author name, quick-add a neighbour sticky, select, move and nudge, resize, delete, layer order, live changes, who is here, text lock, autosave, "Not saved, retrying".
-- **Tests.** The flows 1 to 4 and 6 of `pizarra-frontend.md`, section 22 (flow 5 needs the lock, so it comes in step 6), against `dev/server.py` and on `.beta`. `tests/load.py` and the speed script, on `.beta`.
+- **Catch-up from 7 Dec 2026.** Step 2 was built with two roles and host-only board creation. The FigJam design review changed both (`pizarra-product.md`, section 3). Later the same day, access moved to Pana users: the People list and managers. This step first brings step 2's code in line: migration `002_roles_and_votes.sql` (`boards.owner_email`, the `people` table filled from step 2's bound members, and the vote tables that step 10 uses); the admin and owner roles, managers and their minimums, with identity bound in `people` (`pizarra-backend.md`, section 11); `create_board` for managers and the admin, with only a name; `set_member` from the People list, without email typing; `set_owner` to managers only; `set_my_name`, `list_people`, `set_person`, `remove_person` and `read_circle`; `set_host_name` renamed `set_admin_name`, `is_host` and `host_name` renamed `is_admin` and `admin_name`, and the fixed caller id `host` renamed `admin`; the members panel with the People picker and "Make owner", the "Your name" dialog, the admin's People screen with "Add from Circle", and the "New board" dialog without templates (`pizarra-frontend.md`, section 15).
+- **Back end.** `hot.py` with `pull` and `sync`; `core/model.py`, `changes.py` (`create`, `set`, `delete`), `zkey.py`, `presence.py` and the selection lock; board versions, tombstones and `reload`. The 90 KB element cap and the 100 KB field cap.
+- **Front end.** `store.js`, `sync.js` (polling, batching, splitting, back-off), `ids.js`; `text/model.js`, `layout.js`, `editor.js`, `dom.js` for plain text; `canvas/overlay.js`, `draw/sticky.js`, far zoom, the Pana glow; `tools/select.js` (sending the selection as `holding`, the borders of what others hold), `tools/sticky.js`; `ui/who.js`, `ui/options.js` (sticky colours and widths, and the right-click menu with bring to front, send to back and delete; later steps add their items to it).
+- **Product features.** Sticky note, colours, two widths and growing height, author name, quick-add a neighbour sticky, select, move and nudge, resize, delete, layer order, live changes, who is here, selection lock, autosave, "Not saved, retrying". The catch-up above covers the roles, managers and the People list of the product's section 3, and the People list feature of 6.7.
+- **Tests.** The flows 1 to 4, 6 and 10 of `pizarra-frontend.md`, section 22 (flow 5 needs the lock, so it comes in step 6; flow 9 is voting, step 10), against `dev/server.py` and on `.beta`. `tests/load.py` and the speed script, on `.beta`.
 - **Gate: load.** With about 20 fake people for 5 minutes: 95th percentile of `pull` under 250 ms and of `sync` under 500 ms, no errors, Pizarra's handlers under half of the host's CPU. Also measured: what the data-changed signal costs.
 - **Gate: smoothness.** A board with 500 elements opens in under 2 seconds; 95% of frames under 16 ms while panning and zooming with 1,000 elements. Other people's changes show within about 1 second.
-- **Done when.** Juan and the teammate work on one board from two Panas: each sees the other's stickies within about a second, the text lock holds, an offline host shows the Banner and nothing is lost. Both gates pass, with the numbers written into `pana-platform.md`.
+- **Done when.** Juan and the teammate work on one board from two Panas: each sees the other's stickies within about a second, the selection lock holds (a sticky one of them has selected shows their border and cannot be touched by the other), an offline host shows the Banner and nothing is lost. The teammate opens Pizarra once and appears in the admin's People list, linked to their Pana user; the admin marks them as a manager; they create a board, own it, add a third person picked from the People list, and hand the board to another manager. A guest who is not a manager cannot create a board. "Add from Circle" lists the host's Circle on `.beta` and adds a person who is then linked on their first visit; if `get_circle` fails, the dialog says so and the answer is written into `pana-platform.md`. Every row of the new role table has a test as the admin and as a guest in each role. Both gates pass, with the numbers written into `pana-platform.md`.
 - **Merged:** not yet.
 
 ### Step 3b. Fast `pull` and `sync` (0.3.1, M), only if the load gate fails
@@ -185,43 +186,52 @@ The heart of Pizarra: people work on one board together.
 - **Done when.** Two people add rows at the same spot and both rows survive. Typing in two different cells at once loses nothing. A table that would pass 90 KB is refused with a clear message.
 - **Merged:** not yet.
 
-### Step 8. Undo, clipboard and templates (0.8.0, M)
+### Step 8. Undo and clipboard (0.8.0, M)
 
 Undo comes after every element type exists, so it covers them all at once.
 
-- **Front end.** `history.js` and the inverse of each change; copy, paste (through the `paste` event, or the fallback step 1 found), duplicate; `ui/templates.js`; insert a template; save as template.
-- **Back end.** `list_templates`, `get_template`, `create_board_from_template`, `save_template`, `delete_template`; the built-in template files (blank, brainstorm, retro, in English and Spanish).
-- **Product features.** Undo and redo, copy, paste and duplicate, built-in templates, your own templates, insert a template onto a board.
-- **Done when.** Undo and redo work for every kind of change, including when someone else changed the element since. A paste of 200 stickies is split into calls under 100 KB and lands whole. A board made from each built-in template looks right in both languages.
+- **Front end.** `history.js` and the inverse of each change; copy, paste (through the `paste` event, or the fallback step 1 found), duplicate.
+- **Product features.** Undo and redo, copy, paste and duplicate. Templates left the MVP on 7 Dec 2026 (`pizarra-product.md`, section 6.8), so this step no longer builds them.
+- **Done when.** Undo and redo work for every kind of change, including when someone else changed the element since. A paste of 200 stickies is split into calls under 100 KB and lands whole.
 - **Merged:** not yet.
 
 ### Step 9. Board menu, Trash and housekeeping (0.9.0, S)
 
 - **Back end.** `duplicate_board`, `delete_board`, `restore_board`, `list_trash`, `housekeeping`; housekeeping inside normal calls.
-- **Front end.** `ui/menu.js`, `ui/trash.js`.
-- **Product features.** Trash; the board menu (rename, duplicate, delete).
+- **Front end.** `ui/menu.js` (the board menu: rename, export, members), `ui/trash.js`; duplicate and delete in the board list card's menu (`ui/list.js`), as `pizarra-frontend.md`, section 15, says.
+- **Product features.** Trash; duplicate and delete a board. Rename came in step 2.
 - **Done when.** A deleted board shows in Trash with its days left and can be restored. Housekeeping removes old Trash, old tombstones and old presence, and a client that is too far behind reloads cleanly.
 - **Merged:** not yet.
 
-### Step 10. Pana from chat (0.10.0, M)
+### Step 10. Voting (0.10.0, M)
 
-- **Back end.** `read_board_text`; creates from a Pana, where the server fills in what the Pana leaves out (`core/place.py`, grid placement inside a section).
-- **Skill doc.** `SKILL.md` complete: every call, the 100 KB rule, asking before deleting, remembering what it added so "undo that" works, the worked examples of `pizarra-product.md` section 6.9, and the weekly housekeeping routine.
-- **Product features.** Pana from chat.
-- **Done when.** On `.beta`, Juan's Pana makes a retro board with members, adds ideas as stickies in a named section, groups them by theme, draws a flow from a description, summarises the board, and undoes its last change in one step. The teammate's Pana does the same as an editor on Juan's board.
+Added on 7 Dec 2026, after the FigJam design review moved voting into the MVP (`pizarra-product.md`, section 6.14).
+
+- **Back end.** `core/votes.py`, using the vote tables that migration 002 added in step 3. Calls: `start_vote`, `end_vote`, `vote` and `clear_vote_results`, and the `vote` object in `pull` and `sync` (`pizarra-backend.md`, section 10, "Voting"). A round per board: start, end, vote, take a vote back and clear results, each checked against the caller's role. Votes are stored with their voter, but no call returns who voted for what. While a round runs, each person gets only their own votes; totals are returned only after it ends. A deleted element gives its votes back.
+- **Front end.** The "Vote" tool and its dialog, the voting bar, voting mode (a click votes instead of selecting), the private dots, and the results with the top ones highlighted.
+- **Product features.** Voting round, voting mode, results.
+- **Done when.** A round runs with two people on the dev server and on a `.beta` host. Votes stay hidden until the end, then the totals and the top ones show, and no screen or call shows who voted for what. A viewer can vote. A Pana's vote is refused. `tests/backend/test_votes.py` covers rounds, hidden totals, votes given back on delete and the refused Pana. Flow 9 of `pizarra-frontend.md`, section 22, passes.
 - **Merged:** not yet.
 
-### Step 11. Export, phone and finishing (0.11.0, M)
+### Step 11. Pana from chat (0.11.0, M)
+
+- **Back end.** `read_board_text`; creates from a Pana, where the server fills in what the Pana leaves out (`core/place.py`, grid placement inside a section).
+- **Skill doc.** `SKILL.md` complete: every call, the 100 KB rule, asking before deleting, remembering what it added so "undo that" works, starting, ending and reading a vote (never voting), the two board recipes (retro and brainstorm, in English and Spanish), the worked examples of `pizarra-product.md` section 6.9, and the weekly housekeeping routine.
+- **Product features.** Pana from chat.
+- **Done when.** On `.beta`, Juan's Pana makes a retro board with members, laid out as the retro recipe says, adds ideas as stickies in a named section, groups them by theme, draws a flow from a description, summarises the board, and undoes its last change in one step. The teammate's Pana does the same as an editor on Juan's board.
+- **Merged:** not yet.
+
+### Step 12. Export, phone and finishing (0.12.0, M)
 
 - **Front end.** `png.js`, `ui/export.js`; `phone.js`; `ui/help.js` (shortcuts panel), `ui/tips.js`, the hint on an empty board; `ui/mirror.js` (the hidden list); keyboard use of the toolbar and every dialog; the contrast check of every preset colour.
 - **Product features.** PNG export, phones, languages, themes and access for everyone, hint on an empty board, shortcuts panel, first-use tips.
 - **Done when.** Flows 7 and 8 pass. Every screen matches its mockup in both themes and at each window size. The speed script still passes at 500 and 1,000 elements.
 - **Merged:** not yet.
 
-### Step 12. Pilot and first Production release (1.0.0)
+### Step 13. Pilot and first Production release (1.0.0)
 
 - An internal team session on Juan's Pana, run from `release/next`, with at least three people and their Panas.
-- Fixes from the pilot go through the normal loop as `0.11.x`.
+- Fixes from the pilot go through the normal loop as `0.12.x`.
 - **Done when.** The pilot runs without data loss and every MVP feature in section 6 has been used. Then `release/next` is fast-forwarded into `main` as `1.0.0`, and teammates may install Production. Client workshops start after this.
 - **Merged:** not yet.
 
@@ -234,23 +244,24 @@ From `pizarra-product.md`, section 6. A feature added there needs a row here.
 | 6.1 | Infinite canvas; pan; zoom and zoom to fit; back to content | 2 |
 | 6.1 | Select; move and nudge; resize; delete; layer order | 3 |
 | 6.1 | Copy, paste and duplicate; undo and redo | 8 |
-| 6.1 | Toolbar and shortcuts | 2 (shell), each step adds its tool, 11 (shortcuts panel) |
+| 6.1 | Toolbar and shortcuts | 2 (shell), each step adds its tool, 12 (shortcuts panel) |
 | 6.2 | Sticky note; colours; two widths and growing height; author name; quick-add | 3 |
 | 6.3 | Shapes; text inside a shape; fill; text box; bold, lists and links | 4 |
 | 6.4 | Arrow tool; straight or elbow; label | 5 |
 | 6.5 | Basic table | 7 |
 | 6.6 | Section; section colour; lock and unlock | 6 |
-| 6.7 | Live changes; who is here; text lock; autosave | 3 |
-| 6.7 | Board list; members panel | 2 |
+| 6.7 | Live changes; who is here; selection lock; autosave | 3 |
+| 6.7 | Board list; members panel | 2, roles and the People picker brought in line in 3 |
+| 6.7 | People list (managers, Add from Circle) | 3 |
 | 6.7 | Trash | 9 |
-| 6.8 | Built-in templates; your own templates; insert a template | 8 |
-| 6.8 | PNG export | 11 |
-| 6.9 | Pana from chat | 10 |
-| 6.10 | Smooth to use | 3 (gate), checked again in 11 |
-| 6.11 | Phones | 11 |
+| 6.8 | PNG export | 12 |
+| 6.9 | Pana from chat | 11 |
+| 6.10 | Smooth to use | 3 (gate), checked again in 12 |
+| 6.11 | Phones | 12 |
 | 6.12 | Languages and themes | 2, then every step |
-| 6.12 | Keyboard and contrast | 11 |
-| 6.13 | Hint on an empty board; shortcuts panel; first-use tips | 11 |
+| 6.12 | Keyboard and contrast | 12 |
+| 6.13 | Hint on an empty board; shortcuts panel; first-use tips | 12 |
+| 6.14 | Voting round; voting mode; results | 10 |
 
 ## 7. Changes to make outside this repo
 
