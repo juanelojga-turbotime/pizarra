@@ -201,7 +201,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 - **What it is.** Getting closer or further away, from 10% to 400% (proposed range).
 - **How you use it.** Ctrl or Cmd plus the mouse wheel, pinch on a trackpad, or the minus and plus buttons next to the percentage. "Fit", or Shift plus 1, shows the whole board.
-- **Rules.** Zoom centres on the pointer. Text stays sharp at every zoom level.
+- **Rules.** Zoom centres on the pointer. Text stays sharp at every zoom level. Below 30% zoom the board is drawn simply, so it stays smooth: objects as coloured boxes, text as soft grey lines, section names still readable.
 - **Who.** Everyone.
 
 #### Back to content
@@ -243,7 +243,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 - **What it is.** Making more of what you already have.
 - **How you use it.** Ctrl or Cmd plus C, then V. Ctrl or Cmd plus D duplicates in one step. Alt-drag also drags out a copy.
-- **Rules.** A copy lands next to the original, or at the pointer when you paste. Copying a section copies what is inside it at that moment. Arrows between copied objects are copied with them. Pasting plain text from another app makes one text box.
+- **Rules.** A copy lands next to the original, or at the pointer when you paste. Copying also puts the text of the copied objects on your computer's clipboard, so you can paste it into chat, email or a document. Copying a section copies what is inside it at that moment. Arrows between copied objects are copied with them. Pasting plain text from another app makes one text box.
 - **Between boards.** You can copy on one board, go back to the board list, open another board of the same host and paste there. This is how you reuse what you already made without a template. It works inside one host's Pizarra, in the same browser tab. Copying between two hosts' Pizarras comes in Phase 2.
 - **Who.** Editor.
 - **Depends on.** Reading the clipboard on paste (section 11, item 3). If Pana blocks it, copy and paste still work inside Pizarra, but not from other apps.
@@ -252,7 +252,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 - **What it is.** Stepping back through your own changes, and forward again.
 - **How you use it.** Ctrl or Cmd plus Z to undo, with Shift to redo. Both are also in the toolbar.
-- **Rules.** Undo only touches your own changes, never someone else's. The history is kept in your browser and is lost when you close the board. Changes your Pana made are not in it, because they came through chat; to take them back, ask your Pana to undo its last change (see 6.9).
+- **Rules.** Undo only touches your own changes, never someone else's. If someone changed the same thing after you, for example moved the sticky you moved, undo leaves their change and says so. The history is kept in your browser and is lost when you close the board. Changes your Pana made are not in it, because they came through chat; to take them back, ask your Pana to undo its last change (see 6.9).
 - **Who.** Editor.
 
 #### Layer order
@@ -428,7 +428,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 - **What it is.** Only one person can type in a given text at a time.
 - **How you use it.** Start editing. Others see "<name> is editing" on that object or table cell.
-- **Rules.** The lock covers the text only. Others can still move the object. The lock ends when you click away, or 5 seconds after you stop renewing it, for example if your connection drops.
+- **Rules.** The lock covers the text only. Others can still move the object. The lock ends when you click away, or 5 seconds after you stop renewing it, for example if your connection drops. What you type reaches others about once a second while you type. If two people start editing the same text in the same second, the first one keeps it; the other's editor closes, what they typed is dropped, and they see who is editing.
 - **Who.** Applies to everyone who can edit, and to Panas.
 
 #### Board list

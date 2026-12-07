@@ -6,6 +6,7 @@ This file says how Pizarra's back end is built: the handlers, the database, sync
 
 - What Pizarra does: `pizarra-product.md`. If this file disagrees with it about behaviour, the product document wins.
 - How the whole trick is built (front end, design system, gates, Backstage): `pizarra-tech.md`.
+- How the front end is built (drawing, editing, the sync loop, undo): `pizarra-frontend.md`.
 - Platform facts: `pana-platform.md`. Anything marked **unknown** there is marked the same here.
 
 It covers the MVP only. Section 17 lists what Phase 2 will need, so the MVP does not block it.
