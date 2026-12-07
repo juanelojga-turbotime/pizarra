@@ -105,7 +105,13 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
   await document.fonts?.ready;
   renderListLoading(view, t);
   const data = await loadBoards();
-  const first = pickStart(p, data ? data.boards : []);
+  if (!data) {
+    // The list did not load (offline, ...): keep ?board= so a reload can still
+    // open it, and say nothing about the board being unavailable.
+    showList();
+    return;
+  }
+  const first = pickStart(p, data.boards);
   if (first.screen === 'board') {
     history.replaceState({ board: first.board }, '', boardSearch(location.search, first.board));
     showBoard(first.board);

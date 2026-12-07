@@ -113,7 +113,9 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     openRename({ t, api, board, onRenamed: (b) => { board = { ...board, name: b.name }; renderChrome(); onRenamed?.(b); } });
   }
   function members() {
-    openMembers({ t, api, board, onLeave: (err) => leave(err) });
+    // No longer an editor (demoted, by themselves or another editor): load the
+    // board again, which re-reads the role and redraws the chrome as View only.
+    openMembers({ t, api, board, onLeave: (err) => leave(err), onRoleLost: () => { if (alive) load(); } });
   }
 
   function leave(err) {

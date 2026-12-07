@@ -10,7 +10,9 @@ import { openPanel, textField } from './panel.js';
 import { toast, toastError } from './notices.js';
 import { MAX_DISPLAY_NAME, MAX_EMAIL } from '../limits.js';
 
-const LEAVE = new Set(['not_member', 'board_in_trash', 'identity_mismatch', 'not_found', 'role_refused']);
+// role_refused is not here: the person can still view the board (frontend
+// section 20), so the panel closes and the board re-reads their role instead.
+const LEAVE = new Set(['not_member', 'board_in_trash', 'identity_mismatch', 'not_found']);
 
 // A role Selector. Its option list is a popover the design system puts in
 // document.body, which the modal panel makes inert; so it is moved into `home`
@@ -37,22 +39,31 @@ function avatar(name) {
     h('span', { className: 'pana-avatar__initials' }, initials(name)));
 }
 
-export function openMembers({ t, api, board, onLeave }) {
+export function openMembers({ t, api, board, onLeave, onRoleLost }) {
   const body = h('div', { className: 'members' });
   const panel = openPanel({ title: t('members.title'), body, t, form: false, width: 560 });
   let data = null;
   let layers = [];
+  let gone = false; // closed by an error: later answers are ignored
 
   function leave(err) {
+    gone = true;
     panel.close();
     onLeave(err);
   }
   function fail(err) {
-    if (LEAVE.has(err.code)) leave(err);
-    else toastError(t, err);
+    if (gone) return;
+    if (LEAVE.has(err.code)) { leave(err); return; }
+    toastError(t, err);
+    if (err.code === 'role_refused') {
+      gone = true;
+      panel.close();
+      onRoleLost?.();
+    }
   }
 
   async function load() {
+    if (gone) return;
     try {
       data = await api.listMembers(board.id);
       render();
