@@ -320,6 +320,7 @@ Step 1 of `pizarra-plan.md` answers the caller, language, theme, paste, keys, `b
 ## 8. Asking Pana
 
 - Check this file first.
+- Use the `ask-pana` skill. It starts a fresh chat with `/new`, waits for it to finish, then asks.
 - Ask in the chat at the staging URL. Say "questions only, don't build, change or send anything" and ask for yes or no plus one line each.
 - Ask Pana to say what it verified and what it could not. It does this well.
 - Do not press the reply buttons on other pending messages in the chat. Those are Juan's decisions.

@@ -30,7 +30,7 @@ Status: planning done, build about to start. The plan is agreed (7 Dec 2026). `c
 ## Working rules
 
 - Before asking Pana a platform question, read `docs/pana-platform.md`. Ask only what is missing, and write the answer into that file straight away with the date and a confidence mark (confirmed, stated, unverified, observed).
-- Pana's chat is at `https://stage.dontfuckwithsancho.com`. Juan must be signed in. Phrase questions as "questions only, don't build, change or send anything".
+- Pana's chat is at `https://stage.dontfuckwithsancho.com`. Juan must be signed in. Phrase questions as "questions only, don't build, change or send anything". Use the `ask-pana` skill (`.claude/skills/ask-pana/`): it starts every session with `/new` and waits for it to finish before asking.
 - Never press the reply buttons on other pending messages in Pana's chat, and never answer other people through it. Those are Juan's decisions.
 - Keep the product document and the technical design in step: a behaviour changed in one must be changed in the other.
 - Keep the product document and the plan in step: a feature added to `pizarra-product.md` section 6 needs a row in `pizarra-plan.md` section 6, and its step's "Done when" must cover it.
