@@ -3884,3 +3884,255 @@ html:not([data-pana-input="touch"]) .pana-menu__item:focus {
 .pana-toggle-button-group > .pana-toggle-button + .pana-toggle-button {
   border-inline-start-color: var(--pana-color-border);
 }
+/* components/alertdialog/alertdialog.css */
+/*
+ * AlertDialog = the Dialog alert variant (pana-dialog--alert, see dialog.css).
+ * It looks exactly like the Dialog confirmation; only behavior differs (alertdialog.js):
+ * role="alertdialog", no close X, the scrim never dismisses, Escape or a footer button closes it.
+ *
+ *   <dialog class="pana-dialog pana-dialog--alert" id="del" role="alertdialog" aria-labelledby="del-t" aria-describedby="del-d">
+ *     <form method="dialog" class="pana-dialog__form">
+ *       <div class="pana-dialog__header"><div class="pana-dialog__titles"><h2 class="pana-dialog__title" id="del-t">…</h2></div></div>
+ *       <div class="pana-dialog__content"><span id="del-d">…</span></div>
+ *       <div class="pana-dialog__footer">secondary Cancel [autofocus] + primary/destructive confirm</div>
+ *     </form>
+ *   </dialog>
+ */
+/* components/checkbox/checkbox.css */
+/*
+ * Checkbox. The shared checkbox:
+ * every Pana checkbox (Table selection, demos, templates) uses this one.
+ *
+ * Bare box (a native input, restyled):
+ *   <input type="checkbox" class="pana-checkbox" aria-label="Select row">
+ *   Sizes: md (default, 24px box, 14px check, 12x2 dash), pana-checkbox--sm (20px, 12px, 10x2)
+ *   Indeterminate: set input.indeterminate = true (JS property)
+ *   Disabled: aria-disabled="true" (stays focusable) or disabled
+ *
+ * With label, description and status:
+ *   <div class="pana-checkbox-input">
+ *     <label class="pana-checkbox-input__row">
+ *       <input type="checkbox" class="pana-checkbox" aria-describedby="d1">
+ *       <span class="pana-checkbox-input__labels">
+ *         <span class="pana-checkbox-input__label">Email me</span>
+ *         <span class="pana-checkbox-input__description" id="d1">Weekly digest</span>
+ *       </span>
+ *     </label>
+ *     <div class="pana-field__status pana-field__status--detached pana-field__status--error">…</div>
+ *   </div>
+ *   Status message styles come from textinput.css.
+ *   pana-checkbox-input--label-hidden keeps the label for screen readers only.
+ */
+
+
+
+
+.pana-checkbox {
+  appearance: none;
+  position: relative;
+  display: inline-grid;
+  place-content: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  border: var(--pana-border-width) solid var(--pana-color-border-strong);
+  border-radius: var(--pana-radius-inner);
+  background-color: var(--pana-color-background-surface);
+  color: var(--pana-color-accent);
+  vertical-align: middle;
+  cursor: pointer;
+  transition-property: background-color, border-color;
+  transition-duration: var(--pana-motion-duration-fast);
+  transition-timing-function: var(--pana-motion-ease);
+}
+.pana-checkbox--sm { width: 20px; height: 20px; }
+
+/* Check: path M8.5 2.5L4 7.5L1.5 5 on a 10x10 box, stroke 1.5 round */
+.pana-checkbox::before {
+  content: "";
+  display: none;
+  width: 14px;
+  height: 14px;
+  background-color: var(--pana-color-on-accent);
+  /* Huge Icons tick-02 (stroke-rounded), drawn heavier to read at 14px. */
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 14L8.5 17.5L19 6.5' stroke='black' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.pana-checkbox--sm::before { width: 12px; height: 12px; }
+.pana-checkbox:checked::before { display: block; }
+/* Dash: 12x2 (sm 10x2), radius-full */
+.pana-checkbox:indeterminate::before {
+  display: block;
+  width: 12px;
+  height: 2px;
+  border-radius: var(--pana-radius-full);
+  mask: none;
+}
+.pana-checkbox--sm:indeterminate::before { width: 10px; }
+
+.pana-checkbox:is(:checked, :indeterminate) {
+  border-color: var(--pana-color-accent);
+  background-color: var(--pana-color-accent);
+  color: var(--pana-color-on-accent);
+}
+
+/* Hover: the whole row is the hover scope */
+@media (any-hover: hover) and (any-pointer: fine) {
+  .pana-checkbox:hover:where(html:not([data-pana-input="touch"]) *):not(:checked, :indeterminate, :disabled, [aria-disabled="true"]),
+.pana-checkbox-input__row:hover:where(html:not([data-pana-input="touch"]) *) .pana-checkbox:not(:checked, :indeterminate, :disabled, [aria-disabled="true"]) {
+    border-color: color-mix(in srgb, var(--pana-color-border-strong), light-dark(black, white) 20%);
+    background-color: color-mix(in srgb, var(--pana-color-background-surface), light-dark(black, white) 5%);
+  }
+  .pana-checkbox:is(:checked, :indeterminate):hover:where(html:not([data-pana-input="touch"]) *):not(:disabled, [aria-disabled="true"]),
+.pana-checkbox-input__row:hover:where(html:not([data-pana-input="touch"]) *) .pana-checkbox:is(:checked, :indeterminate):not(:disabled, [aria-disabled="true"]) {
+    border-color: color-mix(in srgb, var(--pana-color-accent), light-dark(black, white) 15%);
+    background-color: color-mix(in srgb, var(--pana-color-accent), light-dark(black, white) 15%);
+  }
+}
+
+/* Disabled: 0.5 opacity, plain border; unchecked fills muted */
+.pana-checkbox:is(:disabled, [aria-disabled="true"]) {
+  opacity: 0.5;
+  border-color: var(--pana-color-border);
+  cursor: default;
+}
+.pana-checkbox:is(:disabled, [aria-disabled="true"]):not(:checked, :indeterminate) {
+  background-color: var(--pana-color-background-muted);
+}
+
+.pana-checkbox:focus-visible {
+  outline: var(--pana-focus-ring-width) solid var(--pana-color-focus-ring);
+  outline-offset: var(--pana-focus-ring-offset);
+}
+
+/* Field: box and label on one row (gap space-2), label above description */
+.pana-checkbox-input {
+  display: flex;
+  flex-direction: column;
+  font-family: var(--pana-font-family);
+}
+.pana-checkbox-input__row {
+  display: flex;
+  align-items: center;
+  gap: var(--pana-space-2);
+  cursor: pointer;
+}
+.pana-checkbox-input__labels { display: flex; flex-direction: column; }
+.pana-checkbox-input__label {
+  color: var(--pana-color-text-secondary);
+  font-size: var(--pana-font-size-body);
+  font-weight: var(--pana-font-weight-medium);
+  line-height: var(--pana-font-line-height-body);
+}
+.pana-checkbox-input__description {
+  color: var(--pana-color-text-secondary);
+  font-size: var(--pana-font-size-caption);
+  font-weight: var(--pana-font-weight-regular);
+  line-height: var(--pana-font-line-height-body);
+}
+.pana-checkbox-input:has(.pana-checkbox:is(:disabled, [aria-disabled="true"])) .pana-checkbox-input__row { cursor: default; }
+.pana-checkbox-input:has(.pana-checkbox:is(:disabled, [aria-disabled="true"])) .pana-checkbox-input__label { color: var(--pana-color-text-disabled); }
+.pana-checkbox-input--label-hidden .pana-checkbox-input__row { gap: 0; }
+.pana-checkbox-input--label-hidden .pana-checkbox-input__labels {
+  position: absolute; width: 1px; height: 1px; margin: -1px;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) { .pana-checkbox { transition: none; } }
+@media (forced-colors: active) {
+  .pana-checkbox::before { background-color: CanvasText; }
+}
+/* components/typeahead/typeahead.css */
+/*
+ * Typeahead: a search field with a suggestion listbox.
+ *
+ *   <label class="pana-field__label" for="s-in">Search</label>
+ *   <div class="pana-typeahead" data-pana-typeahead>
+ *     <svg class="pana-typeahead__icon">search</svg>
+ *     <input class="pana-typeahead__input" role="combobox" aria-expanded="false"
+ *            id="s-in" aria-controls="s-list" aria-autocomplete="list" placeholder=" ">
+ *     <div class="pana-typeahead__list" id="s-list" role="listbox" hidden></div>
+ *   </div>
+ *
+ * typeahead.js: PanaTypeahead.attach(el, source(query) -> [{label, description?, value}], onSelect).
+ * Arrow keys move, Enter picks, Escape closes.
+ */
+
+
+
+
+.pana-typeahead {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--pana-space-2);
+  box-sizing: border-box;
+  max-width: 100%; /* a fixed width never overflows a narrow container */
+  min-height: var(--pana-field-height);
+  padding: 0 var(--pana-space-3);
+  border: var(--pana-border-width) solid var(--pana-color-border-strong);
+  border-radius: var(--pana-radius-field);
+  background-color: var(--pana-color-background-surface);
+  font-family: var(--pana-font-family);
+  cursor: text;
+  transition: border-color var(--pana-motion-duration-fast) var(--pana-motion-ease), box-shadow var(--pana-motion-duration-fast) var(--pana-motion-ease);
+}
+.pana-typeahead:focus-within { border-color: var(--pana-color-focus-ring); box-shadow: none; }
+/* Same outline as TextInput: one soft halo, keyboard/typing focus only */
+.pana-typeahead:has(:focus-visible) { box-shadow: var(--pana-focus-ring-soft); }
+.pana-typeahead__icon { flex-shrink: 0; width: 16px; height: 16px; color: var(--pana-color-text-secondary); }
+.pana-typeahead__input {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--pana-color-text-primary);
+  font: var(--pana-font-size-body)/var(--pana-font-line-height-body) var(--pana-font-family);
+}
+.pana-typeahead__input::placeholder { color: var(--pana-color-text-secondary); }
+.pana-typeahead__input::-webkit-search-cancel-button { -webkit-appearance: none; }
+.pana-typeahead__list {
+  /* Top layer (popover=manual), positioned fixed from the field rect by typeahead.js, so cards with overflow: clip never cut it. */
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  border: 0;
+  color: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pana-space-0-5);
+  box-sizing: border-box;
+  max-height: min(300px, 60vh);
+  padding: var(--pana-menu-inset);
+  overflow-y: auto;
+  border-radius: var(--pana-radius-menu);
+  background-color: var(--pana-color-background-popover);
+  box-shadow: var(--pana-shadow-low);
+}
+.pana-typeahead__list[hidden] { display: none; }
+.pana-typeahead__option {
+  display: flex;
+  align-items: center;
+  gap: var(--pana-space-2);
+  min-height: 32px;
+  padding: var(--pana-space-1-5) var(--pana-space-2);
+  border-radius: var(--pana-radius-menu-item);
+  color: var(--pana-color-text-primary);
+  font-size: var(--pana-font-size-body);
+  line-height: var(--pana-font-line-height-body);
+  cursor: pointer;
+}
+.pana-typeahead__option[aria-selected="true"] { background-image: linear-gradient(var(--pana-color-state-hover), var(--pana-color-state-hover)); }
+@media (any-hover: hover) and (any-pointer: fine) {
+  .pana-typeahead__option:hover:where(html:not([data-pana-input="touch"]) *) { background-image: linear-gradient(var(--pana-color-state-hover), var(--pana-color-state-hover)); }
+}
+.pana-typeahead__option-text { display: flex; flex-direction: column; min-width: 0; }
+.pana-typeahead__option-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pana-typeahead__option-description { color: var(--pana-color-text-secondary); font-size: var(--pana-font-size-caption); }
+.pana-typeahead__empty { padding: var(--pana-space-2); color: var(--pana-color-text-secondary); font-size: var(--pana-font-size-body); }
+@media (forced-colors: active) { .pana-typeahead__option[aria-selected="true"] { outline: 1px solid Highlight; } .pana-typeahead__list { border: 1px solid CanvasText; } }

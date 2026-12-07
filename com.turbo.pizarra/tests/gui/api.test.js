@@ -24,8 +24,8 @@ test('a good reply comes back as is', async () => {
 });
 
 test('a handler error keeps its code and detail', async () => {
-  const api = makeApi(fakeTrick(Promise.resolve({ ok: false, error: 'host_only', detail: 'Only the host.' })), { log: quiet });
-  await assert.rejects(api.overview(), (e) => e instanceof ApiError && e.code === 'host_only' && e.detail === 'Only the host.' && e.http === 200);
+  const api = makeApi(fakeTrick(Promise.resolve({ ok: false, error: 'admin_only', detail: 'Only the admin.' })), { log: quiet });
+  await assert.rejects(api.overview(), (e) => e instanceof ApiError && e.code === 'admin_only' && e.detail === 'Only the admin.' && e.http === 200);
 });
 
 test('HTTP statuses map to the table of frontend section 5', () => {
@@ -67,7 +67,7 @@ test('without the SDK every call is offline', async () => {
   await assert.rejects(makeApi(null, { log: quiet }).probe(), (e) => e.code === 'offline');
 });
 
-test('board and member calls send what the manifest declares', async () => {
+test('board, member and People calls send what the manifest declares', async () => {
   const trick = fakeTrick(Promise.resolve({ ok: true }));
   const api = makeApi(trick, { log: quiet });
   await api.listBoards();
@@ -76,9 +76,15 @@ test('board and member calls send what the manifest declares', async () => {
   await api.listMembers('AAAAAAAAAAAAAAAA');
   await api.createBoard('Retro');
   await api.renameBoard('AAAAAAAAAAAAAAAA', 'New');
-  await api.setHostName('Juan');
-  await api.setMember('AAAAAAAAAAAAAAAA', 'ana@example.com', 'Ana', 'editor');
+  await api.setAdminName('Juan');
+  await api.setMyName('Ana');
+  await api.setMember('AAAAAAAAAAAAAAAA', 'ana@example.com', 'editor');
   await api.removeMember('AAAAAAAAAAAAAAAA', 'ana@example.com');
+  await api.setOwner('AAAAAAAAAAAAAAAA', 'mia@example.com');
+  await api.listPeople();
+  await api.readCircle();
+  await api.setPerson('cy@example.com', 'Cy', 1);
+  await api.removePerson('cy@example.com');
   assert.deepEqual(trick.calls.map((c) => [c.kind, c.name, c.input]), [
     ['query', 'list_boards', {}],
     ['query', 'get_board', { board_id: 'AAAAAAAAAAAAAAAA', cursor: '' }],
@@ -86,9 +92,15 @@ test('board and member calls send what the manifest declares', async () => {
     ['query', 'list_members', { board_id: 'AAAAAAAAAAAAAAAA' }],
     ['event', 'create_board', { name: 'Retro' }],
     ['event', 'rename_board', { board_id: 'AAAAAAAAAAAAAAAA', name: 'New' }],
-    ['event', 'set_host_name', { display_name: 'Juan' }],
-    ['event', 'set_member', { board_id: 'AAAAAAAAAAAAAAAA', email: 'ana@example.com', display_name: 'Ana', role: 'editor' }],
+    ['event', 'set_admin_name', { display_name: 'Juan' }],
+    ['event', 'set_my_name', { display_name: 'Ana' }],
+    ['event', 'set_member', { board_id: 'AAAAAAAAAAAAAAAA', email: 'ana@example.com', role: 'editor' }],
     ['event', 'remove_member', { board_id: 'AAAAAAAAAAAAAAAA', email: 'ana@example.com' }],
+    ['event', 'set_owner', { board_id: 'AAAAAAAAAAAAAAAA', email: 'mia@example.com' }],
+    ['query', 'list_people', {}],
+    ['query', 'read_circle', {}],
+    ['event', 'set_person', { email: 'cy@example.com', display_name: 'Cy', manager: true }],
+    ['event', 'remove_person', { email: 'cy@example.com' }],
   ]);
   for (const c of trick.calls.filter((c) => c.kind === 'query')) {
     for (const v of Object.values(c.input)) assert.equal(typeof v, 'string', 'query parameters are strings');

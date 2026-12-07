@@ -31,7 +31,10 @@
     "dropdown",
     "buttongroup",
     "togglebutton",
-    "togglebuttongroup"
+    "togglebuttongroup",
+    "alertdialog",
+    "checkbox",
+    "typeahead"
   ],
   "sha256": {
     "fonts/LICENSES.md": "30d261ab9943380f3487adf9786f5794f33b72a3ff549d9776d34b7b42c15c7d",
@@ -39,7 +42,7 @@
     "fonts/inter-latin.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
     "fonts/jetbrainsmono-latin-ext.woff2": "505dfba8ecbe77e82765f36d317ed7ef4ac42719dc5f4ae68d1c483fd22d0d14",
     "fonts/jetbrainsmono-latin.woff2": "14425ba9c695763c1547f48a206b7aa60350a33ae23de09f0407877f3fcd89eb",
-    "pana.css": "420950f5dce4759a778efdb02a30215cf7c3eb46c083d2415e1e1d83d5b4e9ab",
-    "pana.js": "82407e12ee65176053e86539525802326bfaf3018494a90667591621c59bc8c2"
+    "pana.css": "51dc82d7fac867c1631761d1fdc6cb387fea425ac35c06ef2f168924ce8eaf27",
+    "pana.js": "508befd4f6ff1d4d936fc90cb548827dc44f15542ada0c8a1b9aefb187417fd1"
   }
 }

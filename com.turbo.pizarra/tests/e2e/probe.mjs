@@ -1,6 +1,6 @@
 // Browser flow for the probe screen (pizarra-plan.md, step 1), driven by agent-browser.
 // Starts dev/server.py on a free port with its own data folder, then checks:
-// host sees role owner and the health check; a guest sees their email and host_only;
+// host sees role owner and the health check; a guest sees their email and admin_only;
 // the payload test finds the edge near 128 KiB; data-changed signals arrive.
 //   node tests/e2e/probe.mjs        (from the repo or the trick folder)
 // It needs dev/server.py, which fakes the caller with ?as=, so it runs off the host only.
@@ -50,11 +50,11 @@ try {
 
   // Host
   // The labels below are the English strings: the browser runs with English first.
-  ab('open', `${base}?probe=1&as=host&theme=dark`);
+  ab('open', `${base}?probe=1&as=admin&theme=dark`);
   assert.equal(await until(rowValue('Role')), 'owner');
   assert.match(await until(rowValue('Health check (overview)')), /^OK, 0 boards/);
   assert.equal(evalJs('document.documentElement.dataset.theme'), 'dark');
-  console.log('ok host: role owner, overview answers, dark theme');
+  console.log('ok admin: platform role owner, overview answers, dark theme');
 
   // Payload edge and data-changed
   ab('find', 'role', 'button', 'click', '--name', 'Run the test');
@@ -68,7 +68,7 @@ try {
   ab('open', `${base}?probe=1&as=ben@example.com&board=abc`);
   assert.equal(await until(rowValue('Role')), 'guest');
   assert.equal(await until(rowValue('Email')), 'ben@example.com');
-  assert.match(await until(rowValue('Health check (overview)')), /^host_only/);
+  assert.match(await until(rowValue('Health check (overview)')), /^admin_only/);
   assert.equal(await until(rowValue('board parameter')), 'abc');
   console.log('ok guest: role guest, email shown, overview refused, board parameter read');
   console.log('e2e: all passed');

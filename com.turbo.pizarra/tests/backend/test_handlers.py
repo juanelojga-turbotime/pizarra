@@ -12,15 +12,15 @@ class HandlersTest(TrickCase):
         r = self.call("overview")
         self.assertTrue(r["ok"], r)
         self.assertEqual(r["trick"], "com.turbo.pizarra")
-        self.assertEqual(r["schema_version"], 1)
+        self.assertEqual(r["schema_version"], 2)
         self.assertEqual((r["boards"], r["elements"]), (0, 0))
         self.assertGreater(r["db_bytes"], 0)
         with open(os.path.join(os.path.dirname(BACKEND), "manifest.json")) as f:
             self.assertEqual(r["version"], json.load(f)["version"])
 
-    def test_overview_is_host_only(self):
+    def test_overview_is_admin_only(self):
         r = self.call("overview", role="guest")
-        self.assertEqual(r["error"], "host_only")
+        self.assertEqual(r["error"], "admin_only")
 
     def test_no_caller(self):
         for name, kind in (("overview", "query"), ("probe", "query"), ("probe_echo", "event")):
@@ -29,10 +29,10 @@ class HandlersTest(TrickCase):
         r = self.call("probe", extra_env={"TRICK_CALLER_ROLE": "admin"}, role=None)
         self.assertEqual(r["error"], "no_caller")
 
-    def test_probe_as_host(self):
+    def test_probe_as_admin(self):
         r = self.call("probe")
         self.assertEqual(r["role"], "owner")
-        self.assertEqual(r["caller_id"], "host")
+        self.assertEqual(r["caller_id"], "admin")
         self.assertIsNone(r["caller_email"])
         self.assertEqual(r["app_support"], self.data)
         self.assertEqual(r["trick_id"], "com.turbo.pizarra")
@@ -45,7 +45,7 @@ class HandlersTest(TrickCase):
         self.assertTrue(r["ok"], r)
         r = self.call("probe", extra_env={"TRICK_APP_SUPPORT": other})
         self.assertIsNone(r["install"], "no install record in a folder install.sh never saw")
-        self.assertEqual(r["schema_version"], 1)
+        self.assertEqual(r["schema_version"], 2)
 
     def test_probe_reports_a_database_failure_and_still_answers(self):
         blocker = os.path.join(self.tmp, "a-file")
@@ -62,7 +62,7 @@ class HandlersTest(TrickCase):
         self.assertEqual(r["caller_id"], "user_ben")
         self.assertEqual(r["caller_email"], "Ben@Example.com")
         self.assertEqual(r["caller_permission"], "edit")
-        self.assertNotIn("app_support", r, "the host's path is not for guests")
+        self.assertNotIn("app_support", r, "the admin's path is not for guests")
 
     def test_probe_never_returns_other_env_values(self):
         secret = "s3cret-value-that-must-not-leak"
@@ -95,6 +95,82 @@ class HandlersTest(TrickCase):
         self.assertIsInstance(r["detail"], str)
         self.assertTrue(r["detail"])
         self.assertIs(r["ok"], False)
+
+
+class CircleServer(object):
+    """A fake get_circle on a local port, answering `body` with `status`."""
+
+    def __init__(self, body, status=200):
+        import http.server
+        import threading
+        outer = self
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                outer.paths.append(self.path)
+                data = body if isinstance(body, bytes) else json.dumps(body).encode()
+                self.send_response(status)
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def log_message(self, *a):
+                pass
+
+        self.paths = []
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.url = "http://127.0.0.1:%d/tricks/com.pana.panas/_api/queries/get_circle" % self.server.server_address[1]
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+class ReadCircleTest(TrickCase):
+    def circle(self, body, status=200):
+        srv = CircleServer(body, status)
+        self.addCleanup(srv.close)
+        return srv
+
+    def test_lists_the_circle_and_marks_who_is_listed(self):
+        srv = self.circle({"people": [{"name": "Ana Torres", "email": "Ana@Example.com"},
+                                      {"name": "No Mail"}, {"name": "Bad", "email": "nope"},
+                                      {"name": "Ben", "email": "ben@example.com"}]})
+        self.call("set_person", "event", payload={"email": "ben@example.com", "display_name": "Ben", "manager": False})
+        r = self.call("read_circle", extra_env={"PIZARRA_CIRCLE_URL": srv.url})
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(r["people"], [{"display_name": "Ana Torres", "email": "ana@example.com", "listed": False},
+                                       {"display_name": "Ben", "email": "ben@example.com", "listed": True}])
+        self.assertEqual(srv.paths, ["/tricks/com.pana.panas/_api/queries/get_circle"])
+
+    def test_the_port_from_the_environment(self):
+        srv = self.circle({"people": []})
+        port = srv.url.split(":")[2].split("/")[0]
+        r = self.call("read_circle", extra_env={"WEBHOOK_PORT": port})
+        self.assertEqual(r.get("people"), [], r)
+        self.assertEqual(srv.paths, ["/tricks/com.pana.panas/_api/queries/get_circle"])
+
+    def test_the_address_without_an_override(self):
+        app = load_module("pizarra_app", os.path.join(BACKEND, "app.py"))
+        path = "/tricks/com.pana.panas/_api/queries/get_circle"
+        cases = (({"WEBHOOK_PORT": "9001"}, "http://127.0.0.1:9001" + path),
+                 ({"WEBHOOK_PORT": ""}, "http://127.0.0.1:8443" + path),
+                 ({"WEBHOOK_PORT": "nope"}, "http://127.0.0.1:8443" + path),
+                 ({"PORT": "9001"}, "http://127.0.0.1:8443" + path))
+        for env, want in cases:
+            clean = {k: v for k, v in os.environ.items()
+                     if k not in ("PIZARRA_CIRCLE_URL", "WEBHOOK_PORT", "PORT")}
+            with mock.patch.dict(os.environ, dict(clean, **env), clear=True):
+                self.assertEqual(app.circle_url(), want, env)
+
+    def test_any_failure_is_circle_unavailable(self):
+        for body, status in (({"error": "x"}, 500), (b"not json", 200), ({"people": "x"}, 200)):
+            srv = self.circle(body, status)
+            r = self.call("read_circle", extra_env={"PIZARRA_CIRCLE_URL": srv.url})
+            self.assertEqual(r.get("error"), "circle_unavailable", (body, status))
+        r = self.call("read_circle", extra_env={"PIZARRA_CIRCLE_URL": "http://127.0.0.1:9/nothing"})
+        self.assertEqual(r["error"], "circle_unavailable")
 
 
 class WrapperTest(TrickCase):

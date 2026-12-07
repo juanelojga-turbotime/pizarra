@@ -1,6 +1,6 @@
 # Pizarra: implementation plan for the MVP
 
-Status: agreed with Juan, 7 Dec 2026, in a grill-me session. Updated the same day after Backstage got one repo per trick and Pana's empty shell (0.1.0) was merged as PR #7, and again after the FigJam design review and the move to Pana users (the People list and managers). Step 1 (0.1.1) and step 2 (0.2.0) are merged; step 3 is next.
+Status: agreed with Juan, 7 Dec 2026, in a grill-me session. Updated the same day after Backstage got one repo per trick and Pana's empty shell (0.1.0) was merged as PR #7, and again after the FigJam design review and the move to Pana users (the People list and managers). Step 1 (0.1.1) and step 2 (0.2.0) are merged; step 3 is in progress, in two pull requests (3A, 0.2.1, and 3B, 0.3.0).
 
 This file says in what order the MVP is built, and how each step gets from a branch to Juan's Pana. What the MVP does is in `pizarra-product.md`. How it is built is in `pizarra-tech.md`, `pizarra-backend.md` and `pizarra-frontend.md`. If this plan and those documents disagree about behaviour, they win and this plan is fixed.
 
@@ -46,7 +46,7 @@ Agreed with Juan on 7 Dec 2026.
 
 The trick folder follows `pizarra-backend.md`, section 3, and `pizarra-frontend.md`, section 3. `SKILL.md` exists from step 1 and grows with each step; it is complete in step 11.
 
-The manifest `version` follows the steps: `0.<step>.0`, with the patch number for fixes. Step 1 is the one exception: it is `0.1.1`, because `0.1.0` is the shell. Step 3b, if it happens, is `0.3.1`. The first Production release is `1.0.0`.
+The manifest `version` follows the steps: `0.<step>.0`, with the patch number for fixes. Step 1 is the one exception: it is `0.1.1`, because `0.1.0` is the shell. Step 3 ships in two parts: the catch-up as `0.2.1`, then stickies and sync as `0.3.0`. Step 3b, if it happens, is `0.3.1`. The first Production release is `1.0.0`.
 
 ## 3. The loop for each step
 
@@ -139,6 +139,11 @@ An empty Pizarra you can move around in, with the rules on who can do what.
 The heart of Pizarra: people work on one board together.
 
 - **Catch-up from 7 Dec 2026.** Step 2 was built with two roles and host-only board creation. The FigJam design review changed both (`pizarra-product.md`, section 3). Later the same day, access moved to Pana users: the People list and managers. This step first brings step 2's code in line: migration `002_roles_and_votes.sql` (`boards.owner_email`, the `people` table filled from step 2's bound members, and the vote tables that step 10 uses); the admin and owner roles, managers and their minimums, with identity bound in `people` (`pizarra-backend.md`, section 11); `create_board` for managers and the admin, with only a name; `set_member` from the People list, without email typing; `set_owner` to managers only; `set_my_name`, `list_people`, `set_person`, `remove_person` and `read_circle`; `set_host_name` renamed `set_admin_name`, `is_host` and `host_name` renamed `is_admin` and `admin_name`, and the fixed caller id `host` renamed `admin`; the members panel with the People picker and "Make owner", the "Your name" dialog, the admin's People screen with "Add from Circle", and the "New board" dialog without templates (`pizarra-frontend.md`, section 15).
+- **Two pull requests (Juan, 7 Dec 2026).** **3A (0.2.1)** is the catch-up alone. It merges after the local tests, without a `.beta` check. **3B (0.3.0)** is everything else in this step, with the `.beta` check and the two gates. The "Add from Circle" check on the host moves to 3B's run.
+- **How 3A was built, where it differs from the documents.**
+  - Migration 002 also copies step 2's members who never opened Pizarra into `people`, as `circle` rows without a Pana user id. Their names are kept, and they are linked on their first visit.
+  - `list_people` is open to managers and also to a person who owns a live board but lost the manager mark, so they can still add members to it.
+  - `read_circle` reaches the Circle trick on `http://127.0.0.1:<WEBHOOK_PORT>`, with 8443 as the fallback; Pana confirmed the variable from code on 7 Dec 2026. `PIZARRA_CIRCLE_URL` overrides it in tests and the dev server. 3B's host check confirms it live.
 - **Back end.** `hot.py` with `pull` and `sync`; `core/model.py`, `changes.py` (`create`, `set`, `delete`), `zkey.py`, `presence.py` and the selection lock; board versions, tombstones and `reload`. The 90 KB element cap and the 100 KB field cap.
 - **Front end.** `store.js`, `sync.js` (polling, batching, splitting, back-off), `ids.js`; `text/model.js`, `layout.js`, `editor.js`, `dom.js` for plain text; `canvas/overlay.js`, `draw/sticky.js`, far zoom, the Pana glow; `tools/select.js` (sending the selection as `holding`, the borders of what others hold), `tools/sticky.js`; `ui/who.js`, `ui/options.js` (sticky colours and widths, and the right-click menu with bring to front, send to back and delete; later steps add their items to it).
 - **Product features.** Sticky note, colours, two widths and growing height, author name, quick-add a neighbour sticky, select, move and nudge, resize, delete, layer order, live changes, who is here, selection lock, autosave, "Not saved, retrying". The catch-up above covers the roles, managers and the People list of the product's section 3, and the People list feature of 6.7.

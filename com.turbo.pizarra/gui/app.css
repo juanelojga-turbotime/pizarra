@@ -48,13 +48,22 @@ body {
 .members > * + * { margin-top: var(--pana-space-5); }
 .members-loading { display: flex; justify-content: center; padding: var(--pana-space-6); }
 .members-heading { display: flex; align-items: center; gap: var(--pana-space-2); margin: 0 0 var(--pana-space-3); font-size: var(--pana-font-size-body); }
-.members-add { display: grid; grid-template-columns: 1fr 1fr auto auto; gap: var(--pana-space-3); align-items: end; }
+.members-add { display: grid; grid-template-columns: 1fr auto auto; gap: var(--pana-space-3); align-items: end; }
 @media (max-width: 600px) { .members-add { grid-template-columns: 1fr; } }
 .members-row .pana-list__content { min-width: 0; }
 .members-row__end { display: flex; align-items: center; gap: var(--pana-space-2); }
 .members-role .pana-selector { min-width: 112px; }
-.members-hostname { display: flex; align-items: flex-end; gap: var(--pana-space-2); margin-top: var(--pana-space-2); }
-.members-hostname .pana-field { flex: 1; }
+.members-pick { width: 100%; }
+.members-hint { margin: var(--pana-space-2) 0 0; color: var(--pana-color-text-secondary); font-size: var(--pana-font-size-secondary); }
+.panel-text { margin: 0; color: var(--pana-color-text-secondary); }
+.list-actions { display: flex; gap: var(--pana-space-2); flex-wrap: wrap; }
+
+/* The People list (admin) */
+.people > * + * { margin-top: var(--pana-space-5); }
+.people-admin { display: flex; align-items: flex-end; gap: var(--pana-space-2); }
+.people-admin .pana-field { flex: 1; }
+.people-manager { display: inline-flex; align-items: center; gap: var(--pana-space-2); font-size: var(--pana-font-size-secondary); color: var(--pana-color-text-secondary); }
+.people-circle__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--pana-space-3); }
 
 /* ---- Board (mockup Board.dc.html): the full width, not the list column ---- */
 body.screen-board { overflow: hidden; }

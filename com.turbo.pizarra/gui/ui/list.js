@@ -1,7 +1,7 @@
 // The board list, Pizarra's home screen (pizarra-frontend.md, section 15;
 // mockup Main.dc.html). One 624 px column, a Card per board, an EmptyState when
-// there are none, a Skeleton while loading. "New board" for the host only.
-// Duplicate, delete and Trash come in step 9.
+// there are none, a Skeleton while loading. "New board" for managers and the
+// admin; "People" for the admin. Duplicate, delete and Trash come in step 9.
 import { h } from './dom.js';
 import { icon } from '../icons.js';
 import { ago } from '../format.js';
@@ -27,36 +27,40 @@ export function renderListFailure(view, t, err, onRetry) {
           t('common.retry')))));
 }
 
-export function renderList({ view, t, lang, data, onOpen, onNew, onRename }) {
-  const { boards, is_host: isHost, host_name: hostName } = data;
+export const ROLE_BADGE = { admin: ' pana-badge--purple', owner: ' pana-badge--green', editor: ' pana-badge--blue', viewer: '' };
+
+export function renderList({ view, t, lang, data, onOpen, onNew, onRename, onPeople }) {
+  const { boards, is_admin: isAdmin, is_manager: isManager, admin_name: adminName } = data;
+  const canCreate = isAdmin || isManager;
   const header = h('header', { className: 'list-header' },
     h('div', { className: 'list-heading' },
       h('h1', { className: 'list-title' }, t('list.title')),
       boards.length ? h('p', { className: 'list-count' }, t(boards.length === 1 ? 'list.countOne' : 'list.count', { n: boards.length })) : null),
-    isHost ? h('button', { type: 'button', className: 'pana-button pana-button--primary', onClick: onNew },
-      icon('add-01', 'pana-icon pana-icon--sm'), t('list.new')) : null);
+    h('div', { className: 'list-actions' },
+      isAdmin ? h('button', { type: 'button', className: 'pana-button pana-button--secondary', onClick: onPeople },
+        icon('user-group', 'pana-icon pana-icon--sm'), t('list.people')) : null,
+      canCreate ? h('button', { type: 'button', className: 'pana-button pana-button--primary', onClick: onNew },
+        icon('add-01', 'pana-icon pana-icon--sm'), t('list.new')) : null));
 
   if (!boards.length) {
     view.replaceChildren(header, h('div', { className: 'pana-empty-state' },
       h('div', { className: 'pana-empty-state__icon', 'aria-hidden': 'true' }, icon('grid-view', 'pana-icon pana-icon--lg pana-icon--secondary')),
       h('div', { className: 'pana-empty-state__text' },
-        h('h2', { className: 'pana-empty-state__title' }, t(isHost ? 'list.emptyHostTitle' : 'list.emptyGuestTitle')),
-        h('p', { className: 'pana-empty-state__description' }, t(isHost ? 'list.emptyHost' : 'list.emptyGuest'))),
-      isHost ? h('div', { className: 'pana-empty-state__actions' },
+        h('h2', { className: 'pana-empty-state__title' }, t(canCreate ? 'list.emptyManagerTitle' : 'list.emptyGuestTitle')),
+        h('p', { className: 'pana-empty-state__description' }, t(canCreate ? 'list.emptyManager' : 'list.emptyGuest'))),
+      canCreate ? h('div', { className: 'pana-empty-state__actions' },
         h('button', { type: 'button', className: 'pana-button pana-button--primary', onClick: onNew }, t('list.new'))) : null));
     return;
   }
 
-  const who = isHost ? t('list.hostedByYou') : hostName ? t('list.hostedBy', { name: hostName }) : t('list.hostedByHost');
+  const who = isAdmin ? t('list.hostedByYou') : adminName ? t('list.hostedBy', { name: adminName }) : t('list.hostedByAdmin');
   const cards = boards.map((board) => {
     const target = h('a', { className: 'pana-card__target', href: board.id ? `?board=${encodeURIComponent(board.id)}` : '#',
       'aria-label': board.name,
       onClick: (e) => { e.preventDefault(); onOpen(board); } });
-    const roleBadge = isHost
-      ? h('span', { className: 'pana-badge' }, t('role.host'))
-      : h('span', { className: `pana-badge${board.role === 'editor' ? ' pana-badge--blue' : ''}` }, t(`role.${board.role}`));
+    const roleBadge = h('span', { className: `pana-badge${ROLE_BADGE[board.role] || ''}` }, t(`role.${board.role}`));
     let more = null;
-    if (board.role === 'editor') {
+    if (board.role === 'owner' || board.role === 'admin') {
       more = h('button', { type: 'button', className: 'pana-button pana-button--ghost pana-icon-button list-more',
         'aria-label': t('list.moreFor', { name: board.name }) }, icon('more-horizontal', 'pana-icon pana-icon--sm'));
       more.addEventListener('click', (e) => e.stopPropagation());

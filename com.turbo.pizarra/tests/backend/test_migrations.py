@@ -94,3 +94,42 @@ class MigrationsTest(TrickCase):
         conn = db.connect()
         self.assertEqual(db.user_version(conn), db.SCHEMA_VERSION)
         conn.close()
+
+
+class Migration002Test(TrickCase):
+    """A step 2 database (schema 1) moves to the roles and the People list."""
+    install = False
+
+    def setUp(self):
+        super().setUp()
+        os.environ["TRICK_APP_SUPPORT"] = self.data
+        self.addCleanup(os.environ.pop, "TRICK_APP_SUPPORT", None)
+
+    def test_members_become_people_and_boards_stay_the_admins(self):
+        conn = db.open_db()
+        first = [db.migration_files()[0]]
+        with mock.patch.object(db, "migration_files", lambda: first):
+            self.assertEqual(db.migrate(conn), 1)
+        conn.executemany("INSERT INTO boards (id, name, created_at) VALUES (?, ?, 1)",
+                         [("B" * 16, "One"), ("C" * 16, "Two")])
+        conn.executemany(
+            "INSERT INTO members (board_id, email, caller_id, display_name, role) VALUES (?, ?, ?, ?, ?)",
+            [("B" * 16, "ana@example.com", "user_ana", "Ana", "editor"),
+             ("C" * 16, "ana@example.com", "user_ana", "Ana T", "viewer"),
+             ("B" * 16, "ben@example.com", None, "Ben", "viewer"),
+             ("C" * 16, "eve@example.com", "user_eve", "Eve", "editor"),
+             # The same Pana user bound under a second email on another board.
+             ("C" * 16, "evey@example.com", "user_eve", "Eve Two", "viewer")])
+        self.assertEqual(db.migrate(conn), 2)
+        people = conn.execute("SELECT email, caller_id, display_name, manager, source FROM people "
+                              "ORDER BY email").fetchall()
+        self.assertEqual(people, [("ana@example.com", "user_ana", "Ana", 0, "visit"),
+                                  ("ben@example.com", None, "Ben", 0, "circle"),
+                                  ("eve@example.com", "user_eve", "Eve", 0, "visit"),
+                                  ("evey@example.com", None, "Eve Two", 0, "circle")])
+        self.assertEqual(conn.execute("SELECT COUNT(*) FROM boards WHERE owner_email IS NULL").fetchone()[0], 2)
+        self.assertEqual(conn.execute("SELECT COUNT(*) FROM members").fetchone()[0], 5, "members are kept")
+        for table in ("vote_rounds", "votes"):
+            self.assertIsNotNone(conn.execute("SELECT name FROM sqlite_master WHERE name = ?", (table,)).fetchone())
+        self.assertTrue(any(n.startswith("pre-migration-002-") for n in os.listdir(os.path.join(self.data, "backups"))))
+        conn.close()

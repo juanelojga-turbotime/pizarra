@@ -23,7 +23,7 @@ class InstallTest(TrickCase):
     def test_fresh_install_makes_the_schema(self):
         conn = sqlite3.connect(self.db())
         try:
-            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 1)
+            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 2)
             self.assertEqual(conn.execute("PRAGMA journal_mode").fetchone()[0], "wal")
             names = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             self.assertTrue(TABLES <= names, names)
@@ -47,7 +47,7 @@ class InstallTest(TrickCase):
         self.assertTrue(record["got_trick_app_support"])
         self.assertEqual(record["data_source"], "env")
         self.assertIn("TRICK_APP_SUPPORT", record["trick_vars"])
-        self.assertEqual(record["schema_version"], 1)
+        self.assertEqual(record["schema_version"], 2)
 
     def test_fallback_without_trick_app_support(self):
         home = os.path.join(self.tmp, "home")

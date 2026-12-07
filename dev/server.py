@@ -2,7 +2,7 @@
 """A local stand-in for Pana's trick server. Python standard library only. Never ships.
 
   python3 dev/server.py [--port 8765]
-  open http://localhost:8765/tricks/com.turbo.pizarra/?as=host
+  open http://localhost:8765/tricks/com.turbo.pizarra/?as=admin
        http://localhost:8765/tricks/com.turbo.pizarra/?as=ana@example.com&theme=dark
 
 What it does (pizarra-plan.md, section 4):
@@ -15,7 +15,10 @@ What it does (pizarra-plan.md, section 4):
 - checks events against the manifest schema (400), refuses one variable over
   128 KiB and a whole environment over 2 MiB, as Linux and Pana do (413), and
   answers 404, 500 (non-zero exit or bad JSON) and 504 (killed after 30 s);
-- fakes the caller from the page's ?as=: "host" is the owner, an email is a guest;
+- fakes the caller from the page's ?as=: "admin" (or "host") is the platform's
+  owner, an email is a guest;
+- answers the Circle trick's get_circle with a small sample Circle (or a 500 with
+  --circle-fail), and points the handlers at it with PIZARRA_CIRCLE_URL;
 - after each successful event, tells open pages over /_dev/events, which the
   stand-in SDK posts into the page as mano-trick-data-changed.
 
@@ -46,6 +49,17 @@ TIMEOUT = 30
 TYPES = {"string": str, "integer": int, "number": (int, float), "boolean": bool}
 KEEP_ENV = ("PATH", "HOME", "LANG", "LC_ALL", "TMPDIR")
 
+CIRCLE_PATH = "/tricks/com.pana.panas/_api/queries/get_circle"
+# A sample Circle: the people the host's Pana is connected with. Names and emails only.
+CIRCLE = {"people": [
+    {"name": "Ana Torres", "email": "ana@example.com"},
+    {"name": "Ben Ruiz", "email": "ben@example.com"},
+    {"name": "Cy Moreno", "email": "cy@example.com"},
+    {"name": "Dana Vélez", "email": "dana@example.com"},
+]}
+circle_url = ""
+circle_fail = False
+
 listeners = set()
 listeners_lock = threading.Lock()
 
@@ -56,8 +70,8 @@ def manifest():
 
 
 def caller_env(as_value):
-    as_value = (as_value or "host").strip()
-    if as_value in ("", "host", "owner"):
+    as_value = (as_value or "admin").strip()
+    if as_value in ("", "admin", "host", "owner"):
         return {"TRICK_CALLER_ROLE": "owner"}
     email = as_value.lower()
     fake_id = "user_" + hashlib.sha256(email.encode()).hexdigest()[:16]
@@ -68,6 +82,8 @@ def caller_env(as_value):
 def base_env():
     env = {k: os.environ[k] for k in KEEP_ENV if k in os.environ}
     env.update({"TRICK_ID": TRICK_ID, "TRICK_APP_SUPPORT": DATA})
+    if circle_url:
+        env["PIZARRA_CIRCLE_URL"] = circle_url
     return env
 
 
@@ -127,11 +143,15 @@ class Handler(BaseHTTPRequestHandler):
         path = unquote(url.path)
         if path == "/":
             self.send_response(302)
-            self.send_header("Location", PREFIX + "?as=host")
+            self.send_header("Location", PREFIX + "?as=admin")
             self.end_headers()
             return
         if path == "/_dev/events":
             return self.events()
+        if path == CIRCLE_PATH:
+            if circle_fail:
+                return self.send(500, b'{"error": "circle failed"}')
+            return self.send(200, json.dumps(CIRCLE).encode())
         if path.startswith("/_dev/sdk/"):
             return self.static(SDK, path[len("/_dev/sdk/"):])
         if path.startswith(PREFIX + "_api/queries/"):
@@ -229,17 +249,20 @@ def install():
 
 
 def main():
-    global DATA
+    global DATA, circle_url, circle_fail
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--data", default=DATA, help="data folder (default dev/data/)")
+    ap.add_argument("--circle-fail", action="store_true", help="get_circle answers 500")
     args = ap.parse_args()
     DATA = os.path.abspath(args.data)
+    circle_fail = args.circle_fail
+    circle_url = "http://127.0.0.1:%d%s" % (args.port, CIRCLE_PATH)
     install()
     server = ThreadingHTTPServer((args.host, args.port), Handler)
     server.daemon_threads = True
-    print("Pizarra dev server: http://%s:%d%s?as=host" % (args.host, args.port, PREFIX), flush=True)
+    print("Pizarra dev server: http://%s:%d%s?as=admin" % (args.host, args.port, PREFIX), flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

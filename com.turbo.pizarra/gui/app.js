@@ -8,6 +8,8 @@ import { boardSearch, pickStart } from './nav.js';
 import { renderList, renderListFailure, renderListLoading } from './ui/list.js';
 import { openNewBoard, openRename } from './ui/newboard.js';
 import { openBoard } from './ui/board.js';
+import { askMyName } from './ui/name.js';
+import { openPeople } from './ui/people.js';
 import { toast, toastError } from './ui/notices.js';
 
 // Every address parameter the GUI reads goes through here and is declared under
@@ -74,8 +76,19 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
         showBoard(board.id);
       } }),
       onRename: (board) => openRename({ t, api, board, onRenamed: () => showList() }),
+      onPeople: () => openPeople({ t, api, adminName: data.admin_name, onChanged: () => showList() }),
     });
     view.focus({ preventScroll: true });
+    askNameOnce(data);
+  }
+
+  // A guest's first visit: the People list has no name for them yet, so ask
+  // before anything else (pizarra-frontend.md, section 4, "Your name").
+  let asking = false;
+  function askNameOnce(data) {
+    if (!data || data.is_admin || data.my_name !== null || asking) return;
+    asking = true;
+    askMyName({ t, api, onDone: () => { asking = false; if (!screen) showList(); } });
   }
 
   function showBoard(id) {
@@ -124,6 +137,7 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
     if (first.screen === 'board') {
       history.replaceState({ board: first.board }, '', boardSearch(location.search, first.board));
       showBoard(first.board);
+      askNameOnce(data);
       return;
     }
     history.replaceState({}, '', boardSearch(location.search, null));
