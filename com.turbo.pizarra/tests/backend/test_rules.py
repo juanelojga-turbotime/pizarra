@@ -31,13 +31,27 @@ class BoardCase(TrickCase):
         self.assertTrue(reply.get("ok"), reply)
         return reply
 
+    def pid(self, email):
+        """The person id of an email in the People list, or an id nobody has."""
+        with self.db() as conn:
+            row = conn.execute("SELECT id FROM people WHERE email = ?", (email,)).fetchone()
+        return row[0] if row else "Z" * 16
+
     def person(self, email, name, manager, who=None):
+        """Adds the person from the Circle if they are not listed, then sets name and manager."""
+        who = who or {}
+        if self.pid(email) == "Z" * 16:
+            r = self.call("add_person", "event", payload={"email": email, "display_name": name or "X"}, **who)
+            if not r.get("ok"):
+                return r
         return self.call("set_person", "event", payload={
-            "email": email, "display_name": name, "manager": manager}, **(who or {}))
+            "person_id": self.pid(email), "display_name": name, "manager": manager}, **who)
 
     def add(self, email, role, who=None, board=None):
+        """set_member for an email (looked up to its person id) or a raw person_id value."""
+        person_id = self.pid(email) if "@" in email else email
         return self.call("set_member", "event", payload={
-            "board_id": board or self.board, "email": email, "role": role}, **(MIA if who is None else who))
+            "board_id": board or self.board, "person_id": person_id, "role": role}, **(MIA if who is None else who))
 
     def db(self):
         return sqlite3.connect(os.path.join(self.data, "pizarra.db"))
@@ -46,6 +60,9 @@ class BoardCase(TrickCase):
         with self.db() as conn:
             return conn.execute("SELECT caller_id, display_name, manager, source, seen_at "
                                 "FROM people WHERE email = ?", (email,)).fetchone()
+
+    def ev(self, name, payload, who=None):
+        return self.call(name, "event", payload=payload, **(who or {}))
 
     # One call per name, with valid inputs for self.board.
     def run_call(self, name, who):
@@ -62,12 +79,14 @@ class BoardCase(TrickCase):
             "rename_board": lambda: ev("rename_board", {"board_id": b, "name": "Renamed"}),
             "set_admin_name": lambda: ev("set_admin_name", {"display_name": "Juan"}),
             "set_my_name": lambda: ev("set_my_name", {"display_name": "Me"}),
-            "set_member": lambda: ev("set_member", {"board_id": b, "email": "cy@example.com", "role": "viewer"}),
-            "remove_member": lambda: ev("remove_member", {"board_id": b, "email": "ben@example.com"}),
-            "set_owner": lambda: ev("set_owner", {"board_id": b, "email": "mia@example.com"}),
-            "set_person": lambda: ev("set_person", {"email": "zed@example.com", "display_name": "Zed",
+            "set_member": lambda: ev("set_member", {"board_id": b, "person_id": self.pid("cy@example.com"),
+                                                    "role": "viewer"}),
+            "remove_member": lambda: ev("remove_member", {"board_id": b, "person_id": self.pid("ben@example.com")}),
+            "set_owner": lambda: ev("set_owner", {"board_id": b, "person_id": self.pid("mia@example.com")}),
+            "add_person": lambda: ev("add_person", {"email": "zed@example.com", "display_name": "Zed"}),
+            "set_person": lambda: ev("set_person", {"person_id": self.pid("zed@example.com"), "display_name": "Zed",
                                                     "manager": False}),
-            "remove_person": lambda: ev("remove_person", {"email": "zed@example.com"}),
+            "remove_person": lambda: ev("remove_person", {"person_id": self.pid("zed@example.com")}),
         }
         return calls[name]()
 
@@ -85,6 +104,7 @@ class MinimumRoleTest(BoardCase):
         "set_owner":      (None, None, "role_refused", "role_refused", "not_member"),
         "create_board":   (None, None, "not_manager", "not_manager", "not_manager"),
         "list_people":    (None, None, "not_manager", "not_manager", "not_manager"),
+        "add_person":     (None, "admin_only", "admin_only", "admin_only", "admin_only"),
         "set_person":     (None, "admin_only", "admin_only", "admin_only", "admin_only"),
         "remove_person":  (None, "admin_only", "admin_only", "admin_only", "admin_only"),
         "set_admin_name": (None, "admin_only", "admin_only", "admin_only", "admin_only"),
@@ -100,7 +120,7 @@ class MinimumRoleTest(BoardCase):
                 with self.subTest(call=name, who=who.get("email", "admin")):
                     if name == "remove_member":
                         self.add("ben@example.com", "viewer")  # put Ben back each time
-                    if name == "remove_person":
+                    if name in ("remove_person", "set_person"):
                         self.person("zed@example.com", "Zed", False)
                     r = self.run_call(name, who)
                     if want is None:
@@ -142,15 +162,34 @@ class PeopleTest(BoardCase):
         self.assertEqual([b["role"] for b in r["boards"]], ["viewer"])
         self.assertEqual(self.people_row("cy@example.com")[0], "user_cy")
 
-    def test_another_pana_user_with_the_same_email_is_refused(self):
+    def test_a_circle_row_is_bound_by_email_to_the_first_pana_user_only(self):
+        cy = self.pid("cy@example.com")
+        self.ok(self.add("cy@example.com", "editor"))
+        self.ok(self.call("list_boards", **CY))
+        with self.db() as conn:
+            self.assertEqual(conn.execute("SELECT id, caller_id FROM people WHERE email = 'cy@example.com'")
+                             .fetchone(), (cy, "user_cy"), "the person id stays; the Pana user is bound to it")
+        # Another Pana user with the same email is refused, on every call.
+        other = dict(CY, caller_id="user_other")
+        self.assertEqual(self.call("list_boards", **other)["error"], "identity_mismatch")
+        r = self.call("get_board", params={"board_id": self.board, "cursor": ""}, **other)
+        self.assertEqual(r["error"], "identity_mismatch")
+        with self.db() as conn:
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM people WHERE caller_id = 'user_other'").fetchone()[0],
+                             0, "the refused user gets no row")
+        self.assertEqual(self.ok(self.call("list_boards", **CY))["boards"][0]["role"], "editor")
+
+    def test_another_pana_user_with_the_same_email_as_a_visit_row_is_refused(self):
         r = self.call("list_boards", **dict(ANA, caller_id="user_other"))
         self.assertEqual(r["error"], "identity_mismatch")
-        r = self.call("get_board", params={"board_id": self.board, "cursor": ""}, **dict(ANA, caller_id="user_other"))
-        self.assertEqual(r["error"], "identity_mismatch")
 
-    def test_one_pana_user_with_a_second_email_is_refused(self):
-        r = self.call("list_boards", role="guest", email="ana.new@example.com", caller_id="user_ana")
-        self.assertEqual(r["error"], "identity_mismatch")
+    def test_a_pana_user_whose_email_changed_is_still_the_same_person(self):
+        ana = self.pid("ana@example.com")
+        r = self.ok(self.call("get_board", params={"board_id": self.board, "cursor": ""},
+                              role="guest", email="ana.new@example.com", caller_id="user_ana"))
+        self.assertEqual(r["role"], "editor")
+        self.assertEqual(self.pid("ana@example.com"), ana, "the stored email is not rewritten")
+        self.assertEqual(self.pid("ana.new@example.com"), "Z" * 16, "and no second row is made")
 
     def test_email_is_matched_trimmed_and_lower_case(self):
         r = self.ok(self.call("list_boards", role="guest", email="  ANA@Example.COM ", caller_id="user_ana"))
@@ -171,11 +210,14 @@ class PeopleTest(BoardCase):
         self.ok(self.call("set_my_name", "event", payload={"display_name": "Ana"}, **ANA))
         admin = self.ok(self.call("list_people"))["people"]
         ana = [p for p in admin if p["email"] == "ana@example.com"][0]
-        self.assertEqual(set(ana), {"email", "display_name", "joined", "manager", "source", "seen_at"})
+        self.assertEqual(set(ana), {"id", "email", "display_name", "joined", "manager", "source", "seen_at"})
+        self.assertEqual(ana["id"], self.pid("ana@example.com"))
+        self.assertRegex(ana["id"], r"^[A-Za-z0-9]{16}$")
         mia = self.ok(self.call("list_people", **MIA))["people"]
-        self.assertEqual(set(mia[0]), {"email", "display_name", "joined"}, "a manager sees the picker fields only")
+        self.assertEqual(set(mia[0]), {"id", "display_name", "joined"},
+                         "a manager sees the picker fields only: no email")
         self.assertEqual(len(admin), len(mia))
-        cy = [p for p in mia if p["email"] == "cy@example.com"][0]
+        cy = [p for p in mia if p["id"] == self.pid("cy@example.com")][0]
         self.assertFalse(cy["joined"])
 
     def test_set_person_updates_name_and_manager(self):
@@ -200,18 +242,34 @@ class PeopleTest(BoardCase):
         self.assertEqual(self.call("create_board", "event", payload={"name": "N"}, **MIA)["error"], "not_manager")
 
     def test_set_person_checks_inputs(self):
-        for payload, code in (({"email": "x"}, "bad_input"), ({"display_name": ""}, "bad_input"),
+        for payload, code in (({"person_id": "x"}, "bad_input"), ({"person_id": "ana@example.com"}, "bad_input"),
+                              ({"person_id": "Z" * 16}, "not_found"),
                               ({"display_name": "x" * 61}, "too_large"), ({"manager": "yes"}, "bad_input")):
-            body = {"email": "zed@example.com", "display_name": "Zed", "manager": False}
+            body = {"person_id": self.pid("cy@example.com"), "display_name": "Cy", "manager": False}
             body.update(payload)
             with self.subTest(payload=payload):
                 self.assertEqual(self.call("set_person", "event", payload=body).get("error"), code)
+
+    def test_add_person_from_the_circle(self):
+        r = self.ok(self.ev("add_person", {"email": " Zed@Example.com ", "display_name": " Zed "}))["person"]
+        self.assertEqual((r["email"], r["display_name"], r["joined"], r["manager"], r["source"]),
+                         ("zed@example.com", "Zed", False, False, "circle"))
+        self.assertEqual(r["id"], self.pid("zed@example.com"))
+        again = self.ok(self.ev("add_person", {"email": "zed@example.com", "display_name": "Other"}))["person"]
+        self.assertEqual((again["id"], again["display_name"]), (r["id"], "Zed"), "safe to repeat")
+        for payload, code in (({"email": "x"}, "bad_input"), ({"display_name": ""}, "bad_input"),
+                              ({"display_name": "x" * 61}, "too_large")):
+            body = {"email": "new@example.com", "display_name": "New"}
+            body.update(payload)
+            with self.subTest(payload=payload):
+                self.assertEqual(self.ev("add_person", body).get("error"), code)
 
     def test_people_limit(self):
         with self.db() as conn:
             conn.executemany("INSERT INTO people (email, display_name, source, added_at) VALUES (?, 'P', 'circle', 1)",
                              [("p%d@example.com" % i,) for i in range(1000 - 5)])
-        self.assertEqual(self.person("zed@example.com", "Zed", False)["error"], "limit_reached")
+        self.assertEqual(self.ev("add_person", {"email": "zed@example.com", "display_name": "Zed"})["error"],
+                         "limit_reached")
         r = self.call("list_boards", role="guest", email="late@example.com", caller_id="user_late")
         self.assertEqual(r["error"], "limit_reached")
         self.ok(self.person("ana@example.com", "Ana", False))  # updating is still fine
@@ -222,23 +280,28 @@ class PeopleTest(BoardCase):
         os.makedirs(folder)
         path = os.path.join(folder, "user_ana.json")
         open(path, "w").close()
-        self.ok(self.call("remove_person", "event", payload={"email": "ana@example.com"}))
+        ana = self.pid("ana@example.com")
+        self.assertEqual(self.ok(self.ev("remove_person", {"person_id": ana}))["removed"], ana)
         self.assertFalse(os.path.exists(path))
         with self.db() as conn:
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM members WHERE person_id = ?", (ana,)).fetchone()[0], 0)
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM members WHERE email = 'ana@example.com'").fetchone()[0], 0)
         self.assertIsNone(self.people_row("ana@example.com"))
         r = self.ok(self.call("list_boards", **ANA))
         self.assertEqual(r["boards"], [], "back as a new visit, with no boards")
         self.assertEqual(self.people_row("ana@example.com")[3], "visit")
-        self.assertEqual(self.call("remove_person", "event", payload={"email": "zed@example.com"})["error"], "not_found")
+        self.assertNotEqual(self.pid("ana@example.com"), ana, "a new person id")
+        self.assertEqual(self.ev("remove_person", {"person_id": "Z" * 16})["error"], "not_found")
 
     def test_removing_an_owner_gives_their_boards_to_the_admin(self):
-        self.ok(self.call("remove_person", "event", payload={"email": "mia@example.com"}))
+        self.ok(self.ev("remove_person", {"person_id": self.pid("mia@example.com")}))
         boards = self.ok(self.call("list_boards"))["boards"]
         self.assertEqual([b["role"] for b in boards], ["admin"])
         members = self.ok(self.call("list_members", params={"board_id": self.board}))["members"]
         self.assertTrue(members[0]["owner"], "the admin row is the owner now")
-        self.assertNotIn("mia@example.com", [m["email"] for m in members])
+        self.assertEqual(len(members), 3, "the admin, Ana and Ben")
+        with self.db() as conn:
+            self.assertEqual(conn.execute("SELECT owner_id, owner_email FROM boards").fetchone(), (None, None))
         r = self.ok(self.call("list_boards", **MIA))
         self.assertEqual((r["boards"], r["is_manager"]), ([], False))
 
@@ -287,51 +350,58 @@ class ListBoardsTest(BoardCase):
 
 class OwnerTest(BoardCase):
     def owner_of(self):
+        """The owner's email, after checking owner_email is in step with owner_id."""
         with self.db() as conn:
-            return conn.execute("SELECT owner_email FROM boards WHERE id = ?", (self.board,)).fetchone()[0]
+            owner_id, owner_email = conn.execute("SELECT owner_id, owner_email FROM boards WHERE id = ?",
+                                                 (self.board,)).fetchone()
+        self.assertEqual(owner_id, None if owner_email is None else self.pid(owner_email))
+        return owner_email
+
+    def owner(self, email, who=MIA):
+        return self.ev("set_owner", {"board_id": self.board, "person_id": self.pid(email)}, who)
 
     def test_a_manager_creates_and_owns_a_board(self):
         self.assertEqual(self.owner_of(), "mia@example.com")
         with self.db() as conn:
-            self.assertEqual(conn.execute("SELECT role FROM members WHERE board_id = ? AND email = ?",
-                                          (self.board, "mia@example.com")).fetchone()[0], "editor")
+            self.assertEqual(conn.execute("SELECT role, email FROM members WHERE board_id = ? AND person_id = ?",
+                                          (self.board, self.pid("mia@example.com"))).fetchone(),
+                             ("editor", "mia@example.com"), "members.email stays in step")
 
     def test_the_admin_owns_the_boards_it_creates(self):
         r = self.ok(self.call("create_board", "event", payload={"name": "Mine"}))["board"]
         self.assertEqual(r["role"], "admin")
         with self.db() as conn:
-            self.assertIsNone(conn.execute("SELECT owner_email FROM boards WHERE id = ?", (r["id"],)).fetchone()[0])
+            self.assertEqual(conn.execute("SELECT owner_id, owner_email FROM boards WHERE id = ?",
+                                          (r["id"],)).fetchone(), (None, None))
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM members WHERE board_id = ?", (r["id"],)).fetchone()[0], 0)
 
     def test_the_owner_is_fixed(self):
         self.assertEqual(self.add("mia@example.com", "viewer")["error"], "owner_fixed")
         self.assertEqual(self.add("mia@example.com", "viewer", who={})["error"], "owner_fixed")
-        r = self.call("remove_member", "event", payload={"board_id": self.board, "email": "mia@example.com"})
+        r = self.ev("remove_member", {"board_id": self.board, "person_id": self.pid("mia@example.com")})
         self.assertEqual(r["error"], "owner_fixed")
 
     def test_hand_over_only_to_a_manager(self):
-        r = self.call("set_owner", "event", payload={"board_id": self.board, "email": "ben@example.com"}, **MIA)
-        self.assertEqual(r["error"], "not_manager")
-        r = self.call("set_owner", "event", payload={"board_id": self.board, "email": "eve@example.com"}, **MIA)
-        self.assertEqual(r["error"], "not_found", "only a member can be handed the board")
+        self.assertEqual(self.owner("ben@example.com")["error"], "not_manager")
+        self.assertEqual(self.owner("eve@example.com")["error"], "not_found", "only a member can be handed the board")
         self.ok(self.person("ben@example.com", "Ben", True))
-        self.ok(self.call("set_owner", "event", payload={"board_id": self.board, "email": "ben@example.com"}, **MIA))
+        self.assertEqual(self.ok(self.owner("ben@example.com"))["owner"], self.pid("ben@example.com"))
         self.assertEqual(self.owner_of(), "ben@example.com")
         self.assertEqual(self.ok(self.call("get_board", params={"board_id": self.board, "cursor": ""}, **BEN))["role"],
                          "owner", "a role change applies at once")
         self.assertEqual(self.ok(self.call("get_board", params={"board_id": self.board, "cursor": ""}, **MIA))["role"],
                          "editor", "the old owner becomes an editor")
-        r = self.call("remove_member", "event", payload={"board_id": self.board, "email": "ana@example.com"}, **MIA)
+        r = self.ev("remove_member", {"board_id": self.board, "person_id": self.pid("ana@example.com")}, MIA)
         self.assertEqual(r["error"], "role_refused", "the old owner can no longer manage members")
         with self.db() as conn:
-            self.assertEqual(conn.execute("SELECT role FROM members WHERE board_id = ? AND email = ?",
-                                          (self.board, "ben@example.com")).fetchone()[0], "editor",
+            self.assertEqual(conn.execute("SELECT role FROM members WHERE board_id = ? AND person_id = ?",
+                                          (self.board, self.pid("ben@example.com"))).fetchone()[0], "editor",
                              "a viewer handed the board becomes an editor underneath")
 
     def test_the_admin_hands_an_admin_board_to_a_manager(self):
         b = self.ok(self.call("create_board", "event", payload={"name": "Mine"}))["board"]["id"]
         self.ok(self.add("mia@example.com", "viewer", who={}, board=b))
-        self.ok(self.call("set_owner", "event", payload={"board_id": b, "email": "mia@example.com"}))
+        self.ok(self.ev("set_owner", {"board_id": b, "person_id": self.pid("mia@example.com")}))
         roles = {x["id"]: x["role"] for x in self.ok(self.call("list_boards", **MIA))["boards"]}
         self.assertEqual(roles[b], "owner")
 
@@ -366,8 +436,8 @@ class TrashAndMissingTest(BoardCase):
         self.assertEqual(r["error"], "not_member", "a guest learns nothing about other boards")
 
     def test_the_admin_cannot_be_removed_or_given_a_role(self):
-        for email in ("admin", "admin@example.com"):
-            r = self.call("remove_member", "event", payload={"board_id": self.board, "email": email})
+        for value in ("admin", "admin@example.com", "A" * 16):
+            r = self.ev("remove_member", {"board_id": self.board, "person_id": value})
             self.assertIn(r["error"], ("bad_input", "not_found"))
         self.assertEqual(self.add("admin", "viewer")["error"], "bad_input")
         members = self.ok(self.call("list_members", params={"board_id": self.board}))["members"]

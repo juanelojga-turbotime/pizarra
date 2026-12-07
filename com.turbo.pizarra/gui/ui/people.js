@@ -1,8 +1,10 @@
 // The People list, the admin's own screen (pizarra-frontend.md, section 15).
 // Dialog or BottomSheet from the board list. The admin's own name at the top;
-// then one row per person: name, email, "Not joined yet", a Manager Switch, and a
-// Dropdown with rename and remove. "Add from Circle" lists the host's Circle with
-// a checkbox per person not yet listed and adds the ones picked.
+// then one row per person: name, the email as a second line (the one place the
+// email shows, to tell two people apart), "Not joined yet", a Manager Switch, and
+// a Dropdown with rename and remove. Calls name people by their person id.
+// "Add from Circle" lists the host's Circle with a checkbox per person not yet
+// listed and adds the ones picked: nobody types an email.
 import { h, newId, spinner } from './dom.js';
 import { icon } from '../icons.js';
 import { initials } from '../format.js';
@@ -18,6 +20,7 @@ function avatar(name) {
 
 // onChanged: the admin's name changed (the board list shows it).
 export function openPeople({ t, api, adminName, onChanged }) {
+  const nameOf = (p) => p.display_name || t('members.noName');
   const body = h('div', { className: 'people' });
   const add = h('button', { type: 'button', className: 'pana-button pana-button--secondary' },
     icon('user-add-01', 'pana-icon pana-icon--sm'), t('people.fromCircle'));
@@ -62,8 +65,8 @@ export function openPeople({ t, api, adminName, onChanged }) {
     sw.setAttribute('aria-disabled', 'true');
     try {
       // An empty name keeps the stored one: a guest who has not typed theirs yet is still asked.
-      await api.setPerson(p.email, p.display_name || '', on);
-      toast(t(on ? 'people.nowManager' : 'people.noLongerManager', { name: p.display_name || p.email }));
+      await api.setPerson(p.id, p.display_name || '', on);
+      toast(t(on ? 'people.nowManager' : 'people.noLongerManager', { name: nameOf(p) }));
     } catch (err) {
       toastError(t, err);
     }
@@ -74,19 +77,19 @@ export function openPeople({ t, api, adminName, onChanged }) {
     askName({ t, title: t('people.renameTitle'), label: t('people.name'), value: p.display_name,
       submitLabel: t('common.save'), maxLength: MAX_DISPLAY_NAME,
       async onSubmit(value) {
-        await api.setPerson(p.email, value, p.manager);
+        await api.setPerson(p.id, value, p.manager);
         await load();
       },
       onError: (err) => toastError(t, err) });
   }
 
   async function remove(p) {
-    const who = p.display_name || p.email;
+    const who = nameOf(p);
     const yes = await confirmAction({ t, title: t('people.removeTitle', { name: who }), text: t('people.removeText'),
       confirmLabel: t('people.remove'), destructive: true });
     if (!yes) return;
     try {
-      await api.removePerson(p.email);
+      await api.removePerson(p.id);
       toast(t('people.removed', { name: who }));
     } catch (err) {
       toastError(t, err);
@@ -95,7 +98,7 @@ export function openPeople({ t, api, adminName, onChanged }) {
   }
 
   function row(p) {
-    const who = p.display_name || p.email;
+    const who = nameOf(p);
     const swId = newId('manager');
     const sw = h('input', { type: 'checkbox', role: 'switch', className: 'pana-switch pana-switch--sm', id: swId,
       checked: p.manager, 'aria-label': t('people.managerOf', { name: who }) });
@@ -141,7 +144,7 @@ export function openPeople({ t, api, adminName, onChanged }) {
 }
 
 // "Add from Circle": the host's Circle, a checkbox for each person not yet in the
-// People list. One set_person per person picked.
+// People list. One add_person per person picked.
 export function openCircle({ t, api, onAdded }) {
   const body = h('div', { className: 'people-circle' }, h('div', { className: 'members-loading' }, spinner(t('common.loading'))));
   const addBtn = h('button', { type: 'button', className: 'pana-button pana-button--primary', 'aria-disabled': 'true' }, t('people.addPicked'));
@@ -192,7 +195,7 @@ export function openCircle({ t, api, onAdded }) {
     let added = 0;
     for (const p of picked.values()) {
       try {
-        await api.setPerson(p.email, p.display_name, false);
+        await api.addPerson(p.email, p.display_name);
         added += 1;
       } catch (err) {
         toastError(t, err);

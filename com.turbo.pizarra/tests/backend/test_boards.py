@@ -55,33 +55,39 @@ class MembersTest(BoardCase):
             self.ok(self.call("set_my_name", "event", payload={"display_name": name}, **who))
         r = self.members()
         self.assertEqual(r["me"], "admin")
-        self.assertEqual(r["members"][0], {"admin": True, "owner": False, "email": None, "display_name": "Juan",
+        self.assertEqual(r["members"][0], {"admin": True, "owner": False, "id": None, "display_name": "Juan",
                                            "role": "admin", "manager": True, "joined": True})
-        self.assertEqual([(m["email"], m["display_name"], m["role"], m["owner"], m["manager"], m["joined"])
+        self.assertEqual([(m["id"], m["display_name"], m["role"], m["owner"], m["manager"], m["joined"])
                           for m in r["members"][1:]],
-                         [("mia@example.com", "Mia M.", "owner", True, True, True),
-                          ("ana@example.com", "Ana", "editor", False, False, True),
-                          ("ben@example.com", "Ben", "viewer", False, False, True)])
-        self.assertEqual(self.members(ANA)["me"], "ana@example.com")
+                         [(self.pid("mia@example.com"), "Mia M.", "owner", True, True, True),
+                          (self.pid("ana@example.com"), "Ana", "editor", False, False, True),
+                          (self.pid("ben@example.com"), "Ben", "viewer", False, False, True)])
+        for m in r["members"]:
+            self.assertNotIn("email", m, "no call shows a member's email")
+        self.assertEqual(self.members(ANA)["me"], self.pid("ana@example.com"))
         self.assertEqual(len(self.members(BEN)["members"]), 4, "a viewer can open the list")
 
     def test_set_member_checks_inputs(self):
-        cases = [({"email": "not-an-email"}, "bad_input"), ({"email": ""}, "bad_input"),
-                 ({"role": "owner"}, "bad_input"), ({"role": "admin"}, "bad_input"),
+        cases = [({"person_id": "cy@example.com"}, "bad_input"), ({"person_id": ""}, "bad_input"),
+                 ({"person_id": 7}, "bad_input"), ({"role": "owner"}, "bad_input"), ({"role": "admin"}, "bad_input"),
                  ({"board_id": "short"}, "bad_input")]
         for change, code in cases:
-            payload = {"board_id": self.board, "email": "cy@example.com", "role": "viewer"}
+            payload = {"board_id": self.board, "person_id": self.pid("cy@example.com"), "role": "viewer"}
             payload.update(change)
             with self.subTest(change=change):
                 self.assertEqual(self.call("set_member", "event", payload=payload).get("error"), code)
 
-    def test_set_member_normalises_the_email_and_updates(self):
-        r = self.ok(self.add("  Cy@Example.COM ", "viewer"))
-        self.assertEqual(r["member"]["email"], "cy@example.com")
+    def test_set_member_adds_and_updates(self):
+        cy = self.pid("cy@example.com")
+        r = self.ok(self.add("cy@example.com", "viewer"))
+        self.assertEqual(r["member"]["id"], cy)
         self.assertEqual(r["member"]["display_name"], "Cy", "the name comes from the People list")
         self.ok(self.add("cy@example.com", "editor"))
-        rows = [m for m in self.members()["members"] if m["email"] == "cy@example.com"]
+        rows = [m for m in self.members()["members"] if m["id"] == cy]
         self.assertEqual([(m["display_name"], m["role"]) for m in rows], [("Cy", "editor")])
+        with self.db() as conn:
+            self.assertEqual(conn.execute("SELECT email FROM members WHERE person_id = ?", (cy,)).fetchone()[0],
+                             "cy@example.com", "members.email stays in step for a rollback")
 
     def test_member_limit(self):
         with self.db() as conn:
@@ -97,16 +103,17 @@ class MembersTest(BoardCase):
         os.makedirs(folder)
         path = os.path.join(folder, "user_ben.json")
         open(path, "w").close()
-        self.ok(self.call("remove_member", "event", payload={"board_id": self.board, "email": "BEN@example.com"}, **MIA))
+        ben = self.pid("ben@example.com")
+        r = self.ok(self.ev("remove_member", {"board_id": self.board, "person_id": ben}, MIA))
+        self.assertEqual(r["removed"], ben)
         self.assertFalse(os.path.exists(path))
         r = self.call("get_board", params={"board_id": self.board, "cursor": ""}, **BEN)
         self.assertEqual(r["error"], "not_member")
-        self.assertEqual(self.call("remove_member", "event",
-                                   payload={"board_id": self.board, "email": "ben@example.com"})["error"], "not_found")
+        self.assertEqual(self.ev("remove_member", {"board_id": self.board, "person_id": ben})["error"], "not_found")
 
     def test_the_owner_manages_members(self):
         self.ok(self.add("cy@example.com", "viewer", who=MIA))
-        self.ok(self.call("remove_member", "event", payload={"board_id": self.board, "email": "cy@example.com"}, **MIA))
+        self.ok(self.ev("remove_member", {"board_id": self.board, "person_id": self.pid("cy@example.com")}, MIA))
 
 
 def seed(conn, board, ids, size=10):

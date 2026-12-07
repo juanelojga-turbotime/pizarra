@@ -94,7 +94,7 @@ export default {
   'common.loading': 'Loading',
 
   'error.not_member': 'You\'re no longer on this board.',
-  'error.identity_mismatch': "Your email or your Pana account is already linked to someone else here. Ask your admin.",
+  'error.identity_mismatch': "Another Pana account already has your place in Pizarra. Ask your admin.",
   'error.board_in_trash': 'This board is in Trash.',
   'error.role_refused': "Your role on this board doesn't allow that.",
   'error.locked': 'This element is locked.',
@@ -161,7 +161,8 @@ export default {
   'members.nowViewer': '{name} is now a viewer.',
   'members.remove': "Remove {name}",
   'members.removed': "{name} was removed.",
-  'members.notJoined': "{email} · not joined yet",
+  'members.notJoined': "Not joined yet",
+  'members.noName': "No name yet",
 
   // Step 3 catch-up: roles, managers and the People list
   'error.not_manager': "Only managers can do this. Ask your admin.",

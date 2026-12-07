@@ -120,7 +120,9 @@ class Migration002Test(TrickCase):
              ("C" * 16, "eve@example.com", "user_eve", "Eve", "editor"),
              # The same Pana user bound under a second email on another board.
              ("C" * 16, "evey@example.com", "user_eve", "Eve Two", "viewer")])
-        self.assertEqual(db.migrate(conn), 2)
+        two = db.migration_files()[:2]
+        with mock.patch.object(db, "migration_files", lambda: two):
+            self.assertEqual(db.migrate(conn), 2)
         people = conn.execute("SELECT email, caller_id, display_name, manager, source FROM people "
                               "ORDER BY email").fetchall()
         self.assertEqual(people, [("ana@example.com", "user_ana", "Ana", 0, "visit"),
@@ -132,4 +134,55 @@ class Migration002Test(TrickCase):
         for table in ("vote_rounds", "votes"):
             self.assertIsNotNone(conn.execute("SELECT name FROM sqlite_master WHERE name = ?", (table,)).fetchone())
         self.assertTrue(any(n.startswith("pre-migration-002-") for n in os.listdir(os.path.join(self.data, "backups"))))
+        conn.close()
+
+
+class Migration003Test(TrickCase):
+    """A 0.2.1 database (schema 2) moves to person ids, with nothing lost."""
+    install = False
+
+    def setUp(self):
+        super().setUp()
+        os.environ["TRICK_APP_SUPPORT"] = self.data
+        self.addCleanup(os.environ.pop, "TRICK_APP_SUPPORT", None)
+
+    def test_people_members_and_owners_get_person_ids(self):
+        conn = db.open_db()
+        first = db.migration_files()[:2]
+        with mock.patch.object(db, "migration_files", lambda: first):
+            self.assertEqual(db.migrate(conn), 2)
+        conn.executemany("INSERT INTO boards (id, name, created_at, owner_email) VALUES (?, ?, 1, ?)",
+                         [("B" * 16, "Mia's", "mia@example.com"), ("C" * 16, "Admin's", None),
+                          ("D" * 16, "Orphan's", "gone@example.com")])
+        conn.executemany(
+            "INSERT INTO people (email, caller_id, display_name, manager, source, added_at, seen_at) "
+            "VALUES (?, ?, ?, ?, ?, 1, ?)",
+            [("mia@example.com", "user_mia", "Mia", 1, "visit", 5),
+             ("ana@example.com", "user_ana", "Ana", 0, "visit", 6),
+             ("cy@example.com", None, "Cy", 0, "circle", None)])
+        conn.executemany(
+            "INSERT INTO members (board_id, email, display_name, role) VALUES (?, ?, '', ?)",
+            [("B" * 16, "mia@example.com", "editor"), ("B" * 16, "ana@example.com", "viewer"),
+             ("C" * 16, "cy@example.com", "editor"), ("C" * 16, "lost@example.com", "viewer")])
+        self.assertEqual(db.migrate(conn), 3)
+        people = dict(conn.execute("SELECT email, id FROM people").fetchall())
+        self.assertEqual(set(people), {"mia@example.com", "ana@example.com", "cy@example.com",
+                                       "lost@example.com", "gone@example.com"},
+                         "a member or owner email missing from the People list gets a row")
+        for pid in people.values():
+            self.assertRegex(pid, r"^[A-Za-z0-9]{16}$")
+        self.assertEqual(len(set(people.values())), 5, "every id is new")
+        self.assertEqual(conn.execute("SELECT caller_id, display_name, manager, source, seen_at FROM people "
+                                      "WHERE email = 'mia@example.com'").fetchone(),
+                         ("user_mia", "Mia", 1, "visit", 5), "nothing else changes")
+        members = conn.execute("SELECT board_id, email, person_id, role FROM members ORDER BY board_id, email").fetchall()
+        self.assertEqual(members, [("B" * 16, "ana@example.com", people["ana@example.com"], "viewer"),
+                                   ("B" * 16, "mia@example.com", people["mia@example.com"], "editor"),
+                                   ("C" * 16, "cy@example.com", people["cy@example.com"], "editor"),
+                                   ("C" * 16, "lost@example.com", people["lost@example.com"], "viewer")])
+        owners = conn.execute("SELECT id, owner_id, owner_email FROM boards ORDER BY id").fetchall()
+        self.assertEqual(owners, [("B" * 16, people["mia@example.com"], "mia@example.com"),
+                                  ("C" * 16, None, None),
+                                  ("D" * 16, people["gone@example.com"], "gone@example.com")])
+        self.assertTrue(any(n.startswith("pre-migration-003-") for n in os.listdir(os.path.join(self.data, "backups"))))
         conn.close()

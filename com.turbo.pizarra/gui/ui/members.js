@@ -1,9 +1,10 @@
 // The members panel (pizarra-frontend.md, section 15; mockup Members.dc.html).
 // Dialog or BottomSheet. Everyone on the board can open it; only the owner and
 // the admin see the controls. The admin row first, then the owner, then the rest.
-// People are picked from the People list (a Typeahead over list_people): nobody
-// types an email. Each other row has a role Selector, remove, and, for managers,
-// "Make owner", which asks first and hands the board over.
+// People are picked by name from the People list (a Typeahead over list_people).
+// Rows show names, never an email, and calls name people by their person id.
+// Each other row has a role Selector, remove, and, for managers, "Make owner",
+// which asks first and hands the board over.
 import { h, newId, spinner } from './dom.js';
 import { icon } from '../icons.js';
 import { initials } from '../format.js';
@@ -51,12 +52,13 @@ function avatar(name) {
 }
 
 // The people who can still be added: in the People list, not on the board.
+// The search is by name only.
 export function candidates(people, members, query) {
-  const on = new Set(members.map((m) => m.email).filter(Boolean));
+  const on = new Set(members.map((m) => m.id).filter(Boolean));
   const q = (query || '').trim().toLowerCase();
   return people
-    .filter((p) => !on.has(p.email))
-    .filter((p) => !q || `${p.display_name} ${p.email}`.toLowerCase().includes(q));
+    .filter((p) => !on.has(p.id))
+    .filter((p) => !q || (p.display_name || '').toLowerCase().includes(q));
 }
 
 // role: the caller's role on the board. onRoleChanged: the caller's own role
@@ -102,7 +104,8 @@ export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
     }
   }
 
-  const nameOf = (m) => m.display_name || m.email || t('members.adminNoName');
+  // Someone who opened Pizarra but has not typed a name yet has none to show.
+  const nameOf = (m) => m.display_name || t('members.noName');
 
   function adminRow(m) {
     const you = data.me === 'admin';
@@ -126,7 +129,7 @@ export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
       text: t('members.makeOwnerText', { name }), confirmLabel: t('members.makeOwner') });
     if (!yes || gone) return;
     try {
-      await api.setOwner(board.id, m.email);
+      await api.setOwner(board.id, m.id);
       toast(t('members.nowOwner', { name }));
       if (role === 'owner') {
         // I handed my board over: I am an editor now, and the panel loses its controls.
@@ -142,16 +145,16 @@ export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
   }
 
   function memberRow(m) {
-    const you = data.me === m.email;
+    const you = data.me === m.id;
     const name = nameOf(m);
-    const desc = m.joined ? m.email : t('members.notJoined', { email: m.email });
+    const desc = m.joined ? (m.manager ? t('people.manager') : '') : t('members.notJoined');
     const end = h('span', { className: 'pana-list__end members-row__end' });
     if (!canManage || m.owner) {
       end.append(badge(m));
     } else {
       end.append(roleSelector(t, m.role, t('members.roleOf', { name }), async (value) => {
         try {
-          await api.setMember(board.id, m.email, value);
+          await api.setMember(board.id, m.id, value);
           toast(t(value === 'editor' ? 'members.nowEditor' : 'members.nowViewer', { name }));
         } catch (err) {
           fail(err);
@@ -164,7 +167,7 @@ export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
       remove.addEventListener('click', async () => {
         remove.setAttribute('aria-busy', 'true');
         try {
-          await api.removeMember(board.id, m.email);
+          await api.removeMember(board.id, m.id);
           toast(t('members.removed', { name }));
           await load();
         } catch (err) {
@@ -186,7 +189,7 @@ export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
       h('span', { className: 'pana-list__start' }, avatar(name)),
       h('span', { className: 'pana-list__content' },
         h('span', { className: 'pana-list__title' }, you ? t('members.you', { name }) : name),
-        h('span', { className: 'pana-list__description' }, desc)),
+        desc ? h('span', { className: 'pana-list__description' }, desc) : null),
       end);
   }
 
@@ -201,7 +204,7 @@ export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
       icon('search-01', 'pana-typeahead__icon'), input, list);
     window.PanaTypeahead?.attach(box, (q) => {
       const found = candidates(people, data.members, q).slice(0, 50)
-        .map((p) => ({ label: p.display_name || p.email, description: p.joined ? p.email : t('members.notJoined', { email: p.email }), value: p.email }));
+        .map((p) => ({ label: nameOf(p), description: p.joined ? '' : t('members.notJoined'), value: p.id }));
       return found;
     }, (item) => { picked = item.value; });
     input.addEventListener('input', () => { picked = null; });
@@ -219,16 +222,16 @@ export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!picked) {
-        // Typed a full email or name that matches exactly one person: take it.
+        // Typed a name that matches exactly one person: take it.
         const found = candidates(people, data.members, input.value);
-        if (found.length === 1) picked = found[0].email;
+        if (found.length === 1) picked = found[0].id;
       }
       if (!picked) { input.focus(); toast(t('members.pickSomeone')); return; }
-      const person = people.find((p) => p.email === picked);
+      const person = people.find((p) => p.id === picked);
       add.setAttribute('aria-busy', 'true');
       try {
         await api.setMember(board.id, picked, role);
-        toast(t('members.added', { name: person?.display_name || picked }));
+        toast(t('members.added', { name: person ? nameOf(person) : t('members.noName') }));
         await load();
       } catch (err) {
         add.removeAttribute('aria-busy');
