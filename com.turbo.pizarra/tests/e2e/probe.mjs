@@ -3,7 +3,8 @@
 // host sees role owner and the health check; a guest sees their email and host_only;
 // the payload test finds the edge near 128 KiB; data-changed signals arrive.
 //   node tests/e2e/probe.mjs        (from the repo or the trick folder)
-// On the host, run it against the .beta install instead (BASE_URL=...), never the live trick.
+// It needs dev/server.py, which fakes the caller with ?as=, so it runs off the host only.
+// On the host, the probe is worked through by hand on the .beta install.
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -38,16 +39,17 @@ const rowValue = (label) => `[...document.querySelectorAll('.pana-group__row')].
 let server;
 const data = mkdtempSync(path.join(tmpdir(), 'pizarra-e2e-'));
 try {
-  if (!process.env.BASE_URL) {
+  {
     server = spawn('python3', [path.join(repo, 'dev/server.py'), '--port', String(port), '--data', data], { stdio: ['ignore', 'pipe', 'inherit'] });
     await new Promise((resolve, reject) => {
       server.stdout.on('data', (b) => { if (String(b).includes('dev server')) resolve(); });
       server.on('exit', (code) => reject(new Error(`dev server exited ${code}`)));
     });
   }
-  const base = process.env.BASE_URL || `http://127.0.0.1:${port}/tricks/com.turbo.pizarra/`;
+  const base = `http://127.0.0.1:${port}/tricks/com.turbo.pizarra/`;
 
   // Host
+  // The labels below are the English strings: the browser runs with English first.
   ab('open', `${base}?as=host&theme=dark`);
   assert.equal(await until(rowValue('Role')), 'owner');
   assert.match(await until(rowValue('Health check (overview)')), /^OK, 0 boards/);

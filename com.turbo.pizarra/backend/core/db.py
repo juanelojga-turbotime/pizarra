@@ -38,7 +38,10 @@ def open_db(path=None):
 
 
 def connect():
-    """Open the database and bring it up to SCHEMA_VERSION if it is behind."""
+    """Open the database and bring it up to SCHEMA_VERSION if it is behind.
+    Makes the data folder if it is missing, so a handler that runs before
+    install.sh has made it (or after install.sh used another folder) still works."""
+    os.makedirs(data_dir(), exist_ok=True)
     conn = open_db()
     if user_version(conn) < SCHEMA_VERSION:
         migrate(conn)
@@ -69,8 +72,10 @@ def statements(sql):
             if buf.strip():
                 out.append(buf.strip())
             buf = ""
-    if buf.strip() and not buf.strip().startswith("--"):
-        out.append(buf.strip())
+    # A last statement without ";" must not be dropped: refuse it instead.
+    rest = "\n".join(l for l in buf.splitlines() if not l.strip().startswith("--")).strip()
+    if rest:
+        raise ValueError("SQL does not end with ';': %s" % rest[:60])
     return out
 
 

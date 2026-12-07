@@ -91,16 +91,23 @@ def env_sizes():
 
 
 def probe(caller):
-    """What the platform gives this call. Any caller: a guest must see their own values."""
-    conn = db.connect()
+    """What the platform gives this call. Any caller: a guest must see their own values.
+    The database and data folder are read last and their failures are reported, not
+    raised, so the caller values still come back when storage is the problem."""
+    schema, db_error = None, None
     try:
-        schema = db.user_version(conn)
-    finally:
-        conn.close()
+        conn = db.connect()
+        try:
+            schema = db.user_version(conn)
+        finally:
+            conn.close()
+    except Exception as err:  # reported to the probe screen, never raised
+        db_error = type(err).__name__
+        traceback.print_exc(file=sys.stderr)
     try:
         with open(os.path.join(db.data_dir(), "install.json"), encoding="utf-8") as f:
             install = json.load(f)
-    except (OSError, ValueError):
+    except (OSError, ValueError, RuntimeError):
         install = None
     out = {
         "role": caller["role"],
@@ -112,12 +119,13 @@ def probe(caller):
         "python": sys.version.split()[0],
         "sqlite": sqlite3.sqlite_version,
         "schema_version": schema,
+        "db_error": db_error,
         "install": install,
         "time": int(time.time()),
     }
     out.update(env_sizes())
     if caller["role"] == "owner":
-        out["app_support"] = db.data_dir()
+        out["app_support"] = os.environ.get("TRICK_APP_SUPPORT")
     return out
 
 

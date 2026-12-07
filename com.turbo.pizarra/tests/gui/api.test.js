@@ -33,6 +33,7 @@ test('HTTP statuses map to the table of frontend section 5', () => {
     [500, 'server_error'], [502, 'server_error'], [504, 'offline']];
   for (const [status, code] of cases) assert.equal(fromThrown(httpError(status)).code, code, String(status));
   assert.equal(fromThrown(new TypeError('Failed to fetch')).code, 'offline');
+  assert.equal(fromThrown(new Error('Unauthorized')).code, 'server_error', 'no status and no network failure');
 });
 
 test('the status is found where the SDK may put it', () => {

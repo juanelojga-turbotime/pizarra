@@ -2,6 +2,7 @@
 // the trick and builds one report to copy. Board text never comes through here;
 // every value is set with textContent.
 const PAYLOAD_KIB = [32, 64, 96, 100, 120, 127, 129, 256, 1024];
+const NOT_SIZE_ERRORS = new Set(['offline', 'share_ended', 'no_caller', 'bad_request']);
 const SHOWN_MESSAGES = new Set(['pana:theme', 'mano-trick-data-changed']);
 const KEYS = [
   ['space', 'Space', (e) => e.code === 'Space' && !mod(e)],
@@ -130,10 +131,10 @@ export function startProbe({ view, api, t, lang, params, sdkUrl, sdkError }) {
       set(vVersion, p.version);
       badge.textContent = t('probe.badge', { version: p.version });
       set(vSize, t('env.sizeValue', { bytes: p.env_bytes, count: p.env_vars }));
-      set(vLargest, `${p.largest_var_bytes} bytes${p.largest_var_is_trick ? ' (TRICK_)' : ''}`);
+      set(vLargest, t('env.bytes', { bytes: p.largest_var_bytes }) + (p.largest_var_is_trick ? ' (TRICK_)' : ''));
       set(vVars, (p.trick_vars || []).join(', '));
       set(vRuntime, `${p.python} / ${p.sqlite}`);
-      set(vSchema, p.schema_version);
+      set(vSchema, p.db_error ? t('env.dbError', { error: p.db_error }) : p.schema_version);
       const inst = p.install;
       set(vInstall, inst ? (inst.got_trick_app_support ? t('common.yes') : t('common.no')) : t('common.unknown'));
       set(vRuns, inst ? inst.runs : t('common.unknown'));
@@ -174,7 +175,9 @@ export function startProbe({ view, api, t, lang, params, sdkUrl, sdkError }) {
     }
   }
   function showSteps() {
-    payloadLog.textContent = report.payload.steps.map((s) => `${String(s.chars).padStart(8)} chars  ${s.ok ? `ok (${s.encoded_bytes} bytes encoded)` : `failed: ${s.error} HTTP ${s.http ?? '-'} ${s.detail || ''}`}  ${s.ms} ms`).join('\n');
+    payloadLog.textContent = report.payload.steps.map((s) => (s.ok
+      ? t('payload.stepOk', { chars: s.chars, bytes: s.encoded_bytes, ms: s.ms })
+      : t('payload.stepFailed', { chars: s.chars, code: s.error, http: s.http ?? '-', detail: s.detail || '', ms: s.ms }))).join('\n');
   }
   async function payloadTest() {
     if (payloadRunning) return;
@@ -189,6 +192,19 @@ export function startProbe({ view, api, t, lang, params, sdkUrl, sdkError }) {
       showSteps();
       if (step.ok) ok = Math.max(ok, step.chars);
       else if (bad === null || step.chars < bad) bad = step.chars;
+    }
+    // A failure that says nothing about size (host unreachable, share ended) or
+    // no success at all means there is no edge to find: report, don't search.
+    const notSize = report.payload.steps.some((s) => !s.ok && NOT_SIZE_ERRORS.has(s.error));
+    if (bad !== null && (ok === 0 || notSize)) {
+      report.payload.largest_ok_chars = ok || null;
+      report.payload.smallest_failed_chars = bad;
+      report.payload.stopped = true;
+      set(vBest, t('payload.stopped'));
+      runPayload.removeAttribute('aria-busy');
+      runPayload.removeAttribute('aria-disabled');
+      payloadRunning = false;
+      return;
     }
     // Narrow the edge down to 16 characters.
     if (bad !== null && ok < bad) {
@@ -230,7 +246,7 @@ export function startProbe({ view, api, t, lang, params, sdkUrl, sdkError }) {
       set(vChanged, report.messages.data_changed);
       set(vLastTrick, data.trick_id);
     }
-    messageLog.textContent = report.messages.log.slice(-12).map((m) => `${m.type}  from ${m.from}  [${m.keys.join(', ')}]${m.data ? `  ${JSON.stringify(m.data).slice(0, 120)}` : ''}`).join('\n');
+    messageLog.textContent = report.messages.log.slice(-12).map((m) => `${m.type}  ${t('messages.from', { from: m.from })}  [${m.keys.join(', ')}]${m.data ? `  ${JSON.stringify(m.data).slice(0, 120)}` : ''}`).join('\n');
   });
 
   // ---- language and theme ----
@@ -291,7 +307,7 @@ export function startProbe({ view, api, t, lang, params, sdkUrl, sdkError }) {
         keyRows[id].replaceChildren(dot(true), ` ${t('common.yes')}`);
       }
     }
-    keysLog.textContent = report.keys_log.slice(-6).map((k) => `${[k.ctrl && 'Ctrl', k.meta && 'Cmd', k.alt && 'Alt', k.shift && 'Shift'].filter(Boolean).join('+')}${k.ctrl || k.meta || k.alt || k.shift ? '+' : ''}${k.key}  (${k.code})${k.prevented_before ? '  already prevented' : ''}`).join('\n');
+    keysLog.textContent = report.keys_log.slice(-6).map((k) => `${[k.ctrl && 'Ctrl', k.meta && 'Cmd', k.alt && 'Alt', k.shift && 'Shift'].filter(Boolean).join('+')}${k.ctrl || k.meta || k.alt || k.shift ? '+' : ''}${k.key}  (${k.code})${k.prevented_before ? `  ${t('keys.prevented')}` : ''}`).join('\n');
     // Stop the browser's own action only here, never for Cmd/Ctrl+K (Pana's palette).
     if (!(mod(event) && event.code === 'KeyK') && event.key !== 'Tab') event.preventDefault();
   });

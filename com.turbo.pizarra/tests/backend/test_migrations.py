@@ -80,5 +80,15 @@ class MigrationsTest(TrickCase):
         conn.close()
 
     def test_statements_split(self):
-        sql = "CREATE TABLE t (a TEXT DEFAULT ';');\n-- note\nINSERT INTO t VALUES ('x;y');\n"
+        sql = "CREATE TABLE t (a TEXT DEFAULT ';');\n-- note\nINSERT INTO t VALUES ('x;y');\n-- end\n"
         self.assertEqual(len(db.statements(sql)), 2)
+
+    def test_a_last_statement_without_semicolon_is_refused(self):
+        with self.assertRaises(ValueError):
+            db.statements("CREATE TABLE a (x);\n-- add the index\nCREATE INDEX i ON a (x)\n")
+
+    def test_connect_makes_a_missing_data_folder(self):
+        os.environ["TRICK_APP_SUPPORT"] = os.path.join(self.tmp, "not", "made", "yet")
+        conn = db.connect()
+        self.assertEqual(db.user_version(conn), db.SCHEMA_VERSION)
+        conn.close()

@@ -77,6 +77,14 @@ export default {
   'caller.overviewOk': 'OK, {boards} boards, {elements} elements',
   'payload.edge': '{ok} characters ({kib} KiB); {bad} failed',
 
+  'env.dbError': 'Database could not open ({error})',
+  'env.bytes': '{bytes} bytes',
+  'payload.stepOk': '{chars} characters: ok ({bytes} bytes encoded), {ms} ms',
+  'payload.stepFailed': '{chars} characters: failed, {code}, HTTP {http} {detail}, {ms} ms',
+  'payload.stopped': 'Stopped: the failures were not about size. See the log.',
+  'messages.from': 'from {from}',
+  'keys.prevented': 'already stopped by the app',
+
   'common.yes': 'Yes',
   'common.no': 'No',
   'common.none': 'None',

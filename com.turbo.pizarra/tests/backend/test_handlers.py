@@ -39,6 +39,23 @@ class HandlersTest(TrickCase):
         self.assertTrue(r["install"]["got_trick_app_support"])
         self.assertIn("TRICK_CALLER_ROLE", r["trick_vars"])
 
+    def test_handlers_work_when_install_used_another_folder(self):
+        other = os.path.join(self.tmp, "never-installed")
+        r = self.call("overview", extra_env={"TRICK_APP_SUPPORT": other})
+        self.assertTrue(r["ok"], r)
+        r = self.call("probe", extra_env={"TRICK_APP_SUPPORT": other})
+        self.assertIsNone(r["install"], "no install record in a folder install.sh never saw")
+        self.assertEqual(r["schema_version"], 1)
+
+    def test_probe_reports_a_database_failure_and_still_answers(self):
+        blocker = os.path.join(self.tmp, "a-file")
+        open(blocker, "w").close()
+        r = self.call("probe", role="guest", extra_env={"TRICK_APP_SUPPORT": blocker})
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(r["role"], "guest")
+        self.assertTrue(r["db_error"])
+        self.assertIsNone(r["schema_version"])
+
     def test_probe_as_guest(self):
         r = self.call("probe", role="guest", email="Ben@Example.com", caller_id="user_ben")
         self.assertEqual(r["role"], "guest")

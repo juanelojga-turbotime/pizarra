@@ -32,7 +32,10 @@ export function fromThrown(err) {
   if (http === 410) return new ApiError('share_ended', detail, http);
   if (http === 413) return new ApiError('too_large', detail, http);
   if (http === 400 || http === 404) return new ApiError('bad_request', detail, http);
-  if (http === 504 || http === null) return new ApiError('offline', detail, http);
+  if (http === 504) return new ApiError('offline', detail, http);
+  // fetch rejects with a TypeError when the network fails; any other error with
+  // no status is a bug or an SDK error, not "the host is unreachable".
+  if (http === null) return new ApiError(err instanceof TypeError ? 'offline' : 'server_error', detail, http);
   if (http >= 500) return new ApiError('server_error', detail, http);
   return new ApiError('bad_request', detail, http);
 }

@@ -77,6 +77,14 @@ export default {
   'caller.overviewOk': 'Bien, {boards} pizarras, {elements} elementos',
   'payload.edge': '{ok} caracteres ({kib} KiB); {bad} falló',
 
+  'env.dbError': 'No se pudo abrir la base de datos ({error})',
+  'env.bytes': '{bytes} bytes',
+  'payload.stepOk': '{chars} caracteres: bien ({bytes} bytes codificados), {ms} ms',
+  'payload.stepFailed': '{chars} caracteres: falló, {code}, HTTP {http} {detail}, {ms} ms',
+  'payload.stopped': 'Detenido: los fallos no eran por tamaño. Mira el registro.',
+  'messages.from': 'de {from}',
+  'keys.prevented': 'ya bloqueada por la app',
+
   'common.yes': 'Sí',
   'common.no': 'No',
   'common.none': 'Ninguno',
