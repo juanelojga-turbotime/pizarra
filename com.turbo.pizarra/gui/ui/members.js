@@ -51,14 +51,19 @@ function avatar(name) {
     h('span', { className: 'pana-avatar__initials' }, initials(name)));
 }
 
+// Lower case, without accents: "Ramirez" finds "Ramírez" (issue #18).
+export function fold(text) {
+  return (text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
 // The people who can still be added: in the People list, not on the board.
-// The search is by name only.
+// The search is by name only, ignoring case and accents.
 export function candidates(people, members, query) {
   const on = new Set(members.map((m) => m.id).filter(Boolean));
-  const q = (query || '').trim().toLowerCase();
+  const q = fold(query).trim();
   return people
     .filter((p) => !on.has(p.id))
-    .filter((p) => !q || (p.display_name || '').toLowerCase().includes(q));
+    .filter((p) => !q || fold(p.display_name).includes(q));
 }
 
 // role: the caller's role on the board. onRoleChanged: the caller's own role
@@ -226,7 +231,13 @@ export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
         const found = candidates(people, data.members, input.value);
         if (found.length === 1) picked = found[0].id;
       }
-      if (!picked) { input.focus(); toast(t('members.pickSomeone')); return; }
+      if (!picked) {
+        input.focus();
+        const q = input.value.trim();
+        const none = q && !candidates(people, data.members, q).length;
+        toast(none ? t('members.noMatch', { q }) : t('members.pickSomeone'));
+        return;
+      }
       const person = people.find((p) => p.id === picked);
       add.setAttribute('aria-busy', 'true');
       try {
@@ -253,7 +264,8 @@ export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
       parts.push(h('div', { className: 'members-section' },
         h('h3', { className: 'members-heading' }, t('members.addTitle'), tip),
         addForm(),
-        h('p', { className: 'members-hint' }, t('members.askAdmin'))));
+        // The admin adds people from the Circle in People; an owner asks the admin.
+        h('p', { className: 'members-hint' }, t(role === 'admin' ? 'members.addFromPeople' : 'members.askAdmin'))));
     }
     parts.push(h('ul', { className: 'pana-list pana-list--divided members-list', role: 'list', 'aria-label': t('members.title') },
       adminRow(admin), rest.map(memberRow)));

@@ -2,7 +2,7 @@
 // name and named by their person id; the email plays no part.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { candidates } from '../../gui/ui/members.js';
+import { candidates, fold } from '../../gui/ui/members.js';
 
 const people = [
   { id: 'AnaAAAAAAAAAAAAA', display_name: 'Ana Torres', joined: true },
@@ -25,4 +25,11 @@ test('the search is by name, any case', () => {
 test('an email is not searched', () => {
   const withEmail = people.map((p) => ({ ...p, email: `${p.display_name.split(' ')[0].toLowerCase()}@example.com` }));
   assert.deepEqual(candidates(withEmail, members, 'example.com'), []);
+});
+
+test('the search ignores accents, both ways (issue #18)', () => {
+  const list = [{ id: 'JrAAAAAAAAAAAAAA', display_name: 'Juan Ramírez', joined: false }];
+  assert.deepEqual(candidates(list, members, 'juan ramirez').map((p) => p.id), ['JrAAAAAAAAAAAAAA']);
+  assert.deepEqual(candidates([{ ...list[0], display_name: 'Juan Ramirez' }], members, 'Ramírez').map((p) => p.id), ['JrAAAAAAAAAAAAAA']);
+  assert.equal(fold('Araújo Holanda'), 'araujo holanda');
 });
