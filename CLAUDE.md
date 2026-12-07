@@ -2,7 +2,7 @@
 
 Pizarra is a whiteboard trick for Pana, meant to replace the team's FigJam subscription for internal work and client workshops. It aims at the full range of FigJam, reached in phases: MVP, Phase 2, Phase 3.
 
-Status: planning done, build about to start. The plan is agreed (7 Dec 2026); the trick's code will live in `com.turbo.pizarra/`, which does not exist yet.
+Status: planning done, build about to start. The plan is agreed (7 Dec 2026). `com.turbo.pizarra/` holds Pana's empty shell (0.1.0, "Coming soon", PR #7); step 1 of the plan replaces it.
 
 ## What is where
 
@@ -13,7 +13,7 @@ Status: planning done, build about to start. The plan is agreed (7 Dec 2026); th
 - The old spec, build prompts and features overview were removed on 4 Dec 2026. They are in git history (commit `0e01ff9`). 
 - `docs/pizarra-tech.md`: how the MVP is built: build rules, data model, sync, roles per call, queries and events, gates, and how development and versions go through Backstage and GitHub. If it disagrees with the product document about behaviour, the product document wins.
 - `docs/pizarra-plan.md`: the implementation plan for the MVP: the decisions on how it is built, the loop for each step, testing on and off the host, the steps in order with their "Done when", and which step builds each MVP feature. Agreed 7 Dec 2026.
-- `com.turbo.pizarra/` (from step 1): the trick itself. Only this folder reaches installs.
+- `com.turbo.pizarra/`: the trick itself. Only this folder reaches installs.
 - `dev/` (from step 1): the local dev server that runs the real handlers with Pana's environment contract. Never ships.
 - `docs/pana-platform.md`: everything known about Pana and its trick platform, with a confidence mark on each fact, plus the open questions and the project context.
 - `docs/mockups/`: a copy of the "Pizarra mockups" Design canvas on claude.ai, which shows the six MVP screens. Edit the canvas, not these files, and then copy the files here again. Keep the mockups in step with the product document.
@@ -22,7 +22,7 @@ Status: planning done, build about to start. The plan is agreed (7 Dec 2026); th
 ## How Pizarra gets built
 
 - Pana is a personal AI agent; a trick is a small app living on one Pana. Claude Code writes Pizarra's code directly in this repo; there are no build prompts (decided 7 Dec 2026). Pana runs the code on the host and answers the live checks.
-- Backstage watches this repo and installs `com.turbo.pizarra/` from it. Every pull request, docs included, goes into `release/next`, the default branch. `main` is Production and moves only by fast-forward; the first time is after the internal pilot.
+- Backstage links `com.turbo.pizarra` to this repo (its per-trick repo link) and installs `com.turbo.pizarra/` from it. Every pull request, docs included, goes into `release/next`, the default branch. `main` is Production and moves only by fast-forward; the first time is after the internal pilot.
 - The loop for each step is in `docs/pizarra-plan.md`, section 3: feature branch, local tests and `dev/server.py`, pull request, a `.beta` check on the host when the step needs one, Juan merges. Bump `version` in `manifest.json` every step.
 - The docs are not synced to Pana's Notepad any more. Juan replaces the old `notes/pizarra-spec.md` and `notes/pizarra-prompts.md` with one pointer note.
 

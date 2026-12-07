@@ -105,7 +105,8 @@ gui/
     draw/                 sticky.js, shape.js, text.js, table.js, arrow.js, section.js
     route.js              elbow routes and anchor points
   tools/                  select.js, hand.js, sticky.js, text.js, shape.js, arrow.js, section.js, table.js
-  ui/                     list.js, newboard.js, toolbar.js, options.js, menu.js, zoom.js,
+  ui/                     list.js, newboard.js, toolbar.js, options.js (options popover and
+                          right-click menu), menu.js (board menu), zoom.js,
                           members.js, trash.js, templates.js, export.js, who.js, help.js,
                           tips.js, notices.js (Banner and Toast), mirror.js (hidden list)
   phone.js                the read-only phone view
@@ -576,11 +577,11 @@ tests/
 
 ### Flows (`agent-browser`)
 
-Against the side-by-side `.beta` install with its own empty data folder, never the live trick:
+Against `dev/server.py` while building, and on the host against the side-by-side `.beta` install with its own empty data folder, never the live trick:
 
 1. Boot, board list, create a board, open it.
 2. Add a sticky, type, close; reload and see it saved.
-3. Two browser sessions on one board: a change in one shows in the other within 2 seconds.
+3. Two browser sessions on one board: a change in one shows in the other within 2 seconds. The target is about 1 second (`pizarra-product.md`, section 6.10); the extra second is margin for the test tool.
 4. Text lock: one session types; the other sees the badge and cannot open the editor.
 5. Refused change: lock an element in one session; a move in the other is undone with a Toast.
 6. Offline: block the host's calls; the Banner shows, changes wait, and are sent when calls are allowed again.
@@ -594,7 +595,7 @@ Seeds a board with 500, then 1,000 mixed elements through `sync`, then measures 
 ### Running them
 
 - `bash tests/run.sh` runs locally against `dev/server.py`, in GitHub Actions, and on the host against `.beta` for the steps that need a host check (`pizarra-plan.md`, section 3). Each step's "Done when" includes it passing.
-- GitHub Actions in the trick's repo runs the unit tests on every pull request, with Node 22.
+- GitHub Actions in the trick's repo runs `tests/run.sh` (unit and integration tests, not the browser tests) on every pull request, with Python 3.12 and Node 22, as in `pizarra-backend.md`, section 15.
 - The flows and the speed script run by hand on the host, after any change to `canvas/`, `store.js` or `sync.js`.
 
 ## 23. Phase 2 hooks

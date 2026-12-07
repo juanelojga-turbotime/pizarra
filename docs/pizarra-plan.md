@@ -1,6 +1,6 @@
 # Pizarra: implementation plan for the MVP
 
-Status: agreed with Juan, 7 Dec 2026, in a grill-me session. No code yet.
+Status: agreed with Juan, 7 Dec 2026, in a grill-me session. Updated the same day after Backstage got one repo per trick and Pana's empty shell (0.1.0) was merged as PR #7. No Pizarra code yet beyond the shell.
 
 This file says in what order the MVP is built, and how each step gets from a branch to Juan's Pana. What the MVP does is in `pizarra-product.md`. How it is built is in `pizarra-tech.md`, `pizarra-backend.md` and `pizarra-frontend.md`. If this plan and those documents disagree about behaviour, they win and this plan is fixed.
 
@@ -21,13 +21,13 @@ Agreed with Juan on 7 Dec 2026.
 | # | Topic | Decision |
 |---|---|---|
 | 1 | Who writes the code | Claude Code writes it directly in this repo. There are no build prompts for Pana. Pana runs the code on the host and answers the live checks. |
-| 2 | Where the code lives | `com.turbo.pizarra/` at the root of this repo, next to `docs/`. Backstage watches this repo as well as the keypaste one (Backstage can watch several repos; stated by Juan, 7 Dec 2026). |
+| 2 | Where the code lives | `com.turbo.pizarra/` at the root of this repo, next to `docs/`. Backstage links the trick to this repo with its per-trick repo link, built by Pana on 7 Dec 2026; keypaste stays on the global repo. One repo per trick, never two tricks in one repo (`pana-platform.md`, section 4). |
 | 3 | Branches | Every pull request, docs only or code, goes into `release/next`. `release/next` is the GitHub default branch. `main` moves only by fast-forward from `release/next`, at a Production release. |
 | 4 | Running it locally | `dev/server.py` at the repo root runs the real handlers with Pana's environment contract. It never ships. Section 4. |
 | 5 | How the steps are cut | Thin vertical slices. Each step goes through back end, front end and tests, and ends as a release Juan can open and use. |
 | 6 | The risky parts first | Sync, the load gate and the smoothness gate are proven in step 3, before most features. Both are hard gates: step 4 does not start until they pass. |
-| 7 | Step 1 | Ships under the real trick id, `com.turbo.pizarra`, version 0.1.0, as a probe screen. The probe stays reachable later as `?probe=1`. |
-| 8 | The step-1 guest | A teammate, named later, gets read access to this repo and installs Pizarra from `release/next` with their own Backstage. |
+| 7 | Step 1 | Ships under the real trick id, `com.turbo.pizarra`, version 0.1.1, as a probe screen. Version 0.1.0 is Pana's empty shell ("Coming soon"), merged as PR #7 and kept as the base. The probe stays reachable later as `?probe=1`. |
+| 8 | The step-1 guest | A teammate, named later, gets read access to this repo, links `com.turbo.pizarra` to it in their own Backstage, and installs Pizarra from `release/next`. |
 | 9 | Host checks | A side-by-side `com.turbo.pizarra.beta` install is used for step 1, step 3, and every step after the first real use. Small early steps merge after local tests. |
 | 10 | Production | `main` gets its first Pizarra release only after all MVP steps are done and an internal pilot passes. Client workshops start after that. |
 | 11 | Payload cap | About 100 KB per event field or query parameter, not 2 MB per call. Section 4 and the backend design, section 2. |
@@ -46,7 +46,7 @@ Agreed with Juan on 7 Dec 2026.
 
 The trick folder follows `pizarra-backend.md`, section 3, and `pizarra-frontend.md`, section 3. `SKILL.md` exists from step 1 and grows with each step; it is complete in step 10.
 
-The manifest `version` follows the steps: `0.<step>.0`, with the patch number for fixes. Step 3b, if it happens, is `0.3.1`. The first Production release is `1.0.0`.
+The manifest `version` follows the steps: `0.<step>.0`, with the patch number for fixes. Step 1 is the one exception: it is `0.1.1`, because `0.1.0` is the shell. Step 3b, if it happens, is `0.3.1`. The first Production release is `1.0.0`.
 
 ## 3. The loop for each step
 
@@ -101,11 +101,11 @@ Step 1 measures the real cap on the host.
 
 Each step lists what it builds, the gates or checks it settles, its size, and "Done when". Every "Done when" also includes: `tests/run.sh` passes locally and in GitHub Actions; `SKILL.md` describes what the step added; the strings exist in English and Spanish; both themes work; any platform fact found is written into `pana-platform.md`.
 
-### Step 1. Probe (0.1.0, S)
+### Step 1. Probe (0.1.1, S)
 
-The first release. It proves the platform before Pizarra is built on it.
+The first release built from this plan. It replaces the shell's "Coming soon" screen and proves the platform before Pizarra is built on it.
 
-- **Back end.** `manifest.json`, `install.sh` (data folder, `pizarra.db` in WAL mode, the migration runner, `001_init.sql` with the full schema of `pizarra-backend.md` section 4), `uninstall.sh` (leaves the data alone), `scripts/run.sh`, `backend/app.py` with `overview` and two probe calls: a `probe` query that returns the `TRICK_CALLER_*` values and the environment sizes, and a `probe_echo` event that takes one string field and answers its length.
+- **Back end.** `manifest.json`, `install.sh` (data folder, `pizarra.db` in WAL mode, the migration runner, `001_init.sql` with the full schema of `pizarra-backend.md` section 4), `uninstall.sh` (leaves the data alone), `scripts/run.sh`, `backend/app.py` with `overview` and two probe calls. `scripts/run.sh` replaces the shell's `scripts/query_overview.sh`, and `overview` answers from the database as `pizarra-backend.md`, section 10, says, instead of the shell's fixed zeros. The probe calls are a `probe` query that returns the `TRICK_CALLER_*` values and the environment sizes, and a `probe_echo` event that takes one string field and answers its length.
 - **Front end.** `gui/index.html` with the SDK, `app.js`, `api.js`, the design system files, and a probe screen built from design system components.
 - **Tooling.** `dev/server.py`, `tests/run.sh`, the GitHub Actions workflow.
 - **Manifest links.** `board` and `probe`.
@@ -118,9 +118,10 @@ The first release. It proves the platform before Pizarra is built on it.
   - whether `beforeunload` warns inside the frame;
   - whether `mano-trick-data-changed` reaches the host's frame and the guest's frame;
   - whether `install.sh` gets `TRICK_APP_SUPPORT`, and that running it twice changes nothing;
-  - that the server rewrites the SDK URL in the inline script.
-- **Before it.** The teammate gets read access to this repo. Juan adds this repo to Backstage.
-- **Done when.** Backstage installs `com.turbo.pizarra` from `release/next` on Juan's Pana, and Backstage's health check passes. The teammate opens it through a share and through their own install. Every check above has an answer in `pana-platform.md`, and `pizarra-tech.md` and `pizarra-frontend.md` are updated where an answer changes the design.
+  - that the server rewrites the SDK URL in the inline script;
+  - that the linked trick switches to the Development channel and autoupdates from this repo's `release/next`.
+- **Before it.** Done on 7 Dec 2026: Juan linked `com.turbo.pizarra` to this repo in Backstage. Still to do: the teammate gets read access to this repo; Juan switches the trick from Production to Development, tracking `release/next` (decision 10).
+- **Done when.** Backstage installs `com.turbo.pizarra` 0.1.1 by autoupdate from `release/next` on Juan's Pana, on the Development channel, and Backstage's health check passes. The teammate opens it through a share and through their own install. Every check above has an answer in `pana-platform.md`, and `pizarra-tech.md` and `pizarra-frontend.md` are updated where an answer changes the design.
 - **Merged:** not yet.
 
 ### Step 2. Skeleton, roles and members (0.2.0, L)
@@ -138,9 +139,9 @@ An empty Pizarra you can move around in, with the rules on who can do what.
 The heart of Pizarra: people work on one board together.
 
 - **Back end.** `hot.py` with `pull` and `sync`; `core/model.py`, `changes.py` (`create`, `set`, `delete`), `zkey.py`, `presence.py` and the text lock; board versions, tombstones and `reload`. The 90 KB element cap and the 100 KB field cap.
-- **Front end.** `store.js`, `sync.js` (polling, batching, splitting, back-off), `ids.js`; `text/model.js`, `layout.js`, `editor.js`, `dom.js` for plain text; `canvas/overlay.js`, `draw/sticky.js`, far zoom, the Pana glow; `tools/select.js`, `tools/sticky.js`; `ui/who.js`, `ui/options.js` (sticky colours and widths).
+- **Front end.** `store.js`, `sync.js` (polling, batching, splitting, back-off), `ids.js`; `text/model.js`, `layout.js`, `editor.js`, `dom.js` for plain text; `canvas/overlay.js`, `draw/sticky.js`, far zoom, the Pana glow; `tools/select.js`, `tools/sticky.js`; `ui/who.js`, `ui/options.js` (sticky colours and widths, and the right-click menu with bring to front, send to back and delete; later steps add their items to it).
 - **Product features.** Sticky note, colours, two widths and growing height, author name, quick-add a neighbour sticky, select, move and nudge, resize, delete, layer order, live changes, who is here, text lock, autosave, "Not saved, retrying".
-- **Tests.** The flows 1 to 6 of `pizarra-frontend.md`, section 22, against `dev/server.py` and on `.beta`. `tests/load.py` and the speed script, on `.beta`.
+- **Tests.** The flows 1 to 4 and 6 of `pizarra-frontend.md`, section 22 (flow 5 needs the lock, so it comes in step 6), against `dev/server.py` and on `.beta`. `tests/load.py` and the speed script, on `.beta`.
 - **Gate: load.** With about 20 fake people for 5 minutes: 95th percentile of `pull` under 250 ms and of `sync` under 500 ms, no errors, Pizarra's handlers under half of the host's CPU. Also measured: what the data-changed signal costs.
 - **Gate: smoothness.** A board with 500 elements opens in under 2 seconds; 95% of frames under 16 ms while panning and zooming with 1,000 elements. Other people's changes show within about 1 second.
 - **Done when.** Juan and the teammate work on one board from two Panas: each sees the other's stickies within about a second, the text lock holds, an offline host shows the Banner and nothing is lost. Both gates pass, with the numbers written into `pana-platform.md`.
@@ -255,7 +256,7 @@ From `pizarra-product.md`, section 6. A feature added there needs a row here.
 
 Juan does these; Claude Code only prepares them.
 
-- **Backstage.** Add this repo to Backstage before step 1. Install `com.turbo.pizarra` from it, tracking `release/next`.
+- **Backstage.** Done on 7 Dec 2026: `com.turbo.pizarra` is linked to this repo with Backstage's per-trick repo link. Before step 1: switch the trick from Production to Development, so it tracks `release/next`. The teammate links their own install the same way.
 - **GitHub.** Give the step-1 teammate read access to this repo.
 - **Pana's Notepad.** Replace `notes/pizarra-spec.md` and `notes/pizarra-prompts.md` with one note, `notes/pizarra.md`:
 
