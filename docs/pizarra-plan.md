@@ -1,6 +1,6 @@
 # Pizarra: implementation plan for the MVP
 
-Status: agreed with Juan, 7 Dec 2026, in a grill-me session. Updated the same day after Backstage got one repo per trick and Pana's empty shell (0.1.0) was merged as PR #7. No Pizarra code yet beyond the shell.
+Status: agreed with Juan, 7 Dec 2026, in a grill-me session. Updated the same day after Backstage got one repo per trick and Pana's empty shell (0.1.0) was merged as PR #7, and again after the FigJam design review and the move to Pana users (the People list and managers). Step 1 (0.1.1) and step 2 (0.2.0) are merged; step 3 is next.
 
 This file says in what order the MVP is built, and how each step gets from a branch to Juan's Pana. What the MVP does is in `pizarra-product.md`. How it is built is in `pizarra-tech.md`, `pizarra-backend.md` and `pizarra-frontend.md`. If this plan and those documents disagree about behaviour, they win and this plan is fixed.
 
@@ -120,7 +120,7 @@ The first release built from this plan. It replaces the shell's "Coming soon" sc
   - whether `install.sh` gets `TRICK_APP_SUPPORT`, and that running it twice changes nothing;
   - that the server rewrites the SDK URL in the inline script;
   - that the linked trick switches to the Development channel and autoupdates from this repo's `release/next`.
-- **Before it.** Done on 7 Dec 2026: Juan linked `com.turbo.pizarra` to this repo in Backstage. Still to do: the teammate gets read access to this repo; Juan switches the trick from Production to Development, tracking `release/next` (decision 10).
+- **Before it.** Done on 7 Dec 2026: Juan linked `com.turbo.pizarra` to this repo in Backstage. Still to do: the teammate gets read access to this repo; Juan switches the trick from Production to Development, tracking `release/next` (decision 3).
 - **Done when.** Backstage installs `com.turbo.pizarra` 0.1.1 by autoupdate from `release/next` on Juan's Pana, on the Development channel, and Backstage's health check passes. The teammate opens it through a share and through their own install. Every check above has an answer in `pana-platform.md`, and `pizarra-tech.md` and `pizarra-frontend.md` are updated where an answer changes the design.
 - **Merged:** 7 Dec 2026 (PR #9). The checks on the host are still to run; step 2 started before them (Juan's choice) and keeps the fallbacks for language, theme and keys until the answers come in.
 
@@ -132,7 +132,7 @@ An empty Pizarra you can move around in, with the rules on who can do what.
 - **Front end.** Boot, language, theme, routing, Back. `strings/`, `limits.js`, `canvas/view.js`, `camera.js`, `grid.js`, `tokens.js`, `scene.js` (empty), `tools/hand.js`; `ui/list.js`, `newboard.js` (blank board only), `toolbar.js` (shell), `zoom.js`, `members.js`, `notices.js`.
 - **Product features.** Infinite canvas, pan, zoom and zoom to fit, back to content, board list, members panel, the error texts for every code.
 - **Done when.** The host creates and renames a board, adds the teammate as editor and another person as viewer, and each of them sees the board in their list with the right role. Someone not added gets `not_member`. Every row of the role table has a test as host and as a guest.
-- **Merged:** not yet.
+- **Merged:** 7 Dec 2026 (PR #10). The flow images in `docs/flows/` came in PR #11. It was built with two roles and host-only board creation; step 3 brings it in line with the new roles and the People list.
 
 ### Step 3. Stickies and live sync (0.3.0, L), with the two gates
 
@@ -198,8 +198,8 @@ Undo comes after every element type exists, so it covers them all at once.
 ### Step 9. Board menu, Trash and housekeeping (0.9.0, S)
 
 - **Back end.** `duplicate_board`, `delete_board`, `restore_board`, `list_trash`, `housekeeping`; housekeeping inside normal calls.
-- **Front end.** `ui/menu.js`, `ui/trash.js`.
-- **Product features.** Trash; the board menu (rename, duplicate, delete).
+- **Front end.** `ui/menu.js` (the board menu: rename, export, members), `ui/trash.js`; duplicate and delete in the board list card's menu (`ui/list.js`), as `pizarra-frontend.md`, section 15, says.
+- **Product features.** Trash; duplicate and delete a board. Rename came in step 2.
 - **Done when.** A deleted board shows in Trash with its days left and can be restored. Housekeeping removes old Trash, old tombstones and old presence, and a client that is too far behind reloads cleanly.
 - **Merged:** not yet.
 
@@ -207,10 +207,10 @@ Undo comes after every element type exists, so it covers them all at once.
 
 Added on 7 Dec 2026, after the FigJam design review moved voting into the MVP (`pizarra-product.md`, section 6.14).
 
-- **Back end.** A round per board: start, end, vote, take a vote back and clear results, each checked against the caller's role. Votes are stored with their voter, but no call returns who voted for what. While a round runs, each person gets only their own votes; totals are returned only after it ends. A deleted element gives its votes back.
+- **Back end.** `core/votes.py`, using the vote tables that migration 002 added in step 3. Calls: `start_vote`, `end_vote`, `vote` and `clear_vote_results`, and the `vote` object in `pull` and `sync` (`pizarra-backend.md`, section 10, "Voting"). A round per board: start, end, vote, take a vote back and clear results, each checked against the caller's role. Votes are stored with their voter, but no call returns who voted for what. While a round runs, each person gets only their own votes; totals are returned only after it ends. A deleted element gives its votes back.
 - **Front end.** The "Vote" tool and its dialog, the voting bar, voting mode (a click votes instead of selecting), the private dots, and the results with the top ones highlighted.
 - **Product features.** Voting round, voting mode, results.
-- **Done when.** A round runs with two people on the dev server and on a `.beta` host. Votes stay hidden until the end, then the totals and the top ones show, and no screen or call shows who voted for what. A viewer can vote. A Pana's vote is refused.
+- **Done when.** A round runs with two people on the dev server and on a `.beta` host. Votes stay hidden until the end, then the totals and the top ones show, and no screen or call shows who voted for what. A viewer can vote. A Pana's vote is refused. `tests/backend/test_votes.py` covers rounds, hidden totals, votes given back on delete and the refused Pana. Flow 9 of `pizarra-frontend.md`, section 22, passes.
 - **Merged:** not yet.
 
 ### Step 11. Pana from chat (0.11.0, M)

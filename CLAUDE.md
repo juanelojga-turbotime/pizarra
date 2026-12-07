@@ -2,7 +2,7 @@
 
 Pizarra is a whiteboard trick for Pana, meant to replace the team's FigJam subscription for internal work and client workshops. It aims at the full range of FigJam, reached in phases: MVP, Phase 2, Phase 3.
 
-Status: planning done, build about to start. The plan is agreed (7 Dec 2026). `com.turbo.pizarra/` holds Pana's empty shell (0.1.0, "Coming soon", PR #7); step 1 of the plan replaces it.
+Status: building. The plan is agreed (7 Dec 2026). Step 1 (probe, 0.1.1, PR #9) and step 2 (skeleton, roles and members, 0.2.0, PR #10) are merged. Step 3 is next; it starts by bringing step 2's code in line with the new roles and the People list. Step 1's checks on the host are still to run.
 
 ## What is where
 
