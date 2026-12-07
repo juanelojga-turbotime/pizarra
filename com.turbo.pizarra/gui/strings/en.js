@@ -94,7 +94,7 @@ export default {
   'common.loading': 'Loading',
 
   'error.not_member': 'You\'re no longer on this board.',
-  'error.identity_mismatch': "Your email is linked to another Pana account here. Ask your admin.",
+  'error.identity_mismatch': "Your email or your Pana account is already linked to someone else here. Ask your admin.",
   'error.board_in_trash': 'This board is in Trash.',
   'error.role_refused': "Your role on this board doesn't allow that.",
   'error.locked': 'This element is locked.',

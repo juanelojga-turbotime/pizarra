@@ -270,7 +270,7 @@ The full rights table is in `pizarra-product.md`, section 3. Roles rank viewer <
 | `set_admin_name` | display_name | ok; admin only |
 | `set_my_name` | display_name | ok; a guest's own name in `people`, asked on the first visit |
 | `list_people` (query) | none | the People list: name, email, joined; also `manager` for the admin; manager, admin, or the owner of a live board |
-| `set_person` | email, display_name, manager | ok; adds or updates a person; admin only |
+| `set_person` | email, display_name, manager | ok; adds or updates a person (an empty name keeps the stored one); admin only |
 | `remove_person` | email | ok; takes the person off every board, their boards go to the admin; admin only |
 | `read_circle` (query) | none | the host's Circle (name, email), marking who is already in `people`; admin only |
 | `overview` (query) | none | schema version and counts, for Backstage's health check; admin only |

@@ -14,7 +14,7 @@ Release 0.2.1 is the **skeleton**, with the roles of the MVP. Managers create bo
 - A **manager** is a person in the People list with the manager mark. Only managers and the admin create boards.
 - Each board has one **owner**: the manager who created it (an admin board has none). The owner renames the board, adds and removes members, and can hand the board to another manager. The old owner stays as an editor.
 - An **editor** will be able to change the board's content; a **viewer** can only look.
-- A guest's email is matched trimmed and in lower case. Their Pana user id is tied to their People row on their first call. A call from the same email with another id gets `identity_mismatch`; the admin fixes it by removing the person from the People list and adding them again.
+- A guest's email is matched trimmed and in lower case. Their Pana user id is tied to their People row on their first call. A call from the same email with another id, or from the same id with another email, gets `identity_mismatch`; the admin fixes it by removing the person from the People list and adding them again.
 
 ## Calls
 
@@ -39,7 +39,7 @@ Every call answers one JSON object. A failure is `{"ok": false, "error": "<code>
 - `set_owner` (`board_id`, `email`; owner): hands the board to another member who is a manager.
 - `set_my_name` (`display_name`; any guest): the name others see for the caller.
 - `set_admin_name` (`display_name`; admin only): the name others see for the admin.
-- `set_person` (`email`, `display_name`, `manager`; admin only): adds a person to the People list, or changes their name and manager mark. `manager` is a boolean.
+- `set_person` (`email`, `display_name`, `manager`; admin only): adds a person to the People list, or changes their name and manager mark. `manager` is a boolean. For a person already listed, an empty `display_name` keeps their stored name.
 - `remove_person` (`email`; admin only): takes the person off every board and out of the People list. Boards they owned go back to the admin.
 - `probe_echo` (`text`; anyone): answers the length of `text` and stores nothing.
 
@@ -49,7 +49,7 @@ Names are trimmed and must not be empty: a board name has at most 100 characters
 
 - `no_caller`: the call has no caller, or a guest call has no id or email.
 - `not_member`: the guest is not on this board (also when it does not exist).
-- `identity_mismatch`: the email is tied to another Pana user.
+- `identity_mismatch`: the email is tied to another Pana user, or this Pana user is tied to another email.
 - `not_manager`: only managers can do this (create a board, or receive one).
 - `not_in_people`: the email is not in the People list. Ask the admin to add it first.
 - `circle_unavailable`: the Circle could not be read.

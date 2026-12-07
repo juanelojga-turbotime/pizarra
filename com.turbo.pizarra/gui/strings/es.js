@@ -94,7 +94,7 @@ export default {
   'common.loading': 'Cargando',
 
   'error.not_member': 'Ya no estás en esta pizarra.',
-  'error.identity_mismatch': "Tu correo está vinculado a otra cuenta de Pana aquí. Pregunta a tu admin.",
+  'error.identity_mismatch': "Tu correo o tu cuenta de Pana ya está vinculada a otra persona aquí. Pregunta a tu admin.",
   'error.board_in_trash': 'Esta pizarra está en la Papelera.',
   'error.role_refused': "Tu rol en esta pizarra no lo permite.",
   'error.locked': 'Este elemento está bloqueado.',
