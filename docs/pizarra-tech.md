@@ -345,7 +345,7 @@ Pizarra's code is developed and versioned through Pana's Backstage trick, with a
 
 | Thing | Where |
 |---|---|
-| The trick's code and settings | This repo, `juanelojga-turbotime/pizarra`, in `com.turbo.pizarra/` at the root. Backstage watches this repo as well as the keypaste one. |
+| The trick's code and settings | This repo, `juanelojga-turbotime/pizarra`, in `com.turbo.pizarra/` at the root. Backstage links the trick to this repo with its per-trick repo link (`pana-platform.md`, section 4); keypaste stays on the global repo. |
 | The local dev server | `dev/` in this repo. Outside the trick folder, so it never ships. |
 | Board data | The trick's data folder on the host's Pana. Never pushed to GitHub. |
 | These planning documents | `docs/` in this repo. Backstage packages only the trick folder, so they never reach installs. |
@@ -395,4 +395,4 @@ The full loop is in `pizarra-plan.md`, section 3. In short:
 - Backstage calls also time out at 30 seconds, so a very large trick folder can fail to push. Keep vendored libraries small.
 - Nothing secret goes into the trick's folder, because the folder is pushed to GitHub.
 - Backstage does not follow git submodules, and hand-made zip files are refused. Everything the trick needs, `gui/design/` and `bin/` included, is real files in its folder.
-- Backstage watches one repo for the whole Pana. Putting Pizarra in another repo means switching it, which affects every trick installed from the old one, or adding Pizarra's folder to the watched repo.
+- Each trick has its own repo. Backstage links `com.turbo.pizarra` to this repo; a trick with no link uses the global repo in Backstage's settings. Pushing a linked trick needs `release/next` in its repo.
