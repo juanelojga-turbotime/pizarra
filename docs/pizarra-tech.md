@@ -29,7 +29,7 @@ Every build step follows these.
 - Every call reads who is calling from the platform (section 6) and refuses what that person's role does not allow.
 - Every payload stays under 2 MB. Every handler finishes well inside 30 seconds.
 - The browser applies the person's own change at once and sends it in the background. It never waits for the server to draw it.
-- Each finished change is saved as a new version through Backstage: it opens a branch and a pull request on the private GitHub repo, and Juan merges it. Section 12 has the full loop.
+- Each finished change is saved as a new release through Backstage: it opens a branch and a pull request on the private GitHub repo, and Juan merges it. Section 12 has the full loop.
 - Excalidraw and FigJam are behaviour references only. Never copy their code, assets or styles.
 
 ## 2. Parts of the trick
@@ -53,7 +53,7 @@ The full file list and the rules for each module are in `pizarra-frontend.md`, s
 
 - `app.js`: boot, language, theme, routing between the board list and a board. Reads `?board=<id>` on boot, treats it as untrusted, and looks the id up. Opening a board is a `history.pushState`, so Pana shows its Back button; going back in code uses `navigation.back()`, never `history.back()`.
 - `api.js`: one wrapper per query and event. Turns both a thrown error and `{"ok": false}` into one error. Handles "refused", "host offline" (504 or no answer) and "share ended" (410; the SDK tells Pana, which closes the trick).
-- `store.js`: the board's elements in memory, by id, with versions. Holds my unsent changes and applies them on top of what the server sends.
+- `store.js`: the board's elements in memory, by id, with their board versions. Holds my unsent changes and applies them on top of what the server sends.
 - `sync.js`: the polling loop (`pull`), sending changes (`sync`), and the retry of unsent changes.
 - `canvas/`: renderer, camera (pan and zoom), hit testing, one file per element type.
 - `tools/`: one file per tool (select, hand, sticky, text, shape, arrow, section, table).
@@ -68,7 +68,7 @@ The full file list and the rules for each module are in `pizarra-frontend.md`, s
 - The design system is the Design System trick, id `com.turbo.paco-template`. Its `DESIGN.md` is the rule book and each component's README is its spec.
 - A trick carries only the components it uses, in `gui/design/` (`pana.css`, `pana.js`, `fonts/`, `source.json`). They are added with the `studio design` command as `DESIGN.md` describes. Never edit `gui/design/` by hand.
 - If `studio` is not available, copy the files from the design system's release (`ultr4nerd/pana-design-system`, v0.1.0 today) by hand: `css/`, `fonts/`, `js/`, and each component used plus the components it requires. They must be real files, because Backstage does not follow git submodules.
-- `studio check` must pass before each version is saved.
+- `studio check` must pass before each release is saved.
 - Components the MVP needs: Button, ButtonGroup, IconButton, ToggleButton, ToggleButtonGroup, SegmentedControl, Dropdown, ContextMenu, Switch, TextInput, NumberInput, Selector, RadioList, Avatar, AvatarGroup, Badge, Card, List, Icon, AlertDialog, Dialog, BottomSheet, Popover, Tooltip, InfoTip, Toast, Banner, EmptyState, Skeleton, Spinner.
 - Which component goes where is in `pizarra-product.md`, section 5.
 - Dialog on wide screens, BottomSheet on narrow ones. AlertDialog for destructive confirmations. ContextMenu always has a matching Dropdown.
@@ -101,7 +101,7 @@ templates(id, name, data, created_by, created_at)
 - The exact tables, settings and migrations are in `pizarra-backend.md`, sections 4 and 5.
 - `boards.deleted_at` is set when a board goes to Trash. A board in Trash is refused by every call except `restore_board` and `list_trash`. Boards whose `deleted_at` is older than 15 days are deleted for good, rows and all, the next time any handler runs (or by a daily routine).
 - `members` is keyed by email, because editors add people by email. `caller_id` is filled the first time that person calls, and from then on both must match.
-- The host is not a row in `members`. Any call with `TRICK_CALLER_ROLE=owner` is the host, who is an editor on every board and cannot be removed. The host's calls carry no id or email, so the host's display name is kept in the one-row `host` table, typed once in the members panel, and the host's caller id in presence and `updated_by` is the fixed value `host`.
+- The host is a member of every board but is not stored as a row in `members`. Any call with `TRICK_CALLER_ROLE=owner` is the host, who is an editor on every board and cannot be removed. The host's calls carry no id or email, so the host's display name is kept in the one-row `host` table, typed once in the members panel, and the host's caller id in presence and `updated_by` is the fixed value `host`.
 - `elements.version` is the board version at which the element last changed.
 - `elements.deleted` is a flag, not a row delete, so a deletion can travel through `sync`. These tombstones are removed after 24 hours; `boards.floor_version` then rises, and a client further behind is told to reload.
 - `elements.z` is a fractional index, so two people inserting between the same neighbours do not collide.
@@ -119,7 +119,7 @@ Common fields: `id`, `type`, `x`, `y`, `w`, `h`, `z`, `locked`, `author`, `autho
 | `rect`, `ellipse`, `diamond` | `fill` (token name or none), `text` |
 | `text` | `text`, `size` (small, medium, large), `fixed_width` |
 | `table` | `row_ids`, `col_ids` (ordered lists of stable ids), `col_widths` (by column id), `cells` (a map from `"<row id>:<col id>"` to text) |
-| `connector` | `from_id`, `to_id`, `from_anchor`, `to_anchor`, `from_point`, `to_point` (for a free end), `style` (straight, elbow), `label` |
+| `arrow` | `from_id`, `to_id`, `from_anchor`, `to_anchor`, `from_point`, `to_point` (for a free end), `style` (straight, elbow), `label` |
 | `section` | `name`, `color` |
 
 - `text` is a string plus a list of marks: bold ranges, bullet lines, numbered lines, and links with their address. Each bullet or numbered line also has a `level` from 1 to 3. The browser works out the counting (1, a, i) from the level; it is not stored.
@@ -144,7 +144,7 @@ Both do the same steps (`pull` skips step 2):
 3. Write the caller's presence file, and read everyone's presence files seen in the last 10 seconds.
 4. Return the elements changed since `since_version`, the board version, the caller's role, everyone's presence, and which of the caller's changes were refused. If the caller is too far behind, or the reply would be too big, return `reload: true` instead.
 
-If nothing changed and the caller sends no changes, return "no change" straight away, using only the version number.
+If nothing changed and the caller sends no changes, return "no change" straight away, using only the board version.
 
 ### Rules inside sync
 
@@ -178,7 +178,7 @@ One file per person, written only by that person's calls: caller id, display nam
 
 - A new or changed element is drawn at once from `store.js` and queued for the next `sync`. A `sync` goes out as soon as changes are queued (batched over a few tens of milliseconds), not on the next poll tick.
 - If `sync` fails, the change stays drawn with a small "Not saved, retrying" mark and is retried with back-off. It is never dropped without a message.
-- When the server's version of an element arrives, it replaces the local one unless a newer local change for it is still queued.
+- When the server's copy of an element arrives, it replaces the local one unless a newer local change for it is still queued.
 
 ### The fast handler
 
@@ -192,7 +192,7 @@ What the host offers (checked on staging, 5 Dec 2026): `bash`, `python3` 3.12, N
 
 ### Undo
 
-Kept in the browser, per person, as a list of inverse changes for that person's own actions. Undo sends the inverse through `sync` like any other change. Undo puts a field back only if it still holds the value this person set; a field someone else changed since is skipped, with a Toast (`pizarra-frontend.md`, section 12). A Pana's changes do not pass through the browser, so they are not in it. A Pana undoes its own last change from chat: it keeps the ids and the earlier versions of what it changed in that conversation and sends the inverse through `sync` (skill doc).
+Kept in the browser, per person, as a list of inverse changes for that person's own actions. Undo sends the inverse through `sync` like any other change. Undo puts a field back only if it still holds the value this person set; a field someone else changed since is skipped, with a Toast (`pizarra-frontend.md`, section 12). A Pana's changes do not pass through the browser, so they are not in it. A Pana undoes its own last change from chat: it keeps the ids and the earlier values of what it changed in that conversation and sends the inverse through `sync` (skill doc).
 
 ### New items glow
 
@@ -272,7 +272,7 @@ The full rights table is in `pizarra-product.md`, section 3.
 - **Window sizes.** The editor works in Pana's half-screen panel, in Pana's "Expand" view and at full browser width. Pana's panel can also be dragged to about three quarters. The toolbar and popovers stay usable at the narrowest.
 - **Shortcuts.** Listen on the canvas container. The SDK takes Cmd or Ctrl plus K for Pana's command palette, so Pizarra never binds it. **Unknown** which other keys Pana takes first. Every shortcut also has a button. Shift plus 1 is fit; "?" opens the shortcuts panel. Tab indents a list line while typing, except in a table cell, where it moves to the next cell.
 - **Clipboard.** Copy and paste inside Pizarra use an in-memory clipboard. Reading the system clipboard with `navigator.clipboard` is not allowed in the trick's frame (`clipboard-read` is not in its `allow` list), so pasting from outside uses the `paste` event, which still needs a test. Writing to the clipboard is allowed.
-- **Copy between boards.** The in-memory clipboard lives in `app.js`, not in the board, so it survives going back to the board list and opening another board in the same tab. A paste always gets new ids, and arrows between pasted objects are rewired to the new ids. Each host's Pizarra is its own frame, so the clipboard does not cross hosts (Phase 2).
+- **Copy between boards.** The in-memory clipboard lives in `app.js`, not in the board, so it survives going back to the board list and opening another board in the same tab. A paste always gets new ids, and arrows between pasted elements are rewired to the new ids. Each host's Pizarra is its own frame, so the clipboard does not cross hosts (Phase 2).
 - **Helps for new users.** The empty-board hint shows while the board has no elements. The shortcuts panel is built from the same table that binds the keys, so the two never disagree. Whether a person has closed the first-use tips is kept in the browser's local storage, which works in a trick's frame (confirmed). It is per device, which is fine for tips. Nothing else lives in browser storage.
 
 ## 9. PNG export and the skill doc
@@ -292,13 +292,13 @@ The full rights table is in `pizarra-product.md`, section 3.
   - list what it would delete and wait for its person's yes before deleting anything;
   - skip locked elements and text someone is editing, and say so;
   - answer its person with a short summary and a card that opens the board with `?board=<id>`;
-  - remember, for the rest of the conversation, the ids and earlier versions of what it changed, so "undo that" can put them back in one step without asking again.
+  - remember, for the rest of the conversation, the ids and earlier values of what it changed, so "undo that" can put them back in one step without asking again.
 - Worked examples: list my boards; create a retro board and add members; add these ideas as stickies in a named section; group stickies into themed sections; draw a flow from a description; read a board and summarise it by section; prepare a weekly board from last week's, from a routine.
 - Guests' Panas read the host's skill doc live through the share, so one skill doc serves everyone.
 
 ## 10. Gates and risks
 
-- **First build step: the caller check.** A tiny version that shows the `TRICK_CALLER_*` values, opened by the host and by one guest who also has Pizarra installed. Pana confirmed the values from its server code; this checks them live and over several days. Needs Juan's OK to share.
+- **First build step: the caller check.** A tiny first release that shows the `TRICK_CALLER_*` values, opened by the host and by one guest who also has Pizarra installed. Pana confirmed the values from its server code; this checks them live and over several days. Needs Juan's OK to share.
 - **Gate: load.** `pull` and `sync` with about 20 simulated people on the 2 vCPU host, tested in the first test steps of the build against a side-by-side `.beta` install, with the lean Python start (section 5). The script and a proposed pass mark are in `pizarra-backend.md`, section 15. Also check what the data-changed signal costs when 20 people send changes. If it fails, polling slows for everyone.
 - **Check: language, paste and keys.** In the first build step, find out how a trick reads Pana's language setting, whether the `paste` event arrives, and which shortcut keys reach the frame.
 - **Gate: smoothness.** The targets in `pizarra-product.md`, section 6.10, measured on the real host in the first test steps.
@@ -306,7 +306,7 @@ The full rights table is in `pizarra-product.md`, section 3.
 - **Risk: host offline** means its boards are offline.
 - **Risk: the fast program.** If the binary is chosen, Pana cannot rebuild it on the host. A change to it needs a build outside the host and a commit.
 - **Risk: Pana reads the screen.** Pana gets a text snapshot of every trick screen. Board content drawn on the canvas is likely not in it, so a Pana reads a board through `get_board`, as the skill doc says. Not tested.
-- **Risk: data is not versioned.** Board data needs its own backup. Backup moved to Phase 2 (decided 5 Dec 2026). In the MVP, only Backstage's copy before each version switch and Pizarra's copy before each migration protect it.
+- **Risk: data is not versioned.** Board data needs its own backup. Backup moved to Phase 2 (decided 5 Dec 2026). In the MVP, only Backstage's copy before each release switch and Pizarra's copy before each migration protect it.
 - **Risk: Pana costs.** A busy board with Panas working may wake the host's Pana; whether that costs the host tokens is **unknown**.
 - **Asks to the platform team:** a push channel for tricks; view-only shares; a marker on calls that says a Pana made them; public guest links, later.
 
@@ -336,7 +336,7 @@ Kept in mind now so the MVP does not block it. None of this is built in the MVP.
 
 The `elements` table and the one-element-per-change rule in `sync` already allow new element types and new fields without a schema change.
 
-## 12. Versions and development: Backstage and GitHub
+## 12. Releases and development: Backstage and GitHub
 
 Pizarra's code is developed and versioned through Pana's Backstage trick, with a private GitHub repo as its storage. The facts below come from `pana-platform.md`, section 4.
 
@@ -364,14 +364,14 @@ Pizarra's code is developed and versioned through Pana's Backstage trick, with a
 1. Pana builds the step on Juan's Pana, where the trick runs.
 2. When the step's "Done when" passes, Pana saves it with Backstage's "Push changes". That opens a feature branch off `release/next` and a pull request, with a title.
 3. Juan reads the pull request on GitHub and merges it. Merging happens on GitHub, not in Backstage. Backstage has no diff view.
-4. A merged commit that touches the trick's folder is a version. It shows in Backstage's history and "What's new".
+4. A merged commit that touches the trick's folder is a release. It shows in Backstage's history and "What's new".
 5. To ship to Production, Juan merges `release/next` into `main` on GitHub.
 
 The first push is different: a trick that is not in the repo shows as "unmanaged". Push it once, merge the pull request, then switch the trick's channel to Development so Backstage adopts it.
 
-### Who gets which version, and when
+### Who gets which release, and when
 
-- **Guests** never touch the repo. They use the host's live copy through trick sharing, so they see whatever version the host has installed, at once.
+- **Guests** never touch the repo. They use the host's live copy through trick sharing, so they see whatever release the host has installed, at once.
 - **Teammates who host their own boards** install Pizarra from the repo through Backstage and track Production.
 - **Autoupdate** is on by default: anything merged into the tracked branch installs within 30 minutes, without asking. During a working session this could change the trick mid-session. Do not merge into the branch a host tracks while that host is running a session, or turn autoupdate off for it.
 - **Side by side mode** can keep a Development copy next to the stable one, so a step can be tested without touching live boards.
@@ -381,10 +381,10 @@ The first push is different: a trick that is not in the repo shows as "unmanaged
 - Pin an earlier commit on the current branch.
 - Or restore one of the last 10 local backups (200 MB in total per trick).
 
-### Data across versions
+### Data across releases
 
-- Switching versions keeps the data folder. Backstage backs it up before each switch but never pushes it.
-- So every version must be able to open the data left by the version before it. Schema changes go through numbered migrations that run on install, and a migration must never drop board data.
+- Switching releases keeps the data folder. Backstage backs it up before each switch but never pushes it.
+- So every release must be able to open the data left by the release before it. Schema changes go through numbered migrations that run on install, and a migration must never drop board data.
 - Rolling back the code does not roll back the data. A migration that cannot be read by the older code makes a rollback unsafe; say so in the pull request.
 - Board data needs its own backup, separate from Backstage.
 

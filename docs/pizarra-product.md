@@ -91,7 +91,7 @@ Roles are set per board. The same person can be an editor on one board and a vie
 | See the board live and who is here | yes | yes |
 | Open links in text | yes | yes |
 | Add, edit, move and delete content | yes | no |
-| Lock and unlock objects and sections | yes | no |
+| Lock and unlock elements and sections | yes | no |
 | Add and remove members, change roles | yes | no |
 | Rename and duplicate the board | yes | no |
 | Delete the board (to Trash) and restore it | yes | no |
@@ -99,7 +99,7 @@ Roles are set per board. The same person can be an editor on one board and a vie
 | Export to PNG | yes | no |
 
 - **The host** is always an editor on their own boards. Nobody can remove the host or change the host's role. Only the host creates new boards on their Pana.
-- **Every editor has the same rights.** Any editor can invite people, change roles, lock objects and delete the board. A deleted board goes to Trash for 15 days, so a mistake can be undone (see 6.7).
+- **Every editor has the same rights.** Any editor can invite people, change roles, lock elements and delete the board. A deleted board goes to Trash for 15 days, so a mistake can be undone (see 6.7).
 - **Every call is checked.** The platform tells the host's Pizarra who is calling: the host, or a guest with their Pana user id and email. The server sets this, so it cannot be faked. Pizarra checks that against the board's member list and role on every call. The interface also hides what your role cannot do.
 - **A Pana is not a member.** Your Pana acts as you, with your role on that board, and nothing more (see 6.9).
 
@@ -112,13 +112,13 @@ This section explains the limits that shape the features. The detail is in `pana
 - **Boards live on the host's Pana.** If the host's Pana is offline, its boards are offline. Nobody can open them until it is back.
 - **Your own changes show at once.** What you do appears in your browser straight away and is saved in the background. You never wait for the server to see your own change.
 - **Other people's changes arrive by asking, not by pushing.** Pana has no live channel for tricks. Each open board asks the host's Pana for news about once per second. So other people's changes appear after about one second, not instantly.
-- **Last write wins, per property of an object.** If two people change the same thing on the same sticky in the same second, for example its text, the later change stays. If one moves a sticky while another changes its colour, both changes stay. Two people changing different objects never conflict. In a table, each cell counts as its own object, and two people adding rows at once both keep theirs.
-- **A lock on text.** While someone types in a sticky, shape, text box or table cell, others see "<name> is editing" and cannot change that text. This avoids the most common conflict.
+- **Last write wins, per property of an element.** If two people change the same thing on the same sticky in the same second, for example its text, the later change stays. If one moves a sticky while another changes its colour, both changes stay. Two people changing different elements never conflict. In a table, each cell is merged on its own, so two people typing in different cells both keep their text, and two people adding rows at once both keep theirs.
+- **A text lock.** While someone types in a sticky, shape, text box or table cell, others see "<name> is editing" and cannot change that text. This avoids the most common conflict.
 - **Everything saves by itself.** There is no save button.
 - **Pana shares the whole trick, Pizarra limits each board.** A share in Pana gives access to the trick, always with "edit" rights. Which boards a guest sees, and whether they may edit, is Pizarra's own check.
-- **Development and versions go through Backstage and GitHub.** Pana builds the trick. Each finished step is saved with the Backstage trick, which opens a pull request on a private GitHub repo. Juan merges it there. The Development channel follows the `release/next` branch and the Production channel follows `main`. Going back means pinning an earlier version in Backstage. The full loop is in `pizarra-tech.md`, section 12.
-- **Guests always see the host's version.** They use the host's live copy, so there is nothing for them to install or update. Teammates who host their own boards install Pizarra from the repo through Backstage.
-- **Code and data are separate.** Backstage versions the code only. Board data stays in the trick's data folder on the host's Pana across versions and must be backed up separately.
+- **Development and releases go through Backstage and GitHub.** Pana builds the trick. Each finished step is saved with the Backstage trick, which opens a pull request on a private GitHub repo. Juan merges it there. The Development channel follows the `release/next` branch and the Production channel follows `main`. Going back means pinning an earlier release in Backstage. The full loop is in `pizarra-tech.md`, section 12.
+- **Guests always see the host's release.** They use the host's live copy, so there is nothing for them to install or update. Teammates who host their own boards install Pizarra from the repo through Backstage.
+- **Code and data are separate.** Backstage versions the code only. Board data stays in the trick's data folder on the host's Pana across releases and must be backed up separately.
 - **Size limits.** One call carries about 2 MB and must finish in 30 seconds. Very large boards are loaded in parts.
 
 ## 5. Look and feel: the Pana design system
@@ -134,7 +134,7 @@ These come from the design system's own `DESIGN.md`.
 - Icons are Hugeicons only.
 - Light and dark themes, and every state of every control, are designed.
 - Pana already draws the frame around a trick: the title, back, share, refresh, expand and close. So Pizarra shows no title bar, no back button and no close button of its own. It starts straight with the board list or the board.
-- The design system is a starting point, not a ceiling. Where it has no component, the new part is built from its tokens. In Pizarra that part is the canvas and the objects on it.
+- The design system is a starting point, not a ceiling. Where it has no component, the new part is built from its tokens. In Pizarra that part is the canvas and the elements on it.
 
 ### Polish
 
@@ -152,8 +152,8 @@ The meeting of 4 Dec asked for a board that people who care about design enjoy l
 |---|---|
 | Bottom toolbar | ToggleButtonGroup of ToggleButtons, one per tool; IconButton for one-shot actions such as undo |
 | Name of each toolbar icon | Tooltip |
-| Options of the selected object (colour, width, straight or elbow) | Popover, with SegmentedControl for either-or choices and Switch for on-off choices |
-| Right-click menu on an object or on the canvas | ContextMenu, always with a matching Dropdown ("More" button) so touch users reach the same actions |
+| Options of the selected element (colour, width, straight or elbow) | Popover, with SegmentedControl for either-or choices and Switch for on-off choices |
+| Right-click menu on an element or on the canvas | ContextMenu, always with a matching Dropdown ("More" button) so touch users reach the same actions |
 | Board list (home screen) | Card per board, EmptyState when there are none |
 | Board actions: rename, duplicate, delete | Dropdown on the card |
 | Confirm deleting a board | AlertDialog |
@@ -186,7 +186,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 - **What it is.** One endless board with a dot grid. There are no pages and no edges.
 - **How you use it.** Open a board and you see its content, zoomed to fit.
-- **Rules.** Only what is on screen is drawn, so a board with thousands of objects stays smooth.
+- **Rules.** Only what is on screen is drawn, so a board with thousands of elements stays smooth.
 - **Who.** Everyone.
 
 #### Pan
@@ -201,7 +201,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 - **What it is.** Getting closer or further away, from 10% to 400% (proposed range).
 - **How you use it.** Ctrl or Cmd plus the mouse wheel, pinch on a trackpad, or the minus and plus buttons next to the percentage. "Fit", or Shift plus 1, shows the whole board.
-- **Rules.** Zoom centres on the pointer. Text stays sharp at every zoom level. Below 30% zoom the board is drawn simply, so it stays smooth: objects as coloured boxes, text as soft grey lines, section names still readable.
+- **Rules.** Zoom centres on the pointer. Text stays sharp at every zoom level. Below 30% zoom the board is drawn simply, so it stays smooth: elements as coloured boxes, text as soft grey lines, section names still readable.
 - **Who.** Everyone.
 
 #### Back to content
@@ -214,22 +214,22 @@ The board looks clean and flat. It does not imitate hand drawing.
 #### Select
 
 - **What it is.** Choosing what your next action applies to.
-- **How you use it.** Click an object. Shift-click adds or removes one. Drag on empty board to draw a box; everything the box touches is selected. Ctrl or Cmd plus A selects everything.
-- **Rules.** Box select skips locked objects. Selecting a section does not select what is inside it. Other people's changes arriving never clear your selection.
+- **How you use it.** Click an element. Shift-click adds or removes one. Drag on empty board to draw a box; everything the box touches is selected. Ctrl or Cmd plus A selects everything.
+- **Rules.** Box select skips locked elements. Selecting a section does not select what is inside it. Other people's changes arriving never clear your selection.
 - **Who.** Editor. Viewers cannot select.
 
 #### Move and nudge
 
-- **What it is.** Changing where an object is.
+- **What it is.** Changing where an element is.
 - **How you use it.** Drag the selection. Or press the arrow keys to move it a little; Shift plus an arrow moves it further.
-- **Rules.** Arrows attached to a moved object follow it. Dragging a section also moves what is inside it at that moment (see 6.6). A locked object cannot be moved until an editor unlocks it.
+- **Rules.** Arrows attached to a moved element follow it. Dragging a section also moves what is inside it at that moment (see 6.6). A locked element cannot be moved until an editor unlocks it.
 - **Who.** Editor.
 
 #### Resize
 
-- **What it is.** Changing an object's size.
+- **What it is.** Changing an element's size.
 - **How you use it.** Drag a handle on the edge or corner of the selection. Hold Shift to keep the proportions.
-- **Rules.** Each kind of object resizes in its own way. Stickies have two widths and grow in height by themselves (see 6.2). Shapes and sections resize freely. Tables resize by their columns (see 6.5). Arrows have no size; you move their ends.
+- **Rules.** Each kind of element resizes in its own way. Stickies have two widths and grow in height by themselves (see 6.2). Shapes and sections resize freely. Tables resize by their columns (see 6.5). Arrows have no size; you move their ends.
 - **Who.** Editor.
 
 #### Delete
@@ -243,7 +243,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 - **What it is.** Making more of what you already have.
 - **How you use it.** Ctrl or Cmd plus C, then V. Ctrl or Cmd plus D duplicates in one step. Alt-drag also drags out a copy.
-- **Rules.** A copy lands next to the original, or at the pointer when you paste. Copying also puts the text of the copied objects on your computer's clipboard, so you can paste it into chat, email or a document. Copying a section copies what is inside it at that moment. Arrows between copied objects are copied with them. Pasting plain text from another app makes one text box.
+- **Rules.** A copy lands next to the original, or at the pointer when you paste. Copying also puts the text of the copied elements on your computer's clipboard, so you can paste it into chat, email or a document. Copying a section copies what is inside it at that moment. Arrows between copied elements are copied with them. Pasting plain text from another app makes one text box.
 - **Between boards.** You can copy on one board, go back to the board list, open another board of the same host and paste there. This is how you reuse what you already made without a template. It works inside one host's Pizarra, in the same browser tab. Copying between two hosts' Pizarras comes in Phase 2.
 - **Who.** Editor.
 - **Depends on.** Reading the clipboard on paste (section 11, item 3). If Pana blocks it, copy and paste still work inside Pizarra, but not from other apps.
@@ -257,7 +257,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 #### Layer order
 
-- **What it is.** Deciding what sits on top when objects overlap.
+- **What it is.** Deciding what sits on top when elements overlap.
 - **How you use it.** Right-click and choose "Bring to front" or "Send to back".
 - **Rules.** Sections always sit behind everything else.
 - **Who.** Editor.
@@ -274,7 +274,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 #### Sticky note
 
-- **What it is.** A coloured note with text. The main object in every brainstorm and retro.
+- **What it is.** A coloured note with text. The main element in every brainstorm and retro.
 - **How you use it.** Press S or pick the sticky tool, then click the board. The note appears and you type straight away. Click away to finish. Double-click a sticky to edit it again.
 - **Rules.** A sticky holds text only. The text keeps one readable size; it does not shrink to fit.
 - **Who.** Editor.
@@ -352,16 +352,16 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 #### Arrow tool
 
-- **What it is.** A line with an arrowhead that connects two objects and stays connected.
-- **How you use it.** Press A. Drag from one object to another. While you drag over an object, dots show where the arrow can attach. Drop on a dot and the end is attached.
-- **Rules.** An arrow can attach to shapes, stickies, text boxes, tables and sections. Moving or resizing an attached object moves the arrow with it. An end dropped on empty board stays free and does not follow anything. Deleting an object leaves its arrows with a free end.
+- **What it is.** A line with an arrowhead that connects two elements and stays connected.
+- **How you use it.** Press A. Drag from one element to another. While you drag over an element, dots show where the arrow can attach. Drop on a dot and the end is attached.
+- **Rules.** An arrow can attach to shapes, stickies, text boxes, tables and sections. Moving or resizing an attached element moves the arrow with it. An end dropped on empty board stays free and does not follow anything. Deleting an element leaves its arrows with a free end.
 - **Who.** Editor.
 
 #### Straight or elbow
 
 - **What it is.** Two arrow styles: a straight line, or a line with right-angle bends.
 - **How you use it.** Select the arrow and choose the style in the options.
-- **Rules.** An elbow arrow picks its own route around the two objects. You cannot move the bends by hand in the MVP.
+- **Rules.** An elbow arrow picks its own route around the two elements. You cannot move the bends by hand in the MVP.
 - **Who.** Editor.
 
 #### Label
@@ -377,7 +377,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 - **What it is.** Rows and columns of text cells, for lists, comparisons and plans.
 - **How you use it.** Pick the table tool, choose the number of rows and columns, and click the board. Click a cell and type. Tab moves to the next cell. Hover a row or column edge and click the plus to add one; select a row or column and press Delete to remove it. Drag the line between two column headers to resize a column.
-- **Rules.** Each cell holds text with the same formatting as a sticky. A row grows in height to fit its tallest cell. Only one person types in a cell at a time, but two people can type in different cells of the same table at once. The whole table moves, copies and deletes as one object.
+- **Rules.** Each cell holds text with the same formatting as a sticky. A row grows in height to fit its tallest cell. Only one person types in a cell at a time, but two people can type in different cells of the same table at once. The whole table moves, copies and deletes as one element.
 - **Who.** Editor.
 - **Different from FigJam.** No cell colour, no merged cells, no paste from a spreadsheet and no CSV in the MVP. They come in Phase 2.
 
@@ -386,10 +386,10 @@ The board looks clean and flat. It does not imitate hand drawing.
 #### Section
 
 - **What it is.** A named, coloured frame behind part of the board, to organise it.
-- **How you use it.** Press F, or pick the section tool, and drag a frame. Or select some objects, right-click and choose "Create section". Double-click the name above the frame to rename it.
-- **Rules.** Dragging a section moves whatever is inside its frame at the moment you start dragging. Nothing else links an object to a section: you can move an object in or out freely. Selecting and sorting stickies inside a section never drags the section itself. Sections cannot sit inside other sections in the MVP.
+- **How you use it.** Press F, or pick the section tool, and drag a frame. Or select some elements, right-click and choose "Create section". Double-click the name above the frame to rename it.
+- **Rules.** An element is inside a section when its centre is inside the frame; a sticky half in and half out goes with the section only if its centre is in. Dragging a section moves whatever is inside it at the moment you start dragging. Nothing else links an element to a section: you can move an element in or out freely. Selecting and sorting stickies inside a section never drags the section itself. Sections cannot sit inside other sections in the MVP.
 - **Who.** Editor.
-- **Different from FigJam.** FigJam remembers which objects belong to a section and allows sections inside sections. Pizarra only looks at what is inside the frame when you drag it.
+- **Different from FigJam.** FigJam remembers which elements belong to a section and allows sections inside sections. Pizarra only looks at what is inside the frame when you drag it.
 
 #### Section colour
 
@@ -399,9 +399,9 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 #### Lock and unlock
 
-- **What it is.** Protecting an object or a section's frame from being moved or changed by accident.
+- **What it is.** Protecting an element or a section's frame from being moved or changed by accident.
 - **How you use it.** Select it, then right-click and choose Lock, or press Ctrl or Cmd plus Shift plus L. Do the same to unlock.
-- **Rules.** A locked object cannot be moved, edited, deleted or connected to until someone unlocks it. It shows a small lock when selected. Locking a section locks its frame only; to lock what is inside, select it too (proposed).
+- **Rules.** A locked element cannot be moved, edited, deleted or connected to until someone unlocks it. It shows a small lock when selected. Locking a section locks its frame only; to lock what is inside, select it too (proposed).
 - **Who.** Editor.
 - **Different from FigJam.** Same as FigJam: any editor can lock and unlock.
 
@@ -411,7 +411,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 - **What it is.** Everyone on the board sees everyone's changes.
 - **How you use it.** Nothing to do. It is always on.
-- **Rules.** Your own change shows at once on your screen. It reaches others within about one second. When a browser tab is in the background it asks for news less often, every 3 to 5 seconds. If two people change the same property of the same object at once, the later change stays; changes to different properties both stay.
+- **Rules.** Your own change shows at once on your screen. It reaches others within about one second. When a browser tab is in the background it asks for news less often, every 3 to 5 seconds. If two people change the same property of the same element at once, the later change stays; changes to different properties both stay.
 - **Who.** Everyone.
 - **Different from FigJam.** FigJam is instant. Pizarra is about one second behind for other people's changes.
 - **Depends on.** The load test with about 20 people (section 11, item 6).
@@ -427,8 +427,8 @@ The board looks clean and flat. It does not imitate hand drawing.
 #### Text lock
 
 - **What it is.** Only one person can type in a given text at a time.
-- **How you use it.** Start editing. Others see "<name> is editing" on that object or table cell.
-- **Rules.** The lock covers the text only. Others can still move the object. The lock ends when you click away, or 5 seconds after you stop renewing it, for example if your connection drops. What you type reaches others about once a second while you type. If two people start editing the same text in the same second, the first one keeps it; the other's editor closes, what they typed is dropped, and they see who is editing.
+- **How you use it.** Start editing. Others see "<name> is editing" on that element or table cell.
+- **Rules.** The text lock covers the text only. Others can still move the element. The text lock ends when you click away, or 5 seconds after you stop renewing it, for example if your connection drops. What you type reaches others about once a second while you type. If two people start editing the same text in the same second, the first one keeps it; the other's editor closes, what they typed is dropped, and they see who is editing.
 - **Who.** Applies to everyone who can edit, and to Panas.
 
 #### Board list
@@ -473,7 +473,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 #### Your own templates
 
 - **What it is.** Saving a layout you built so you can reuse it, instead of rebuilding the same board every week.
-- **How you use it.** Select some objects, or nothing for the whole board, and choose "Save as template". Give it a name. It then appears in the template picker next to the built-in ones. You can delete templates there.
+- **How you use it.** Select some elements, or nothing for the whole board, and choose "Save as template". Give it a name. It then appears in the template picker next to the built-in ones. You can delete templates there.
 - **Rules.** A template is a copy. Changing it later does not change boards made from it. Templates are kept on the host's Pana. Every member of that host's boards can use them; an editor of any of the host's boards can save and delete them (proposed).
 - **Who.** Editor.
 
@@ -508,7 +508,7 @@ The board looks clean and flat. It does not imitate hand drawing.
   - **Changes land all at once.** What Pana adds appears in one step. Everyone sees it about one second later, with a soft glow on the new items that fades after about 2 seconds. To take it back, ask your Pana to undo its last change: it remembers what it added and removes it in one step, without asking again.
   - **Its changes are labelled.** "Who is here" and the author name show "<person>'s Pana" (best effort: a Pana that does not label its changes shows as its person, with the same rights).
   - **It answers in chat** with a short summary of what it did and a card that opens the board at the right place.
-  - **It respects the board.** It skips locked objects and text someone is typing in, and says so.
+  - **It respects the board.** It skips locked elements and text someone is typing in, and says so.
   - **Other people's Panas can join the same way.** If Ramírez is an editor on your board, his Pana (Spock) can work on it from Ramírez's chat or routines, as Ramírez.
   - **Integrations come from Pana.** Pizarra has none of its own. Pana brings content from its other tools and puts it on the board as stickies, text or tables.
 - **Who.** Anyone, within their own role.
@@ -519,8 +519,8 @@ The meeting of 4 Dec made this a requirement: Pizarra must feel smooth, not like
 
 - **Your own actions show instantly.** Creating, moving and typing appear right away and save in the background. You never wait for the server to see your own change.
 - **Other people's changes** appear within about 1 second.
-- **Opening a board** with 500 objects takes under 2 seconds.
-- **Pan and zoom** stay smooth, about 60 frames per second, with 1,000 objects on a normal laptop.
+- **Opening a board** with 500 elements takes under 2 seconds.
+- **Pan and zoom** stay smooth, about 60 frames per second, with 1,000 elements on a normal laptop.
 - **Every window size works:** Pana's half-screen panel, Pana's "Expand" view, and a full browser width.
 - **Failures are never silent.** A change that could not be saved stays on screen with "Not saved, retrying".
 
@@ -547,7 +547,7 @@ Ramírez's board of 4 Dec lists "anti intuitivo" as one of FigJam's problems. Pi
 
 - **What it is.** A short hint in the middle of a new, empty board.
 - **How you use it.** It shows by itself. It says, for example: "Press S for a sticky. Hold Space and drag to move around. Or ask your Pana to fill this board."
-- **Rules.** It disappears as soon as the board has one object, and comes back if the board is empty again. Viewers see a shorter text without the tools.
+- **Rules.** It disappears as soon as the board has one element, and comes back if the board is empty again. Viewers see a shorter text without the tools.
 - **Who.** Everyone.
 
 #### Shortcuts panel
@@ -574,9 +574,9 @@ These are planned after the MVP. Each is described briefly. Details will be sett
 | Feature | What it will do |
 |---|---|
 | Align | Line up a selection: left, centre, right, top, middle, bottom. |
-| Tidy up | Arrange three or more selected objects into an even grid in one click. |
+| Tidy up | Arrange three or more selected elements into an even grid in one click. |
 | Spacing and swap handles | After tidy up, drag a line to change the spacing, or drag an item to swap places. |
-| Group and ungroup | Make several objects behave as one. Ctrl or Cmd plus G. |
+| Group and ungroup | Make several elements behave as one. Ctrl or Cmd plus G. |
 | Find and replace | Search all text on the board, jump between results, replace one or all. |
 | Rotate and flip | Rotate in 15-degree steps; flip left-right or up-down. Stickies do not rotate. |
 | Pages | Several boards inside one board file, with a page list. |
@@ -618,7 +618,7 @@ These are planned after the MVP. Each is described briefly. Details will be sett
 
 | Feature | What it will do |
 |---|---|
-| Sections that remember their contents | An object dropped in a section belongs to it until it is dragged out. |
+| Sections that remember their contents | An element dropped in a section belongs to it until it is dragged out. |
 | Sections inside sections | A section can hold other sections. |
 | Hide and reveal | Keep a section's contents out of sight until it is revealed. Hidden contents are not sent to the people who cannot see them. |
 | Link to a section | Copy a link that opens the board at that section. Pana confirmed a trick can read such a link. |
@@ -632,7 +632,7 @@ These are planned after the MVP. Each is described briefly. Details will be sett
 |---|---|
 | Cursors with names | Each person's pointer on the board, in their colour, with their name, moving smoothly between updates. |
 | Hide other cursors | A switch that hides everyone else's cursors on your screen, useful when sharing your screen. |
-| Comments | Pin a comment to a point or an object. Replies form a thread. Tag a person. Resolve when done. A side list shows all comments. Viewers can comment. |
+| Comments | Pin a comment to a point or an element. Replies form a thread. Tag a person. Resolve when done. A side list shows all comments. Viewers can comment. |
 | Cursor chat | Press `/` and type; the words follow your cursor for a few seconds and are not kept. |
 | Emoji reactions | Click an emoji and it floats up and fades for everyone. Viewers can use it. |
 | Fullscreen | The board fills the whole screen. Depends on whether a trick may go fullscreen; Pana's "Expand" covers the MVP. |
@@ -829,7 +829,7 @@ This is the full inventory from the six tutorial videos and from Figma's help pa
 | Italic | 2 † |
 | Spell-check dictionary | No |
 
-### Connectors and drawing
+### Arrows and drawing
 
 | FigJam feature | Phase |
 |---|---|
@@ -841,12 +841,12 @@ This is the full inventory from the six tutorial videos and from Figma's help pa
 | Label on the arrow | MVP |
 | Marker (pen), few colours, two widths | 2 |
 | Stroke smoothing | 2 |
-| Curved connectors | 2 |
+| Curved arrows | 2 |
 | End-point styles | 2 |
 | Dashed and thick lines | 2 |
 | Editable bends | 2 |
 | Drag an arrow out of a shape | 2 |
-| Bulk restyle of connectors | 2 † |
+| Bulk restyle of arrows | 2 † |
 | Highlighter | 2 |
 | Eraser | 2 |
 | Colour dropper | 2 |
@@ -916,7 +916,7 @@ This is the full inventory from the six tutorial videos and from Figma's help pa
 |---|---|
 | Voting session: prompt, votes per person, hidden until ended | 2 |
 | Votes-left counter | 2 |
-| Votes only on objects | 2 |
+| Votes only on elements | 2 |
 | Timer: set, start, pause, add a minute, stop | 2 |
 | End-of-timer signal | 2 |
 | Spotlight (present, follow with opt-out) | 2 |

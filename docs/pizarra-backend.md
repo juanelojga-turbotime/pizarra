@@ -53,7 +53,7 @@ Agreed with Juan on 5 Dec 2026.
 | 13 | Tests | The pana-system-design testing guide, plus a load script and a GitHub Actions workflow. |
 | 14 | Migrations | Numbered SQL files, tracked with `PRAGMA user_version`, additive only, checked by every handler. |
 | 15 | Built-in templates | JSON files shipped with the code, not rows in the database. |
-| 16 | Loading a big board | Pages by element id with an `as_of` version, then one catch-up `pull`. |
+| 16 | Loading a big board | Pages by element id with an `as_of` board version, then one catch-up `pull`. |
 | 17 | Panas | Same `sync` as the browser, but the server fills in what a Pana leaves out, and places new elements in a grid. One extra read call, `read_board_text`. |
 
 ## 2. Platform limits that shape the back end
@@ -210,7 +210,7 @@ CREATE TABLE templates (            -- people's own templates only
 );
 ```
 
-- The host is not a row in `members`. A call with `TRICK_CALLER_ROLE=owner` is the host: an editor on every board, never removable. The host's caller id is the fixed value `host`. The host's display name is the one row in `host`.
+- The host is a member of every board but is not stored as a row in `members`. A call with `TRICK_CALLER_ROLE=owner` is the host: an editor on every board, never removable. The host's caller id is the fixed value `host`. The host's display name is the one row in `host`.
 - `boards.version` goes up by one for each `sync` call that changes something. Every element that call changed gets that number in `elements.version`.
 - `boards.floor_version` is the highest version whose tombstones have been removed (section 8, "Tombstones and reload").
 - `boards.element_count` counts live elements. It is kept in step inside the same transaction as each change, so the limit check does not count rows on every call.
@@ -228,7 +228,7 @@ CREATE TABLE templates (            -- people's own templates only
 - `install.sh` applies the missing ones in order, each in its own transaction, and sets `journal_mode = WAL` once. Backstage reruns `install.sh` on every update, so running it twice changes nothing. It must finish well inside 30 seconds.
 - **Every handler checks too.** When it opens the database it reads `user_version` (cheap):
   - Equal to what the code knows: carry on.
-  - Lower (the code was updated but `install.sh` has not run yet): run the missing migrations under `BEGIN IMMEDIATE`, then carry on. If two handlers try at once, the second one waits on the lock, sees the new version and does nothing.
+  - Lower (the code was updated but `install.sh` has not run yet): run the missing migrations under `BEGIN IMMEDIATE`, then carry on. If two handlers try at once, the second one waits on the lock, sees the new schema version and does nothing.
   - Higher (the code was rolled back): carry on. Migrations are additive, so the older code can still read the data.
 - **Additive only.** New tables, new columns with a default, new indexes. A migration never drops a table or column and never rewrites board data. If a change ever needs more, it is a new table filled from the old one, and the pull request says that rolling back is unsafe.
 - **A copy before each migration.** Before applying a migration to an existing database, the runner copies it with SQLite's online backup API to `backups/pre-migration-<number>-<date>.db` in the data folder. The last 3 copies are kept. This is not a backup plan, only a way back from a bad migration (section 18).
@@ -262,7 +262,7 @@ A client cannot set `author`, `author_name` or `author_via`; the server ignores 
 | `rect`, `ellipse`, `diamond` | `fill` (tint token name or `none`), `text` |
 | `text` | `text`, `size` (`small`, `medium`, `large`), `fixed_width` (boolean) |
 | `table` | `row_ids`, `col_ids` (lists of ids), `col_widths` (map from column id to number), `cells` (map from `"<row id>:<col id>"` to text) |
-| `connector` | `from_id`, `to_id` (element id or null), `from_anchor`, `to_anchor` (`top`, `right`, `bottom`, `left`, or null), `from_point`, `to_point` (`[x, y]` for a free end, or null), `style` (`straight`, `elbow`), `label` (text) |
+| `arrow` | `from_id`, `to_id` (element id or null), `from_anchor`, `to_anchor` (`top`, `right`, `bottom`, `left`, or null), `from_point`, `to_point` (`[x, y]` for a free end, or null), `style` (`straight`, `elbow`), `label` (text) |
 | `section` | `name`, `color` (tint token name) |
 
 - **Text** is an object: `{"s": "<plain string>", "marks": [...]}`. A mark is one of `{"bold": [start, end]}`, `{"link": [start, end], "href": "<address>"}`, or `{"line": <line index>, "list": "bullet" | "number", "level": 1..3}`. The browser works out the numbering. Links must start with `http://`, `https://` or `mailto:`.
@@ -278,7 +278,7 @@ The server checks the merged result of every create and set, not only the fields
 - Numbers are finite. Sizes are greater than 0 and at most 100,000. Positions are within ±10,000,000.
 - Text and names are within the limits of section 13.
 - Token names are from the list.
-- A connector's `from_id` and `to_id`, when set, name an element on the same board. Each end has either an element or a free point.
+- A arrow's `from_id` and `to_id`, when set, name an element on the same board. Each end has either an element or a free point.
 - Unknown fields are refused (`bad_input`), so a typo never gets stored silently.
 
 ## 7. The change format
@@ -311,7 +311,7 @@ To make Panas less error-prone, a create may leave out these fields, and the ser
 
 | Left out | The server uses |
 |---|---|
-| `id` | A new random id. A create may carry `"ref": "<any short name>"` instead, and other changes in the same call may use that ref anywhere an id is expected (a connector's `from_id`, a later `set`). The reply maps each ref to its real id. |
+| `id` | A new random id. A create may carry `"ref": "<any short name>"` instead, and other changes in the same call may use that ref anywhere an id is expected (a arrow's `from_id`, a later `set`). The reply maps each ref to its real id. |
 | `z` | A key above everything on the board, in the order of the creates. |
 | `w`, `h` | The default size for the type, from `core/limits.py`. The GUI has the same numbers; a test checks that they match. |
 | `color`, `fill`, `style`, `size`, `wide`, `show_author`, `locked`, `marks` | The defaults in `core/limits.py`. |
@@ -336,7 +336,7 @@ A create without `x` and `y` is placed by the server, in the same transaction:
 - `cells` is merged **per cell**: each key in it replaces that cell; a cell set to `null` is cleared. So two people typing in different cells never overwrite each other.
 - `type`, `id`, `author`, `author_name`, `author_via` cannot be set.
 - A `set` on a missing element or a tombstone is refused as `not_found`.
-- If the merged element is the same as the stored one, nothing is written and the version does not move (a retry).
+- If the merged element is the same as the stored one, nothing is written and the board version does not move (a retry).
 
 ### `table`
 
@@ -352,9 +352,9 @@ A table may not end with zero rows or zero columns, nor pass the size limit (sec
 
 ### `delete`
 
-- Turns the element into a tombstone: `deleted = 1`, new version. The `data` is kept until the tombstone is removed, so a pull can still say what was deleted.
+- Turns the element into a tombstone: `deleted = 1`, a new board version. The `data` is kept until the tombstone is removed, so a pull can still say what was deleted.
 - Deleting a tombstone again does nothing (a retry).
-- **Arrows left behind.** When an element is deleted, any live connector still attached to it turns that end into a free point at the anchor's last position, in the same transaction. The browser sends these connector changes itself in the same call, so its undo covers them; the server does it for whatever the call left attached, which covers Panas.
+- **Arrows left behind.** When an element is deleted, any live arrow still attached to it turns that end into a free point at the anchor's last position, in the same transaction. The browser sends these arrow changes itself in the same call, so its undo covers them; the server does it for whatever the call left attached, which covers Panas.
 
 ### Everything is safe to repeat
 
@@ -418,8 +418,8 @@ After a successful event, the platform tells every open copy of the trick that d
 |---|---|
 | The caller is an editor (or the host). | `role_refused` |
 | The element is not locked, unless the change is a `set` whose only field is `locked: false`. Applies to `set`, `delete` and `table`. | `locked` |
-| A connector being created or reattached does not attach to a locked element. | `locked` |
-| The change does not touch the text of an element (or the cell of a table) that someone else is editing, with a fresh lock (section 9). | `text_locked` |
+| A arrow being created or reattached does not attach to a locked element. | `locked` |
+| The change does not touch the text of an element (or the cell of a table) that someone else is editing, with a fresh text lock (section 9). | `text_locked` |
 | The element exists and is live (`set`, `table`). | `not_found` |
 | The merged element passes the checks of section 6, and the text limits of section 13. | `bad_input` or `too_large` |
 
@@ -433,7 +433,7 @@ After a successful event, the platform tells every open copy of the trick that d
 - On `reload: true`, the browser loads the board again through `get_board` pages and keeps its unsent changes on top.
 - Undo of a delete still works after the tombstone is gone: the browser and the Pana keep the full element and send it back as a `create`.
 
-### Versions and the "no change" answer
+### Board versions and the "no change" answer
 
 - One `sync` call that changes something moves the board version by exactly one, whatever the number of changes. All changes of one call land under one version, so everyone sees a Pana's batch appear at once.
 - A `pull` with nothing new reads two integers and the presence folder, and answers. That is the common case and must stay cheap.
@@ -477,7 +477,7 @@ Every file in the board's folder with `seen` in the last 10 seconds, except the 
 - A person holds the text lock on an element (or one table cell) while their presence says `editing` it and their `seen` is less than 5 seconds old. The browser renews it with every pull while the person types.
 - Another person's change to that text is refused as `text_locked`: a `set` of `text`, `label` or `name` on that element, a `set` of that cell, or a `delete` of the element. Moving or resizing is still allowed; the lock covers the text only.
 - If a change sets text and position together on a locked element, the whole change is refused. The browser never sends them together; a Pana should not either.
-- If two people start editing the same text within the same second, both files say `editing`. The earlier `editing_since` holds the lock. The other person's GUI sees this on its next pull and stops editing.
+- If two people start editing the same text within the same second, both files say `editing`. The earlier `editing_since` holds the text lock. The other person's GUI sees this on its next pull and stops editing.
 
 ## 10. Every call
 
@@ -502,7 +502,7 @@ Inputs that are lists or objects travel as one `string` field holding JSON. Quer
 - First call: `cursor` is empty. The answer carries `as_of` (the board version at that moment), `role`, and the board's name.
 - Pages walk live elements ordered by id. Each page stops before it would pass about 1.5 MB encoded, and carries `next_cursor` (the last id) or null at the end.
 - After the last page, the browser calls `pull` with `since_version = as_of`. That brings anything changed while the pages were loading, deletes included.
-- An element seen twice (in a page and in the catch-up pull) keeps the copy with the higher version.
+- An element seen twice (in a page and in the catch-up pull) keeps the copy with the higher board version.
 - No snapshot is made and no lock is held between pages.
 
 #### `read_board_text`
@@ -511,7 +511,7 @@ For a Pana that wants to read or summarise a board. Text only, no positions beyo
 
 - Each section, by name, with the elements whose centre is inside its frame, top to bottom then left to right.
 - Then the elements in no section.
-- A sticky is one line with its text and author. A shape or text box is its text. A table is its rows, cells separated by `|`. A connector is `<from text> → <to text>` with its label.
+- A sticky is one line with its text and author. A shape or text box is its text. A table is its rows, cells separated by `|`. A arrow is `<from text> → <to text>` with its label.
 - Each line carries the element's id in brackets, so the Pana can act on it.
 - If the text would pass about 1.5 MB, it is cut and `truncated: true` is set.
 
@@ -523,26 +523,26 @@ For a Pana that wants to read or summarise a board. Text only, no positions beyo
 | `create_board` | `name` | host only | New empty board. |
 | `create_board_from_template` | `name`, `template_id`, `lang` | host only | New board with the template's elements, keeping their ids. Built-in templates use `lang` (`en` or `es`). |
 | `rename_board` | `board_id`, `name` | editor | |
-| `duplicate_board` | `board_id`, `name` | editor | New board with the live elements, same ids, version 1. No members are copied. A guest who duplicates becomes an editor of the copy, with their display name from the source board. |
+| `duplicate_board` | `board_id`, `name` | editor | New board with the live elements, same ids, board version 1. No members are copied. A guest who duplicates becomes an editor of the copy, with their display name from the source board. |
 | `delete_board` | `board_id` | editor | Sets `deleted_at`. The board goes to Trash. |
 | `restore_board` | `board_id` | editor | Clears `deleted_at`. |
 | `set_member` | `board_id`, `email`, `display_name`, `role` | editor | Adds or updates a member. Changing the email of a row is a remove plus an add. Re-adding a removed person starts with no `caller_id`. |
 | `remove_member` | `board_id`, `email` | editor | Deletes the row and the person's presence file. |
 | `set_host_name` | `display_name` | host only | Sets the host's display name. |
-| `save_template` | `board_id`, `name`, `element_ids` | editor of `board_id` | Copies the named live elements from the board (an empty list means the whole board), moves them so their bounding box starts at 0, 0, and saves them. Connectors pointing outside the copy become free ends. |
+| `save_template` | `board_id`, `name`, `element_ids` | editor of `board_id` | Copies the named live elements from the board (an empty list means the whole board), moves them so their bounding box starts at 0, 0, and saves them. Arrows pointing outside the copy become free ends. |
 | `delete_template` | `board_id`, `template_id` | editor of `board_id` | Deletes a saved template. Built-in templates cannot be deleted. |
 | `housekeeping` | none | host only | Runs housekeeping now (section 14). Called by the weekly routine. |
 
 - Every event answers `{"ok": true, ...}` with what it changed, or an error.
 - Board and template names are trimmed and must not be empty.
-- "Insert a template onto a board" is `get_template` followed by creates through `sync`, with new ids made by the browser or the Pana, and connectors rewired to them.
+- "Insert a template onto a board" is `get_template` followed by creates through `sync`, with new ids made by the browser or the Pana, and arrows rewired to them.
 - PNG export happens in the browser. It has no call.
 
 ### Built-in templates
 
 - Files in `backend/templates/`: `blank.en.json`, `blank.es.json`, `brainstorm.en.json`, `brainstorm.es.json`, `retro.en.json`, `retro.es.json`.
 - Each is `{"id": "builtin:<name>", "name": "...", "elements": [...]}` in the element format of section 6, with ids already set.
-- They ship with the code. A new version of Pizarra updates them with no migration, and nobody can delete them.
+- They ship with the code. A new release of Pizarra updates them with no migration, and nobody can delete them.
 - A test loads every file and checks every element.
 
 ## 11. Who is calling, and roles
@@ -650,10 +650,10 @@ tests/
   run.sh                          unit + integration; "e2e" for browser tests
   backend/test_changes.py         unit: create, set, cells, table ops, delete, retries
   backend/test_rules.py           unit: roles, locks, text lock, limits, identity binding
-  backend/test_sync.py            unit: versions, floor, reload, paging, presence
+  backend/test_sync.py            unit: board versions, floor, reload, paging, presence
   backend/test_place.py           unit: Pana defaults, refs, grid placement
   backend/test_templates.py       unit: every built-in template file is valid
-  backend/test_migrations.py      unit: each migration from a fixture database of every earlier version
+  backend/test_migrations.py      unit: each migration from a fixture database of every earlier schema version
   backend/test_handlers.py        integration: every call through scripts/run.sh, as the server runs it
   backend/fixtures/               small databases of earlier schema versions
   load.py                         the load gate (below)
@@ -665,7 +665,7 @@ Tests stay out of `gui/`, because everything under `gui/` is served and scanned 
 
 - **Unit tests** load `backend/app.py` and `backend/hot.py` by path, point `TRICK_APP_SUPPORT` at a temporary folder, create the schema with the real `install.sh`, and call `main()` as the server would, with stdout captured and parsed as JSON. Payloads are built with `json.dumps`, as the server does, including quotes, new lines and Spanish characters. The clock is patched through one helper.
 - **Every rule has a test**: each row of the rules table in section 8, each error code, each limit, as host and as a guest (`TRICK_CALLER_ROLE=guest` with an id and email).
-- **Retries**: every kind of change sent twice gives the same board and the same version.
+- **Retries**: every kind of change sent twice gives the same board and the same board version.
 - **Two people at once**: interleaved changes to different fields, different cells, and table row inserts at the same spot all survive.
 - **Integration tests** run each handler with `bash scripts/run.sh` and `TRICK_*` variables, with a 30-second timeout, and check exit 0 and one JSON document on stdout. `install.sh` runs twice. The manifest is checked the way the validator and installer check it: `id`, `name`, `version`; `id` equals the folder name; handlers and scripts are executable; schema types are allowed; every query parameter is `string`; every call in section 10 is declared.
 - **Defaults in step**: the default sizes in `core/limits.py` match the GUI's copy.
@@ -711,7 +711,7 @@ Kept in mind so the MVP does not block them. None of this is built in the MVP.
 
 ## 18. Risks and open points
 
-- **No backup in the MVP.** Board data lives only in the host's data folder. Backstage backs it up before each version switch, and Pizarra copies the database before each migration, but nothing protects against a lost host or a bad delete from Trash after 15 days. Backup is planned for Phase 2.
+- **No backup in the MVP.** Board data lives only in the host's data folder. Backstage backs it up before each release switch, and Pizarra copies the database before each migration, but nothing protects against a lost host or a bad delete from Trash after 15 days. Backup is planned for Phase 2.
 - **The load gate.** If neither the lean Python start nor the binary passes, polling slows for everyone.
 - **The data-changed signal.** Whether it reaches a guest's frame is **unknown**. The once-a-second poll does not depend on it.
 - **Clocks.** Presence freshness, the text lock and housekeeping use the host's clock only, never the browser's, so people's clocks do not matter.
