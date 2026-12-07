@@ -9,6 +9,8 @@ import os
 import sqlite3
 import time
 
+ID_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+
 # The number of the last migration this code knows. A test checks it matches the files.
 SCHEMA_VERSION = 1
 BACKUPS_KEPT = 3
@@ -129,3 +131,43 @@ def backup(conn, folder, number):
                     if n.startswith("pre-migration-") and n.endswith(".db"))
     for old in copies[:-BACKUPS_KEPT]:
         os.remove(os.path.join(target, old))
+
+
+def new_id(length=16):
+    """A board or template id: random A-Za-z0-9 from os.urandom (section 4, "Ids")."""
+    out = []
+    while len(out) < length:
+        for b in os.urandom(length * 2):
+            if b < 248:  # 248 = 4 * 62, so every character is equally likely
+                out.append(ID_CHARS[b % 62])
+                if len(out) == length:
+                    break
+    return "".join(out)
+
+
+class Write(object):
+    """`with Write(conn):` one short BEGIN IMMEDIATE transaction, committed on
+    success and rolled back on any error. (No contextlib: hot.py imports this.)"""
+
+    def __init__(self, conn):
+        self.conn = conn
+
+    def __enter__(self):
+        self.conn.execute("BEGIN IMMEDIATE")
+        return self.conn
+
+    def __exit__(self, kind, value, tb):
+        self.conn.execute("COMMIT" if kind is None else "ROLLBACK")
+        return False
+
+
+class Opened(object):
+    """`with Opened() as conn:` connect() and always close."""
+
+    def __enter__(self):
+        self.conn = connect()
+        return self.conn
+
+    def __exit__(self, kind, value, tb):
+        self.conn.close()
+        return False

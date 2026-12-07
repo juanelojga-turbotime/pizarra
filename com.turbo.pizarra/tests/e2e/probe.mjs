@@ -50,7 +50,7 @@ try {
 
   // Host
   // The labels below are the English strings: the browser runs with English first.
-  ab('open', `${base}?as=host&theme=dark`);
+  ab('open', `${base}?probe=1&as=host&theme=dark`);
   assert.equal(await until(rowValue('Role')), 'owner');
   assert.match(await until(rowValue('Health check (overview)')), /^OK, 0 boards/);
   assert.equal(evalJs('document.documentElement.dataset.theme'), 'dark');
@@ -65,7 +65,7 @@ try {
   console.log(`ok payload: largest field ${ok} characters; data-changed signals arrive`);
 
   // Guest
-  ab('open', `${base}?as=ben@example.com&board=abc`);
+  ab('open', `${base}?probe=1&as=ben@example.com&board=abc`);
   assert.equal(await until(rowValue('Role')), 'guest');
   assert.equal(await until(rowValue('Email')), 'ben@example.com');
   assert.match(await until(rowValue('Health check (overview)')), /^host_only/);

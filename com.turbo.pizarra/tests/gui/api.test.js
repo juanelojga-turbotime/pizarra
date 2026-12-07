@@ -66,3 +66,41 @@ test('no answer in 35 seconds is offline', async () => {
 test('without the SDK every call is offline', async () => {
   await assert.rejects(makeApi(null, { log: quiet }).probe(), (e) => e.code === 'offline');
 });
+
+test('board and member calls send what the manifest declares', async () => {
+  const trick = fakeTrick(Promise.resolve({ ok: true }));
+  const api = makeApi(trick, { log: quiet });
+  await api.listBoards();
+  await api.getBoard('AAAAAAAAAAAAAAAA');
+  await api.getBoard('AAAAAAAAAAAAAAAA', 'cursor0000000000');
+  await api.listMembers('AAAAAAAAAAAAAAAA');
+  await api.createBoard('Retro');
+  await api.renameBoard('AAAAAAAAAAAAAAAA', 'New');
+  await api.setHostName('Juan');
+  await api.setMember('AAAAAAAAAAAAAAAA', 'ana@example.com', 'Ana', 'editor');
+  await api.removeMember('AAAAAAAAAAAAAAAA', 'ana@example.com');
+  assert.deepEqual(trick.calls.map((c) => [c.kind, c.name, c.input]), [
+    ['query', 'list_boards', {}],
+    ['query', 'get_board', { board_id: 'AAAAAAAAAAAAAAAA', cursor: '' }],
+    ['query', 'get_board', { board_id: 'AAAAAAAAAAAAAAAA', cursor: 'cursor0000000000' }],
+    ['query', 'list_members', { board_id: 'AAAAAAAAAAAAAAAA' }],
+    ['event', 'create_board', { name: 'Retro' }],
+    ['event', 'rename_board', { board_id: 'AAAAAAAAAAAAAAAA', name: 'New' }],
+    ['event', 'set_host_name', { display_name: 'Juan' }],
+    ['event', 'set_member', { board_id: 'AAAAAAAAAAAAAAAA', email: 'ana@example.com', display_name: 'Ana', role: 'editor' }],
+    ['event', 'remove_member', { board_id: 'AAAAAAAAAAAAAAAA', email: 'ana@example.com' }],
+  ]);
+  for (const c of trick.calls.filter((c) => c.kind === 'query')) {
+    for (const v of Object.values(c.input)) assert.equal(typeof v, 'string', 'query parameters are strings');
+  }
+});
+
+test('every manifest call has a wrapper', async () => {
+  const { readFileSync } = await import('node:fs');
+  const manifest = JSON.parse(readFileSync(new URL('../../manifest.json', import.meta.url), 'utf8'));
+  const seen = new Set();
+  const trick = { query: (n) => { seen.add(n); return Promise.resolve({ ok: true }); }, sendEvent: (n) => { seen.add(n); return Promise.resolve({ ok: true }); } };
+  const api = makeApi(trick, { log: quiet });
+  for (const fn of Object.values(api)) await fn('AAAAAAAAAAAAAAAA', 'x', 'y', 'editor');
+  assert.deepEqual([...seen].sort(), [...Object.keys(manifest.queries), ...Object.keys(manifest.events)].sort());
+});

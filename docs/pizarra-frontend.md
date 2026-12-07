@@ -131,7 +131,7 @@ gui/
 2. Pick the language from `navigator.languages`: Spanish if a Spanish entry comes before any English one, else English. How a trick reads Pana's own setting is **unknown**; the first build step finds out and replaces this (section 24).
 3. Read the tokens (`canvas/tokens.js`) and wait for `document.fonts.ready`, so the first draw uses the right fonts.
 4. Decide phone or computer (below).
-5. Call `list_boards`. If `?board=<id>` is set and that id is in the list, open that board. If it is not in the list, show the board list with a Toast: "This board is not available to you." The id is never used before this check.
+5. Call `list_boards`. If `?board=<id>` is set and that id is in the list, open that board. If it is not in the list, show the board list with a Toast: "This board is not available to you." The id is never used before this check. If `list_boards` fails, show its error in place of the list with a Retry button, keep `?board=` in the address, and give no "not available" Toast. Retry runs this step again, so the linked board still opens once the list loads.
 
 ### Phone or computer
 

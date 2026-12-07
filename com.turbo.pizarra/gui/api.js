@@ -67,9 +67,22 @@ export function makeApi(trick, { setTimer = setTimeout, clearTimer = clearTimeou
     }
   }
 
+  // Query parameters always travel as strings (the manifest declares them so).
+  const str = (v) => (v === null || v === undefined ? '' : String(v));
+
   return {
     overview: () => call('query', 'overview', {}),
     probe: () => call('query', 'probe', {}),
     probeEcho: (text) => call('event', 'probe_echo', { text }),
+
+    listBoards: () => call('query', 'list_boards', {}),
+    getBoard: (boardId, cursor = '') => call('query', 'get_board', { board_id: str(boardId), cursor: str(cursor) }),
+    listMembers: (boardId) => call('query', 'list_members', { board_id: str(boardId) }),
+    createBoard: (name) => call('event', 'create_board', { name }),
+    renameBoard: (boardId, name) => call('event', 'rename_board', { board_id: boardId, name }),
+    setHostName: (displayName) => call('event', 'set_host_name', { display_name: displayName }),
+    setMember: (boardId, email, displayName, role) =>
+      call('event', 'set_member', { board_id: boardId, email, display_name: displayName, role }),
+    removeMember: (boardId, email) => call('event', 'remove_member', { board_id: boardId, email }),
   };
 }

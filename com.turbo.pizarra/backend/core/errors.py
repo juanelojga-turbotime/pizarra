@@ -27,3 +27,17 @@ class Fail(Exception):
 
 def internal():
     return {"ok": False, "error": "internal", "detail": "Something went wrong on the host."}
+
+
+def check_text(value, what, max_chars, empty_ok=False):
+    """Trim a name-like string and check it. Answers the trimmed string."""
+    if not isinstance(value, str):
+        raise Fail("bad_input", "%s must be a string." % what)
+    value = value.strip()
+    if not value and not empty_ok:
+        raise Fail("bad_input", "%s must not be empty." % what)
+    if len(value) > max_chars:
+        raise Fail("too_large", "%s is longer than %d characters." % (what, max_chars))
+    if any(ord(c) < 32 or ord(c) == 127 for c in value):
+        raise Fail("bad_input", "%s has control characters." % what)
+    return value

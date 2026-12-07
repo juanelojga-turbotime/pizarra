@@ -1,7 +1,7 @@
 {
   "id": "com.turbo.pizarra",
   "name": "Pizarra",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "icon": "hugeicons:pen-tool-03",
   "links": {
     "board": "the id of a board, from list_boards; read on boot and looked up before use",
@@ -9,7 +9,44 @@
   },
   "events": {
     "probe_echo": {
-      "schema": { "text": "string" },
+      "schema": {
+        "text": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "create_board": {
+      "schema": {
+        "name": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "rename_board": {
+      "schema": {
+        "board_id": "string",
+        "name": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "set_host_name": {
+      "schema": {
+        "display_name": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "set_member": {
+      "schema": {
+        "board_id": "string",
+        "email": "string",
+        "display_name": "string",
+        "role": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "remove_member": {
+      "schema": {
+        "board_id": "string",
+        "email": "string"
+      },
       "handler": "scripts/run.sh"
     }
   },
@@ -21,6 +58,26 @@
     },
     "probe": {
       "params": {},
+      "handler": "scripts/run.sh",
+      "returns": "object"
+    },
+    "list_boards": {
+      "params": {},
+      "handler": "scripts/run.sh",
+      "returns": "object"
+    },
+    "get_board": {
+      "params": {
+        "board_id": "string",
+        "cursor": "string"
+      },
+      "handler": "scripts/run.sh",
+      "returns": "object"
+    },
+    "list_members": {
+      "params": {
+        "board_id": "string"
+      },
       "handler": "scripts/run.sh",
       "returns": "object"
     }

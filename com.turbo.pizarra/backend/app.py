@@ -6,6 +6,7 @@ exit 0, whatever happens. Tracebacks go to stderr, which only the server log see
 """
 import json
 import os
+import re
 import sqlite3
 import sys
 import time
@@ -15,32 +16,12 @@ import traceback
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from core import db  # noqa: E402
-from core.errors import Fail, internal  # noqa: E402
+from core import db, limits, presence  # noqa: E402
+from core.caller import board_role, host_only, is_host, guest_key, need, norm_email, read_caller  # noqa: E402
+from core.errors import Fail, check_text, internal  # noqa: E402
 
 TRICK_DIR = os.path.dirname(HERE)
 SLOW_SECONDS = 1.0
-
-
-# ---- who is calling (pizarra-backend.md, section 11) ----
-
-def read_caller():
-    role = os.environ.get("TRICK_CALLER_ROLE", "")
-    if role == "owner":
-        return {"role": "owner", "id": "host", "email": None, "permission": None}
-    if role == "guest":
-        return {
-            "role": "guest",
-            "id": os.environ.get("TRICK_CALLER_ID", ""),
-            "email": os.environ.get("TRICK_CALLER_EMAIL", ""),
-            "permission": os.environ.get("TRICK_CALLER_PERMISSION", ""),
-        }
-    raise Fail("no_caller", "The platform gave no caller role.")
-
-
-def host_only(caller):
-    if caller["role"] != "owner":
-        raise Fail("host_only", "Only the host can do this.")
 
 
 # ---- calls ----
@@ -143,11 +124,238 @@ def probe_echo(caller):
     return {"length": len(text), "encoded_bytes": len(raw.encode("utf-8"))}
 
 
+# ---- inputs (pizarra-backend.md, section 3, "Reading inputs") ----
+
+BOARD_ID = re.compile(r"^[A-Za-z0-9]{16}$")
+ELEMENT_ID = re.compile(r"^[A-Za-z0-9_-]{16,32}$")
+EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def param(name):
+    """A query parameter, raw. A missing one is an empty string."""
+    value = os.environ.get("TRICK_PARAM_" + name.upper(), "")
+    if len(value.encode("utf-8", "surrogateescape")) > limits.MAX_FIELD_BYTES:
+        raise Fail("too_large", "%s is too large." % name)
+    return value
+
+
+def payload(name):
+    """An event field, JSON-decoded once. Every field the schema names is required."""
+    raw = os.environ.get("TRICK_PAYLOAD_" + name.upper())
+    if raw is None:
+        raise Fail("bad_input", "%s is missing." % name)
+    if len(raw.encode("utf-8", "surrogateescape")) > limits.MAX_FIELD_BYTES:
+        raise Fail("too_large", "%s is too large." % name)
+    try:
+        return json.loads(raw)
+    except ValueError:
+        raise Fail("bad_input", "%s is not JSON." % name)
+
+
+def board_id_of(value):
+    if not isinstance(value, str) or not BOARD_ID.match(value):
+        raise Fail("bad_input", "board_id is not a board id.")
+    return value
+
+
+def email_of(value):
+    if not isinstance(value, str):
+        raise Fail("bad_input", "email must be a string.")
+    email = norm_email(value)
+    if len(email) > limits.MAX_EMAIL or not EMAIL.match(email):
+        raise Fail("bad_input", "email is not an email address.")
+    return email
+
+
+def role_of(value):
+    if value not in ("editor", "viewer"):
+        raise Fail("bad_input", "role must be editor or viewer.")
+    return value
+
+
+# ---- boards and members (pizarra-backend.md, section 10) ----
+
+UPDATED_AT = ("COALESCE((SELECT MAX(e.updated_at) FROM elements e WHERE e.board_id = b.id), "
+              "b.created_at)")
+
+
+def board_row(id_, name, role, updated_at, element_count):
+    return {"id": id_, "name": name, "role": role, "updated_at": updated_at,
+            "element_count": element_count}
+
+
+def list_boards(caller):
+    """Boards the caller belongs to, not in Trash; all of them for the host.
+    A guest's rows bound to another Pana user are left out, and nothing is bound
+    here: binding happens on the first call to the board itself."""
+    with db.Opened() as conn:
+        if is_host(caller):
+            rows = conn.execute(
+                "SELECT b.id, b.name, 'editor', %s, b.element_count FROM boards b "
+                "WHERE b.deleted_at IS NULL" % UPDATED_AT).fetchall()
+        else:
+            email, caller_id = guest_key(caller)
+            rows = conn.execute(
+                "SELECT b.id, b.name, m.role, %s, b.element_count FROM boards b "
+                "JOIN members m ON m.board_id = b.id "
+                "WHERE b.deleted_at IS NULL AND m.email = ? "
+                "AND (m.caller_id IS NULL OR m.caller_id = ?)" % UPDATED_AT,
+                (email, caller_id)).fetchall()
+        host_name = conn.execute("SELECT display_name FROM host WHERE id = 1").fetchone()[0]
+    boards = [board_row(*r) for r in rows]
+    boards.sort(key=lambda b: (-b["updated_at"], b["name"].lower(), b["id"]))
+    return {"boards": boards, "is_host": is_host(caller), "host_name": host_name}
+
+
+def element_out(id_, type_, data, z, version, updated_by, via):
+    el = json.loads(data)
+    el.update({"id": id_, "type": type_, "z": z, "version": version,
+               "updated_by": updated_by, "via": via})
+    return el
+
+
+def get_board(caller):
+    """One page of live elements, by id. The first page (empty cursor) carries the
+    board's name, the caller's role and as_of, the board version to pull from
+    after the last page. Each page stays under about MAX_REPLY_BYTES."""
+    board_id = board_id_of(param("board_id"))
+    cursor = param("cursor")
+    if cursor and not ELEMENT_ID.match(cursor):
+        raise Fail("bad_input", "cursor is not an element id.")
+    with db.Opened() as conn:
+        role = board_role(conn, caller, board_id)
+        # One read transaction, so as_of and the page come from one WAL snapshot.
+        conn.execute("BEGIN")
+        try:
+            name, as_of = conn.execute(
+                "SELECT name, version FROM boards WHERE id = ?", (board_id,)).fetchone()
+            rows = conn.execute(
+                "SELECT id, type, data, z, version, updated_by, via FROM elements "
+                "WHERE board_id = ? AND deleted = 0 AND id > ? ORDER BY id",
+                (board_id, cursor))
+            elements, size, next_cursor = [], 2000, None
+            for row in rows:
+                el = element_out(*row)
+                el_size = len(json.dumps(el, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) + 1
+                if elements and size + el_size > limits.MAX_REPLY_BYTES:
+                    next_cursor = elements[-1]["id"]
+                    break
+                elements.append(el)
+                size += el_size
+            rows.close()
+        finally:
+            conn.execute("COMMIT")
+    return {"board": {"id": board_id, "name": name}, "role": role, "as_of": as_of,
+            "elements": elements, "next_cursor": next_cursor}
+
+
+def list_members(caller):
+    """The host row first, then the members by display name."""
+    board_id = board_id_of(param("board_id"))
+    with db.Opened() as conn:
+        need(board_role(conn, caller, board_id), "editor")
+        host_name = conn.execute("SELECT display_name FROM host WHERE id = 1").fetchone()[0]
+        rows = conn.execute(
+            "SELECT email, display_name, role, caller_id IS NOT NULL FROM members "
+            "WHERE board_id = ? ORDER BY display_name COLLATE NOCASE, email",
+            (board_id,)).fetchall()
+    members = [{"host": True, "email": None, "display_name": host_name, "role": "editor",
+                "joined": True}]
+    members += [{"host": False, "email": e, "display_name": n, "role": r, "joined": bool(j)}
+                for e, n, r, j in rows]
+    me = "host" if is_host(caller) else norm_email(caller["email"])
+    return {"members": members, "me": me}
+
+
+def create_board(caller):
+    host_only(caller)
+    name = check_text(payload("name"), "name", limits.MAX_NAME)
+    now = int(time.time())
+    with db.Opened() as conn:
+        with db.Write(conn):
+            board_id = db.new_id()
+            conn.execute("INSERT INTO boards (id, name, created_at) VALUES (?, ?, ?)",
+                         (board_id, name, now))
+    return {"board": board_row(board_id, name, "editor", now, 0)}
+
+
+def rename_board(caller):
+    board_id = board_id_of(payload("board_id"))
+    name = check_text(payload("name"), "name", limits.MAX_NAME)
+    with db.Opened() as conn:
+        need(board_role(conn, caller, board_id), "editor")
+        with db.Write(conn):
+            conn.execute("UPDATE boards SET name = ? WHERE id = ?", (name, board_id))
+    return {"board": {"id": board_id, "name": name}}
+
+
+def set_host_name(caller):
+    host_only(caller)
+    name = check_text(payload("display_name"), "display_name", limits.MAX_DISPLAY_NAME)
+    with db.Opened() as conn:
+        with db.Write(conn):
+            conn.execute("UPDATE host SET display_name = ? WHERE id = 1", (name,))
+    return {"display_name": name}
+
+
+def set_member(caller):
+    """Adds a member, or changes the display name and role of one. A new row
+    starts with no caller id; it is bound on the person's first call."""
+    board_id = board_id_of(payload("board_id"))
+    email = email_of(payload("email"))
+    name = check_text(payload("display_name"), "display_name", limits.MAX_DISPLAY_NAME)
+    role = role_of(payload("role"))
+    with db.Opened() as conn:
+        need(board_role(conn, caller, board_id), "editor")
+        with db.Write(conn):
+            row = conn.execute("SELECT caller_id FROM members WHERE board_id = ? AND email = ?",
+                               (board_id, email)).fetchone()
+            if row is None:
+                count = conn.execute("SELECT COUNT(*) FROM members WHERE board_id = ?",
+                                     (board_id,)).fetchone()[0]
+                if count >= limits.MAX_MEMBERS:
+                    raise Fail("limit_reached", "A board has at most %d members." % limits.MAX_MEMBERS)
+                conn.execute("INSERT INTO members (board_id, email, display_name, role) "
+                             "VALUES (?, ?, ?, ?)", (board_id, email, name, role))
+                joined = False
+            else:
+                conn.execute("UPDATE members SET display_name = ?, role = ? "
+                             "WHERE board_id = ? AND email = ?", (name, role, board_id, email))
+                joined = row[0] is not None
+    return {"member": {"host": False, "email": email, "display_name": name, "role": role,
+                       "joined": joined}}
+
+
+def remove_member(caller):
+    """Deletes the row and the person's presence file. The host is not a row, so
+    the host can never be removed."""
+    board_id = board_id_of(payload("board_id"))
+    email = email_of(payload("email"))
+    with db.Opened() as conn:
+        need(board_role(conn, caller, board_id), "editor")
+        with db.Write(conn):
+            row = conn.execute("SELECT caller_id FROM members WHERE board_id = ? AND email = ?",
+                               (board_id, email)).fetchone()
+            if row is None:
+                raise Fail("not_found", "There is no such member on this board.")
+            conn.execute("DELETE FROM members WHERE board_id = ? AND email = ?", (board_id, email))
+    presence.remove(board_id, row[0])
+    return {"removed": email}
+
+
 # name -> (function, "query" or "event")
 CALLS = {
     "overview": (overview, "query"),
     "probe": (probe, "query"),
     "probe_echo": (probe_echo, "event"),
+    "list_boards": (list_boards, "query"),
+    "get_board": (get_board, "query"),
+    "list_members": (list_members, "query"),
+    "create_board": (create_board, "event"),
+    "rename_board": (rename_board, "event"),
+    "set_host_name": (set_host_name, "event"),
+    "set_member": (set_member, "event"),
+    "remove_member": (remove_member, "event"),
 }
 
 

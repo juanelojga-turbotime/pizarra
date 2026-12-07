@@ -27,6 +27,10 @@ try {
   source.addEventListener('data-changed', (e) => {
     window.postMessage({ type: 'mano-trick-data-changed', trick_id: e.data }, '*');
   });
+  // Close it when the page goes away. A page kept in the back/forward cache would
+  // otherwise hold one of the browser's six connections to the dev server, and
+  // after a few page loads every call would wait.
+  window.addEventListener('pagehide', () => source.close());
 } catch { /* no EventSource: the poll still works */ }
 
 export function Trick({ id }) {

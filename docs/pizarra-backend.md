@@ -492,10 +492,10 @@ Inputs that are lists or objects travel as one `string` field holding JSON. Quer
 | Query | Params | Who | Returns |
 |---|---|---|---|
 | `pull` | `board_id`, `since_version`, `presence` | viewer | Section 8. |
-| `list_boards` | none | anyone | Boards the caller belongs to, not in Trash: `id`, `name`, `role`, `updated_at`, `element_count`. All boards for the host. |
+| `list_boards` | none | anyone | `boards`: the boards the caller belongs to, not in Trash: `id`, `name`, `role`, `updated_at` (the newest element change, else the board's `created_at`), `element_count`. All boards for the host. A guest's row bound to another caller id is left out, and nothing is bound here: binding happens on the first call to the board itself. Also `is_host`, and `host_name` (the host's display name, or null). |
 | `get_board` | `board_id`, `cursor` | viewer | A page of live elements (below). |
 | `read_board_text` | `board_id` | viewer | The board as plain text, for Panas (below). |
-| `list_members` | `board_id` | editor | The host row first (display name, `editor`, cannot be removed), then members: `email`, `display_name`, `role`, `joined` (whether `caller_id` is bound). |
+| `list_members` | `board_id` | editor | `members`: the host row first (`host: true`, display name, `editor`, cannot be removed), then members by display name: `email`, `display_name`, `role`, `joined` (whether `caller_id` is bound). Also `me`: the caller's email, or `"host"` for the host. |
 | `list_trash` | none | editor | Boards in Trash that the caller is an editor of (all, for the host), with `days_left`. |
 | `list_templates` | none | member of any board | Built-in templates (both languages, each with `lang`) and saved templates: `id`, `name`, `builtin`, `element_count`. Refused to a caller who is a member of no board. |
 | `get_template` | `template_id` | member of any board | The template's elements, positioned with the top-left of their bounding box at 0, 0. |
@@ -524,7 +524,7 @@ For a Pana that wants to read or summarise a board. Text only, no positions beyo
 | Event | Fields | Who | Effect |
 |---|---|---|---|
 | `sync` | `board_id`, `since_version` (integer), `changes`, `presence` | editor | Section 8. |
-| `create_board` | `name` | host only | New empty board. |
+| `create_board` | `name` | host only | New empty board. Answers `board` (`id`, `name`, `role`, `updated_at`, `element_count`). |
 | `create_board_from_template` | `name`, `template_id`, `lang` | host only | New board with the template's elements, keeping their ids. Built-in templates use `lang` (`en` or `es`). |
 | `rename_board` | `board_id`, `name` | editor | |
 | `duplicate_board` | `board_id`, `name` | editor | New board with the live elements, same ids, board version 1. No members are copied. A guest who duplicates becomes an editor of the copy, with their display name from the source board. |
@@ -567,7 +567,7 @@ The server sets these from a signed token on every call. The guest's screen cann
 
 ### Finding a guest's role on a board
 
-1. Trim and lower-case `TRICK_CALLER_EMAIL`. Find the `members` row for this board and email. None: `not_member`.
+1. Trim and lower-case `TRICK_CALLER_EMAIL`. Find the `members` row for this board and email. None: `not_member`, also when the board does not exist, so a guest cannot learn which board ids exist. The host gets `not_found` for a missing board.
 2. If the row has no `caller_id`, bind it now to `TRICK_CALLER_ID` (in a short write transaction). This happens once, on the person's first call to that board.
 3. If the row has a `caller_id` and it differs from `TRICK_CALLER_ID`: `identity_mismatch`. An editor fixes this by removing the person and adding them again.
 4. The role is the row's `role`.

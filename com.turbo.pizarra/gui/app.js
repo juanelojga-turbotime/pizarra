@@ -1,9 +1,14 @@
 // Boot, language, theme and routing (pizarra-frontend.md, section 4).
-// Release 0.1.1 has no board yet: it always opens the probe screen. From step 2
-// the board list is the start screen and the probe opens with ?probe=1.
+// The board list is the start screen; ?board=<id> opens a board once it is found
+// in the caller's own list; ?probe=1 opens the probe screen of step 1.
 import { makeApi } from './api.js';
 import { pickLanguage, makeT } from './i18n.js';
 import { startProbe } from './probe.js';
+import { boardSearch, pickStart } from './nav.js';
+import { renderList, renderListFailure, renderListLoading } from './ui/list.js';
+import { openNewBoard, openRename } from './ui/newboard.js';
+import { openBoard } from './ui/board.js';
+import { toast, toastError } from './ui/notices.js';
 
 // Every address parameter the GUI reads goes through here and is declared under
 // "links" in manifest.json. Values are untrusted: only shown as text, or looked up.
@@ -12,11 +17,120 @@ export function params() {
   return { board: q.get('board'), probe: q.get('probe') };
 }
 
-export function start(trick, { sdkUrl = '', sdkError = null } = {}) {
+export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
   const lang = pickLanguage(navigator.languages || [navigator.language]);
   document.documentElement.lang = lang;
   const t = makeT(lang);
   const api = makeApi(trick);
   const view = document.getElementById('view');
-  startProbe({ view, api, t, lang, params: params(), sdkUrl, sdkError });
+  const p = params();
+  if (p.probe === '1') {
+    startProbe({ view, api, t, lang, params: p, sdkUrl, sdkError });
+    return;
+  }
+
+  const cameras = new Map(); // board id -> camera, kept while this tab is open
+  let screen = null;         // the open board, if any
+  let listToken = 0;
+
+  function closeBoard() {
+    screen?.destroy();
+    screen = null;
+    document.body.classList.remove('screen-board');
+  }
+
+  let loadError = null; // why the last list_boards failed
+  async function loadBoards() {
+    try {
+      return await api.listBoards();
+    } catch (err) {
+      loadError = err;
+      toastError(t, err);
+      return null;
+    }
+  }
+
+  function showListFailure(onRetry = () => showList()) {
+    renderListFailure(view, t, loadError, onRetry);
+  }
+
+  async function showList(data) {
+    closeBoard();
+    const token = ++listToken;
+    if (!data) {
+      renderListLoading(view, t);
+      data = await loadBoards();
+    }
+    if (token !== listToken || screen) return;
+    if (!data) { showListFailure(); return; }
+    renderList({
+      view, t, lang, data,
+      onOpen: (board) => {
+        history.pushState({ board: board.id }, '', boardSearch(location.search, board.id));
+        showBoard(board.id);
+      },
+      onNew: () => openNewBoard({ t, api, onCreated: (board) => {
+        history.pushState({ board: board.id }, '', boardSearch(location.search, board.id));
+        showBoard(board.id);
+      } }),
+      onRename: (board) => openRename({ t, api, board, onRenamed: () => showList() }),
+    });
+    view.focus({ preventScroll: true });
+  }
+
+  function showBoard(id) {
+    closeBoard();
+    listToken++;
+    document.body.classList.add('screen-board');
+    screen = openBoard({
+      view, api, t, lang, boardId: id,
+      savedCamera: cameras.get(id),
+      onCamera: (cam) => cameras.set(id, cam),
+      onLeave: (err) => leaveBoard(err),
+    });
+  }
+
+  // The board closed itself (removed, in Trash, ...): back to the list, with a Toast.
+  function leaveBoard(err) {
+    closeBoard();
+    if (err) toastError(t, err);
+    if (history.state && history.state.board && window.navigation && navigation.canGoBack) {
+      navigation.back(); // popstate shows the list
+    } else {
+      history.replaceState({}, '', boardSearch(location.search, null));
+      showList();
+    }
+  }
+
+  window.addEventListener('popstate', (e) => {
+    const id = e.state && e.state.board;
+    if (id) showBoard(id);
+    else showList();
+  });
+
+  // The start decision. Retry after a failed start runs it again, so a
+  // ?board= link still opens once the list loads.
+  async function boot() {
+    const token = ++listToken;
+    renderListLoading(view, t);
+    const data = await loadBoards();
+    if (token !== listToken || screen) return;
+    const first = pickStart(params(), data ? data.boards : null);
+    if (first.screen === 'failed') {
+      // The list did not load (offline, ...): ?board= stays in the address.
+      showListFailure(boot);
+      return;
+    }
+    if (first.screen === 'board') {
+      history.replaceState({ board: first.board }, '', boardSearch(location.search, first.board));
+      showBoard(first.board);
+      return;
+    }
+    history.replaceState({}, '', boardSearch(location.search, null));
+    if (first.notice) toast(t(first.notice));
+    showList(data);
+  }
+
+  await document.fonts?.ready;
+  await boot();
 }
