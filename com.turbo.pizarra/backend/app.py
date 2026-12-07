@@ -128,6 +128,7 @@ def probe_echo(caller):
 # ---- inputs (pizarra-backend.md, section 3, "Reading inputs") ----
 
 BOARD_ID = re.compile(r"^[A-Za-z0-9]{16}$")
+PERSON_ID = re.compile(r"^[A-Za-z0-9]{16}$")
 ELEMENT_ID = re.compile(r"^[A-Za-z0-9_-]{16,32}$")
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -156,6 +157,12 @@ def payload(name):
 def board_id_of(value):
     if not isinstance(value, str) or not BOARD_ID.match(value):
         raise Fail("bad_input", "board_id is not a board id.")
+    return value
+
+
+def person_id_of(value):
+    if not isinstance(value, str) or not PERSON_ID.match(value):
+        raise Fail("bad_input", "person_id is not a person id.")
     return value
 
 
@@ -198,12 +205,12 @@ def list_boards(caller):
                 "SELECT b.id, b.name, 'admin', %s, b.element_count FROM boards b "
                 "WHERE b.deleted_at IS NULL" % UPDATED_AT).fetchall()
         else:
-            email = me(conn, caller)["email"]
+            person_id = me(conn, caller)["id"]
             rows = conn.execute(
-                "SELECT b.id, b.name, CASE WHEN b.owner_email = m.email THEN 'owner' ELSE m.role END, "
+                "SELECT b.id, b.name, CASE WHEN b.owner_id = m.person_id THEN 'owner' ELSE m.role END, "
                 "%s, b.element_count FROM boards b "
-                "JOIN members m ON m.board_id = b.id AND m.email = ? "
-                "WHERE b.deleted_at IS NULL" % UPDATED_AT, (email,)).fetchall()
+                "JOIN members m ON m.board_id = b.id AND m.person_id = ? "
+                "WHERE b.deleted_at IS NULL" % UPDATED_AT, (person_id,)).fetchall()
         mine = me(conn, caller)
         name_of_admin = admin_name(conn)
     boards = [board_row(*r) for r in rows]
@@ -254,33 +261,33 @@ def get_board(caller):
             "elements": elements, "next_cursor": next_cursor}
 
 
-MEMBERS = ("SELECT m.email, COALESCE(p.display_name, ''), m.role, COALESCE(p.manager, 0), "
-           "p.caller_id IS NOT NULL FROM members m LEFT JOIN people p ON p.email = m.email "
-           "WHERE m.board_id = ?")
+MEMBERS = ("SELECT p.id, p.display_name, m.role, p.manager, p.caller_id IS NOT NULL "
+           "FROM members m JOIN people p ON p.id = m.person_id WHERE m.board_id = ?")
 
 
-def member_out(email, name, role, manager, joined, owner_email):
-    owner = email == owner_email
-    return {"admin": False, "owner": owner, "email": email, "display_name": name,
+def member_out(person_id, name, role, manager, joined, owner_id):
+    """One member row. No email: the screen names people, it never shows an email."""
+    owner = person_id == owner_id
+    return {"admin": False, "owner": owner, "id": person_id, "display_name": name,
             "role": "owner" if owner else role, "manager": bool(manager), "joined": bool(joined)}
 
 
 def list_members(caller):
     """The admin row first, then the owner, then the other members by display name.
-    Names, manager marks and joined come from the People list."""
+    Names, manager marks and joined come from the People list. `me` is the
+    caller's person id, or "admin"."""
     board_id = board_id_of(param("board_id"))
     with db.Opened() as conn:
         board_role(conn, caller, board_id)
-        owner_email = conn.execute("SELECT owner_email FROM boards WHERE id = ?",
-                                   (board_id,)).fetchone()[0]
+        owner_id = board_owner(conn, board_id)
         name_of_admin = admin_name(conn)
         rows = conn.execute(MEMBERS, (board_id,)).fetchall()
-        mine = None if is_admin(caller) else me(conn, caller)["email"]
-    others = [member_out(*r, owner_email) for r in rows]
+        mine = None if is_admin(caller) else me(conn, caller)["id"]
+    others = [member_out(*r, owner_id) for r in rows]
     owner = [m for m in others if m["owner"]]
     rest = sorted((m for m in others if not m["owner"]),
-                  key=lambda m: (m["display_name"].lower(), m["email"]))
-    admin_row = {"admin": True, "owner": owner_email is None, "email": None,
+                  key=lambda m: (m["display_name"].lower(), m["id"]))
+    admin_row = {"admin": True, "owner": owner_id is None, "id": None,
                  "display_name": name_of_admin, "role": "admin", "manager": True, "joined": True}
     return {"members": [admin_row] + owner + rest, "me": "admin" if mine is None else mine}
 
@@ -291,14 +298,16 @@ def create_board(caller):
     now = int(time.time())
     with db.Opened() as conn:
         need_manager(conn, caller)
-        owner = None if is_admin(caller) else me(conn, caller)["email"]
+        owner = None if is_admin(caller) else me(conn, caller)
         with db.Write(conn):
             board_id = db.new_id()
-            conn.execute("INSERT INTO boards (id, name, created_at, owner_email) VALUES (?, ?, ?, ?)",
-                         (board_id, name, now, owner))
+            # owner_email stays in step with owner_id, so 0.2.1 can still read it.
+            conn.execute("INSERT INTO boards (id, name, created_at, owner_id, owner_email) "
+                         "VALUES (?, ?, ?, ?, ?)", (board_id, name, now, owner and owner["id"],
+                                                    owner and owner["email"]))
             if owner is not None:
-                conn.execute("INSERT INTO members (board_id, email, display_name, role) "
-                             "VALUES (?, ?, '', 'editor')", (board_id, owner))
+                conn.execute("INSERT INTO members (board_id, email, person_id, display_name, role) "
+                             "VALUES (?, ?, ?, '', 'editor')", (board_id, owner["email"], owner["id"]))
     return {"board": board_row(board_id, name, "admin" if owner is None else "owner", now, 0)}
 
 
@@ -329,47 +338,49 @@ def set_my_name(caller):
             if is_admin(caller):
                 conn.execute("UPDATE host SET display_name = ? WHERE id = 1", (name,))
             else:
-                conn.execute("UPDATE people SET display_name = ? WHERE email = ?",
-                             (name, me(conn, caller)["email"]))
+                conn.execute("UPDATE people SET display_name = ? WHERE id = ?",
+                             (name, me(conn, caller)["id"]))
     return {"display_name": name}
 
 
 def board_owner(conn, board_id):
-    return conn.execute("SELECT owner_email FROM boards WHERE id = ?", (board_id,)).fetchone()[0]
+    """The owner's person id, or None when the admin owns the board."""
+    return conn.execute("SELECT owner_id FROM boards WHERE id = ?", (board_id,)).fetchone()[0]
 
 
 def set_member(caller):
     """Adds a person from the People list to a board, or changes their role."""
     board_id = board_id_of(payload("board_id"))
-    email = email_of(payload("email"))
+    person_id = person_id_of(payload("person_id"))
     role = role_of(payload("role"))
     with db.Opened() as conn:
         need(board_role(conn, caller, board_id), "owner")
         with db.Write(conn):
-            person_row = conn.execute("SELECT display_name, caller_id IS NOT NULL FROM people "
-                                      "WHERE email = ?", (email,)).fetchone()
-            if person_row is None:
+            found = conn.execute("SELECT email, display_name, caller_id IS NOT NULL, manager "
+                                 "FROM people WHERE id = ?", (person_id,)).fetchone()
+            if found is None:
                 raise Fail("not_in_people", "This person is not in the People list.")
-            if email == board_owner(conn, board_id):
+            email, name, joined, manager = found
+            if person_id == board_owner(conn, board_id):
                 raise Fail("owner_fixed", "The owner's role changes only by handing the board over.")
-            row = conn.execute("SELECT role FROM members WHERE board_id = ? AND email = ?",
-                               (board_id, email)).fetchone()
+            row = conn.execute("SELECT role FROM members WHERE board_id = ? AND person_id = ?",
+                               (board_id, person_id)).fetchone()
             if row is None:
                 count = conn.execute("SELECT COUNT(*) FROM members WHERE board_id = ?",
                                      (board_id,)).fetchone()[0]
                 if count >= limits.MAX_MEMBERS:
                     raise Fail("limit_reached", "A board has at most %d members." % limits.MAX_MEMBERS)
-                conn.execute("INSERT INTO members (board_id, email, display_name, role) "
-                             "VALUES (?, ?, '', ?)", (board_id, email, role))
+                # members.email stays in step with person_id, so 0.2.1 can still read it.
+                conn.execute("INSERT INTO members (board_id, email, person_id, display_name, role) "
+                             "VALUES (?, ?, ?, '', ?)", (board_id, email, person_id, role))
             else:
-                conn.execute("UPDATE members SET role = ? WHERE board_id = ? AND email = ?",
-                             (role, board_id, email))
-            manager = conn.execute("SELECT manager FROM people WHERE email = ?", (email,)).fetchone()[0]
-    return {"member": member_out(email, person_row[0], role, manager, person_row[1], None)}
+                conn.execute("UPDATE members SET role = ? WHERE board_id = ? AND person_id = ?",
+                             (role, board_id, person_id))
+    return {"member": member_out(person_id, name, role, manager, joined, None)}
 
 
-def caller_id_of(conn, email):
-    row = conn.execute("SELECT caller_id FROM people WHERE email = ?", (email,)).fetchone()
+def caller_id_of(conn, person_id):
+    row = conn.execute("SELECT caller_id FROM people WHERE id = ?", (person_id,)).fetchone()
     return row[0] if row else None
 
 
@@ -377,65 +388,73 @@ def remove_member(caller):
     """Deletes the row and the person's presence file. The admin is not a row, and
     the owner is refused, so neither can be removed."""
     board_id = board_id_of(payload("board_id"))
-    email = email_of(payload("email"))
+    person_id = person_id_of(payload("person_id"))
     with db.Opened() as conn:
         need(board_role(conn, caller, board_id), "owner")
         with db.Write(conn):
-            if email == board_owner(conn, board_id):
+            if person_id == board_owner(conn, board_id):
                 raise Fail("owner_fixed", "The owner can't be removed. Hand the board over first.")
-            row = conn.execute("SELECT 1 FROM members WHERE board_id = ? AND email = ?",
-                               (board_id, email)).fetchone()
+            row = conn.execute("SELECT 1 FROM members WHERE board_id = ? AND person_id = ?",
+                               (board_id, person_id)).fetchone()
             if row is None:
                 raise Fail("not_found", "There is no such member on this board.")
-            conn.execute("DELETE FROM members WHERE board_id = ? AND email = ?", (board_id, email))
-            gone = caller_id_of(conn, email)
+            conn.execute("DELETE FROM members WHERE board_id = ? AND person_id = ?",
+                         (board_id, person_id))
+            gone = caller_id_of(conn, person_id)
     presence.remove(board_id, gone)
-    return {"removed": email}
+    return {"removed": person_id}
 
 
 def set_owner(caller):
     """Hands the board to another member who is a manager. The old owner keeps
     their editor row; a viewer handed the board becomes an editor."""
     board_id = board_id_of(payload("board_id"))
-    email = email_of(payload("email"))
+    person_id = person_id_of(payload("person_id"))
     with db.Opened() as conn:
         need(board_role(conn, caller, board_id), "owner")
         with db.Write(conn):
-            row = conn.execute("SELECT 1 FROM members WHERE board_id = ? AND email = ?",
-                               (board_id, email)).fetchone()
+            row = conn.execute("SELECT 1 FROM members WHERE board_id = ? AND person_id = ?",
+                               (board_id, person_id)).fetchone()
             if row is None:
                 raise Fail("not_found", "There is no such member on this board.")
-            manager = conn.execute("SELECT manager FROM people WHERE email = ?", (email,)).fetchone()
-            if not manager or not manager[0]:
+            found = conn.execute("SELECT manager, email FROM people WHERE id = ?", (person_id,)).fetchone()
+            if not found or not found[0]:
                 raise Fail("not_manager", "A board can only be handed to a manager.")
-            conn.execute("UPDATE members SET role = 'editor' WHERE board_id = ? AND email = ?",
-                         (board_id, email))
-            conn.execute("UPDATE boards SET owner_email = ? WHERE id = ?", (email, board_id))
-    return {"owner": email}
+            conn.execute("UPDATE members SET role = 'editor' WHERE board_id = ? AND person_id = ?",
+                         (board_id, person_id))
+            conn.execute("UPDATE boards SET owner_id = ?, owner_email = ? WHERE id = ?",
+                         (person_id, found[1], board_id))
+    return {"owner": person_id}
 
 
 # ---- the People list (pizarra-backend.md, sections 10 and 11) ----
+
+def person_out(row, full):
+    """One person. Only the admin (full) gets the email, as a second line that
+    tells two people apart, and the manager mark, source and last visit."""
+    person_id, email, name, joined, manager, source, seen = row
+    p = {"id": person_id, "display_name": name, "joined": bool(joined)}
+    if full:
+        p.update({"email": email, "manager": bool(manager), "source": source, "seen_at": seen})
+    return p
+
+
+PEOPLE = "SELECT id, email, display_name, caller_id IS NOT NULL, manager, source, seen_at FROM people"
+
 
 def list_people(caller):
     """Every person, by display name. Managers use it as the members picker; so
     does an owner whose manager mark was taken away, who still runs their boards."""
     with db.Opened() as conn:
-        if not me(conn, caller)["manager"]:
-            owns = conn.execute("SELECT 1 FROM boards WHERE owner_email = ? AND deleted_at IS NULL LIMIT 1",
-                                (me(conn, caller)["email"],)).fetchone()
+        mine = me(conn, caller)
+        if not mine["manager"]:
+            owns = conn.execute("SELECT 1 FROM boards WHERE owner_id = ? AND deleted_at IS NULL LIMIT 1",
+                                (mine["id"],)).fetchone()
             if not owns:
                 need_manager(conn, caller)
-        rows = conn.execute(
-            "SELECT email, display_name, caller_id IS NOT NULL, manager, source, seen_at "
-            "FROM people ORDER BY display_name COLLATE NOCASE, email").fetchall()
+        rows = conn.execute(PEOPLE + " ORDER BY display_name COLLATE NOCASE, id").fetchall()
     full = is_admin(caller)
-    people = []
-    for email, name, joined, manager, source, seen in rows:
-        p = {"email": email, "display_name": name, "joined": bool(joined)}
-        if full:
-            p.update({"manager": bool(manager), "source": source, "seen_at": seen})
-        people.append(p)
-    return {"people": people}
+    return {"people": [person_out(r, full) for r in rows]}
 
 
 def bool_of(value, what):
@@ -444,36 +463,44 @@ def bool_of(value, what):
     return value
 
 
-def set_person(caller):
-    """Adds a person to the People list (as from the Circle, not yet bound), or
-    changes the name and manager mark of one already there. An empty name keeps
-    the stored one, so the Manager switch never names someone who has not typed
-    their own name yet."""
+def add_person(caller):
+    """Adds a person from the host's Circle to the People list, not yet bound.
+    The email comes from read_circle, never typed: it only matches the person
+    on their first call. Adding someone already listed answers their row."""
     admin_only(caller)
     email = email_of(payload("email"))
-    name = check_text(payload("display_name"), "display_name", limits.MAX_DISPLAY_NAME, empty_ok=True)
-    manager = bool_of(payload("manager"), "manager")
+    name = check_text(payload("display_name"), "display_name", limits.MAX_DISPLAY_NAME)
     now = int(time.time())
     with db.Opened() as conn:
         with db.Write(conn):
-            row = conn.execute("SELECT caller_id, source, seen_at, display_name FROM people "
-                               "WHERE email = ?", (email,)).fetchone()
-            if row is not None and not name:
-                name = row[3]
+            row = conn.execute(PEOPLE + " WHERE email = ?", (email,)).fetchone()
             if row is None:
-                if not name:
-                    raise Fail("bad_input", "display_name must not be empty.")
                 count = conn.execute("SELECT COUNT(*) FROM people").fetchone()[0]
                 if count >= limits.MAX_PEOPLE:
                     raise Fail("limit_reached", "The People list has at most %d people." % limits.MAX_PEOPLE)
-                conn.execute("INSERT INTO people (email, display_name, manager, source, added_at) "
-                             "VALUES (?, ?, ?, 'circle', ?)", (email, name, int(manager), now))
-                row = (None, "circle", None)
-            else:
-                conn.execute("UPDATE people SET display_name = ?, manager = ? WHERE email = ?",
-                             (name, int(manager), email))
-    return {"person": {"email": email, "display_name": name, "joined": row[0] is not None,
-                       "manager": manager, "source": row[1], "seen_at": row[2]}}
+                conn.execute("INSERT INTO people (id, email, display_name, manager, source, added_at) "
+                             "VALUES (?, ?, ?, 0, 'circle', ?)", (db.new_id(), email, name, now))
+                row = conn.execute(PEOPLE + " WHERE email = ?", (email,)).fetchone()
+    return {"person": person_out(row, True)}
+
+
+def set_person(caller):
+    """Changes the name and manager mark of a person in the list. An empty name
+    keeps the stored one, so the Manager switch never names someone who has not
+    typed their own name yet."""
+    admin_only(caller)
+    person_id = person_id_of(payload("person_id"))
+    name = check_text(payload("display_name"), "display_name", limits.MAX_DISPLAY_NAME, empty_ok=True)
+    manager = bool_of(payload("manager"), "manager")
+    with db.Opened() as conn:
+        with db.Write(conn):
+            row = conn.execute("SELECT display_name FROM people WHERE id = ?", (person_id,)).fetchone()
+            if row is None:
+                raise Fail("not_found", "There is no such person in the People list.")
+            conn.execute("UPDATE people SET display_name = ?, manager = ? WHERE id = ?",
+                         (name or row[0], int(manager), person_id))
+            row = conn.execute(PEOPLE + " WHERE id = ?", (person_id,)).fetchone()
+    return {"person": person_out(row, True)}
 
 
 def remove_person(caller):
@@ -481,20 +508,21 @@ def remove_person(caller):
     go to the admin. Pizarra cannot stop the Pana share: if they call again,
     they are added again, as a new visit."""
     admin_only(caller)
-    email = email_of(payload("email"))
+    person_id = person_id_of(payload("person_id"))
     with db.Opened() as conn:
         with db.Write(conn):
-            row = conn.execute("SELECT caller_id FROM people WHERE email = ?", (email,)).fetchone()
+            row = conn.execute("SELECT caller_id FROM people WHERE id = ?", (person_id,)).fetchone()
             if row is None:
                 raise Fail("not_found", "There is no such person in the People list.")
-            boards = [r[0] for r in conn.execute("SELECT board_id FROM members WHERE email = ?",
-                                                 (email,))]
-            conn.execute("DELETE FROM members WHERE email = ?", (email,))
-            conn.execute("UPDATE boards SET owner_email = NULL WHERE owner_email = ?", (email,))
-            conn.execute("DELETE FROM people WHERE email = ?", (email,))
+            boards = [r[0] for r in conn.execute("SELECT board_id FROM members WHERE person_id = ?",
+                                                 (person_id,))]
+            conn.execute("DELETE FROM members WHERE person_id = ?", (person_id,))
+            conn.execute("UPDATE boards SET owner_id = NULL, owner_email = NULL WHERE owner_id = ?",
+                         (person_id,))
+            conn.execute("DELETE FROM people WHERE id = ?", (person_id,))
     for board_id in boards:
         presence.remove(board_id, row[0])
-    return {"removed": email}
+    return {"removed": person_id}
 
 
 CIRCLE_PATH = "/tricks/com.pana.panas/_api/queries/get_circle"
@@ -566,6 +594,7 @@ CALLS = {
     "set_member": (set_member, "event"),
     "remove_member": (remove_member, "event"),
     "set_owner": (set_owner, "event"),
+    "add_person": (add_person, "event"),
     "set_person": (set_person, "event"),
     "remove_person": (remove_person, "event"),
 }

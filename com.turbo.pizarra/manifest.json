@@ -1,7 +1,7 @@
 {
   "id": "com.turbo.pizarra",
   "name": "Pizarra",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "icon": "hugeicons:pen-tool-03",
   "links": {
     "board": "the id of a board, from list_boards; read on boot and looked up before use",
@@ -30,7 +30,7 @@
     "set_member": {
       "schema": {
         "board_id": "string",
-        "email": "string",
+        "person_id": "string",
         "role": "string"
       },
       "handler": "scripts/run.sh"
@@ -38,14 +38,14 @@
     "remove_member": {
       "schema": {
         "board_id": "string",
-        "email": "string"
+        "person_id": "string"
       },
       "handler": "scripts/run.sh"
     },
     "set_owner": {
       "schema": {
         "board_id": "string",
-        "email": "string"
+        "person_id": "string"
       },
       "handler": "scripts/run.sh"
     },
@@ -61,9 +61,16 @@
       },
       "handler": "scripts/run.sh"
     },
-    "set_person": {
+    "add_person": {
       "schema": {
         "email": "string",
+        "display_name": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "set_person": {
+      "schema": {
+        "person_id": "string",
         "display_name": "string",
         "manager": "boolean"
       },
@@ -71,7 +78,7 @@
     },
     "remove_person": {
       "schema": {
-        "email": "string"
+        "person_id": "string"
       },
       "handler": "scripts/run.sh"
     }

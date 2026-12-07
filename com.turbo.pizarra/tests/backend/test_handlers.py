@@ -12,7 +12,7 @@ class HandlersTest(TrickCase):
         r = self.call("overview")
         self.assertTrue(r["ok"], r)
         self.assertEqual(r["trick"], "com.turbo.pizarra")
-        self.assertEqual(r["schema_version"], 2)
+        self.assertEqual(r["schema_version"], 3)
         self.assertEqual((r["boards"], r["elements"]), (0, 0))
         self.assertGreater(r["db_bytes"], 0)
         with open(os.path.join(os.path.dirname(BACKEND), "manifest.json")) as f:
@@ -45,7 +45,7 @@ class HandlersTest(TrickCase):
         self.assertTrue(r["ok"], r)
         r = self.call("probe", extra_env={"TRICK_APP_SUPPORT": other})
         self.assertIsNone(r["install"], "no install record in a folder install.sh never saw")
-        self.assertEqual(r["schema_version"], 2)
+        self.assertEqual(r["schema_version"], 3)
 
     def test_probe_reports_a_database_failure_and_still_answers(self):
         blocker = os.path.join(self.tmp, "a-file")
@@ -137,7 +137,7 @@ class ReadCircleTest(TrickCase):
         srv = self.circle({"people": [{"name": "Ana Torres", "email": "Ana@Example.com"},
                                       {"name": "No Mail"}, {"name": "Bad", "email": "nope"},
                                       {"name": "Ben", "email": "ben@example.com"}]})
-        self.call("set_person", "event", payload={"email": "ben@example.com", "display_name": "Ben", "manager": False})
+        self.call("add_person", "event", payload={"email": "ben@example.com", "display_name": "Ben"})
         r = self.call("read_circle", extra_env={"PIZARRA_CIRCLE_URL": srv.url})
         self.assertTrue(r["ok"], r)
         self.assertEqual(r["people"], [{"display_name": "Ana Torres", "email": "ana@example.com", "listed": False},

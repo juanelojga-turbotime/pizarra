@@ -78,13 +78,14 @@ test('board, member and People calls send what the manifest declares', async () 
   await api.renameBoard('AAAAAAAAAAAAAAAA', 'New');
   await api.setAdminName('Juan');
   await api.setMyName('Ana');
-  await api.setMember('AAAAAAAAAAAAAAAA', 'ana@example.com', 'editor');
-  await api.removeMember('AAAAAAAAAAAAAAAA', 'ana@example.com');
-  await api.setOwner('AAAAAAAAAAAAAAAA', 'mia@example.com');
+  await api.setMember('AAAAAAAAAAAAAAAA', 'PanaAnaAAAAAAAAA', 'editor');
+  await api.removeMember('AAAAAAAAAAAAAAAA', 'PanaAnaAAAAAAAAA');
+  await api.setOwner('AAAAAAAAAAAAAAAA', 'PanaMiaAAAAAAAAA');
   await api.listPeople();
   await api.readCircle();
-  await api.setPerson('cy@example.com', 'Cy', 1);
-  await api.removePerson('cy@example.com');
+  await api.addPerson('cy@example.com', 'Cy');
+  await api.setPerson('PanaCyAAAAAAAAAA', 'Cy', 1);
+  await api.removePerson('PanaCyAAAAAAAAAA');
   assert.deepEqual(trick.calls.map((c) => [c.kind, c.name, c.input]), [
     ['query', 'list_boards', {}],
     ['query', 'get_board', { board_id: 'AAAAAAAAAAAAAAAA', cursor: '' }],
@@ -94,13 +95,14 @@ test('board, member and People calls send what the manifest declares', async () 
     ['event', 'rename_board', { board_id: 'AAAAAAAAAAAAAAAA', name: 'New' }],
     ['event', 'set_admin_name', { display_name: 'Juan' }],
     ['event', 'set_my_name', { display_name: 'Ana' }],
-    ['event', 'set_member', { board_id: 'AAAAAAAAAAAAAAAA', email: 'ana@example.com', role: 'editor' }],
-    ['event', 'remove_member', { board_id: 'AAAAAAAAAAAAAAAA', email: 'ana@example.com' }],
-    ['event', 'set_owner', { board_id: 'AAAAAAAAAAAAAAAA', email: 'mia@example.com' }],
+    ['event', 'set_member', { board_id: 'AAAAAAAAAAAAAAAA', person_id: 'PanaAnaAAAAAAAAA', role: 'editor' }],
+    ['event', 'remove_member', { board_id: 'AAAAAAAAAAAAAAAA', person_id: 'PanaAnaAAAAAAAAA' }],
+    ['event', 'set_owner', { board_id: 'AAAAAAAAAAAAAAAA', person_id: 'PanaMiaAAAAAAAAA' }],
     ['query', 'list_people', {}],
     ['query', 'read_circle', {}],
-    ['event', 'set_person', { email: 'cy@example.com', display_name: 'Cy', manager: true }],
-    ['event', 'remove_person', { email: 'cy@example.com' }],
+    ['event', 'add_person', { email: 'cy@example.com', display_name: 'Cy' }],
+    ['event', 'set_person', { person_id: 'PanaCyAAAAAAAAAA', display_name: 'Cy', manager: true }],
+    ['event', 'remove_person', { person_id: 'PanaCyAAAAAAAAAA' }],
   ]);
   for (const c of trick.calls.filter((c) => c.kind === 'query')) {
     for (const v of Object.values(c.input)) assert.equal(typeof v, 'string', 'query parameters are strings');
