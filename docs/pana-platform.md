@@ -179,6 +179,15 @@ Setup asked about: Ben has his own Pizarra, and Ana and Carla each shared theirs
 - Cleanest platform change: a documented trick SDK call to list my shares of this trick and to call one, with a shorter timeout. (Stated, Pana's suggestion)
 - Only a person who has Pizarra installed has a handler to do this. A guest without their own Pizarra still sees each host as a separate sidebar entry. (Observed from the answers above, not asked)
 
+### Using a share from a trick, and one team host (asked 7 Dec 2026, 2:30pm)
+
+Pana read the sharing code and the trick building docs. Not tested on a live share.
+
+- There is no supported way for a trick's handler or screen to list the shares its person accepted, or to call one. The only route is the local share endpoint, and a code comment says it is for the share tool only. The trick building docs never mention sharing. (Confirmed, code and docs)
+- A handler can call that endpoint today with no login, because the server trusts any call from the same machine and does not check which program made it. So it works by accident, not by design, and it can change without notice. The screen cannot call it. (Confirmed, code)
+- Ben's own Pizarra screen probably cannot open Ana's boards directly. A shared trick's sidebar card takes no parameters, so there is no deep link into a board. The guest pass is made inside Ben's Pana and never reaches a screen, so an embedded copy of Ana's screen could not load her data. (No deep link and no guest pass for a screen: confirmed from code. Embedding: Unverified, Pana found no framing rules and did not read the launcher code)
+- One team Pana hosting Pizarra for everyone works on paper. No limit on people per share and no rate limit. Every call tells the handler who made it. Every guest call adds a line to the host's audit log, with no rotation seen, so the log grows forever. The guest pass lifetime is set by the platform; its value is not known. If the host is offline, everyone loses access at once. (Confirmed from code, unless marked)
+
 ### Panas acting on tricks (asked 4 Dec 2026, 7:41pm)
 
 Pana read the server's trick handler runner, the guest login check and the share tool's host call code.
@@ -306,6 +315,8 @@ Step 1 of `pizarra-plan.md` answers the caller, language, theme, paste, keys, `b
 - Meeting on 4 Dec, 2:30 to 3pm, with Ramírez. Spock's side researches competitors (Miro, Mural, tldraw, Excalidraw) and the Figma API. Juan's side covers what the team uses in FigJam today and the must-have features.
 
 ## Log
+
+- 7 Dec 2026, 2:30pm: Pana answered four questions on using a share from a trick and on one team host (section 3). No supported route; the local endpoint works from a handler only by accident.
 
 - 7 Dec 2026, 1:54pm: Pana read the sharing code. A guest uses a shared trick without installing it; the screen, handlers and data all stay on the host (section 3). This overturns "the guest's Pana serves the screen".
 

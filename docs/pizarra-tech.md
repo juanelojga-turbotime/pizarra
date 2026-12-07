@@ -1,6 +1,6 @@
 # Pizarra: technical design for the MVP
 
-Status: draft for Juan, 4 Dec 2026. No code yet. Updated the same evening for the smaller MVP agreed after the planning meeting with Ramírez's side. Updated 5 Dec 2026 with the trick platform facts from the pana-system-design repo (manifest, handlers, SDK, host, frame), and again the same day to match the backend design. Updated 7 Dec 2026 to match the frontend design.
+Status: draft for Juan, 4 Dec 2026. No code yet. Updated the same evening for the smaller MVP agreed after the planning meeting with Ramírez's side. Updated 5 Dec 2026 with the trick platform facts from the pana-system-design repo (manifest, handlers, SDK, host, frame), and again the same day to match the backend design. Updated 7 Dec 2026 to match the frontend design, and again the same day for the FigJam design review: the selection lock, the admin and owner roles, voting, and no templates in the MVP.
 
 This file says how the MVP is built. What the MVP does is in `pizarra-product.md`, section 6. If the two disagree about behaviour, the product document wins. The order of the build steps is in `pizarra-plan.md`. There are no build prompts: Claude Code writes the code directly (decided 7 Dec 2026).
 
@@ -58,7 +58,7 @@ The full file list and the rules for each module are in `pizarra-frontend.md`, s
 - `canvas/`: renderer, camera (pan and zoom), hit testing, one file per element type.
 - `tools/`: one file per tool (select, hand, sticky, text, shape, arrow, section, table).
 - `history.js`: undo and redo of my own changes.
-- `ui/`: toolbar, options popover, context menu, members, trash, templates, export, board list.
+- `ui/`: toolbar, options popover, context menu, members, trash, voting, export, board list.
 - `phone.js`: the read-only phone view.
 - `png.js`: PNG export.
 - `strings/en.js`, `strings/es.js`.
@@ -88,20 +88,24 @@ SQLite in the data folder. Created on install, with numbered migrations.
 
 ```
 meta(key, value)
-host(display_name)
-boards(id, name, created_at, version, floor_version, element_count, deleted_at)
+host(display_name)                      -- the admin's display name
+boards(id, name, created_at, version, floor_version, element_count, deleted_at, owner_email)
 members(board_id, email, caller_id, display_name, role)
     role: editor | viewer
 elements(board_id, id, type, data, z, version, updated_by, via, updated_at, deleted)
-templates(id, name, data, created_by, created_at)
+templates(id, name, data, created_by, created_at)      -- from 001, unused in the MVP
+vote_rounds(id, board_id, prompt, votes_each, started_by, started_at, ended_at, cleared)
+votes(round_id, voter, element_id, count)
 ```
 
 - `boards.version` is a counter. Each `sync` call that changes something takes the next number, shared by all its changes.
-- Built-in templates are JSON files shipped with the code, not rows. `templates` holds people's own templates only.
+- There are no templates in the MVP. The `templates` table from migration 001 stays, unused, because migrations never drop tables.
 - The exact tables, settings and migrations are in `pizarra-backend.md`, sections 4 and 5.
 - `boards.deleted_at` is set when a board goes to Trash. A board in Trash is refused by every call except `restore_board` and `list_trash`. Boards whose `deleted_at` is older than 15 days are deleted for good, rows and all, the next time any handler runs (or by a daily routine).
-- `members` is keyed by email, because editors add people by email. `caller_id` is filled the first time that person calls, and from then on both must match.
-- The host is a member of every board but is not stored as a row in `members`. Any call with `TRICK_CALLER_ROLE=owner` is the host, who is an editor on every board and cannot be removed. The host's calls carry no id or email, so the host's display name is kept in the one-row `host` table, typed once in the members panel, and the host's caller id in presence and `updated_by` is the fixed value `host`.
+- `members` is keyed by email, because owners add people by email. `caller_id` is filled the first time that person calls, and from then on both must match.
+- **The admin** is on every board but is not stored as a row in `members`. Any call with `TRICK_CALLER_ROLE=owner` is the admin (the platform's `owner` is the person who runs the host's Pana, not a board's owner). The admin can do everything on every board and cannot be removed. The admin's calls carry no id or email, so the admin's display name is kept in the one-row `host` table, typed once, and the admin's caller id in presence and `updated_by` is the fixed value `admin`.
+- **A board's owner** is `boards.owner_email`, which points at a `members` row with role `editor`; null means the admin owns the board. A handover changes only this column. `members.role` keeps its two values because migrations only add.
+- **Votes** are stored with their voter, so votes left can be counted, but no call returns who voted for what. A board keeps at most one round: the running one, or the last ended one with its results.
 - `elements.version` is the board version at which the element last changed.
 - `elements.deleted` is a flag, not a row delete, so a deletion can travel through `sync`. These tombstones are removed after 24 hours; `boards.floor_version` then rises, and a client further behind is told to reload.
 - `elements.z` is a fractional index, so two people inserting between the same neighbours do not collide.
@@ -124,7 +128,7 @@ Common fields: `id`, `type`, `x`, `y`, `w`, `h`, `z`, `locked`, `author`, `autho
 
 - `text` is a string plus a list of marks: bold ranges, bullet lines, numbered lines, and links with their address. Each bullet or numbered line also has a `level` from 1 to 3. The browser works out the counting (1, a, i) from the level; it is not stored.
 - There is no `section_id`. A section does not own its contents. When a section is dragged, the browser finds the elements whose centre is inside the frame at that moment and sends their new positions in the same `sync` call.
-- Rows and columns have stable ids, so adding or deleting a row does not shift other people's edits to other cells.
+- Rows and columns have stable ids, so a retried insert or delete of a row lands once.
 
 ## 5. Sync and presence
 
@@ -142,19 +146,19 @@ Both do the same steps (`pull` skips step 2):
 1. Read the caller from the platform (section 6) and find their role on the board. Refuse if they are not a member or the board is in Trash.
 2. Apply `changes` in one transaction. Refuse a change the role does not allow. Stamp accepted changes with the next board version.
 3. Write the caller's presence file, and read everyone's presence files seen in the last 10 seconds.
-4. Return the elements changed since `since_version`, the board version, the caller's role, everyone's presence, and which of the caller's changes were refused. If the caller is too far behind, or the reply would be too big, return `reload: true` instead.
+4. Return the elements changed since `since_version`, the board version, the caller's role, everyone's presence, the board's vote round if any, and which of the caller's changes were refused. If the caller is too far behind, or the reply would be too big, return `reload: true` instead.
 
 If nothing changed and the caller sends no changes, return "no change" straight away, using only the board version.
 
 ### Rules inside sync
 
-- **Last write wins per field.** A change carries only the fields it changes, and the server merges them into the stored element. So a move never undoes someone else's text edit.
-- **Table cells** are merged per cell, so two people typing in different cells of one table never overwrite each other. Rows and columns are added, deleted and moved by list operations on the server, so two people adding rows both keep theirs.
+- **The selection lock comes first.** Presence carries `holding`: the ids of what the person has selected. A change from anyone else to a held element is refused as `held` while the hold is fresh, 5 seconds after its last renewal. Selecting anything in a table holds the whole table. If two people hold the same element, the earlier one keeps it. A Pana's `sync` holds the elements it changed for those 5 seconds, so others see "<person>'s Pana" on them.
+- **Last write wins per field, as a backstop.** A change carries only the fields it changes, and the server merges them into the stored element. It decides only the rare case the selection lock does not catch.
+- **Tables.** Cells are merged per cell; rows and columns are added, deleted and moved by list operations on the server. Both stay because they are safe to repeat, though only one person works on a table at a time.
 - **Safe to repeat.** Every change gives the same result if it arrives twice, so a retry needs no batch id.
 - **Panas may leave fields out.** A Pana's create may leave out id, z, size and position; the server fills them in and places new elements in a grid, inside a named section or beside the content. The change format is in `pizarra-backend.md`, section 7.
 - **Viewers** send presence through `pull` only. Any element change from a viewer is refused.
-- **Locks.** A change to an element whose `locked` is true is refused, unless the change only sets `locked` to false. Any editor may lock and unlock.
-- **Text lock.** Presence carries `editing: <element id>` or `editing: <element id>/<cell>`. A change to that text from anyone else is refused while the lock is fresh. A lock is fresh for 5 seconds after its last renewal.
+- **Locks.** A change to an element whose `locked` is true is refused, unless the change only sets `locked` to false. Editors, the owner and the admin may lock and unlock. A locked element can still be selected, and still get votes.
 - **The `via` field.** A change may carry `via: "pana"`. It is stored and shown, never trusted for rights: rights always come from the caller's role.
 - **Refused changes** come back by id, so the browser can undo them on screen and show why.
 
@@ -172,7 +176,7 @@ The manifest has only `string`, `integer`, `number` and `boolean` fields, with n
 
 ### Presence file contents
 
-One file per person, written only by that person's calls: caller id, display name, colour, `editing`, when the editing started, last seen. When the change came from a Pana: `via: "pana"` and a short note such as "added 20 items", kept for a few seconds. No cursor positions in the MVP.
+One file per person, written only by that person's calls: caller id, display name, colour, `holding` (each held id with when it was first held), last seen. When the change came from a Pana: `via: "pana"` and a short note such as "added 20 items", kept for a few seconds. No cursor positions in the MVP.
 
 ### Your own changes first
 
@@ -204,31 +208,35 @@ Elements whose `via` is `pana` and that arrive in a batch get a soft glow that f
 
 The platform sets these values on every call, from a signed token checked by the server (`pana-platform.md`, "Who is calling"):
 
-| Value | Host's own call | A guest's call |
+| Value | The admin's own call | A guest's call |
 |---|---|---|
 | `TRICK_CALLER_ROLE` | `owner` | `guest` |
 | `TRICK_CALLER_ID` | not set | the guest's Pana user id |
 | `TRICK_CALLER_EMAIL` | not set | the guest's email |
 | `TRICK_CALLER_PERMISSION` | not set | always `edit` today |
 
-- `owner` is the host: editor on every board, cannot be removed or demoted.
-- A guest's role comes only from `members`, matched by email and then also by `caller_id`. `TRICK_CALLER_PERMISSION` is ignored, because Pana shares are always "edit".
-- The handler cannot tell a person's click from their Pana's action. Both arrive the same way. This is fine: a Pana has its person's rights.
+- The platform's `owner` is Pizarra's **admin**: the person who runs the host's Pana. It is on every board with every right, and cannot be removed or given a role. A board's **owner** is a different thing, kept by Pizarra (section 4).
+- A guest's role comes only from `members`, matched by email and then also by `caller_id`, and is `owner` when their email is the board's `owner_email`. `TRICK_CALLER_PERMISSION` is ignored, because Pana shares are always "edit".
+- The handler cannot tell a person's click from their Pana's action. Both arrive the same way. This is fine: a Pana has its person's rights. The one place it matters is voting: Panas do not vote, which is enforced only when the Pana labels itself with `via: "pana"`, and by the skill doc.
 - If `TRICK_CALLER_ROLE` is missing, the call is refused.
 
 ### Roles per call
 
-The full rights table is in `pizarra-product.md`, section 3.
+The full rights table is in `pizarra-product.md`, section 3. Roles rank viewer < editor < owner < admin.
 
 | Call | Minimum role |
 |---|---|
-| `pull`, `get_board`, `read_board_text`, `list_boards`, `list_templates`, `get_template` | viewer |
-| `sync` element changes, `set_member`, `remove_member`, `list_members`, `rename_board`, `duplicate_board`, `delete_board`, `restore_board`, `list_trash`, `save_template`, `delete_template` | editor |
-| `create_board`, `create_board_from_template`, `set_host_name`, `overview`, `housekeeping` | host only |
+| `pull`, `get_board`, `read_board_text`, `list_members`, `vote` | viewer |
+| `list_boards`, `create_board` | anyone who can reach the trick |
+| `sync` element changes, `start_vote`, `clear_vote_results` | editor |
+| `end_vote` | the round's starter, or owner |
+| `set_member`, `remove_member`, `set_owner`, `rename_board`, `duplicate_board`, `delete_board`, `restore_board`, `list_trash` | owner |
+| `set_admin_name`, `overview`, `housekeeping` | admin only |
 
-- `list_boards` returns only boards where the caller is a member, and all boards for the host.
-- Nobody can remove the host or give the host a role.
-- PNG export happens in the browser. The button is shown to editors only. Because a viewer can already see the board, this is a rule of the interface, not a security boundary.
+- Anyone who can reach the trick is someone the admin shared Pizarra with; the platform refuses everyone else. The person who creates a board becomes its owner.
+- `list_boards` returns only boards where the caller is a member, and all boards for the admin.
+- Nobody can remove the admin or give the admin a role. The owner cannot be removed, and changes only through `set_owner`.
+- PNG export happens in the browser. The button is shown to everyone who can edit. Because a viewer can already see the board, this is a rule of the interface, not a security boundary.
 
 ## 7. Queries and events
 
@@ -238,29 +246,29 @@ The full rights table is in `pizarra-product.md`, section 3.
 | `sync` (event) | board_id, since_version, changes, presence | changes, version, presence, refused |
 | `list_boards` | none | boards the caller belongs to, with role |
 | `get_board` | board_id, cursor | a page of elements, plus the caller's role; repeated until done so each reply stays under about 1.5 MB |
-| `create_board` | name | board |
-| `create_board_from_template` | name, template_id | board |
+| `create_board` | name, display_name | board; the caller owns it |
 | `rename_board` | board_id, name | ok |
-| `duplicate_board` | board_id, name | new board; content only; the caller becomes an editor of it (the host is always one) |
+| `duplicate_board` | board_id, name | new board; content only; the caller owns it |
 | `delete_board` | board_id | ok; the board goes to Trash |
 | `restore_board` | board_id | ok |
-| `list_trash` | none | boards in Trash that the caller is an editor of, with days left |
+| `list_trash` | none | boards in Trash that the caller owns (all, for the admin), with days left |
 | `set_member` | board_id, email, display_name, role | ok |
-| `remove_member` | board_id, email | ok |
-| `list_members` | board_id | members |
-| `save_template` | board_id, name, element_ids | template copied from the board on the server (an empty list means the whole board); the caller must be an editor of board_id |
-| `list_templates` | none | built-in and saved templates; refused to a caller who is a member of no board |
-| `get_template` | template_id | elements |
-| `read_board_text` (query) | board_id | the board as plain text grouped by section, for Panas |
-| `set_host_name` | display_name | ok; host only |
-| `overview` (query) | none | schema version and counts, for Backstage's health check; host only |
-| `housekeeping` | none | ok; host only, called by a weekly routine |
-| `delete_template` | board_id, template_id | ok; the caller must be an editor of board_id |
+| `remove_member` | board_id, email | ok; refuses the owner |
+| `set_owner` | board_id, email | ok; hands the board over; the old owner becomes an editor |
+| `list_members` | board_id | members, the admin first, then the owner |
+| `read_board_text` (query) | board_id | the board as plain text grouped by section, for Panas, with vote totals once a round has ended |
+| `start_vote` | board_id, prompt, votes_each | the round |
+| `vote` | board_id, element_id, delta, via | the caller's votes and votes left |
+| `end_vote` | board_id | the totals |
+| `clear_vote_results` | board_id | ok |
+| `set_admin_name` | display_name | ok; admin only |
+| `overview` (query) | none | schema version and counts, for Backstage's health check; admin only |
+| `housekeeping` | none | ok; admin only, called by a weekly routine |
 
-- Every call except `pull` and the read-only queries is an event; `list_boards`, `get_board`, `read_board_text`, `list_members`, `list_trash`, `list_templates`, `get_template` and `overview` are queries.
-- Lists and objects as inputs (`changes`, `presence`, `element_ids`) are one `string` field holding JSON. Query inputs are strings; numbers are parsed in the handler. See section 5, "Field types".
-- "Insert template onto a board" is `get_template` followed by ordinary changes through `sync`, with new ids.
-- Built-in templates are Blank, Brainstorm and Retro, in English and Spanish.
+- Every call except `pull` and the read-only queries is an event; `list_boards`, `get_board`, `read_board_text`, `list_members`, `list_trash` and `overview` are queries.
+- Lists and objects as inputs (`changes`, `presence`) are one `string` field holding JSON. Query inputs are strings; numbers are parsed in the handler. See section 5, "Field types".
+- There are no template calls in the MVP. Pana makes a retro or a brainstorm with ordinary changes through `sync`, from the two recipes in the skill doc.
+- While a round runs, `pull` and `sync` carry only the caller's own votes and votes left; after it ends, only totals. Details: `pizarra-backend.md`, section 10, "Voting".
 - A Pana uses the same calls. To add many elements it sends them in one `sync` call, split into several calls so each `changes` field stays under about 100 KB.
 
 ## 8. Screens and devices
@@ -285,15 +293,18 @@ The full rights table is in `pizarra-product.md`, section 3.
 
 ### Skill doc
 
-- Explains the queries and events, the element format, the two roles and the host.
+- Explains the queries and events, the element format, the roles (admin, owner, editor, viewer) and the host.
 - Tells every Pana to:
   - add `via: "pana"` to its changes and presence;
   - send what it adds in as few `sync` calls as possible, so it lands all at once;
   - list what it would delete and wait for its person's yes before deleting anything;
-  - skip locked elements and text someone is editing, and say so;
+  - skip locked elements and elements someone has selected, and say so;
+  - never vote; it may start or end a round if its person's role allows, and read the results after a round ends;
   - answer its person with a short summary and a card that opens the board with `?board=<id>`;
   - remember, for the rest of the conversation, the ids and earlier values of what it changed, so "undo that" can put them back in one step without asking again.
-- Worked examples: list my boards; create a retro board and add members; add these ideas as stickies in a named section; group stickies into themed sections; draw a flow from a description; read a board and summarise it by section; prepare a weekly board from last week's, from a routine.
+- Two board recipes, retro and brainstorm, in English and Spanish: the sections, their colours and the starting stickies. These replace templates in the MVP.
+- The admin's Pana gets one more instruction: set up the weekly housekeeping routine.
+- Worked examples: list my boards; create a retro board and add members; add these ideas as stickies in a named section; group stickies into themed sections; draw a flow from a description; read a board and summarise it by section; start a vote and, after it ends, put the winners in a section; prepare a weekly board from last week's, from a routine.
 - Guests' Panas read the host's skill doc live through the share, so one skill doc serves everyone.
 
 ## 10. Gates and risks
@@ -303,8 +314,9 @@ The full rights table is in `pizarra-product.md`, section 3.
 - **Gate: load.** `pull` and `sync` with about 20 simulated people on the 2 vCPU host, tested in the first test steps of the build against a side-by-side `.beta` install, with the lean Python start (section 5). The script and a proposed pass mark are in `pizarra-backend.md`, section 15. Also check what the data-changed signal costs when 20 people send changes. If it fails, polling slows for everyone.
 - **Check: language, paste and keys.** In the first build step, find out how a trick reads Pana's language setting, whether the `paste` event arrives, and which shortcut keys reach the frame.
 - **Gate: smoothness.** The targets in `pizarra-product.md`, section 6.10, measured on the real host in the first test steps.
-- **Risk: any editor can delete a board.** Trash keeps it 15 days. Data in Trash still counts against the trick's storage.
-- **Risk: host offline** means its boards are offline.
+- **Risk: the owner or the admin can delete a board.** Trash keeps it 15 days. Data in Trash still counts against the trick's storage.
+- **Risk: host offline** means its boards are offline: with one company host, every board at once.
+- **Risk: the admin can read votes.** Votes are stored with their voter on the host. Pizarra never shows who voted for what, but the admin can open the database.
 - **Risk: the fast program.** If the binary is chosen, Pana cannot rebuild it on the host. A change to it needs a build outside the host and a commit.
 - **Risk: Pana reads the screen.** Pana gets a text snapshot of every trick screen. Board content drawn on the canvas is likely not in it, so a Pana reads a board through `get_board`, as the skill doc says. Not tested.
 - **Risk: data is not versioned.** Board data needs its own backup. Backup moved to Phase 2 (decided 5 Dec 2026). In the MVP, only Backstage's copy before each release switch and Pizarra's copy before each migration protect it.
@@ -318,7 +330,8 @@ Kept in mind now so the MVP does not block it. None of this is built in the MVP.
 | Phase 2 feature | What it will need |
 |---|---|
 | Cursors, presenting, follow, laser | Cursor and viewport points in presence, interpolation, a `presenter` field, faster polling while following. |
-| Voting, timer, stamps | Tables for rounds and votes, a timer stored as an end time, a `stamp` element type; perhaps a facilitator role in `members.role`. |
+| Timer, stamps, more voting | A timer stored as an end time, a `stamp` element type, voting with stamps and past rounds (the MVP keeps only the last round); perhaps a facilitator role. |
+| Templates | The `templates` table kept from migration 001, built-in template files and the template calls. |
 | Hide and reveal sections | A `hidden` flag on sections and stored section membership, so hidden contents are left out of the response. |
 | Sections that remember contents, nested sections | A `section_id` on elements. |
 | Pen and highlighter | A `freehand` element type with `points`. |

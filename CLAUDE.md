@@ -6,7 +6,7 @@ Status: planning done, build about to start. The plan is agreed (7 Dec 2026). `c
 
 ## What is where
 
-- `GLOSSARY.md`: the domain words every document uses (Element, Arrow, Section, Lock, Text lock, Board version, Release, Host, Guest, Member, roles), with the words to avoid. Use these words in every doc and in the code; change the glossary first if a term changes.
+- `GLOSSARY.md`: the domain words every document uses (Element, Arrow, Section, Lock, Selection lock, Board version, Release, Host, Admin, Guest, Member, roles including Owner, Voting round, Vote), with the words to avoid. Use these words in every doc and in the code; change the glossary first if a term changes.
 - `docs/pizarra-product.md`: what Pizarra will do, feature by feature: people and roles, the Pana design system, the MVP in detail, Phase 2, Phase 3, what is not planned, the master list of FigJam features with their phase, and the open platform risks. The source of truth for scope.
 - `docs/pizarra-backend.md`: the MVP back end in full, standalone: handlers, database, change format, sync and presence, every call, errors, limits, housekeeping and tests. Written 5 Dec 2026. It must agree with `pizarra-tech.md`.
 - `docs/pizarra-frontend.md`: the MVP front end in full, standalone: modules, drawing, text editing, the sync loop, undo, screens, strings, errors shown and tests. Written 7 Dec 2026. It must agree with `pizarra-tech.md` and `pizarra-backend.md`.
