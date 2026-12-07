@@ -66,6 +66,14 @@ export function candidates(people, members, query) {
     .filter((p) => !q || fold(p.display_name).includes(q));
 }
 
+// The toast for Add with nobody picked. "No one matches" only when the name
+// matches nobody in the whole People list, members of the board included.
+export function pickMessage(people, query) {
+  const q = fold(query).trim();
+  if (q && !people.some((p) => fold(p.display_name).includes(q))) return 'members.noMatch';
+  return 'members.pickSomeone';
+}
+
 // role: the caller's role on the board. onRoleChanged: the caller's own role
 // changed here (handed the board over), so the board re-reads it.
 export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
@@ -233,9 +241,7 @@ export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
       }
       if (!picked) {
         input.focus();
-        const q = input.value.trim();
-        const none = q && !candidates(people, data.members, q).length;
-        toast(none ? t('members.noMatch', { q }) : t('members.pickSomeone'));
+        toast(t(pickMessage(people, input.value), { q: input.value.trim() }));
         return;
       }
       const person = people.find((p) => p.id === picked);
