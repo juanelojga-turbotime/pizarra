@@ -5,4 +5,4 @@ description: Pizarra, a shared whiteboard trick meant to replace FigJam for Area
 
 # Pizarra
 
-Empty shell. No events or queries yet. Build only on Juan's explicit go.
+Empty shell. No events yet. One query, `overview`: a cheap health check for Backstage (version, schema version, counts; all zero until the board exists). Build only on Juan's explicit go.
