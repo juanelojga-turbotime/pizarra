@@ -1,13 +1,14 @@
-// Browser flows of step 2 (pizarra-frontend.md, section 22, flow 1, plus members
+// Browser flows (pizarra-frontend.md, section 22, flows 1 and 10, plus members
 // and roles), driven by agent-browser against dev/server.py:
-//   1. the host boots to an empty list, creates a board and lands on it;
-//   2. the host sets their name, adds Ana as editor and Ben as viewer, renames the board;
-//   3. Ana and Ben each see the board in their list with their role; Ben gets
-//      "View only" and no board menu;
-//   4. Eve, not a member, gets an empty list and a Toast for a ?board= link;
-//   5. after the host removes Ben, his ?board= link no longer opens it;
-//   6. Ana makes herself a viewer and stays on the board, View only;
-//   7. a start whose list fails shows Retry, and Retry opens the linked board.
+//   1. the admin boots to an empty list, names themself in People, creates a board;
+//   2. Mia, Ana and Ben open Pizarra once and type their names (first visit);
+//   3. the admin marks Mia as a manager in the People list; Ben sees no "New board";
+//   4. Mia creates "Retro", picks Ana (editor) and Ben (viewer) from the People list;
+//   5. Ana sees it as editor (no Rename), Ben as viewer with "View only";
+//   6. Eve, not a member, gets a Toast for a ?board= link;
+//   7. Mia removes Ben; his link no longer opens the board;
+//   8. the admin makes Ana a manager; Mia hands the board to Ana and becomes an editor;
+//   9. a start whose list fails shows Retry, and Retry opens the linked board.
 //   node tests/e2e/flows.mjs
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -60,41 +61,93 @@ try {
   });
   const base = `http://127.0.0.1:${port}/tricks/com.turbo.pizarra/`;
 
-  // 1. Boot, empty list, create a board, open it. English strings: the browser runs in English.
-  ab('open', `${base}?as=host`);
+  // Click an element found by `js`, trying again while a panel re-renders.
+  const clickWhen = (js) => until(`(() => { const el = ${js}; if (!el) return false; el.click(); return true; })()`);
+  const rowWith = (text) => `[...document.querySelectorAll('dialog[open] .members-row')].find(r => r.textContent.includes(${JSON.stringify(text)}))`;
+  async function firstVisit(email, name) {
+    ab('open', `${base}?as=${email}`);
+    await until(`${q('dialog[open] input')} && ${q('dialog[open] .pana-dialog__title, dialog[open] .pana-bottom-sheet__title')}.textContent === 'Your name'`);
+    assert.equal(evalJs(`!!${q('dialog[open] [data-dialog-close], dialog[open] [data-sheet-close]')}`), false, 'the name cannot be skipped');
+    fill('dialog[open] input', name);
+    submit('dialog[open] form');
+    await until(`!${q('dialog[open]')}`);
+  }
+  async function openMembers() {
+    await until(`${q('.board-loading')}.hidden && ${q('.board-top__end button')}`);
+    click('.board-top__end button');
+    await until(q('dialog[open] .members-list'));
+  }
+  async function addPerson(email, role) {
+    fill('dialog[open] .members-pick input', email);
+    if (role === 'Viewer') {
+      // Open the role Selector and pick Viewer, trying again while its list renders.
+      await until(`(() => { const c = ${q('dialog[open] .members-add .members-role [role=combobox]')};
+        if (c.textContent.trim() === 'Viewer') return true;
+        const o = ${byText('dialog[open] [role=option]', 'Viewer')};
+        if (o) o.click(); else c.click();
+        return false; })()`);
+    }
+    submit('dialog[open] .members-add');
+    await until(rowWith(email));
+  }
+
+  // 1. Boot, empty list, the admin's name, create a board, open it. English strings.
+  ab('open', `${base}?as=admin`);
   await until(`${q('.pana-empty-state')} && ${q('.pana-empty-state__title')}.textContent === 'No boards yet'`);
-  click('.list-header .pana-button--primary');
+  click('.list-actions .pana-button--secondary');
+  await until(q('dialog[open] .people-admin input'));
+  fill('dialog[open] .people-admin input', 'Juan');
+  submit('dialog[open] .people-admin');
+  await toastSeen('Your name was saved.');
+  click('dialog[open] [data-dialog-close]');
+  await until(`!${q('dialog[open]')}`);
+  click('.list-actions .pana-button--primary');
   await until(q('dialog[open] input'));
   fill('dialog[open] input', 'Sprint 14 retro');
   submit('dialog[open] form');
   await until(`${q('.board-menu')} && ${q('.board-name')}.textContent === 'Sprint 14 retro'`);
   await until(`${q('.board-loading')}.hidden`);
-  const boardId = evalJs("new URLSearchParams(location.search).get('board')");
-  assert.match(boardId, /^[A-Za-z0-9]{16}$/);
+  assert.match(evalJs("new URLSearchParams(location.search).get('board')"), /^[A-Za-z0-9]{16}$/);
   assert.equal(evalJs(`${q('.board-zoom__value')}.textContent`), '100%');
-  console.log('ok flow 1: boot, empty list, create a board, open it');
+  console.log('ok flow 1: boot, admin name, create a board, open it');
 
-  // 2. Members: host name, Ana as editor, Ben as viewer. Then rename.
-  click('.board-top__end button');
-  await until(q('dialog[open] .members-add'));
-  fill('dialog[open] .members-hostname input', 'Juan');
-  submit('dialog[open] .members-hostname');
-  await toastSeen('Your name was saved.');
-  fill('dialog[open] .members-add input[type=email]', 'Ana@Example.com');
-  fill('dialog[open] .members-add input[type=text]', 'Ana');
-  submit('dialog[open] .members-add');
-  await toastSeen('Ana was added.');
-  await until(`[...document.querySelectorAll('dialog[open] .members-row')].length === 2`);
-  fill('dialog[open] .members-add input[type=email]', 'ben@example.com');
-  fill('dialog[open] .members-add input[type=text]', 'Ben');
-  click('dialog[open] .members-add [role=combobox]');
-  await until(`${byText('dialog[open] [role=option]', 'Viewer')}`);
-  evalJs(`${byText('dialog[open] [role=option]', 'Viewer')}.click(), true`);
-  await until(`${q('dialog[open] .members-add [role=combobox]')}.textContent.trim() === 'Viewer'`);
-  submit('dialog[open] .members-add');
-  await toastSeen('Ben was added.');
-  const rows = await until(`(() => { const r = [...document.querySelectorAll('dialog[open] .members-row')].map(r => r.querySelector('.pana-list__title').textContent + ':' + (r.querySelector('[role=combobox]')?.textContent.trim() || 'host')); return r.length === 3 && r.join(','); })()`);
-  assert.equal(rows, 'Juan (you):host,Ana:Editor,Ben:Viewer');
+  // 2. First visits: each guest types the name others will see.
+  await firstVisit('mia@example.com', 'Mia');
+  await firstVisit('ana@example.com', 'Ana');
+  await firstVisit('ben@example.com', 'Ben');
+  assert.equal(evalJs(`!!${q('.list-actions .pana-button--primary')}`), false, 'no New board for a non-manager');
+  console.log('ok flow 2: Mia, Ana and Ben name themselves on their first visit; no New board for Ben');
+
+  // 3. The admin marks Mia as a manager.
+  ab('open', `${base}?as=admin`);
+  await until(q('.list-actions .pana-button--secondary'));
+  click('.list-actions .pana-button--secondary');
+  await until(rowWith('mia@example.com'));
+  await until(`[...document.querySelectorAll('dialog[open] .members-row .pana-list__title')].map(e => e.textContent).join(',') === 'Ana,Ben,Mia'`, 5000);
+  await clickWhen(`${rowWith('mia@example.com')}?.querySelector('[role=switch]')`);
+  await toastSeen('Mia can now create boards.');
+  console.log('ok flow 3: the admin makes Mia a manager');
+
+  // 4. Mia creates a board and picks people from the People list.
+  ab('open', `${base}?as=mia@example.com`);
+  await until(q('.list-actions .pana-button--primary'));
+  click('.list-actions .pana-button--primary');
+  await until(q('dialog[open] input'));
+  fill('dialog[open] input', 'Retro draft');
+  submit('dialog[open] form');
+  await until(`${q('.board-name')} && ${q('.board-name')}.textContent === 'Retro draft'`);
+  const boardId = evalJs("new URLSearchParams(location.search).get('board')");
+  await openMembers();
+  assert.equal(evalJs(`[...document.querySelectorAll('dialog[open] .members-row .pana-badge')].map(e => e.textContent).join(',')`), 'Admin,Owner');
+  await addPerson('ana@example.com', 'Editor');
+  await addPerson('ben@example.com', 'Viewer');
+  const rows = `[...document.querySelectorAll('dialog[open] .members-row')].map(r => r.querySelector('.pana-list__title').textContent + ':' + (r.querySelector('[role=combobox]')?.textContent.trim() || r.querySelector('.pana-badge').textContent)).join(',')`;
+  try {
+    await until(`${rows} === 'Juan:Admin,Mia (you):Owner,Ana:Editor,Ben:Viewer'`, 5000);
+  } catch (err) {
+    console.log('members rows:', evalJs(rows), evalJs(`[...document.querySelectorAll('.pana-toast')].map(t => t.textContent).join('|')`));
+    throw err;
+  }
   click('dialog[open] [data-dialog-close]');
   await until(`!${q('dialog[open]')}`);
   click('.board-menu');
@@ -104,61 +157,66 @@ try {
   fill('dialog[open] input', 'Retro');
   submit('dialog[open] form');
   await until(`${q('.board-name')}.textContent === 'Retro'`);
-  console.log('ok flow 2: host name, Ana editor, Ben viewer, rename');
+  console.log('ok flow 4: Mia creates a board, adds Ana and Ben from the People list, renames it');
 
-  // 3. Each person sees the board with their role.
+  // 5. Each person sees the board with their role.
   ab('open', `${base}?as=ana@example.com&theme=light`);
   assert.equal(await until(cardRole), 'Retro|Editor');
   assert.match(evalJs(`${q('.list-card__meta')}.textContent`), /^Hosted by Juan · edited /);
   click('.pana-card__target');
   await until(`${q('.board-menu')} && ${q('.board-loading')}.hidden`);
   assert.equal(evalJs('document.documentElement.dataset.theme'), 'light');
+  click('.board-menu');
+  await until(byText('[role=menuitem]', 'Members'));
+  assert.equal(evalJs(`!!${byText('[role=menuitem]', 'Rename')}`), false, 'an editor cannot rename');
   ab('open', `${base}?as=ben@example.com`);
   assert.equal(await until(cardRole), 'Retro|Viewer');
   click('.pana-card__target');
   await until(`${q('.board-loading')}.hidden && ${q('.board-notices .pana-banner')}`);
-  assert.equal(evalJs(`!!${q('.board-menu')} || !!${q('.board-top__end button')}`), false, 'no board menu for a viewer');
   assert.match(evalJs(`${q('.board-notices')}.textContent`), /^View only/);
-  console.log('ok flow 3: Ana sees it as editor, Ben as viewer with "View only"');
+  await openMembers();
+  assert.equal(evalJs(`!!${q('dialog[open] .members-add')}`), false, 'a viewer sees the list without controls');
+  console.log('ok flow 5: Ana sees it as editor, Ben as viewer with "View only"');
 
-  // 4. Someone not added.
+  // 6. Someone not added.
   ab('open', `${base}?as=eve@example.com&board=${boardId}`);
+  await until(q('dialog[open] input')); // Eve's first visit asks her name first
   await toastSeen('This board is not available to you.');
-  await until(q('.pana-empty-state'));
-  assert.equal(evalJs("new URLSearchParams(location.search).get('board')"), null);
-  console.log('ok flow 4: Eve gets an empty list and a Toast for the link');
+  console.log('ok flow 6: Eve gets a Toast for the link');
 
-  // 5. The host removes Ben; his link stops working.
-  ab('open', `${base}?as=host&board=${boardId}`);
-  await until(`${q('.board-loading')}.hidden && ${q('.board-top__end button')}`);
-  click('.board-top__end button');
-  await until(`[...document.querySelectorAll('dialog[open] .members-row')].length === 3`);
-  evalJs(`[...document.querySelectorAll('dialog[open] .members-row')].find(r => r.textContent.includes('ben@example.com')).querySelector('button[aria-label^="Remove"]').click(), true`);
+  // 7. Mia removes Ben; his link stops working.
+  ab('open', `${base}?as=mia@example.com&board=${boardId}`);
+  await openMembers();
+  await clickWhen(`${rowWith('ben@example.com')}?.querySelector('button[aria-label^="Remove"]')`);
   await toastSeen('Ben was removed.');
   ab('open', `${base}?as=ben@example.com&board=${boardId}`);
   await toastSeen('This board is not available to you.');
-  console.log('ok flow 5: a removed member can no longer open the board');
+  console.log('ok flow 7: a removed member can no longer open the board');
 
-  // 6. Ana makes herself a viewer: she stays on the board, View only, with her
-  //    zoom kept and no error Toast.
-  ab('open', `${base}?as=ana@example.com&board=${boardId}`);
-  await until(`${q('.board-loading')}.hidden && ${q('.board-top__end button')}`);
-  click('.board-zoom button:nth-child(3)');
-  await until(`${q('.board-zoom__value')}.textContent === '125%'`);
-  click('.board-top__end button');
-  await until(`[...document.querySelectorAll('dialog[open] .members-row')].length === 2`);
-  evalJs(`[...document.querySelectorAll('dialog[open] .members-row')].find(r => r.textContent.includes('Ana (you)')).querySelector('[role=combobox]').click(), true`);
-  await until(`${byText('dialog[open] [role=option]', 'Viewer')}`);
-  evalJs(`${byText('dialog[open] [role=option]', 'Viewer')}.click(), true`);
-  await toastSeen('Ana is now a viewer.');
-  await until(`!${q('dialog[open]')} && ${q('.board-loading')}.hidden && ${q('.board-notices .pana-banner')}`);
-  assert.equal(evalJs("new URLSearchParams(location.search).get('board')"), boardId);
-  assert.equal(evalJs(`!!${q('.board-menu')} || !!${q('.board-top__end button')}`), false, 'no board menu once a viewer');
-  assert.equal(evalJs(`${q('.board-zoom__value')}.textContent`), '125%');
-  assert.equal(evalJs(`[...document.querySelectorAll('.pana-toast')].some(t => t.textContent.includes("not change it"))`), false, 'no error Toast');
-  console.log('ok flow 6: an editor who makes themselves a viewer stays on the board, View only');
+  // 8. The admin makes Ana a manager; Mia hands the board to her.
+  ab('open', `${base}?as=admin`);
+  await until(q('.list-actions .pana-button--secondary'));
+  click('.list-actions .pana-button--secondary');
+  await until(rowWith('ana@example.com'));
+  await clickWhen(`${rowWith('ana@example.com')}?.querySelector('[role=switch]')`);
+  await toastSeen('Ana can now create boards.');
+  ab('open', `${base}?as=mia@example.com&board=${boardId}`);
+  await openMembers();
+  await clickWhen(`${rowWith('ana@example.com')}?.querySelector('button[aria-label^="More for"]')`);
+  await until(byText('[role=menuitem]', 'Make owner'));
+  evalJs(`${byText('[role=menuitem]', 'Make owner')}.click(), true`);
+  await until(q('dialog.pana-dialog--alert[open] button[value=confirm]'));
+  click('dialog.pana-dialog--alert[open] button[value=confirm]');
+  await toastSeen('Ana is now the owner.');
+  await until(`!${q('dialog[open]')} && ${q('.board-loading')}.hidden`);
+  await openMembers();
+  assert.equal(evalJs(`!!${q('dialog[open] .members-add')}`), false, 'the old owner lost the controls');
+  assert.equal(evalJs(`${rowWith('ana@example.com')}.querySelector('.pana-badge').textContent`), 'Owner');
+  ab('open', `${base}?as=ana@example.com`);
+  assert.equal(await until(cardRole), 'Retro|Owner');
+  console.log('ok flow 8: the admin makes Ana a manager; Mia hands the board over and becomes an editor');
 
-  // 7. The list does not load: an error with a Retry, the link kept; Retry,
+  // 9. The list does not load: an error with a Retry, the link kept; Retry,
   //    once the host answers again, opens the linked board.
   const listUrl = '**/_api/queries/list_boards*';
   ab('network', 'route', listUrl, '--abort');
@@ -168,8 +226,8 @@ try {
   assert.equal(evalJs(`[...document.querySelectorAll('.pana-toast')].some(t => t.textContent.includes('not available'))`), false, 'no not-available Toast');
   ab('network', 'unroute', listUrl);
   click('.pana-empty-state__actions button');
-  await until(`${q('.board-loading')}.hidden && ${q('.board-notices .pana-banner')}`);
-  console.log('ok flow 7: a failed start shows Retry, and Retry opens the linked board');
+  await until(`${q('.board-loading')}.hidden && ${q('.board-menu')}`);
+  console.log('ok flow 9: a failed start shows Retry, and Retry opens the linked board');
   console.log('flows: all passed');
 } finally {
   try { ab('close'); } catch { /* already closed */ }

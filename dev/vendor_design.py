@@ -35,7 +35,9 @@ COMPONENTS = ["group", "button", "badge", "statusdot", "banner", "toast",
               # step 2: board list, new board, members, toolbar shell, zoom
               "iconbutton", "tooltip", "infotip", "card", "emptystate", "skeleton",
               "spinner", "dialog", "bottomsheet", "list", "avatar", "selector",
-              "dropdown", "buttongroup", "togglebutton", "togglebuttongroup"]
+              "dropdown", "buttongroup", "togglebutton", "togglebuttongroup",
+              # step 3 catch-up: the People list, "Add from Circle", the members picker
+              "alertdialog", "checkbox", "typeahead"]
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "com.turbo.pizarra", "gui", "design")

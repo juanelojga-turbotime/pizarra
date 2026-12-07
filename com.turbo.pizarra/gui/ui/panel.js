@@ -74,11 +74,12 @@ export function textField({ label, value = '', type = 'text', maxLength, autofoc
 
 // Ask for one name (new board, rename). `onSubmit(name)` may throw an ApiError:
 // the panel stays open and `onError(err)` shows it.
-export function askName({ t, title, label, value = '', submitLabel, maxLength, onSubmit, onError }) {
+export function askName({ t, title, label, value = '', submitLabel, maxLength, helper, onSubmit, onError }) {
   const { field, input } = textField({ label, value, maxLength, autofocus: true });
   const submit = h('button', { type: 'submit', className: 'pana-button pana-button--primary' }, submitLabel);
   const cancel = h('button', { type: 'button', className: 'pana-button pana-button--secondary' }, t('common.cancel'));
-  const form = h('form', { className: 'panel-form', novalidate: true }, field);
+  const form = h('form', { className: 'panel-form', novalidate: true }, field,
+    helper ? h('p', { className: 'panel-text' }, helper) : null);
   const panel = openPanel({ title, body: form, footer: [cancel, submit], t });
   submit.setAttribute('form', form.id = newId('form'));
   cancel.addEventListener('click', () => panel.close());

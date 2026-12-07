@@ -255,7 +255,7 @@ CREATE TABLE votes (
 - **The board's owner** is `boards.owner_email`: the email of a `members` row whose `role` is `editor`, or null when the admin owns the board. A handover changes this column only; the old owner keeps their `editor` row.
 - **The People list** is `people`. A guest's first call adds their row (`source: visit`, empty `display_name` until they type one, `caller_id` bound). The admin adds rows from the Circle (`source: circle`, the Circle name, `caller_id` null until the first call). The admin is not in `people`.
 - **Managers** are `people` rows with `manager = 1`. The admin passes every manager check without a row.
-- **Members come from `people`.** `set_member` refuses an email that is not in `people`. `members.caller_id` and `members.display_name` from migration 001 are no longer read: identity and names live in `people`. New rows get null and `''`. Migration 002 copies each bound `members` row into `people` (as `visit`, with its display name and caller id) so step 2's boards keep working, and marks every current board owner as a manager.
+- **Members come from `people`.** `set_member` refuses an email that is not in `people`. `members.caller_id` and `members.display_name` from migration 001 are no longer read: identity and names live in `people`. New rows get null and `''`. Migration 002 copies each bound `members` row into `people` (as `visit`, with its display name and caller id) so step 2's boards keep working. Members who never opened Pizarra are copied as `circle` rows with their name and no caller id, and are bound on their first visit. Step 2's boards have no owner (the admin made them), so no one is marked as a manager.
 - `boards.version` goes up by one for each `sync` call that changes something. Every element that call changed gets that number in `elements.version`.
 - `boards.floor_version` is the highest version whose tombstones have been removed (section 8, "Tombstones and reload").
 - `boards.element_count` counts live elements. It is kept in step inside the same transaction as each change, so the limit check does not count rows on every call.
@@ -544,8 +544,8 @@ Inputs that are lists or objects travel as one `string` field holding JSON. Quer
 | `get_board` | `board_id`, `cursor` | viewer | A page of live elements (below). |
 | `read_board_text` | `board_id` | viewer | The board as plain text, for Panas (below). |
 | `list_members` | `board_id` | viewer | `members`: the admin row first (`admin: true`, display name, cannot be removed), then the owner (`owner: true`), then the other members by display name: `email`, `display_name`, `role`, `manager`, `joined` (whether their `people.caller_id` is bound), all from `people`. Also `me`: the caller's email, or `"admin"` for the admin. |
-| `list_people` | none | manager | `people`: every row by display name: `email`, `display_name`, `joined`. The admin also gets `manager`, `source` and `seen_at`. Managers use it as the picker in the members panel. |
-| `read_circle` | none | admin only | The host's Circle: `people`, a list of `display_name` and `email`, each with `listed` (already in `people`). It calls `GET /tricks/com.pana.panas/_api/queries/get_circle` on the host over the loopback, with a 5 s timeout. Not documented for tricks; any failure answers `circle_unavailable`. |
+| `list_people` | none | manager, or the owner of a live board | `people`: every row by display name: `email`, `display_name`, `joined`. The admin also gets `manager`, `source` and `seen_at`. Managers use it as the picker in the members panel; an owner who lost the manager mark still needs it to run their boards. |
+| `read_circle` | none | admin only | The host's Circle: `people`, a list of `display_name` and `email`, each with `listed` (already in `people`). It calls `GET /tricks/com.pana.panas/_api/queries/get_circle` on the host over the loopback, with a 5 s timeout. The port is not known yet: the base URL comes from `PIZARRA_CIRCLE_URL` if set (tests and the dev server), else from `PORT` if the platform gives it, else the call answers `circle_unavailable`. Not documented for tricks; any failure answers `circle_unavailable`. |
 | `list_trash` | none | owner | Boards in Trash that the caller owns (all, for the admin), with `days_left`. |
 | `overview` | none | admin only | `schema_version`, board count, element count, database size. Cheap; for Backstage's health check. |
 
@@ -645,7 +645,7 @@ The roles rank viewer < editor < owner < admin. Each call needs at least:
 |---|---|
 | `pull`, `get_board`, `read_board_text`, `list_members`, `vote` | viewer of the board |
 | `list_boards`, `set_my_name` | anyone who can reach the trick (the list is filtered) |
-| `create_board`, `list_people` | a manager |
+| `create_board`, `list_people` | a manager (`list_people` also the owner of a live board) |
 | `duplicate_board` | owner of the board, and a manager |
 | `sync`, `start_vote`, `clear_vote_results` | editor of the board |
 | `end_vote` | the round's starter, or owner of the board |

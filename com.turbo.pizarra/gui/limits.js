@@ -5,6 +5,7 @@
 // From backend/core/limits.py
 export const MAX_ELEMENTS = 5000;
 export const MAX_MEMBERS = 100;
+export const MAX_PEOPLE = 1000;
 export const MAX_NAME = 100;
 export const MAX_DISPLAY_NAME = 60;
 export const MAX_EMAIL = 254;

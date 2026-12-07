@@ -9,7 +9,8 @@ export const TOOLS = [
 ];
 
 export function makeToolbar({ t, role, onTool }) {
-  const allowed = TOOLS.filter((tool) => role === 'editor' || tool.role === 'viewer');
+  const RANK = { viewer: 1, editor: 2, owner: 3, admin: 4 };
+  const allowed = TOOLS.filter((tool) => (RANK[role] || 0) >= RANK[tool.role]);
   const buttons = allowed.map((tool) => {
     const name = t(tool.label);
     const b = h('button', { type: 'button', className: 'pana-button pana-toggle-button pana-icon-button',

@@ -7,8 +7,9 @@ value. Keep one `NAME = number` per line, so that test can read this file.
 
 # Boards and members
 MAX_ELEMENTS = 5000          # live elements per board
-MAX_MEMBERS = 100            # members per board, the host not counted
-MAX_NAME = 100               # board, section and template names, in characters
+MAX_MEMBERS = 100            # members per board, the admin not counted
+MAX_PEOPLE = 1000            # people in the People list
+MAX_NAME = 100               # board and section names, in characters
 MAX_DISPLAY_NAME = 60        # display names, in characters
 MAX_EMAIL = 254              # an email address, in characters
 

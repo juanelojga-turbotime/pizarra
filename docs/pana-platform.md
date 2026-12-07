@@ -314,6 +314,7 @@ Ask Pana or test, then move the answer into the sections above.
 - ~~The `node` version on the host.~~ Node 22 (5 Dec 2026). Still open: whether other Panas match staging.
 - Whether `install.sh` gets `TRICK_APP_SUPPORT`.
 - The real cap on one event field, and the error Pana gives above it.
+- The local port a handler uses to reach `get_circle` over the loopback (section 3). Not in the environment contract as far as known. Pizarra 0.2.1 uses `PORT` if the handler gets it, else `PIZARRA_CIRCLE_URL`, else it answers `circle_unavailable`. Step 3B's host check answers this. (Open, 7 Dec 2026)
 
 Step 1 of `pizarra-plan.md` answers the caller, language, theme, paste, keys, `beforeunload`, data-changed, payload and `install.sh` questions above.
 

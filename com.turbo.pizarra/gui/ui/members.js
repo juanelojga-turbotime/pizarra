@@ -1,31 +1,38 @@
 // The members panel (pizarra-frontend.md, section 15; mockup Members.dc.html).
-// Dialog or BottomSheet. The host row first; then a form to add a person by
-// email, display name and role; then one row per member with a role Selector
-// and a remove button. Editors only (the board hides it from viewers, and the
-// back end refuses list_members to them).
+// Dialog or BottomSheet. Everyone on the board can open it; only the owner and
+// the admin see the controls. The admin row first, then the owner, then the rest.
+// People are picked from the People list (a Typeahead over list_people): nobody
+// types an email. Each other row has a role Selector, remove, and, for managers,
+// "Make owner", which asks first and hands the board over.
 import { h, newId, spinner } from './dom.js';
 import { icon } from '../icons.js';
 import { initials } from '../format.js';
-import { openPanel, textField } from './panel.js';
+import { openPanel } from './panel.js';
+import { confirmAction } from './confirm.js';
 import { toast, toastError } from './notices.js';
-import { MAX_DISPLAY_NAME, MAX_EMAIL } from '../limits.js';
 
-// role_refused is not here: the person can still view the board (frontend
-// section 20), so the panel closes and the board re-reads their role instead.
 const LEAVE = new Set(['not_member', 'board_in_trash', 'identity_mismatch', 'not_found']);
 
-// A role Selector. Its option list is a popover the design system puts in
-// document.body, which the modal panel makes inert; so it is moved into `home`
-// (the panel) and recorded in `layers`, to be dropped on the next render.
+// The Selector's list, a Dropdown's menu and the Typeahead's list are layers the
+// design system opens in document.body, which the modal panel makes inert; so each
+// is moved into `home` (the panel) and recorded in `layers`, dropped on re-render.
+function keep(el, home, layers) {
+  if (el && home) {
+    home.append(el);
+    layers.push(el);
+  }
+}
+
 function roleSelector(t, value, label, onChange, home, layers) {
   const id = newId('role');
+  const roles = ['editor', 'viewer'];
   if (!window.PanaSelector?.attach) {
     // The design system's Selector is missing: a plain select still works.
     const select = h('select', { id },
-      ['editor', 'viewer'].map((r) => h('option', { value: r, selected: r === value }, t(`role.${r}`))));
+      roles.map((r) => h('option', { value: r, selected: r === value }, t(`role.${r}`))));
     select.addEventListener('change', () => onChange(select.value));
-    return { el: h('span', { className: 'members-role' },
-      h('label', { className: 'pana-selector-label', for: id }, label), select), control: null };
+    return h('span', { className: 'members-role' },
+      h('label', { className: 'pana-selector-label', for: id }, label), select);
   }
   const button = h('button', { id, className: 'pana-selector__value', type: 'button', role: 'combobox' },
     h('span', {}, t(`role.${value}`)));
@@ -33,13 +40,9 @@ function roleSelector(t, value, label, onChange, home, layers) {
     h('label', { className: 'pana-selector-label', for: id }, label),
     h('div', { className: 'pana-selector pana-selector--sm' }, button,
       icon('arrow-down-01', 'pana-icon pana-icon--sm pana-icon--secondary')));
-  const options = ['editor', 'viewer'].map((r) => ({ value: r, label: t(`role.${r}`) }));
-  const control = window.PanaSelector?.attach(button, options, value, onChange);
-  if (control && control.el && home) {
-    home.append(control.el);
-    layers.push(control.el);
-  }
-  return { el, control };
+  const control = window.PanaSelector.attach(button, roles.map((r) => ({ value: r, label: t(`role.${r}`) })), value, onChange);
+  keep(control?.el, home, layers);
+  return el;
 }
 
 function avatar(name) {
@@ -47,10 +50,23 @@ function avatar(name) {
     h('span', { className: 'pana-avatar__initials' }, initials(name)));
 }
 
-export function openMembers({ t, api, board, onLeave, onRoleLost }) {
+// The people who can still be added: in the People list, not on the board.
+export function candidates(people, members, query) {
+  const on = new Set(members.map((m) => m.email).filter(Boolean));
+  const q = (query || '').trim().toLowerCase();
+  return people
+    .filter((p) => !on.has(p.email))
+    .filter((p) => !q || `${p.display_name} ${p.email}`.toLowerCase().includes(q));
+}
+
+// role: the caller's role on the board. onRoleChanged: the caller's own role
+// changed here (handed the board over), so the board re-reads it.
+export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
+  const canManage = role === 'owner' || role === 'admin';
   const body = h('div', { className: 'members' });
   const panel = openPanel({ title: t('members.title'), body, t, form: false, width: 560 });
   let data = null;
+  let people = [];
   let layers = [];
   let gone = false; // closed by an error: later answers are ignored
 
@@ -64,125 +80,160 @@ export function openMembers({ t, api, board, onLeave, onRoleLost }) {
     if (LEAVE.has(err.code)) { leave(err); return; }
     toastError(t, err);
     if (err.code === 'role_refused') {
+      // No longer the owner (handed over elsewhere): the board re-reads the role.
       gone = true;
       panel.close();
-      onRoleLost?.();
+      onRoleChanged?.();
     }
   }
 
   async function load() {
     if (gone) return;
     try {
-      data = await api.listMembers(board.id);
+      const [members, list] = await Promise.all([
+        api.listMembers(board.id),
+        canManage ? api.listPeople() : Promise.resolve({ people: [] }),
+      ]);
+      data = members;
+      people = list.people;
       render();
     } catch (err) {
+      if (err.code === 'not_in_people') { load(); return; }
       fail(err);
     }
   }
 
-  function hostRow() {
-    const host = data.members[0];
-    const you = data.me === 'host';
-    const name = host.display_name || t('members.hostNoName');
-    let nameForm = null;
-    if (you) {
-      const { field, input } = textField({ label: t('members.yourName'), value: host.display_name, maxLength: MAX_DISPLAY_NAME });
-      const save = h('button', { type: 'submit', className: 'pana-button pana-button--secondary' }, t('common.save'));
-      nameForm = h('form', { className: 'members-hostname', novalidate: true }, field, save);
-      nameForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const value = input.value.trim();
-        if (!value) { input.focus(); return; }
-        save.setAttribute('aria-busy', 'true');
+  const nameOf = (m) => m.display_name || m.email || t('members.adminNoName');
+
+  function adminRow(m) {
+    const you = data.me === 'admin';
+    const name = m.display_name || t('members.adminNoName');
+    return h('li', { className: 'pana-list__item members-row' },
+      h('span', { className: 'pana-list__start' }, avatar(name)),
+      h('span', { className: 'pana-list__content' },
+        h('span', { className: 'pana-list__title' }, you ? t('members.you', { name }) : name),
+        h('span', { className: 'pana-list__description' }, t(m.owner ? 'members.adminOwner' : 'members.adminRole'))),
+      h('span', { className: 'pana-list__end' }, h('span', { className: 'pana-badge pana-badge--purple' }, t('role.admin'))));
+  }
+
+  function badge(m) {
+    const cls = { owner: ' pana-badge--green', editor: ' pana-badge--blue' }[m.role] || '';
+    return h('span', { className: `pana-badge${cls}` }, t(`role.${m.role}`));
+  }
+
+  async function makeOwner(m) {
+    const name = nameOf(m);
+    const yes = await confirmAction({ t, title: t('members.makeOwnerTitle', { name }),
+      text: t('members.makeOwnerText', { name }), confirmLabel: t('members.makeOwner') });
+    if (!yes || gone) return;
+    try {
+      await api.setOwner(board.id, m.email);
+      toast(t('members.nowOwner', { name }));
+      if (role === 'owner') {
+        // I handed my board over: I am an editor now, and the panel loses its controls.
+        gone = true;
+        panel.close();
+        onRoleChanged?.();
+        return;
+      }
+    } catch (err) {
+      fail(err);
+    }
+    await load();
+  }
+
+  function memberRow(m) {
+    const you = data.me === m.email;
+    const name = nameOf(m);
+    const desc = m.joined ? m.email : t('members.notJoined', { email: m.email });
+    const end = h('span', { className: 'pana-list__end members-row__end' });
+    if (!canManage || m.owner) {
+      end.append(badge(m));
+    } else {
+      end.append(roleSelector(t, m.role, t('members.roleOf', { name }), async (value) => {
         try {
-          await api.setHostName(value);
-          toast(t('members.nameSaved'));
-          await load();
+          await api.setMember(board.id, m.email, value);
+          toast(t(value === 'editor' ? 'members.nowEditor' : 'members.nowViewer', { name }));
         } catch (err) {
           fail(err);
-        } finally {
-          save.removeAttribute('aria-busy');
+        }
+        await load();
+      }, panel.el, layers));
+      const remove = h('button', { type: 'button', className: 'pana-button pana-button--ghost pana-icon-button',
+        'aria-label': t('members.remove', { name }) }, icon('delete-02', 'pana-icon pana-icon--sm'));
+      window.PanaTooltip?.attach(remove, t('members.remove', { name }));
+      remove.addEventListener('click', async () => {
+        remove.setAttribute('aria-busy', 'true');
+        try {
+          await api.removeMember(board.id, m.email);
+          toast(t('members.removed', { name }));
+          await load();
+        } catch (err) {
+          remove.removeAttribute('aria-busy');
+          fail(err);
         }
       });
+      end.append(remove);
+      if (m.manager) {
+        const more = h('button', { type: 'button', className: 'pana-button pana-button--ghost pana-icon-button',
+          'aria-label': t('members.moreFor', { name }) }, icon('more-horizontal', 'pana-icon pana-icon--sm'));
+        const menu = window.PanaMenu?.attach(more, [{ label: t('members.makeOwner'), value: 'owner' }],
+          () => makeOwner(m), { align: 'end' });
+        keep(menu?.el, panel.el, layers);
+        end.append(more);
+      }
     }
     return h('li', { className: 'pana-list__item members-row' },
       h('span', { className: 'pana-list__start' }, avatar(name)),
       h('span', { className: 'pana-list__content' },
         h('span', { className: 'pana-list__title' }, you ? t('members.you', { name }) : name),
-        h('span', { className: 'pana-list__description' }, t('members.hostRole')),
-        nameForm),
-      h('span', { className: 'pana-list__end' }, h('span', { className: 'pana-badge' }, t('role.host'))));
-  }
-
-  function memberRow(m) {
-    const you = data.me === m.email;
-    const { el: roleEl } = roleSelector(t, m.role, t('members.roleOf', { name: m.display_name }), async (role) => {
-      try {
-        await api.setMember(board.id, m.email, m.display_name, role);
-        toast(t(role === 'editor' ? 'members.nowEditor' : 'members.nowViewer', { name: m.display_name }));
-        if (you && role === 'viewer') {
-          // You made yourself a viewer: the list is closed to you now, so go
-          // straight to the board's View only state, without an error Toast.
-          gone = true;
-          panel.close();
-          onRoleLost?.();
-          return;
-        }
-      } catch (err) {
-        fail(err);
-      }
-      await load();
-    }, panel.el, layers);
-    const remove = h('button', { type: 'button', className: 'pana-button pana-button--ghost pana-icon-button',
-      'aria-label': t('members.remove', { name: m.display_name }) }, icon('delete-02', 'pana-icon pana-icon--sm'));
-    window.PanaTooltip?.attach(remove, t('members.remove', { name: m.display_name }));
-    remove.addEventListener('click', async () => {
-      remove.setAttribute('aria-busy', 'true');
-      try {
-        await api.removeMember(board.id, m.email);
-        toast(t('members.removed', { name: m.display_name }));
-        if (you) { leave({ code: 'not_member' }); return; }
-        await load();
-      } catch (err) {
-        remove.removeAttribute('aria-busy');
-        fail(err);
-      }
-    });
-    const desc = m.joined ? m.email : t('members.notJoined', { email: m.email });
-    return h('li', { className: 'pana-list__item members-row' },
-      h('span', { className: 'pana-list__start' }, avatar(m.display_name)),
-      h('span', { className: 'pana-list__content' },
-        h('span', { className: 'pana-list__title' }, you ? t('members.you', { name: m.display_name }) : m.display_name),
         h('span', { className: 'pana-list__description' }, desc)),
-      h('span', { className: 'pana-list__end members-row__end' }, roleEl, remove));
+      end);
   }
 
   function addForm() {
-    const email = textField({ label: t('members.email'), type: 'email', maxLength: MAX_EMAIL, autocomplete: 'off' });
-    const name = textField({ label: t('members.displayName'), maxLength: MAX_DISPLAY_NAME });
+    let picked = null;
     let role = 'editor';
-    const { el: roleEl } = roleSelector(t, role, t('members.role'), (value) => { role = value; }, panel.el, layers);
+    const inputId = newId('people');
+    const input = h('input', { className: 'pana-typeahead__input', type: 'search', role: 'combobox',
+      'aria-expanded': 'false', 'aria-autocomplete': 'list', id: inputId, placeholder: ' ', autocomplete: 'off' });
+    const list = h('div', { className: 'pana-typeahead__list', role: 'listbox', 'aria-label': t('members.suggestions'), hidden: true });
+    const box = h('div', { className: 'pana-typeahead members-pick' },
+      icon('search-01', 'pana-typeahead__icon'), input, list);
+    window.PanaTypeahead?.attach(box, (q) => {
+      const found = candidates(people, data.members, q).slice(0, 50)
+        .map((p) => ({ label: p.display_name || p.email, description: p.joined ? p.email : t('members.notJoined', { email: p.email }), value: p.email }));
+      return found;
+    }, (item) => { picked = item.value; });
+    input.addEventListener('input', () => { picked = null; });
+    const roleEl = roleSelector(t, role, t('members.role'), (value) => { role = value; }, panel.el, layers);
     const add = h('button', { type: 'submit', className: 'pana-button pana-button--primary' },
       icon('user-add-01', 'pana-icon pana-icon--sm'), t('members.add'));
     const form = h('form', { className: 'members-add', novalidate: true },
-      email.field, name.field,
+      h('div', { className: 'pana-field' },
+        h('div', { className: 'pana-field__labels' }, h('label', { className: 'pana-field__label', for: inputId }, t('members.person'))),
+        box),
       h('div', { className: 'pana-field' },
         h('div', { className: 'pana-field__labels' }, h('span', { className: 'pana-field__label', 'aria-hidden': 'true' }, t('members.role'))),
         roleEl),
       add);
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const addr = email.input.value.trim();
-      const display = name.input.value.trim();
-      if (!addr) { email.input.focus(); return; }
-      if (!display) { name.input.focus(); return; }
+      if (!picked) {
+        // Typed a full email or name that matches exactly one person: take it.
+        const found = candidates(people, data.members, input.value);
+        if (found.length === 1) picked = found[0].email;
+      }
+      if (!picked) { input.focus(); toast(t('members.pickSomeone')); return; }
+      const person = people.find((p) => p.email === picked);
       add.setAttribute('aria-busy', 'true');
       try {
-        await api.setMember(board.id, addr, display, role);
-        toast(t('members.added', { name: display }));
+        await api.setMember(board.id, picked, role);
+        toast(t('members.added', { name: person?.display_name || picked }));
         await load();
       } catch (err) {
         add.removeAttribute('aria-busy');
+        if (err.code === 'not_in_people') { toastError(t, err); await load(); return; }
         fail(err);
       }
     });
@@ -192,14 +243,19 @@ export function openMembers({ t, api, board, onLeave, onRoleLost }) {
   function render() {
     for (const layer of layers) layer.remove();
     layers = [];
-    const tip = h('button', { type: 'button', className: 'pana-infotip', 'aria-label': t('members.shareAbout'),
-      'data-pana-infotip': t('members.shareTip') }, icon('information-circle', ''));
-    body.replaceChildren(
-      h('div', { className: 'members-section' },
+    const [admin, ...rest] = data.members;
+    const parts = [];
+    if (canManage) {
+      const tip = h('button', { type: 'button', className: 'pana-infotip', 'aria-label': t('members.shareAbout'),
+        'data-pana-infotip': t('members.shareTip') }, icon('information-circle', ''));
+      parts.push(h('div', { className: 'members-section' },
         h('h3', { className: 'members-heading' }, t('members.addTitle'), tip),
-        addForm()),
-      h('ul', { className: 'pana-list pana-list--divided members-list', role: 'list', 'aria-label': t('members.title') },
-        hostRow(), data.members.slice(1).map(memberRow)));
+        addForm(),
+        h('p', { className: 'members-hint' }, t('members.askAdmin'))));
+    }
+    parts.push(h('ul', { className: 'pana-list pana-list--divided members-list', role: 'list', 'aria-label': t('members.title') },
+      adminRow(admin), rest.map(memberRow)));
+    body.replaceChildren(...parts);
     window.PanaInfoTip?.init(body);
   }
 

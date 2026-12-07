@@ -78,11 +78,17 @@ export function makeApi(trick, { setTimer = setTimeout, clearTimer = clearTimeou
     listBoards: () => call('query', 'list_boards', {}),
     getBoard: (boardId, cursor = '') => call('query', 'get_board', { board_id: str(boardId), cursor: str(cursor) }),
     listMembers: (boardId) => call('query', 'list_members', { board_id: str(boardId) }),
+    listPeople: () => call('query', 'list_people', {}),
+    readCircle: () => call('query', 'read_circle', {}),
     createBoard: (name) => call('event', 'create_board', { name }),
     renameBoard: (boardId, name) => call('event', 'rename_board', { board_id: boardId, name }),
-    setHostName: (displayName) => call('event', 'set_host_name', { display_name: displayName }),
-    setMember: (boardId, email, displayName, role) =>
-      call('event', 'set_member', { board_id: boardId, email, display_name: displayName, role }),
+    setAdminName: (displayName) => call('event', 'set_admin_name', { display_name: displayName }),
+    setMyName: (displayName) => call('event', 'set_my_name', { display_name: displayName }),
+    setMember: (boardId, email, role) => call('event', 'set_member', { board_id: boardId, email, role }),
     removeMember: (boardId, email) => call('event', 'remove_member', { board_id: boardId, email }),
+    setOwner: (boardId, email) => call('event', 'set_owner', { board_id: boardId, email }),
+    setPerson: (email, displayName, manager) =>
+      call('event', 'set_person', { email, display_name: displayName, manager: !!manager }),
+    removePerson: (email) => call('event', 'remove_person', { email }),
   };
 }

@@ -1,7 +1,7 @@
 {
   "id": "com.turbo.pizarra",
   "name": "Pizarra",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "icon": "hugeicons:pen-tool-03",
   "links": {
     "board": "the id of a board, from list_boards; read on boot and looked up before use",
@@ -27,17 +27,10 @@
       },
       "handler": "scripts/run.sh"
     },
-    "set_host_name": {
-      "schema": {
-        "display_name": "string"
-      },
-      "handler": "scripts/run.sh"
-    },
     "set_member": {
       "schema": {
         "board_id": "string",
         "email": "string",
-        "display_name": "string",
         "role": "string"
       },
       "handler": "scripts/run.sh"
@@ -45,6 +38,39 @@
     "remove_member": {
       "schema": {
         "board_id": "string",
+        "email": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "set_owner": {
+      "schema": {
+        "board_id": "string",
+        "email": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "set_admin_name": {
+      "schema": {
+        "display_name": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "set_my_name": {
+      "schema": {
+        "display_name": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "set_person": {
+      "schema": {
+        "email": "string",
+        "display_name": "string",
+        "manager": "boolean"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "remove_person": {
+      "schema": {
         "email": "string"
       },
       "handler": "scripts/run.sh"
@@ -78,6 +104,16 @@
       "params": {
         "board_id": "string"
       },
+      "handler": "scripts/run.sh",
+      "returns": "object"
+    },
+    "list_people": {
+      "params": {},
+      "handler": "scripts/run.sh",
+      "returns": "object"
+    },
+    "read_circle": {
+      "params": {},
       "handler": "scripts/run.sh",
       "returns": "object"
     }

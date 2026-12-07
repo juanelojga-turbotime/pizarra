@@ -18,11 +18,18 @@ test('no string is empty', () => {
   for (const [key, value] of [...Object.entries(en), ...Object.entries(es)]) assert.ok(value.trim(), key);
 });
 
-test('every error code has a string', () => {
-  const codes = ['no_caller', 'not_member', 'identity_mismatch', 'role_refused', 'host_only', 'board_in_trash',
-    'not_found', 'locked', 'text_locked', 'bad_input', 'too_large', 'limit_reached', 'internal',
-    'server_error', 'offline', 'share_ended', 'bad_request'];
-  for (const code of codes) assert.ok(en[`error.${code}`], code);
+test('every error code has a string, in both languages', async () => {
+  // The back end's codes are read from backend/core/errors.py, so a new code
+  // there fails here until it has its text (pizarra-frontend.md, section 20).
+  const { readFileSync } = await import('node:fs');
+  const py = readFileSync(new URL('../../backend/core/errors.py', import.meta.url), 'utf8');
+  const block = /CODES = \(([^)]*)\)/.exec(py)[1];
+  const backend = [...block.matchAll(/"([a-z_]+)"/g)].map((m) => m[1]);
+  assert.ok(backend.includes('held') && backend.length > 15);
+  for (const code of [...backend, 'server_error', 'offline', 'share_ended', 'bad_request']) {
+    assert.ok(en[`error.${code}`], code);
+    assert.ok(es[`error.${code}`], code);
+  }
 });
 
 test('language: Spanish only when it comes before English', () => {
@@ -34,6 +41,6 @@ test('language: Spanish only when it comes before English', () => {
 });
 
 test('placeholders are filled', () => {
-  assert.equal(makeT('es')('error.text_locked', { name: 'Ana' }), 'Ana está editando este texto.');
+  assert.equal(makeT('es')('error.held', { name: 'Ana' }), 'Ana tiene esto seleccionado.');
   assert.equal(makeT('en')('no.such.key'), 'no.such.key');
 });

@@ -89,33 +89,29 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     if (tool) { e.preventDefault(); toolbar.setTool(tool); hand.update(); }
   });
 
+  // pizarra-frontend.md, section 15: the board menu (rename for the owner and
+  // the admin, members for everyone); "View only" for viewers.
   function renderChrome() {
-    if (role === 'editor') {
-      const trigger = h('button', { type: 'button', className: 'pana-button pana-button--ghost board-menu' },
-        h('span', { className: 'board-name' }, board.name), icon('arrow-down-01', 'pana-icon pana-icon--sm'));
-      window.PanaMenu?.attach(trigger, [
-        { label: t('board.rename'), value: 'rename' },
-        { label: t('board.members'), value: 'members' },
-      ], (value) => (value === 'rename' ? rename() : members()));
-      title.replaceChildren(trigger);
-      const membersButton = h('button', { type: 'button', className: 'pana-button pana-button--secondary', onClick: members },
-        icon('user-group', 'pana-icon pana-icon--sm'), t('board.members'));
-      topEnd.replaceChildren(membersButton);
-      notices.replaceChildren();
-    } else {
-      title.replaceChildren(h('h1', { className: 'board-name board-name--static' }, board.name));
-      topEnd.replaceChildren();
-      notices.replaceChildren(banner(t('board.viewOnly')));
-    }
+    const items = [];
+    if (role === 'owner' || role === 'admin') items.push({ label: t('board.rename'), value: 'rename' });
+    items.push({ label: t('board.members'), value: 'members' });
+    const trigger = h('button', { type: 'button', className: 'pana-button pana-button--ghost board-menu' },
+      h('span', { className: 'board-name' }, board.name), icon('arrow-down-01', 'pana-icon pana-icon--sm'));
+    window.PanaMenu?.attach(trigger, items, (value) => (value === 'rename' ? rename() : members()));
+    title.replaceChildren(trigger);
+    const membersButton = h('button', { type: 'button', className: 'pana-button pana-button--secondary', onClick: members },
+      icon('user-group', 'pana-icon pana-icon--sm'), t('board.members'));
+    topEnd.replaceChildren(membersButton);
+    notices.replaceChildren(...(role === 'viewer' ? [banner(t('board.viewOnly'))] : []));
   }
 
   function rename() {
     openRename({ t, api, board, onRenamed: (b) => { board = { ...board, name: b.name }; renderChrome(); onRenamed?.(b); } });
   }
   function members() {
-    // No longer an editor (demoted, by themselves or another editor): load the
-    // board again, which re-reads the role and redraws the chrome as View only.
-    openMembers({ t, api, board, onLeave: (err) => leave(err), onRoleLost: () => { if (alive) load(); } });
+    // My role changed (I handed the board over, or lost it): load the board
+    // again, which re-reads the role and redraws the chrome.
+    openMembers({ t, api, board, role, onLeave: (err) => leave(err), onRoleChanged: () => { if (alive) load(); } });
   }
 
   function leave(err) {
