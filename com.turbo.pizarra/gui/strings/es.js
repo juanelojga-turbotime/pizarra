@@ -130,6 +130,7 @@ export default {
   'list.edited': "editada {when}",
   'list.moreFor': "Más opciones de {name}",
   'list.notAvailable': "Esta pizarra no está disponible para ti.",
+  'list.offline': "No se puede conectar con el anfitrión. Inténtalo de nuevo en un momento.",
   'role.host': "Anfitrión",
   'role.editor': "Editor",
   'role.viewer': "Lector",

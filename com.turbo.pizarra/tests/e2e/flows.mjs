@@ -6,7 +6,8 @@
 //      "View only" and no board menu;
 //   4. Eve, not a member, gets an empty list and a Toast for a ?board= link;
 //   5. after the host removes Ben, his ?board= link no longer opens it;
-//   6. Ana makes herself a viewer and stays on the board, View only.
+//   6. Ana makes herself a viewer and stays on the board, View only;
+//   7. a start whose list fails shows Retry, and Retry opens the linked board.
 //   node tests/e2e/flows.mjs
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -156,6 +157,19 @@ try {
   assert.equal(evalJs(`${q('.board-zoom__value')}.textContent`), '125%');
   assert.equal(evalJs(`[...document.querySelectorAll('.pana-toast')].some(t => t.textContent.includes("not change it"))`), false, 'no error Toast');
   console.log('ok flow 6: an editor who makes themselves a viewer stays on the board, View only');
+
+  // 7. The list does not load: an error with a Retry, the link kept; Retry,
+  //    once the host answers again, opens the linked board.
+  const listUrl = '**/_api/queries/list_boards*';
+  ab('network', 'route', listUrl, '--abort');
+  ab('open', `${base}?as=ana@example.com&board=${boardId}`);
+  await until(`${q('.pana-empty-state__actions button')} && ${q('.pana-empty-state__description')}.textContent === "Can't reach the host. Try again in a moment."`);
+  assert.equal(evalJs("new URLSearchParams(location.search).get('board')"), boardId);
+  assert.equal(evalJs(`[...document.querySelectorAll('.pana-toast')].some(t => t.textContent.includes('not available'))`), false, 'no not-available Toast');
+  ab('network', 'unroute', listUrl);
+  click('.pana-empty-state__actions button');
+  await until(`${q('.board-loading')}.hidden && ${q('.board-notices .pana-banner')}`);
+  console.log('ok flow 7: a failed start shows Retry, and Retry opens the linked board');
   console.log('flows: all passed');
 } finally {
   try { ab('close'); } catch { /* already closed */ }

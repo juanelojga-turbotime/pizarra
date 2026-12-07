@@ -50,8 +50,8 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
     }
   }
 
-  function showListFailure() {
-    renderListFailure(view, t, loadError, () => showList());
+  function showListFailure(onRetry = () => showList()) {
+    renderListFailure(view, t, loadError, onRetry);
   }
 
   async function showList(data) {
@@ -108,22 +108,29 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
     else showList();
   });
 
+  // The start decision. Retry after a failed start runs it again, so a
+  // ?board= link still opens once the list loads.
+  async function boot() {
+    const token = ++listToken;
+    renderListLoading(view, t);
+    const data = await loadBoards();
+    if (token !== listToken || screen) return;
+    const first = pickStart(params(), data ? data.boards : null);
+    if (first.screen === 'failed') {
+      // The list did not load (offline, ...): ?board= stays in the address.
+      showListFailure(boot);
+      return;
+    }
+    if (first.screen === 'board') {
+      history.replaceState({ board: first.board }, '', boardSearch(location.search, first.board));
+      showBoard(first.board);
+      return;
+    }
+    history.replaceState({}, '', boardSearch(location.search, null));
+    if (first.notice) toast(t(first.notice));
+    showList(data);
+  }
+
   await document.fonts?.ready;
-  renderListLoading(view, t);
-  const data = await loadBoards();
-  const first = pickStart(p, data ? data.boards : null);
-  if (first.screen === 'failed') {
-    // The list did not load (offline, ...): ?board= stays in the address so a
-    // reload or Retry can still open it.
-    showListFailure();
-    return;
-  }
-  if (first.screen === 'board') {
-    history.replaceState({ board: first.board }, '', boardSearch(location.search, first.board));
-    showBoard(first.board);
-    return;
-  }
-  history.replaceState({}, '', boardSearch(location.search, null));
-  if (first.notice) toast(t(first.notice));
-  showList(data);
+  await boot();
 }

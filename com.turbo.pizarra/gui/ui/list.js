@@ -21,7 +21,7 @@ export function renderListFailure(view, t, err, onRetry) {
     h('div', { className: 'pana-empty-state' },
       h('div', { className: 'pana-empty-state__text' },
         h('p', { className: 'pana-empty-state__description' },
-          t(err && err.code === 'offline' ? 'error.offline' : 'error.internal'))),
+          t(err && err.code === 'offline' ? 'list.offline' : 'error.internal'))),
       h('div', { className: 'pana-empty-state__actions' },
         h('button', { type: 'button', className: 'pana-button pana-button--secondary', onClick: onRetry },
           t('common.retry')))));

@@ -130,6 +130,7 @@ export default {
   'list.edited': "edited {when}",
   'list.moreFor': "More for {name}",
   'list.notAvailable': "This board is not available to you.",
+  'list.offline': "Can't reach the host. Try again in a moment.",
   'role.host': "Host",
   'role.editor': "Editor",
   'role.viewer': "Viewer",

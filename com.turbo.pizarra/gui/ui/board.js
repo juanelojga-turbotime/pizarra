@@ -132,8 +132,10 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
 
   // pizarra-frontend.md, section 8: page by page, drawn as they arrive. The
   // catch-up pull after the last page comes with the sync loop in step 3.
-  let loadedOnce = false; // a reload (after a role change) keeps the current view
+  let cameraSet = false; // a reload (after a role change) keeps the current view
+  let loadRun = 0;       // only the newest load() may touch the board
   async function load() {
+    const run = ++loadRun;
     grid.clear();
     if (loading.hidden) {
       loading.replaceChildren(spinner(t('common.loading')));
@@ -144,7 +146,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     try {
       do {
         const page = await api.getBoard(boardId, cursor);
-        if (!alive) return;
+        if (!alive || run !== loadRun) return;
         if (first) {
           role = page.role;
           board = { id: boardId, name: page.board.name };
@@ -159,20 +161,20 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
           if (box) grid.set(el.id, box);
         }
         if (first) {
-          if (!loadedOnce) canvas.setCamera(savedCamera || fit([...grid.boxes.values()], canvas.width, canvas.height));
+          if (!cameraSet) canvas.setCamera(savedCamera || fit([...grid.boxes.values()], canvas.width, canvas.height));
+          cameraSet = true;
           first = false;
         }
         cursor = page.next_cursor || '';
       } while (cursor);
     } catch (err) {
-      if (!alive) return;
+      if (!alive || run !== loadRun) return;
       if (LEAVE_CODES.has(err.code)) { leave(err); return; }
       showFailure(err);
       return;
     }
     if (!touched) canvas.setCamera(fit([...grid.boxes.values()], canvas.width, canvas.height));
     else canvas.setCamera(canvas.camera);
-    loadedOnce = true;
     loading.hidden = true;
     toolbar.setDisabled(false);
     area.focus({ preventScroll: true });
