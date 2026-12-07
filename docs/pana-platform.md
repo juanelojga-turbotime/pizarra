@@ -2,7 +2,7 @@
 
 Everything we know about Pana that matters for building Pizarra. Read this before asking Pana anything. When Pana answers something new, add it here with the date.
 
-Last updated: 7 Dec 2026 (payload cap per field, Backstage repo per trick, build model, step 1 probe built).
+Last updated: 7 Dec 2026 (how the Circle works and its port, payload cap per field, Backstage repo per trick, build model, step 1 probe built).
 
 How to read the confidence marks:
 
@@ -208,6 +208,14 @@ Follow-up on the Circle, 7 Dec 2026, 4:08pm:
 - A guest's call to the host's Pizarra runs on the host, so `get_circle` returns the host's Circle, not the guest's. (Confirmed from code)
 - A guest's screen cannot call `get_circle`: a guest pass opens only the one shared trick's API. (Confirmed from code)
 
+How the Circle works, 7 Dec 2026, 4:46pm (Pana read the Circle trick's code and docs, the launcher order, the uninstall code and the gateway that builds the handler environment):
+
+- A person gets into a Circle by a request the other side accepts. It starts from your connect link (`app.heypana.ai/c/...`) or a connect by email, stays pending, and goes live only when the other person accepts. `get_circle` returns live connections only. (Confirmed from code and docs)
+- A connection is two-way: one record, one id shared by both Panas, and revoking it ends it for both sides. (Inferred from the code and the docs; the central service that holds the record was not read, so a half-live state is not ruled out)
+- The Circle (`com.pana.panas`) is a built-in trick, on every Pana by default and in the default launcher order. Normal uninstall touches only your own tricks, so it cannot be removed that way; connections stay even if its screen goes away. (Confirmed on the staging Pana; other Panas' builds Unverified) Pana's advice: treat an error or an empty answer from `get_circle` as an empty Circle.
+- Each Pana has its own Circle. Each Pana asks the central service for its own connections and merges them with its own local list. There is no team or organisation scope. (Confirmed from the `get_circle` code; central service side Unverified)
+- The loopback address is `http://127.0.0.1:8443`, plain HTTP. A handler gets the port as `WEBHOOK_PORT=8443`, because handlers inherit the server's full environment. There is no `PORT` and no base URL variable. Use `WEBHOOK_PORT`, with 8443 as the fallback, as the platform does. (Confirmed from the gateway code and the running server's environment; other Panas on a non-default port Unverified)
+
 ### Panas acting on tricks (asked 4 Dec 2026, 7:41pm)
 
 Pana read the server's trick handler runner, the guest login check and the share tool's host call code.
@@ -314,7 +322,7 @@ Ask Pana or test, then move the answer into the sections above.
 - ~~The `node` version on the host.~~ Node 22 (5 Dec 2026). Still open: whether other Panas match staging.
 - Whether `install.sh` gets `TRICK_APP_SUPPORT`.
 - The real cap on one event field, and the error Pana gives above it.
-- The local port a handler uses to reach `get_circle` over the loopback (section 3). Not in the environment contract as far as known. Pizarra 0.2.1 uses `PORT` if the handler gets it, else `PIZARRA_CIRCLE_URL`, else it answers `circle_unavailable`. Step 3B's host check answers this. (Open, 7 Dec 2026)
+- ~~The local port a handler uses to reach `get_circle` over the loopback.~~ Answered 7 Dec 2026, 4:46pm: `WEBHOOK_PORT` (8443), not `PORT` (section 3). Pizarra 0.2.1 reads `WEBHOOK_PORT`, with 8443 as the fallback.
 
 Step 1 of `pizarra-plan.md` answers the caller, language, theme, paste, keys, `beforeunload`, data-changed, payload and `install.sh` questions above.
 
@@ -338,6 +346,7 @@ Step 1 of `pizarra-plan.md` answers the caller, language, theme, paste, keys, `b
 
 ## Log
 
+- 7 Dec 2026, 4:46pm: Pana answered five questions on the Circle (section 3). Connections are two-way and accepted by request, each Pana has its own Circle, and a handler reaches `get_circle` on `WEBHOOK_PORT` (8443), not `PORT`.
 - 7 Dec 2026, 2:30pm: Pana answered four questions on using a share from a trick and on one team host (section 3). No supported route; the local endpoint works from a handler only by accident.
 
 - 7 Dec 2026, 1:54pm: Pana read the sharing code. A guest uses a shared trick without installing it; the screen, handlers and data all stay on the host (section 3). This overturns "the guest's Pana serves the screen".

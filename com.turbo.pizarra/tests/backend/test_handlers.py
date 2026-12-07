@@ -147,8 +147,22 @@ class ReadCircleTest(TrickCase):
     def test_the_port_from_the_environment(self):
         srv = self.circle({"people": []})
         port = srv.url.split(":")[2].split("/")[0]
-        r = self.call("read_circle", extra_env={"PORT": port})
+        r = self.call("read_circle", extra_env={"WEBHOOK_PORT": port})
         self.assertEqual(r.get("people"), [], r)
+        self.assertEqual(srv.paths, ["/tricks/com.pana.panas/_api/queries/get_circle"])
+
+    def test_the_address_without_an_override(self):
+        app = load_module("pizarra_app", os.path.join(BACKEND, "app.py"))
+        path = "/tricks/com.pana.panas/_api/queries/get_circle"
+        cases = (({"WEBHOOK_PORT": "9001"}, "http://127.0.0.1:9001" + path),
+                 ({"WEBHOOK_PORT": ""}, "http://127.0.0.1:8443" + path),
+                 ({"WEBHOOK_PORT": "nope"}, "http://127.0.0.1:8443" + path),
+                 ({"PORT": "9001"}, "http://127.0.0.1:8443" + path))
+        for env, want in cases:
+            clean = {k: v for k, v in os.environ.items()
+                     if k not in ("PIZARRA_CIRCLE_URL", "WEBHOOK_PORT", "PORT")}
+            with mock.patch.dict(os.environ, dict(clean, **env), clear=True):
+                self.assertEqual(app.circle_url(), want, env)
 
     def test_any_failure_is_circle_unavailable(self):
         for body, status in (({"error": "x"}, 500), (b"not json", 200), ({"people": "x"}, 200)):
@@ -157,7 +171,6 @@ class ReadCircleTest(TrickCase):
             self.assertEqual(r.get("error"), "circle_unavailable", (body, status))
         r = self.call("read_circle", extra_env={"PIZARRA_CIRCLE_URL": "http://127.0.0.1:9/nothing"})
         self.assertEqual(r["error"], "circle_unavailable")
-        self.assertEqual(self.call("read_circle")["error"], "circle_unavailable", "no address known")
 
 
 class WrapperTest(TrickCase):

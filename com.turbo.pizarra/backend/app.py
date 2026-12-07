@@ -493,28 +493,27 @@ def remove_person(caller):
 
 CIRCLE_PATH = "/tricks/com.pana.panas/_api/queries/get_circle"
 CIRCLE_TIMEOUT = 5
+CIRCLE_DEFAULT_PORT = "8443"
 
 
 def circle_url():
     """Where the host's own server answers get_circle, over the loopback.
     PIZARRA_CIRCLE_URL overrides it (tests, dev/server.py). Otherwise the port
-    is read from the server's environment, which every handler inherits.
-    Which variable holds it on Pana is not known yet (pana-platform.md)."""
+    is WEBHOOK_PORT, which every handler inherits from the server, with the
+    platform's own default as the fallback (pana-platform.md, section 3)."""
     url = os.environ.get("PIZARRA_CIRCLE_URL", "")
     if url:
         return url
-    port = os.environ.get("PORT", "")
-    if port.isdigit():
-        return "http://127.0.0.1:%s%s" % (port, CIRCLE_PATH)
-    return None
+    port = os.environ.get("WEBHOOK_PORT", "")
+    if not port.isdigit():
+        port = CIRCLE_DEFAULT_PORT
+    return "http://127.0.0.1:%s%s" % (port, CIRCLE_PATH)
 
 
 def fetch_circle():
     """The Circle's people as [(name, email)], or circle_unavailable."""
     import urllib.request
     url = circle_url()
-    if not url:
-        raise Fail("circle_unavailable", "The address of the host's server is not known.")
     try:
         with urllib.request.urlopen(url, timeout=CIRCLE_TIMEOUT) as reply:
             body = json.loads(reply.read(4 * 1024 * 1024).decode("utf-8"))
