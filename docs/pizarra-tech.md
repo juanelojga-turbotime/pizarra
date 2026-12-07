@@ -1,10 +1,10 @@
 # Pizarra: technical design for the MVP
 
-Status: draft for Juan, 4 Dec 2026. No code yet. Updated the same evening for the smaller MVP agreed after the planning meeting with Ramírez's side. Updated 5 Dec 2026 with the trick platform facts from the pana-system-design repo (manifest, handlers, SDK, host, frame), and again the same day to match the backend design.
+Status: draft for Juan, 4 Dec 2026. No code yet. Updated the same evening for the smaller MVP agreed after the planning meeting with Ramírez's side. Updated 5 Dec 2026 with the trick platform facts from the pana-system-design repo (manifest, handlers, SDK, host, frame), and again the same day to match the backend design. Updated 7 Dec 2026 to match the frontend design.
 
 This file says how the MVP is built. What the MVP does is in `pizarra-product.md`, section 6. If the two disagree about behaviour, the product document wins. The build prompts are not written yet.
 
-The back end is designed in full in `pizarra-backend.md`: handlers, database, the change format, every call, errors, limits, housekeeping and tests. This file keeps the overview; the two must agree.
+The back end is designed in full in `pizarra-backend.md`: handlers, database, the change format, every call, errors, limits, housekeeping and tests. The front end is designed in full in `pizarra-frontend.md`: modules, drawing, editing, the sync loop, undo, screens, strings and tests. This file keeps the overview; the three must agree.
 
 It covers the MVP only. Section 11 lists what Phase 2 will add, so the MVP does not block it. Section 12 says how the code is developed and versioned with Backstage and GitHub.
 
@@ -47,7 +47,9 @@ A trick is a folder:
 
 The GUI runs in an iframe in Pana's panel and talks to the handlers through the trick SDK. `Trick({ id })` gives `query(name, params)`, `sendEvent(name, payload)` and `notify(msg)`, nothing else. A query is a GET with its parameters in the URL; an event is a POST with a JSON body. A failed request throws; a handler's `{"ok": false}` does not, so `api.js` checks both. Details are in `pana-platform.md`, section 2, "Build details".
 
-### GUI modules (suggested split)
+### GUI modules
+
+The full file list and the rules for each module are in `pizarra-frontend.md`, section 3. In short:
 
 - `app.js`: boot, language, theme, routing between the board list and a board. Reads `?board=<id>` on boot, treats it as untrusted, and looks the id up. Opening a board is a `history.pushState`, so Pana shows its Back button; going back in code uses `navigation.back()`, never `history.back()`.
 - `api.js`: one wrapper per query and event. Turns both a thrown error and `{"ok": false}` into one error. Handles "refused", "host offline" (504 or no answer) and "share ended" (410; the SDK tells Pana, which closes the trick).
@@ -190,7 +192,7 @@ What the host offers (checked on staging, 5 Dec 2026): `bash`, `python3` 3.12, N
 
 ### Undo
 
-Kept in the browser, per person, as a list of inverse changes for that person's own actions. Undo sends the inverse through `sync` like any other change. A Pana's changes do not pass through the browser, so they are not in it. A Pana undoes its own last change from chat: it keeps the ids and the earlier versions of what it changed in that conversation and sends the inverse through `sync` (skill doc).
+Kept in the browser, per person, as a list of inverse changes for that person's own actions. Undo sends the inverse through `sync` like any other change. Undo puts a field back only if it still holds the value this person set; a field someone else changed since is skipped, with a Toast (`pizarra-frontend.md`, section 12). A Pana's changes do not pass through the browser, so they are not in it. A Pana undoes its own last change from chat: it keeps the ids and the earlier versions of what it changed in that conversation and sends the inverse through `sync` (skill doc).
 
 ### New items glow
 

@@ -1,0 +1,634 @@
+# Pizarra: frontend design for the MVP
+
+Status: draft for Juan, 7 Dec 2026. No code yet. Written from a question session with Juan the same day.
+
+This file says how Pizarra's front end is built: the files under `gui/`, how a board is drawn, how people edit it, how the browser talks to the back end, the screens, the strings, and the tests. It stands on its own, so a builder can work from it without the other documents open. Where it repeats `pizarra-tech.md` or `pizarra-backend.md`, they must say the same thing.
+
+- What Pizarra does: `pizarra-product.md`. If this file disagrees with it about behaviour, the product document wins.
+- How the whole trick is built (build rules, gates, Backstage): `pizarra-tech.md`.
+- The back end, the change format, every call and every error code: `pizarra-backend.md`.
+- Platform facts: `pana-platform.md`. Anything marked **unknown** there is marked the same here.
+- The six MVP screens: `mockups/` (a copy of the "Pizarra mockups" Design canvas).
+
+It covers the MVP only. Section 22 lists what Phase 2 will need, so the MVP does not block it.
+
+## Contents
+
+1. Decisions
+2. Platform facts that shape the front end
+3. Files and modules
+4. Boot, routing and screens
+5. Talking to the back end
+6. The store
+7. The sync loop
+8. Opening a board
+9. Drawing
+10. Pointer, keys and tools
+11. Editing text
+12. Undo and redo
+13. Copy, paste, duplicate and templates
+14. Presence, "who is here" and the text lock
+15. Panels, menus and dialogs
+16. The phone view
+17. PNG export
+18. Languages, themes and access for everyone
+19. Helps for new users
+20. Errors shown to people
+21. Speed
+22. Tests
+23. Phase 2 hooks
+24. Risks and checks for the first build step
+
+## 1. Decisions
+
+Agreed with Juan on 7 Dec 2026.
+
+| # | Topic | Decision |
+|---|---|---|
+| 1 | This document | Standalone, MVP only, with Phase 2 hooks at the end. `pizarra-tech.md` keeps the overview. |
+| 2 | Layers | Two stacked Canvas 2D layers: a **scene** layer for the elements and an **overlay** layer for selection, handles, hover dots, "is editing" badges and the Pana glow. A thin DOM layer on top holds only the text editor and the anchors for popovers. |
+| 3 | Editing text | A DOM `contenteditable` box laid exactly over the element, while the canvas skips that text. Pizarra converts between the DOM and its text object itself. The canvas breaks lines with the same rules as the browser, so text does not jump when editing starts or ends. |
+| 4 | Sending typed text | Live: a `set` of the text about once a second while the person types, and one more when they finish. Click-away sends `editing: null` at once. |
+| 5 | Sending a drag | Once, when the person lets go. Others see the objects jump to the new place about a second later. |
+| 6 | Unsent changes | In memory only. If there are unsent changes, closing or reloading the tab shows the browser's "leave this page?" warning. |
+| 7 | Zoomed far out | Below 30% zoom the board is drawn simply: boxes in their colours and text as soft grey lines. Section names and arrows stay. |
+| 8 | Tests | Logic in modules without the DOM, tested with `node --test`. A short list of flows and a speed script, driven by `agent-browser`. |
+| 9 | Undo after others' changes | Undo puts a field back only if it still holds the value I set. Otherwise it skips that field, and a Toast says someone changed it after me. |
+| 10 | Losing a text lock race | My editor closes and what I typed is dropped. A Toast says who is editing. |
+| 11 | Elbow arrows | The route avoids its own two end objects only. It may cross other objects. |
+| 12 | Board content outside the canvas | A visually hidden DOM list of the objects in view (at most 300), for screen readers, keyboard users and Pana's screen read. |
+| 13 | Opening a big board | Each `get_board` page is drawn as it arrives. Tools wait until the last page and the catch-up pull are in. |
+| 14 | Copy | Objects go to Pizarra's in-memory clipboard; their text also goes to the system clipboard as plain text. No objects on the system clipboard (copy between hosts is Phase 2). |
+| 15 | Smaller defaults | Accepted as written in sections 4 to 20. |
+
+## 2. Platform facts that shape the front end
+
+From `pana-platform.md`, section 2.
+
+- **A plain static GUI.** HTML, JS modules and CSS under `gui/`. No framework, no build step, no CDN, no third-party scripts. The frame has no sandbox and no CSP, so any script in it could read the person's token. Board text is drawn on the canvas or set as text, never as HTML.
+- **The SDK.** Imported inline in `gui/index.html` from `{{CP_BASE_URL}}/sdk/trick.v3.js`, never copied. `Trick({ id })` gives `query(name, params)`, `sendEvent(name, payload)` and `notify(msg)`. A query is a GET, an event a POST. A non-2xx answer throws. A handler's `{"ok": false}` does not throw.
+- **No push.** Other people's changes arrive by polling. After each successful event the app may post `mano-trick-data-changed` into the frame; whether it reaches a guest's frame is **unknown**, so it is only a hint.
+- **Limits per call.** About 2 MB in, 30 seconds. The back end keeps replies under about 1.5 MB.
+- **The frame.** Pana draws the title, back, share, refresh, expand and close. Pizarra draws none of them. On desktop the panel starts at half the screen, can be dragged to about three quarters, or expanded to the full width.
+- **Back.** Opening a board is a `history.pushState`, so Pana shows its Back button. Going back in code uses `navigation.back()`, never `history.back()`.
+- **Keys.** The SDK takes Cmd or Ctrl plus K. Which other keys reach the frame is **unknown**.
+- **Clipboard.** Writing is allowed (`clipboard-write`). Reading with `navigator.clipboard` is not; pasting uses the `paste` event, which is **untested**.
+- **Storage.** `localStorage` works. Pizarra keeps only the "first-use tips closed" flag there.
+- **URL parameters.** `?board=` must be declared in the manifest's `links`. `?theme=` is set by Pana and exempt.
+- **Screen read.** Pana can read a text snapshot of the trick's screen (`mano-trick-context`). The canvas is not in it, which is one reason for the hidden list (section 18).
+- **Files are served `no-cache`**, so a new version shows on the next load.
+
+## 3. Files and modules
+
+```
+gui/
+  index.html              imports the SDK and app.js; the static shell
+  app.js                  boot, language, theme, routing, the in-memory clipboard
+  api.js                  one wrapper per call; errors in one shape
+  store.js                elements by id, server copy and my pending changes
+  sync.js                 the pull and sync loop, the queue, back-off
+  history.js              undo and redo
+  limits.js               default sizes and limits, a copy of backend/core/limits.py
+  ids.js                  element, row and column ids; fractional z keys
+  text/
+    model.js              the text object: marks, edits, numbering
+    layout.js             line breaking and measuring, shared by canvas and editor
+    editor.js             the contenteditable overlay and the formatting bar
+    dom.js                DOM <-> text object, paste cleaning
+  canvas/
+    view.js               the two canvases, size, devicePixelRatio, the frame loop
+    camera.js             pan, zoom, screen <-> board units
+    grid.js               spatial index for culling and hit testing
+    tokens.js             --pana-* tokens read into one plain object
+    scene.js              draws the scene layer
+    overlay.js            draws the overlay layer
+    draw/                 sticky.js, shape.js, text.js, table.js, connector.js, section.js
+    route.js              elbow routes and anchor points
+  tools/                  select.js, hand.js, sticky.js, text.js, shape.js, arrow.js, section.js, table.js
+  ui/                     list.js, newboard.js, toolbar.js, options.js, menu.js, zoom.js,
+                          members.js, trash.js, templates.js, export.js, who.js, help.js,
+                          tips.js, notices.js (Banner and Toast), mirror.js (hidden list)
+  phone.js                the read-only phone view
+  png.js                  PNG export
+  strings/en.js, strings/es.js
+  design/                 the design system files, added with `studio design`, never edited by hand
+```
+
+### Rules for the modules
+
+- **Logic without the DOM.** `store.js`, `sync.js`, `history.js`, `ids.js`, `limits.js`, `text/model.js`, `text/layout.js`, `canvas/camera.js`, `canvas/grid.js` and `canvas/route.js` never touch `document` or `window`. What they need from outside (the clock, the network, text measuring) is passed in. So they run under `node --test` (section 22).
+- **One way in for each call.** Only `api.js` calls the SDK.
+- **One way to change the board.** Every change, from a tool, a menu, undo or paste, goes through `store.apply(changes)`, which draws it at once, queues it for `sync` and records it for undo.
+- **Strings.** Every visible string is in `strings/en.js` and `strings/es.js`. A test checks both files have the same keys.
+- **Default sizes.** `limits.js` holds the default sizes, sticky widths, text sizes, grid gap and limits. The backend's test checks that they match `core/limits.py`.
+
+## 4. Boot, routing and screens
+
+### Boot
+
+1. Read `?theme=` (`light` or `dark`); without it, use `prefers-color-scheme`. Set it on the root element the way the design system says.
+2. Pick the language from `navigator.languages`: Spanish if a Spanish entry comes before any English one, else English. How a trick reads Pana's own setting is **unknown**; the first build step finds out and replaces this (section 24).
+3. Read the tokens (`canvas/tokens.js`) and wait for `document.fonts.ready`, so the first draw uses the right fonts.
+4. Decide phone or computer (below).
+5. Call `list_boards`. If `?board=<id>` is set and that id is in the list, open that board. If it is not in the list, show the board list with a Toast: "This board is not available to you." The id is never used before this check.
+
+### Phone or computer
+
+- Phone view when `(pointer: coarse) and (hover: none)` matches. Anything with a mouse or trackpad gets the full editor, whatever the width.
+- Checked at boot and again when that media query changes (a tablet gets a trackpad). Switching closes any open editor and keeps the camera.
+
+### Screens
+
+| Screen | Mockup | Notes |
+|---|---|---|
+| Board list | `Main.dc.html` | Card per board, EmptyState when none, Skeleton while loading. "New board" for the host only. "Trash" for editors. |
+| New board | `NewBoard.dc.html` | Template picker (section 15). |
+| Board | `Board.dc.html`, `Workshop.dc.html` | The canvas, the toolbar, "who is here", the zoom control. |
+| Members | `Members.dc.html` | Dialog or BottomSheet over the board. |
+| Phone | `Phone.dc.html` | Section 16. |
+
+- The board list is one 624 px column, as the design system asks for list pages. The board uses the full width.
+- Opening a board: `history.pushState({board: id}, "", "?board=<id>")`. Pana's Back returns to the list. When Pizarra itself goes back (the board closes after `not_member`), it uses `navigation.back()`.
+- `popstate` decides the screen from the state, so Back and Forward work.
+- The camera of each board opened in this tab is kept in memory, so going back to the list and returning keeps your place. A board opened for the first time is zoomed to fit.
+
+### Leaving the tab with unsent changes
+
+While the queue holds changes, a `beforeunload` handler asks the browser to warn. Whether the warning shows inside Pana's frame is **unknown** (section 24). Closing the trick in Pana only hides the frame, so the queue keeps sending.
+
+## 5. Talking to the back end
+
+`api.js` has one function per call in `pizarra-backend.md`, section 10. Each one:
+
+- Builds the inputs the way the manifest wants them: query parameters as strings; lists and objects (`changes`, `presence`, `element_ids`) as one string holding JSON.
+- Checks the encoded size of `sync` input against 1.8 MB before sending. A bigger batch is split (section 7).
+- Turns every failure into one error shape: `{code, detail, http}`.
+
+| What happened | `code` |
+|---|---|
+| The handler answered `{"ok": false, "error": c}` | `c` |
+| The SDK threw with status 410 | `share_ended` (the SDK has already told Pana, which closes the trick) |
+| 413 | `too_large` |
+| 400 or 404 | `bad_request` (a bug; logged to the console) |
+| 500 | `server_error` |
+| 504, a network error, or no answer in 35 seconds | `offline` |
+
+Each error code maps to one string key (section 20). A handler's English `detail` is logged to the console, never shown.
+
+## 6. The store
+
+`store.js` holds one open board.
+
+- **Server copy.** Elements by id as the server last sent them, with their `version`. Tombstones are kept until the server drops them, so a late pull still makes sense.
+- **Pending changes.** My changes not yet confirmed, in order, each with a local sequence number. Each one is `create`, `set`, `table` or `delete` in the change format of `pizarra-backend.md`, section 7.
+- **What is drawn** is the server copy with the pending changes applied on top. It is worked out per element, only for elements that changed, and handed to the grid index and the renderer.
+- **Applying server news.** An element from the server replaces the server copy if its version is higher. My pending changes for it stay on top, so a slow reply never undoes what I just did.
+- **Confirming.** When a `sync` reply comes back, the changes it carried are removed from pending: accepted ones are now in the server copy, refused ones are dropped (section 7).
+- **Merging in the queue.** Before sending, two queued `set`s of the same element merge, later fields winning. A `set` after a `create` of the same element folds into the create. A `delete` after a `create` that was never sent cancels both. Cells merge per cell, as on the server.
+- **Ids.** New element, row and column ids are 20 random characters of `A-Za-z0-9_-` from `crypto.getRandomValues` (`ids.js`).
+- **Creates are complete.** The browser always sends every field of a create, with its defaults from `limits.js`. It never relies on the server's defaults for Panas.
+- **z keys.** `ids.js` makes fractional keys between two neighbours, above the top or below the bottom. "Bring to front" takes a key above the highest on the board, "Send to back" one below the lowest.
+
+## 7. The sync loop
+
+`sync.js` runs while a board is open. There is at most **one request in flight** per board.
+
+### When it calls
+
+| Situation | What it does |
+|---|---|
+| Changes are queued | Waits 50 ms to batch, then sends `sync`. |
+| Typing | The editor queues a text `set` about once a second while there is new text (section 11). |
+| Nothing to send | `pull` every 1 second. |
+| `mano-trick-data-changed` arrives | `pull` at once, at most once per 250 ms. |
+| `document.hidden` | `pull` every 4 seconds. |
+| `offline` | Back off: 1, 2, 4, then 5 seconds between tries. The Banner "Can't reach <host>'s Pizarra. Your changes will be sent when it's back." shows. |
+| A `sync` is in flight | No `pull`: the `sync` reply already brings the news. Changes queued meanwhile wait for the next `sync`. |
+
+### Every request carries
+
+- `board_id` and `since_version`, the highest board version this browser has seen.
+- `presence`: always the full JSON, `{"editing": <id, "<table id>/<row id>:<col id>" or null>, "via": "", "note": ""}`. It is small, so there is no "no change" shortcut from the browser.
+
+### Every reply
+
+- `version` becomes the new `since_version`.
+- `changes` go into the store (section 6).
+- `role` is compared with the current role. A change redraws the toolbar and the menus at once. Becoming a viewer closes an open editor, clears the selection and drops queued changes, with a Toast.
+- `presence` goes to "who is here" and the text lock (section 14).
+- `reload: true` starts a reload (below).
+
+### A `sync` reply also has
+
+- `refused`: for each refused change, its pending entry is dropped and the element goes back to the server copy on screen. Its step is taken out of the undo history. One Toast sums up all refusals in that reply, with the text of the most common code ("This object is locked", "Ana is editing this text", ...).
+- `ids`: not used by the browser, which always sends its own ids.
+
+### Errors
+
+- `offline`, `server_error`: the batch stays pending, unchanged, and is sent again with back-off. Every change is safe to repeat, so resending is always fine. Pending elements show a small "Not saved, retrying" mark on the overlay after the first failure.
+- `not_member`, `board_in_trash`: the board closes, the person goes back to the list, and a Toast says why.
+- `identity_mismatch`: same, with its own text.
+- `limit_reached`, `too_large`: the batch is dropped as a whole and undone on screen, with a Toast. The undo steps for it are removed.
+- `share_ended`: nothing to do; Pana closes the trick.
+
+### Big batches
+
+A paste or template insert can be large. Before sending, `sync.js` splits the pending list so each call's encoded input stays under 1.8 MB and 2,000 changes, keeping order. Creates go before the `set`s and connectors that refer to them.
+
+### Reload
+
+On `reload: true` (too far behind, or a reply too big):
+
+- The board is loaded again through `get_board` pages (section 8), in the background.
+- Kept: pending changes (applied on top again), the camera, the selection minus anything gone, the undo history, and an open editor if its element still exists.
+- No Spinner unless it takes more than 1 second.
+
+## 8. Opening a board
+
+1. Show the board screen with an empty canvas and a Spinner. Tools are disabled.
+2. `get_board` with an empty cursor. Keep `as_of`, `role` and the name.
+3. Draw the first page and zoom to fit it. If this board was opened before in this tab, use the kept camera instead.
+4. Fetch the next pages one after another, drawing each as it arrives.
+5. After the last page: `pull` with `since_version = as_of`. An element seen twice keeps the copy with the higher version.
+6. Fit again to the whole board, unless the person has panned or zoomed in the meantime.
+7. Hide the Spinner and turn the tools on. Start the sync loop.
+
+Editing waits for step 7 because a half-loaded board could hide an arrow's target or a section's contents.
+
+## 9. Drawing
+
+### Layers
+
+```
+<div class="board">                 position: relative
+  <canvas class="scene">            elements
+  <canvas class="overlay">          selection, handles, hover, badges, glow, marks
+  <div class="dom-layer">           text editor, popover anchors (pointer-events: none except the editor)
+  <div class="mirror" hidden-visually>  the list for screen readers (section 18)
+</div>
+```
+
+- Both canvases fill the board area. Their backing size is the CSS size times `devicePixelRatio`, and the context is scaled to match, so lines and text are sharp.
+- A `ResizeObserver` on the board area resizes both and redraws.
+- One `requestAnimationFrame` loop. Each layer has a "dirty" flag; a frame redraws only a dirty layer. The scene is dirty when elements or the camera change. The overlay is dirty on hover, selection, presence, glow, or during a drag.
+- During a drag, the dragged elements are drawn on the overlay and skipped on the scene, so the scene does not redraw every frame.
+
+### Camera
+
+- `camera.js` keeps `x`, `y` (board point at the top-left of the view) and `zoom`.
+- Zoom from 10% to 400%, centred on the pointer for the wheel and pinch, on the centre of the view for the buttons.
+- Fit: the bounding box of all live elements plus a margin, capped at 100% so a small board is not blown up.
+- "Back to content" shows above the toolbar when no element's box touches the view.
+
+### What is drawn
+
+- **Culling.** `grid.js` is a uniform grid of 512-unit cells over board space. Each element is in every cell its box touches; connectors use the box of their route. The scene draws only elements in cells that touch the view.
+- **Order.** Sections first, by z; then everything else, by z. So sections always sit behind (product 6.1).
+- **Dot grid.** Drawn from the border tokens, spaced in board units. When dots would be closer than 8 screen pixels, every other one is skipped.
+
+### Far zoom
+
+Below 30% zoom:
+
+- Stickies, shapes and tables are filled boxes in their colours, without shadows.
+- Text is drawn as soft grey lines, one per line of text.
+- Section names stay readable, drawn at a fixed screen size.
+- Arrows stay, without labels.
+
+### Per element type
+
+| Type | Drawn as |
+|---|---|
+| `sticky` | Tint fill, small corner radius, soft shadow from Elevation. Text in Inter at the sticky size, dark ("on" tint token) in both themes. Author name small in the bottom corner when `show_author`. Height from the text layout. |
+| `rect`, `ellipse`, `diamond` | Tint fill or none, outline from the fill colour (or the border token for "none"). Text centred. If the text does not fit, the shape is drawn taller (product 6.3). |
+| `text` | Text only, in one of three sizes. Without `fixed_width` the box grows sideways. |
+| `table` | Grid lines from the border token. Column widths from `col_widths`, row heights from the tallest cell. |
+| `connector` | Line from the border-strong token with an arrowhead at the `to` end. Label in the middle on a small surface-coloured box. |
+| `section` | Tint fill at low strength, name above the top-left corner. |
+
+- Locked elements show a small lock icon when selected (overlay).
+- The stored `w` and `h` are kept in step with what is drawn (section 11), but drawing always uses the measured layout, so two people's last writes never make a sticky look wrong.
+
+### Arrows
+
+- An attached end sits on the anchor of its element (`top`, `right`, `bottom`, `left`, the middle of that side). It is worked out at draw time, so moving or resizing an element sends no change to its arrows.
+- A free end sits at its stored point.
+- **Elbow routes** (`route.js`): leave each end away from its element by a gap from `limits.js`, then join with 2 to 4 right-angle segments. The route avoids its own two end elements only, and may cross others. Without an anchor, the nearest side facing the other end is used.
+
+### Tokens
+
+- `tokens.js` reads the needed `--pana-*` values with `getComputedStyle` into one plain object: the nine tints and their "on" colours, text, border, surface, accent, focus ring, the Elevation shadows, the Motion durations, and the Type families and sizes.
+- Read on boot, and again when the theme changes (a `MutationObserver` on the root's theme attribute and a `prefers-color-scheme` listener; how Pana signals a theme change is **unknown**, section 24). Then the scene redraws.
+- Elements store token names (`yellow`, `blue`), never colour values.
+
+### The Pana glow
+
+Elements that arrive in a pull with `via: "pana"`, and that this browser had not seen at that version, get a soft accent glow on the overlay that fades over about 2 seconds, with the Motion easing. Nothing is stored.
+
+## 10. Pointer, keys and tools
+
+### Pointer
+
+- Pointer events on the overlay canvas. One active tool at a time.
+- **Pan**: Space plus drag, the hand tool, two-finger trackpad scroll, mouse wheel (Shift for sideways).
+- **Zoom**: Ctrl or Cmd plus wheel, trackpad pinch (arrives as Ctrl plus wheel), the zoom control.
+- **Hit testing**: from the grid index, top z first, with a tolerance of 6 screen pixels for arrows and handles. A section is hit only on its name or its border, so clicks inside it reach the board (and box select works inside it).
+
+### Tools
+
+| Tool | Key | Notes |
+|---|---|---|
+| Select | V | Click, Shift-click, box select (skips locked objects, does not take a section unless the box contains all of it), Ctrl or Cmd plus A. |
+| Hand | H | |
+| Sticky | S | Click places a sticky in the last used colour and opens its editor. |
+| Text | T | Click for a growing box, drag for a fixed width. |
+| Rectangle, ellipse, diamond | R, O, D | Click for the default size, or drag. |
+| Arrow | A | Drag from an element; anchor dots show on the element under the pointer. Drop on a dot to attach, on empty board for a free end. Locked elements show no dots. |
+| Section | F | Drag a frame. |
+| Table | button only | Popover with two NumberInputs (rows, columns), then click to place. |
+
+- Escape returns to Select. After placing one object the tool returns to Select, except the sticky tool, which stays for quick writing.
+- The toolbar shows only what the role allows. A viewer gets the hand tool, zoom, fit and the shortcuts panel, and can open links.
+
+### Selecting, moving, resizing
+
+- Drag the selection to move. An arrow key nudges it by 1 screen pixel, Shift plus an arrow by 10, worked out in board units at the current zoom.
+- **Dragging a section** moves the elements whose centre is inside its frame when the drag starts, plus free arrow ends inside it. Attached arrow ends follow their elements by themselves.
+- **Resize** handles depend on the type: stickies have one side handle that switches between the two widths; shapes and sections resize freely (Shift keeps the proportions); text boxes change width; tables resize by their column lines; arrows show end handles instead.
+- **On release**, one `store.apply` with a `set` of `x`, `y`, `w`, `h` for each element that changed. One undo step.
+- Other people's changes arriving never clear my selection. An element in my selection that someone deletes leaves it.
+
+### Delete
+
+- Delete or Backspace, or the menu. In the same call, every live arrow attached to a deleted element gets its end turned into a free point at its last position, so undo covers it (the server does the same for anything left attached).
+- Deleting a section deletes its frame only.
+- A Toast with "Undo".
+
+### Keys
+
+- Listened for on the board container, not on `window`, so they do not fire while a dialog or the editor has focus.
+- One table, `ui/help.js`, lists every shortcut with its key, its action and the role it needs. It is both what binds the keys and what the shortcuts panel shows, so the two never disagree.
+- Never bound: Cmd or Ctrl plus K (the SDK's).
+- Lock and unlock: Ctrl or Cmd plus Shift plus L. Duplicate: Ctrl or Cmd plus D. Fit: Shift plus 1. Shortcuts panel: "?".
+
+## 11. Editing text
+
+### The editor
+
+- Double-click (or Enter on a selected element) opens `text/editor.js`: a `contenteditable` `div` placed over the element in the DOM layer. It uses the same font family, size, line height and padding as the canvas, scaled by the zoom with a CSS transform. The canvas skips drawing that element's text while it is open.
+- For a table cell, the editor covers the cell. Tab moves to the next cell, Shift plus Tab to the previous one.
+- Click-away, Escape, or a tool change closes it.
+- Before opening, the editor checks presence (section 14). If someone else holds a fresh lock on that text, it does not open, and a Tooltip says "<name> is editing".
+
+### The text object
+
+- `text/model.js` holds `{"s": "...", "marks": [...]}` as in `pizarra-backend.md`, section 6: bold ranges, links with an address, and list lines with `list` and `level` (1 to 3).
+- `text/dom.js` turns the model into DOM (`<b>`, `<a>`, list lines as `div`s with data attributes) and back. Only these are allowed. Everything else is dropped on the way back.
+- **Paste into the editor** is cleaned to plain text, keeping bold, links and list lines only.
+- Links must start with `http://`, `https://` or `mailto:`. Anything else stays as plain text.
+- Numbered lists count 1, 2, 3 at level 1, a, b, c at level 2 and i, ii, iii at level 3. The number is worked out when drawing, never stored.
+
+### The formatting bar
+
+A small Popover above the editor: bold, bullet list, numbered list, indent, outdent, link. Ctrl or Cmd plus B toggles bold. Tab and Shift plus Tab indent and outdent a list line, except in a table cell (there, use the bar).
+
+### Line breaking
+
+- `text/layout.js` breaks text into lines with the browser's rules for normal text: break at spaces, break a word longer than the line anywhere, keep explicit new lines. It measures with a function passed in (the canvas `measureText` in the browser, a fixed-width stub in tests).
+- The editor uses `white-space: pre-wrap` and `overflow-wrap: anywhere`, which follow the same rules, so the lines match when editing starts and ends.
+- Results are cached per element and zoom step, and dropped when the text, width or font changes.
+
+### Sending while typing
+
+- While the editor is open and the text has changed, the editor queues one `set` of `text` about once a second, and one more when it closes.
+- When the text makes a sticky, shape or table taller, `h` is sent in the same `set`. Never `x` or `y` with text.
+- Presence says `editing: <id>` (or `<table id>/<row id>:<col id>`) while the editor is open. Every pull renews the lock. Closing sends `editing: null` at once, through the next `sync`, or an immediate `pull` if nothing is queued.
+
+### Losing the lock
+
+If, while my editor is open, presence shows someone else editing the same text with an earlier `editing_since`, or my text `set` comes back refused as `text_locked`:
+
+- The editor closes. What I typed is dropped, and the element goes back to the server's copy.
+- A Toast says "<name> is editing this."
+
+## 12. Undo and redo
+
+- `history.js` keeps, per open board, a list of steps. A step is what one action sent: its changes, and for each one the values before and after.
+- At most 100 steps. Cleared when the board is closed.
+- Undo sends the inverse of the last step through `store.apply`, as one new change that is not itself recorded as a new step. Redo sends the step again.
+
+### The inverse of each change
+
+| Change | Inverse |
+|---|---|
+| `create` | `delete` |
+| `set` of some fields | `set` of the earlier values |
+| `delete` | `create` of the full element as it was (this also works after the tombstone is gone) |
+| `table insert_row/col` | `delete_row/col` |
+| `table delete_row/col` | `insert_row/col` after the same neighbour, then a `set` of its cells (and its width) |
+| `table move_row/col` | `move` back after the old neighbour |
+
+### Someone else changed it since
+
+- A field is put back only if it still holds the value I set. If not, that field is skipped.
+- An undo of a create is skipped if someone else has changed the element since; an undo of a delete is skipped if the element is live again.
+- If anything was skipped, a Toast says "Someone changed this after you." The rest of the step is still undone.
+- Steps refused by the server are removed from the history (section 7).
+- A Pana's changes are never in this history (product 6.9).
+
+## 13. Copy, paste, duplicate and templates
+
+### Copy
+
+- Cmd or Ctrl plus C puts the selected elements, plus a section's contents at that moment, into the in-memory clipboard in `app.js`. It survives going back to the list and opening another board of this host, in the same tab.
+- It also writes plain text to the system clipboard: each element's text on its own line, top to bottom then left to right, tables as rows with cells separated by tabs.
+- No objects go to the system clipboard. Copy between hosts is Phase 2.
+
+### Paste
+
+- Comes from the `paste` event (reading the clipboard is not allowed in the frame).
+- If the pasted plain text equals the text Pizarra last wrote, the elements come from the in-memory clipboard. Otherwise the text becomes one text box at the pointer.
+- Pasted elements get new ids. Arrows between them are rewired to the new ids; an arrow to an element that was not copied gets a free end.
+- They land at the pointer if it is over the board, else next to the original, else in the middle of the view. New z keys above everything, keeping their order.
+- If the `paste` event does not arrive in Pana's frame (section 24), Cmd or Ctrl plus V uses the in-memory clipboard only.
+
+### Duplicate
+
+Cmd or Ctrl plus D, or Alt-drag: a copy and paste in one step, offset by one grid step (or at the drop point).
+
+### Insert a template
+
+"Insert template" in the board menu: pick one, then click where it goes. `get_template`, then the same steps as paste. Built-in templates come in the person's language.
+
+### Save as template
+
+Select some objects, or nothing for the whole board, then "Save as template". A Dialog asks for a name. `save_template` with the selected ids (an empty list for the whole board).
+
+## 14. Presence, "who is here" and the text lock
+
+- Every `pull` and `sync` reply carries everyone's presence, minus my own.
+- **Who is here**: an AvatarGroup at the top right of the board, one Avatar per person, their initial in their colour (the tint from the server), with "+N" after 5. Tooltip with the name.
+- **A Pana at work**: when a presence entry has `via: "pana"`, the Avatar's tooltip and a small Badge say "<name>'s Pana" and its `note` ("added 20 items") for as long as the server keeps it.
+- **The text lock on screen**: an element (or cell) someone else is editing gets a badge on the overlay: "<name> is editing", in their colour. My editor will not open on it.
+- The host's own `TRICK_CALLER_*` data is never shown; names come only from the server's presence.
+
+## 15. Panels, menus and dialogs
+
+Every control outside the canvas is a design system component, used with its documented markup. Which one goes where is in `pizarra-product.md`, section 5. Notes for the builder:
+
+- **Dialog on wide screens, BottomSheet on narrow ones**: below 600 px of board width.
+- **Options popover** for the selection: colour (nine tint swatches), sticky width (SegmentedControl), show author (Switch), text size (SegmentedControl), arrow style (SegmentedControl), fill including "No fill". Shows only what applies to every selected element. One change for the whole selection, one undo step.
+- **ContextMenu** on right-click, always with the same items in a Dropdown on a "More" IconButton next to the options popover: bring to front, send to back, lock or unlock, create section, duplicate, copy, delete, save as template.
+- **Board menu** (Dropdown at the top left of the board): rename, insert template, export, members, save as template.
+- **Board list cards**: name, last change, role Badge, a Dropdown with rename, duplicate, delete (editors only). Delete asks with an AlertDialog.
+- **Trash**: Dialog or BottomSheet with a List, "Restore" on each row and the days left.
+- **New board**: Dialog or BottomSheet with a name TextInput and the template list (built-in in the person's language, then saved ones, with delete on saved ones for editors).
+- **Members**: the host row first; then a TextInput for the email, one for the display name, a Selector for the role, "Add". Each row: Avatar, name, email, role Selector, remove IconButton. An InfoTip says the person also needs the trick shared with them in Pana, which only the host can do. The host sees a field for their own display name in the host row (`set_host_name`).
+- **Banner** for lasting states: "Can't reach the host", "View only", "Best on a computer". **Toast** for things just done: "Copied", "Board duplicated", "Deleted" with Undo, and refusals.
+
+## 16. The phone view
+
+- `phone.js` uses the same store, sync loop and renderer, with no tools, no selection and no editor.
+- Board list and a board. One finger pans, two fingers pan and pinch to zoom, a "Fit" button. Tapping a link in text opens it in a new tab.
+- A Banner: "Best on a computer".
+- It still polls, so it shows live changes. Presence is sent with `editing: null`, so the person shows in "who is here".
+- No first-use tips, no shortcuts panel.
+
+## 17. PNG export
+
+- The Export dialog: RadioList (whole board, selection, one section; the section is picked from a Selector), Switch for 2× size.
+- `png.js` draws on an offscreen canvas with the same scene code, at 1× or 2×, plus a margin, always in full detail (no far-zoom drawing), on the body background colour of the current theme.
+- If the picture would pass the browser's canvas limit (16,384 px a side, or 268 million pixels in total, whichever comes first), it is scaled down to fit and a Toast says so.
+- Downloaded as `<board name>.png` through a link with `download`.
+- The Export item is shown to editors only (a rule of the interface, not a security boundary).
+
+## 18. Languages, themes and access for everyone
+
+- **Languages.** English and Spanish string files with the same keys. Strings with values use named placeholders (`{name}`). Numbers and dates go through `Intl` with the chosen language.
+- **Themes.** Section 9, "Tokens". Every state of every control comes from the design system.
+- **Keyboard.** The toolbar, every dialog and every menu work with the keyboard alone. Focus rings come from the focus-ring token.
+- **The hidden list** (`ui/mirror.js`): a visually hidden region, labelled with the board name, holding a list of the objects in view, at most 300, ordered top to bottom then left to right. Each item is a button whose name is the type, the text, the author and the section it sits in. Updated at most 3 times a second, and only when what is in view changed.
+  - Tab from the toolbar reaches the list. Focusing an item selects the element on the canvas and draws a focus ring around it. Enter opens its editor (for editors). Delete deletes it.
+  - Pana's screen read sees this list too, so a Pana looking at the screen can read the board's text.
+- **Contrast.** Sticky text uses each tint's "on" token, checked in both themes by the design system.
+- **Motion.** With `prefers-reduced-motion`, the glow and hover motion are off.
+
+## 19. Helps for new users
+
+- **Hint on an empty board**: an EmptyState centred on the board while it has no live elements. Editors see the tools text; viewers a shorter one.
+- **Shortcuts panel**: "?" button next to the zoom control, or the "?" key. Built from the shortcut table (section 10), filtered by role.
+- **First-use tips**: three Popovers pointing at the toolbar (add a sticky, move around, ask your Pana), with "Next" and "Got it". Viewers get only "move around". Closed tips are remembered in `localStorage` under `pizarra.tips.v1`. Never on a phone.
+
+## 20. Errors shown to people
+
+The interface shows its own text for each code. The English and Spanish texts live in the string files. Examples in English:
+
+| Code | Shown as | Where |
+|---|---|---|
+| `not_member` | "You're no longer on this board." | Toast, back to the list |
+| `identity_mismatch` | "This board is linked to another Pana account with your email. Ask an editor to add you again." | Toast, back to the list |
+| `board_in_trash` | "This board is in Trash." | Toast, back to the list |
+| `role_refused` | "You can view this board, not change it." | Toast |
+| `host_only` | "Only the host can do this." | Toast |
+| `locked` | "This object is locked." | Toast |
+| `text_locked` | "{name} is editing this text." | Toast |
+| `not_found` | "Someone deleted this." | Toast |
+| `bad_input` | "That didn't work. Try again." | Toast; the detail goes to the console |
+| `too_large` | "That's too big for one board." | Toast |
+| `limit_reached` | "This board is full." | Toast |
+| `internal`, `server_error` | "Something went wrong on the host." | Toast |
+| `offline` | "Can't reach the host. Your changes will be sent when it's back." | Banner |
+| `no_caller`, `bad_request` | "Something went wrong." | Toast; logged |
+
+## 21. Speed
+
+Targets from `pizarra-product.md`, section 6.10, and how the front end meets them.
+
+| Target | How |
+|---|---|
+| My own actions show at once | Every change is drawn from the store before it is sent. |
+| Others' changes within about 1 second | 1-second pull, plus the data-changed hint. |
+| A 500-object board opens in under 2 seconds | Pages drawn as they arrive; one or two pages for 500 objects. |
+| 60 fps pan and zoom with 1,000 objects | Culling by grid, a scene redraw only when needed, far-zoom drawing, cached line breaks, the drag drawn on the overlay. Budget: a scene frame under 8 ms on a normal laptop. |
+
+The speed script (section 22) measures these on the real host.
+
+## 22. Tests
+
+Following the testing guide in `github.com/juanelojga/pana-system-design` (`docs/testing.md`). Only what is on the host: Node `node --test` and `agent-browser`. Nothing that needs `npm install`. Tests stay out of `gui/`, because everything under `gui/` is served and scanned by the link check.
+
+### Layout
+
+```
+tests/
+  gui/store.test.js       pending on top of the server copy, merging in the queue, versions
+  gui/sync.test.js        one request in flight, batching, back-off, refused, reload, splitting
+  gui/history.test.js     every inverse, skipping fields others changed, refused steps removed
+  gui/text.test.js        the text model, numbering, link rules, line breaking with a stub measure
+  gui/geometry.test.js    camera maths, grid index, hit testing, elbow routes, z keys, ids
+  gui/strings.test.js     en and es have the same keys and placeholders
+  gui/limits.test.js      limits.js matches backend/core/limits.py
+  e2e/flows.mjs           the flows below, with agent-browser
+  e2e/speed.mjs           the speed script
+```
+
+`tests/run.sh` runs the unit tests by default and the browser tests with `e2e`, as in `pizarra-backend.md`, section 15.
+
+### Flows (`agent-browser`)
+
+Against the side-by-side `.beta` install with its own empty data folder, never the live trick:
+
+1. Boot, board list, create a board, open it.
+2. Add a sticky, type, close; reload and see it saved.
+3. Two browser sessions on one board: a change in one shows in the other within 2 seconds.
+4. Text lock: one session types; the other sees the badge and cannot open the editor.
+5. Refused change: lock an element in one session; a move in the other is undone with a Toast.
+6. Offline: block the host's calls; the Banner shows, changes wait, and are sent when calls are allowed again.
+7. Phone view at a touch-only viewport: no tools, pinch zoom works, the Banner shows.
+8. Viewer: no tools, links open.
+
+### Speed script
+
+Seeds a board with 500, then 1,000 mixed objects through `sync`, then measures in `agent-browser`: time from opening to tools on, and frame times during a scripted pan and zoom. It reports the median and the 95th percentile. Pass mark: open under 2 seconds at 500 objects, and 95% of frames under 16 ms at 1,000.
+
+### Running them
+
+- Pana runs `bash tests/run.sh` on the host after each build step; each step's "Done when" includes it passing.
+- GitHub Actions in the trick's repo runs the unit tests on every pull request, with Node 22.
+- The flows and the speed script run by hand on the host, after any change to `canvas/`, `store.js` or `sync.js`.
+
+## 23. Phase 2 hooks
+
+Kept in mind so the MVP does not block them. None of this is built in the MVP.
+
+- **Cursors, follow, presenting, laser**: drawn on the overlay layer from new presence fields. Following moves my camera from the presenter's viewport. The overlay already redraws often.
+- **New element types** (freehand, stamps, images, mind maps): one more file in `canvas/draw/` and one tool. Images will need a bitmap cache on top of the scene.
+- **Rotation**: a transform per element in drawing and in hit testing. The grid index already uses boxes.
+- **Groups and pages**: a `group_id` handled by selection; a `page_id` filter in the store.
+- **Section membership, hide and reveal**: dragging a section uses `section_id` instead of the frame test.
+- **Comments**: pins on the overlay and a side panel.
+- **Copy between hosts**: write the objects as JSON to the system clipboard too, and read them on paste.
+- **Full phone editing**: tools in `phone.js`, with touch handles.
+- **PDF export**: `png.js` drawing page by page into a vendored PDF writer.
+
+## 24. Risks and checks for the first build step
+
+### Checks
+
+To do in the first build step, and write into `pana-platform.md` with the date:
+
+- How a trick reads Pana's language setting.
+- How a trick hears about a theme change while open.
+- Whether the `paste` event arrives in the frame, with text.
+- Which shortcut keys reach the frame (Space, Delete, the letters, Shift plus 1, Ctrl or Cmd plus Z, C, V, D, A, B, Shift plus L).
+- Whether `beforeunload` shows its warning inside the frame.
+- Whether `mano-trick-data-changed` reaches the host's frame and a guest's frame.
+
+### Risks
+
+- **The editor and the canvas drifting apart.** If the browser's line breaking and `text/layout.js` disagree, text jumps a little when editing starts or ends. The line breaking tests and a flow that compares both cover the common cases; iOS WebKit may differ.
+- **Speed on slow machines.** The targets are for a normal laptop. Far-zoom drawing is the main help on slow ones.
+- **A lost lock race drops text.** Chosen on purpose (decision 10); the window is about one second wide.
+- **Unsent changes are in memory only.** A browser crash while the host is offline loses them. The leave warning covers a normal close, if it works in the frame.
+- **The hidden list costs** up to 300 DOM nodes, updated a few times a second. It is capped and only updates when the view changes.
+- **Design system gaps.** The swatch row for colours and the "is editing" badge are not components. They are built from tokens, as `DESIGN.md` allows, and proposed to the design system later.
