@@ -2,7 +2,7 @@
 
 Everything we know about Pana that matters for building Pizarra. Read this before asking Pana anything. When Pana answers something new, add it here with the date.
 
-Last updated: 7 Dec 2026 (how the Circle works and its port, payload cap per field, Backstage repo per trick, build model, step 1 probe built).
+Last updated: 7 Dec 2026 (Pana-to-Pana access and the email join key, how the Circle works and its port, payload cap per field, Backstage repo per trick, build model, step 1 probe built).
 
 How to read the confidence marks:
 
@@ -216,6 +216,16 @@ How the Circle works, 7 Dec 2026, 4:46pm (Pana read the Circle trick's code and 
 - Each Pana has its own Circle. Each Pana asks the central service for its own connections and merges them with its own local list. There is no team or organisation scope. (Confirmed from the `get_circle` code; central service side Unverified)
 - The loopback address is `http://127.0.0.1:8443`, plain HTTP. A handler gets the port as `WEBHOOK_PORT=8443`, because handlers inherit the server's full environment. There is no `PORT` and no base URL variable. Use `WEBHOOK_PORT`, with 8443 as the fallback, as the platform does. (Confirmed from the gateway code and the running server's environment; other Panas on a non-default port Unverified)
 
+### Pana-to-Pana access and the join key (asked 7 Dec 2026, 5:29pm)
+
+Setup asked about: the host's Pizarra gives board access by picking people by their Pana user, not by a typed email. Pana read the Circle's connection fields, the `get_circle` code, the share tool and share API, the guest login code and the owner share endpoint.
+
+- A Circle connection carries no Pana user id. Its fields are the connection's own `id` (not the person's), `peer_name`, `peer_email`, `status`, `direction` and dates. `get_circle` passes on only name and email. `TRICK_CALLER_ID` comes from the guest's signed token and no Circle field carries it. So today the email is the only join key between a Circle entry and a caller. (Confirmed from code) Whether the central service holds a user id it does not return: Unverified.
+- A share cannot be made to a Circle connection. The share tool and the share API take a `guest_email` and nothing else. Once the guest accepts, their calls carry both a user id and an email, so the share resolves to a Pana user. (Confirmed from code) How the central service stores the share, by email or by resolved user: Unverified.
+- A trick can start a share only in part. The owner share endpoint answers only calls from the same machine and only creates a hold; nothing goes out until the host approves in Pana's chat. So a handler could start it, the screen cannot, and the confirmation happens in chat, not inside the trick. (Endpoint check and hold-and-approve flow confirmed from code) Calling it from a handler is undocumented, so treat it as unsupported.
+- There is no @handle. The only display value is the Circle's `peer_name` (`get_circle`'s `name`), and it can be empty. A guest's call carries no name, only id and email. Show the name, with the email only as the fallback. (Confirmed from code) Whether the central service has a profile or handle call: Unverified.
+- Seen in the same chat: the host's Pizarra on Development auto-updated from 0.2.0 to 0.2.1 at 5:30pm, after PR #13. (Observed)
+
 ### Panas acting on tricks (asked 4 Dec 2026, 7:41pm)
 
 Pana read the server's trick handler runner, the guest login check and the share tool's host call code.
@@ -297,6 +307,8 @@ Backstage is a trick that keeps other tricks in a GitHub repo.
 - The trick is opened with `?theme=dark` or `?theme=light` in its address, so a trick can read the theme on boot. Juan's Pana runs in the dark theme. (Observed, 4 Dec 2026)
 - A theme change while the trick is open comes as a `pana:theme` message (`{type, theme}`) from the parent frame. A trick asks for the current theme by posting `pana:theme-request` to its parent. (Stated, design system template `studio/template/gui/index.html` v0.1.0 and the shell Pana made, 7 Dec 2026; the step 1 probe confirms it live)
 - `studio design` writes `gui/design/pana.css`, `pana.js`, `fonts/` and `source.json`; `pana.css` loads the fonts. Zodiak is not in the public release (its licence is not checked for a public repo), so the serif font falls back to Georgia. The `studio` command itself is not in the public repo, so Pizarra builds the same files with `dev/vendor_design.py`. (Confirmed, repo at v0.1.0, commit `c1febc3`, 7 Dec 2026)
+- The public release v0.1.0 has Popover, SegmentedControl, ContextMenu and AvatarGroup, with their CSS and JavaScript. Pizarra 0.3.0 vendors them with `dev/vendor_design.py`, so step 3 needed no home-made stand-ins. The sticky options bar is a small floating bar made of these parts (swatch buttons with Tooltips, SegmentedControl, Switch, IconButton with Dropdown); the design system has no "floating toolbar" component. (Confirmed, repo at v0.1.0, 7 Dec 2026)
+- The tint "on" tokens use the CSS `light-dark()` function, so `getComputedStyle` on the root answers the function text, not a colour. The canvas reads each token through a hidden element instead. (Observed in the dev server, 7 Dec 2026)
 - The design system gallery only loads inside the Pana app. Its address opened on its own answers "Unauthorized". (Observed)
 - Pana's trick frame has its own buttons above the trick: tricks home, back within the trick, share trick, refresh, expand, close. "Expand" makes the trick fill the window width. (Observed, 4 Dec 2026)
 
@@ -346,6 +358,7 @@ Step 1 of `pizarra-plan.md` answers the caller, language, theme, paste, keys, `b
 
 ## Log
 
+- 7 Dec 2026, 5:29pm: Pana answered four questions on Pana-to-Pana access (section 3). A Circle entry has no Pana user id and a share takes only an email, so the email is the only join key until a person's first call binds their `TRICK_CALLER_ID`.
 - 7 Dec 2026, 4:46pm: Pana answered five questions on the Circle (section 3). Connections are two-way and accepted by request, each Pana has its own Circle, and a handler reaches `get_circle` on `WEBHOOK_PORT` (8443), not `PORT`.
 - 7 Dec 2026, 2:30pm: Pana answered four questions on using a share from a trick and on one team host (section 3). No supported route; the local endpoint works from a handler only by accident.
 

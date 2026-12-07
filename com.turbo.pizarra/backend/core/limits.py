@@ -23,3 +23,21 @@ MAX_CHANGES = 2000           # changes per sync call
 MAX_FIELD_BYTES = 100000     # one event field or query parameter, encoded
 MAX_ELEMENT_BYTES = 90000    # one element after a change, encoded
 MAX_REPLY_BYTES = 1500000    # a pull, a sync, a get_board page, read_board_text
+MAX_HOLDING = 1000           # ids in one person's holding
+MAX_NOTE = 200               # a Pana's presence note, in characters
+MAX_HREF = 2000              # a link's address, in characters
+MAX_SIZE = 100000            # an element's w and h, in board units
+MAX_POS = 10000000           # an element's x and y, plus or minus, in board units
+MAX_ZKEY = 64                # a z key, in characters
+
+# Presence and the selection lock (section 9), in seconds
+HOLD_SECONDS = 5             # a hold is fresh while its person was seen this recently
+PRESENCE_SECONDS = 10        # people seen this recently are returned
+NOTE_SECONDS = 5             # a Pana's note is kept this long after it was sent
+
+# Defaults (section 7). The GUI has the same numbers; a test checks they match.
+STICKY_W = 200               # a square sticky's width, in board units
+STICKY_WIDE_W = 400          # a wide sticky's width
+STICKY_MIN_H = 200           # a sticky's height before its text grows it
+STICKY_PAD = 16              # space between a sticky's edge and its text
+QUICK_ADD_GAP = 40           # space between a sticky and the one quick-add makes

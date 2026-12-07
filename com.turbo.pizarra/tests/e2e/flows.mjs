@@ -8,7 +8,11 @@
 //   6. Eve, not a member, gets a Toast for a ?board= link;
 //   7. Mia removes Ben; his link no longer opens the board;
 //   8. the admin makes Ana a manager; Mia hands the board to Ana and becomes an editor;
-//   9. a start whose list fails shows Retry, and Retry opens the linked board.
+//   9. a start whose list fails shows Retry, and Retry opens the linked board;
+//  10. Ana adds a sticky and types; after a reload it is saved (section 22, flow 2);
+//  11. Mia, in a second session, sees Ana's new sticky within 2 seconds (flow 3);
+//  12. Mia selects a sticky: Ana sees Mia's hold and cannot take it (flow 4);
+//  13. offline: Ana's change waits under the Banner and lands when calls work (flow 6).
 //   node tests/e2e/flows.mjs
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -21,27 +25,50 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '../../..');
 const port = 8900 + Math.floor(Math.random() * 100);
 const session = `pizarra-flows-${process.pid}`;
+const session2 = `pizarra-flows2-${process.pid}`;
+let used2 = false;
 
-function ab(...args) {
-  return execFileSync('agent-browser', ['--session', session, ...args], { encoding: 'utf8', timeout: 120000 }).trim();
+function abIn(name, ...args) {
+  return execFileSync('agent-browser', ['--session', name, ...args], { encoding: 'utf8', timeout: 120000 }).trim();
 }
-function evalJs(js) {
-  const out = ab('eval', js);
+const ab = (...args) => abIn(session, ...args);
+// A second person, in their own browser session.
+const ab2 = (...args) => { used2 = true; return abIn(session2, ...args); };
+function evalIn(run, js) {
+  const out = run('eval', js);
   try { return JSON.parse(out); } catch { return out.replace(/^"|"$/g, ''); }
 }
+const evalJs = (js) => evalIn(ab, js);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function until(js, ms = 20000) {
+async function untilIn(run, js, ms = 20000) {
   const end = Date.now() + ms;
   while (Date.now() < end) {
     let v = null;
     try {
-      v = evalJs(`(() => { try { const v = (${js}); return v instanceof Node ? true : v; } catch { return null; } })()`);
+      v = evalIn(run, `(() => { try { const v = (${js}); return v instanceof Node ? true : v; } catch { return null; } })()`);
     } catch { /* the page is still loading */ }
-    if (v && v !== 'false' && v !== 'null') return v;
+    if (v && v !== 'false' && v !== 'null' && v !== 'undefined') return v;
     await sleep(250);
   }
   throw new Error(`timed out waiting for: ${js}`);
 }
+const until = (js, ms) => untilIn(ab, js, ms);
+
+// The canvas is opaque: read it through window.pizarraDebug, and press on an
+// element by dispatching pointer events at its centre on screen.
+const stickyWith = (text) => `pizarraDebug.elements().find(e => e.text && e.text.s === ${JSON.stringify(text)})`;
+const pressOn = (elJs, { shift = false } = {}) => `(() => {
+  const el = ${elJs}; if (!el) return false;
+  const cam = pizarraDebug.camera(); const o = document.querySelector('.board-overlay'); const r = o.getBoundingClientRect();
+  const x = r.left + (el.x + el.w / 2 - cam.x) * cam.zoom, y = r.top + (el.y + el.h / 2 - cam.y) * cam.zoom;
+  for (const type of ['pointerdown', 'pointerup']) o.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: x, clientY: y, pointerId: 1, button: 0, buttons: type === 'pointerdown' ? 1 : 0, isPrimary: true, shiftKey: ${shift} }));
+  return true; })()`;
+const pressAt = (bx, by) => `(() => {
+  const cam = pizarraDebug.camera(); const o = document.querySelector('.board-overlay'); const r = o.getBoundingClientRect();
+  const x = r.left + (${bx} - cam.x) * cam.zoom, y = r.top + (${by} - cam.y) * cam.zoom;
+  for (const type of ['pointerdown', 'pointerup']) o.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: x, clientY: y, pointerId: 1, button: 0, buttons: type === 'pointerdown' ? 1 : 0, isPrimary: true }));
+  return true; })()`;
+const key = (k, opts = {}) => `(document.querySelector('.board-area').focus(), document.querySelector('.board-area').dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(k)}, bubbles: true, ...${JSON.stringify(opts)} })), true)`;
 const q = (sel) => `document.querySelector(${JSON.stringify(sel)})`;
 const click = (sel) => evalJs(`(${q(sel)}).click(), true`);
 const byText = (sel, text) => `[...document.querySelectorAll(${JSON.stringify(sel)})].find(e => e.textContent.trim() === ${JSON.stringify(text)})`;
@@ -228,9 +255,76 @@ try {
   click('.pana-empty-state__actions button');
   await until(`${q('.board-loading')}.hidden && ${q('.board-menu')}`);
   console.log('ok flow 9: a failed start shows Retry, and Retry opens the linked board');
+
+  // 10. A sticky: placed with the sticky tool, typed in, closed; a reload keeps it.
+  const boardReady = `${q('.board-loading')}.hidden && window.pizarraDebug && pizarraDebug.version() !== null`;
+  await until(boardReady);
+  evalJs(`${q('button[aria-label="Sticky note"]')}.click(), true`);
+  evalJs(pressAt(0, 0));
+  await until(q('.board-editor'));
+  evalJs(`(document.querySelector('.board-editor').focus(), document.execCommand('insertText', false, 'First idea'), true)`);
+  evalJs(`document.querySelector('.board-editor').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })), true`);
+  await until(`!${q('.board-editor')} && !pizarraDebug.busy() && ${stickyWith('First idea')}?.version > 0`);
+  ab('open', `${base}?as=ana@example.com&board=${boardId}`);
+  await until(boardReady);
+  assert.equal(evalJs(`${stickyWith('First idea')}.author_name`), 'Ana');
+  console.log('ok flow 10: a sticky is placed, written in and still there after a reload');
+
+  // 11. Mia opens the board in a second session; Ana adds a sticky through the
+  //     sync loop; Mia sees it within 2 seconds.
+  ab2('open', `${base}?as=mia@example.com&board=${boardId}`);
+  await untilIn(ab2, boardReady);
+  await untilIn(ab2, stickyWith('First idea'));
+  evalJs(`${q('button[aria-label="Sticky note"]')}.click(), true`);
+  evalJs(pressAt(400, 0));
+  await until(q('.board-editor'));
+  evalJs(`(document.querySelector('.board-editor').focus(), document.execCommand('insertText', false, 'Second idea'), true)`);
+  // From Ana closing the editor to the text on Mia's screen (each check costs a
+  // round trip of the test tool, so this is an upper bound).
+  const sent = Date.now();
+  evalJs(`document.querySelector('.board-editor').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })), true`);
+  await untilIn(ab2, stickyWith('Second idea'), 5000);
+  const lag = Date.now() - sent;
+  assert.ok(lag < 2000, `Mia saw the sticky after ${lag} ms`);
+  await until(`!pizarraDebug.busy() && ${stickyWith('Second idea')}?.version > 0`);
+  console.log(`ok flow 11: a change shows in the other session in ${lag} ms`);
+
+  // 12. Mia selects "First idea": Ana sees Mia's hold, cannot select it, and a
+  //     press on it says who has it.
+  evalJs(`${q('button[aria-label="Select"]')}.click(), true`);
+  evalIn(ab2, `${q('button[aria-label="Select"]')}.click(), true`);
+  evalIn(ab2, pressOn(stickyWith('First idea')));
+  await untilIn(ab2, `pizarraDebug.selection().length === 1`);
+  await until(`Object.values(pizarraDebug.held()).includes('Mia')`, 5000);
+  evalJs(pressOn(stickyWith('First idea')));
+  await toastSeen('Mia has this selected.');
+  assert.equal(evalJs(`pizarraDebug.selection().includes(${stickyWith('First idea')}.id)`), false, 'Ana could not select it');
+  evalIn(ab2, key('Escape'));
+  await until(`Object.keys(pizarraDebug.held()).length === 0`, 8000);
+  console.log('ok flow 12: the selection lock shows the holder and keeps others out');
+
+  // 13. Offline: Ana's calls fail; the Banner shows and her change waits; when
+  //     calls work again it lands, and Mia sees it.
+  const syncUrl = '**/_api/events/sync*';
+  const pullUrl = '**/_api/queries/pull*';
+  ab('network', 'route', syncUrl, '--abort');
+  ab('network', 'route', pullUrl, '--abort');
+  evalJs(pressOn(stickyWith('Second idea')));
+  await until(`pizarraDebug.selection().length === 1`);
+  const startX = evalJs(`${stickyWith('Second idea')}.x`);
+  evalJs(key('ArrowRight', { shiftKey: true }));
+  await until(`${q('.board-notices')}.textContent.includes("Can't reach the host")`, 10000);
+  assert.equal(evalJs('pizarraDebug.busy()'), true, 'the change waits');
+  ab('network', 'unroute', syncUrl);
+  ab('network', 'unroute', pullUrl);
+  await until(`!pizarraDebug.busy() && pizarraDebug.status() === 'ok'`, 15000);
+  await until(`!${q('.board-notices')}.textContent.includes("Can't reach")`);
+  await untilIn(ab2, `${stickyWith('Second idea')}.x > ${startX}`, 5000);
+  console.log('ok flow 13: offline changes wait under the Banner and land later');
   console.log('flows: all passed');
 } finally {
   try { ab('close'); } catch { /* already closed */ }
+  if (used2) { try { ab2('close'); } catch { /* already closed */ } }
   server?.kill();
   rmSync(data, { recursive: true, force: true });
 }

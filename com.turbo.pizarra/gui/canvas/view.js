@@ -14,6 +14,8 @@ export function makeView(container, { drawScene, drawOverlay, label }) {
   const cameraListeners = new Set();
   let frame = 0;
   let alive = true;
+  // How long each drawn frame took, in ms (the last 600): the speed script reads it.
+  const frameTimes = [];
 
   function resize() {
     const rect = container.getBoundingClientRect();
@@ -35,6 +37,7 @@ export function makeView(container, { drawScene, drawOverlay, label }) {
   function tick() {
     frame = 0;
     if (!alive) return;
+    const started = performance.now();
     if (state.sceneDirty) {
       state.sceneDirty = false;
       drawScene(sctx, state.camera, state.width, state.height);
@@ -44,6 +47,8 @@ export function makeView(container, { drawScene, drawOverlay, label }) {
       octx.clearRect(0, 0, state.width, state.height);
       drawOverlay?.(octx, state.camera, state.width, state.height);
     }
+    frameTimes.push(performance.now() - started);
+    if (frameTimes.length > 600) frameTimes.shift();
   }
   function schedule() {
     if (!frame && alive) frame = requestAnimationFrame(tick);
@@ -61,6 +66,7 @@ export function makeView(container, { drawScene, drawOverlay, label }) {
     get camera() { return state.camera; },
     get width() { return state.width; },
     get height() { return state.height; },
+    frameTimes: () => frameTimes.slice(),
     // byUser: the person moved the view (so a later fit does not override it).
     setCamera(cam, byUser = false) {
       state.camera = cam;

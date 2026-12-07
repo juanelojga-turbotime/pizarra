@@ -16,6 +16,20 @@ export const MAX_CHANGES = 2000;
 export const MAX_FIELD_BYTES = 100000;
 export const MAX_ELEMENT_BYTES = 90000;
 export const MAX_REPLY_BYTES = 1500000;
+export const MAX_HOLDING = 1000;
+export const MAX_NOTE = 200;
+export const MAX_HREF = 2000;
+export const MAX_SIZE = 100000;
+export const MAX_POS = 10000000;
+export const MAX_ZKEY = 64;
+export const HOLD_SECONDS = 5;
+export const PRESENCE_SECONDS = 10;
+export const NOTE_SECONDS = 5;
+export const STICKY_W = 200;
+export const STICKY_WIDE_W = 400;
+export const STICKY_MIN_H = 200;
+export const STICKY_PAD = 16;
+export const QUICK_ADD_GAP = 40;
 
 // The browser only
 export const ZOOM_MIN = 0.1;
@@ -26,3 +40,22 @@ export const GRID_CELL = 512;       // board units per cell of the spatial index
 export const DOT_SPACING = 24;      // board units between dots
 export const DOT_MIN_PX = 8;        // closer than this on screen, every other dot is skipped
 export const NARROW_PX = 600;       // below this width, a BottomSheet instead of a Dialog
+
+// The sync loop (section 7)
+export const BATCH_MS = 50;         // changes wait this long, then go in one sync
+export const PULL_MS = 1000;        // idle pull while the tab is visible
+export const PULL_HIDDEN_MS = 4000; // idle pull while the tab is hidden
+export const HINT_MS = 250;         // data-changed pulls at most this often
+export const BACKOFF_MS = [1000, 2000, 4000, 5000];
+export const TEXT_SEND_MS = 1000;   // an open editor sends its text this often
+
+// Drawing and tools (sections 9 and 10)
+export const FAR_ZOOM = 0.3;        // below this zoom, stickies are drawn as plain boxes
+export const STICKY_FONT = 16;      // sticky text size, board units
+export const STICKY_LINE = 1.4;     // line height, times the font size
+export const AUTHOR_FONT = 11;      // the author line, board units
+export const HANDLE_PX = 6;         // hit tolerance and handle size, screen pixels
+export const NUDGE_PX = 1;          // arrow keys, screen pixels; Shift for NUDGE_BIG_PX
+export const NUDGE_BIG_PX = 10;
+export const MAX_SELECT = 1000;     // one selection holds at most this many
+export const GLOW_MS = 2000;        // the Pana glow fades over this long

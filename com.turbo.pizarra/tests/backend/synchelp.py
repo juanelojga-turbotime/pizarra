@@ -1,0 +1,51 @@
+"""Helpers for the pull and sync tests: stickies, changes and calls."""
+import itertools
+import json
+
+from test_rules import BoardCase
+
+_n = itertools.count(1)
+
+
+def sid(n=None):
+    """A valid element id (20 characters)."""
+    return "st%018d" % (next(_n) if n is None else n)
+
+
+def sticky(id_=None, **fields):
+    el = {"id": id_ or sid(), "type": "sticky", "x": 0, "y": 0, "w": 200, "h": 200,
+          "z": "a0", "locked": False, "color": "yellow", "wide": False,
+          "text": {"s": "Idea", "marks": []}, "show_author": True}
+    el.update(fields)
+    return el
+
+
+def create(el):
+    return {"op": "create", "el": el}
+
+
+def set_(id_, **fields):
+    return {"op": "set", "id": id_, "fields": fields}
+
+
+def delete(id_):
+    return {"op": "delete", "id": id_}
+
+
+class SyncCase(BoardCase):
+    def sync(self, changes, since=0, who=None, presence="", board=None, raw=None):
+        payload = {"board_id": board or self.board, "since_version": since,
+                   "changes": raw if raw is not None else json.dumps(changes, ensure_ascii=False),
+                   "presence": presence if isinstance(presence, str) else json.dumps(presence)}
+        return self.call("sync", "event", payload=payload, **(who or {}))
+
+    def pull(self, since=0, who=None, presence="", board=None):
+        return self.call("pull", params={
+            "board_id": board or self.board, "since_version": str(since),
+            "presence": presence if isinstance(presence, str) else json.dumps(presence)},
+            **(who or {}))
+
+    def version(self):
+        with self.db() as conn:
+            return conn.execute("SELECT version, element_count FROM boards WHERE id = ?",
+                                (self.board,)).fetchone()

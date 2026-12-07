@@ -20,6 +20,8 @@ from core import db, limits, presence  # noqa: E402
 from core.caller import (admin_name, admin_only, board_role, is_admin, me, need,  # noqa: E402
                          need_manager, norm_email, read_caller)
 from core.errors import Fail, check_text, internal  # noqa: E402
+from core.inputs import board_id_of, is_element_id, param, payload  # noqa: E402
+from core.model import element_out  # noqa: E402
 
 TRICK_DIR = os.path.dirname(HERE)
 SLOW_SECONDS = 1.0
@@ -127,36 +129,7 @@ def probe_echo(caller):
 
 # ---- inputs (pizarra-backend.md, section 3, "Reading inputs") ----
 
-BOARD_ID = re.compile(r"^[A-Za-z0-9]{16}$")
-ELEMENT_ID = re.compile(r"^[A-Za-z0-9_-]{16,32}$")
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-
-
-def param(name):
-    """A query parameter, raw. A missing one is an empty string."""
-    value = os.environ.get("TRICK_PARAM_" + name.upper(), "")
-    if len(value.encode("utf-8", "surrogateescape")) > limits.MAX_FIELD_BYTES:
-        raise Fail("too_large", "%s is too large." % name)
-    return value
-
-
-def payload(name):
-    """An event field, JSON-decoded once. Every field the schema names is required."""
-    raw = os.environ.get("TRICK_PAYLOAD_" + name.upper())
-    if raw is None:
-        raise Fail("bad_input", "%s is missing." % name)
-    if len(raw.encode("utf-8", "surrogateescape")) > limits.MAX_FIELD_BYTES:
-        raise Fail("too_large", "%s is too large." % name)
-    try:
-        return json.loads(raw)
-    except ValueError:
-        raise Fail("bad_input", "%s is not JSON." % name)
-
-
-def board_id_of(value):
-    if not isinstance(value, str) or not BOARD_ID.match(value):
-        raise Fail("bad_input", "board_id is not a board id.")
-    return value
 
 
 def email_of(value):
@@ -212,20 +185,13 @@ def list_boards(caller):
             "admin_name": or_none(name_of_admin), "my_name": or_none(mine["display_name"])}
 
 
-def element_out(id_, type_, data, z, version, updated_by, via):
-    el = json.loads(data)
-    el.update({"id": id_, "type": type_, "z": z, "version": version,
-               "updated_by": updated_by, "via": via})
-    return el
-
-
 def get_board(caller):
     """One page of live elements, by id. The first page (empty cursor) carries the
     board's name, the caller's role and as_of, the board version to pull from
     after the last page. Each page stays under about MAX_REPLY_BYTES."""
     board_id = board_id_of(param("board_id"))
     cursor = param("cursor")
-    if cursor and not ELEMENT_ID.match(cursor):
+    if cursor and not is_element_id(cursor):
         raise Fail("bad_input", "cursor is not an element id.")
     with db.Opened() as conn:
         role = board_role(conn, caller, board_id)
@@ -235,7 +201,7 @@ def get_board(caller):
             name, as_of = conn.execute(
                 "SELECT name, version FROM boards WHERE id = ?", (board_id,)).fetchone()
             rows = conn.execute(
-                "SELECT id, type, data, z, version, updated_by, via FROM elements "
+                "SELECT id, type, data, z, version, updated_by, via, deleted FROM elements "
                 "WHERE board_id = ? AND deleted = 0 AND id > ? ORDER BY id",
                 (board_id, cursor))
             elements, size, next_cursor = [], 2000, None

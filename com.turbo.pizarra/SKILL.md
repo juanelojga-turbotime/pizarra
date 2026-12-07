@@ -1,11 +1,11 @@
 ---
 name: Pizarra
-description: Pizarra, a shared whiteboard trick meant to replace FigJam for the team. Release 0.2.1 has boards, the People list, managers, owners, editors and viewers, and an empty canvas to move around in; nothing can be drawn on a board yet. Code lives in GitHub repo juanelojga-turbotime/pizarra (branch release/next). Use it when Juan mentions Pizarra, the whiteboard, a board, its members or the People list.
+description: Pizarra, a shared whiteboard trick meant to replace FigJam for the team. Release 0.3.0 has boards, the People list, managers, owners, editors and viewers, and sticky notes that everyone on a board sees change live, with a selection lock. Code lives in GitHub repo juanelojga-turbotime/pizarra (branch release/next). Use it when Juan mentions Pizarra, the whiteboard, a board, its members or the People list.
 ---
 
 # Pizarra
 
-Release 0.2.1 is the **skeleton**, with the roles of the MVP. Managers create boards and choose who may use each one. Members open a board and pan and zoom an empty canvas. There are no stickies or other elements yet, so a board's element list is always empty for now. The probe of 0.1.1 is still there, at `?probe=1`.
+Release 0.3.0 adds **stickies and live sync** to the roles of the MVP. Managers create boards and choose who may use each one. Editors add, write in, colour, resize, move and delete sticky notes; everyone on the board sees each change within about a second, and sees who is here. A sticky someone has selected is theirs until they let go. Stickies are the only element type so far. The probe of 0.1.1 is still there, at `?probe=1`.
 
 ## People and roles
 
@@ -13,7 +13,7 @@ Release 0.2.1 is the **skeleton**, with the roles of the MVP. Managers create bo
 - The **People list** holds everyone who may use Pizarra on this Pana, by email. A guest joins it on their first visit; the admin can also add people by hand or from their Circle. Only the admin changes it.
 - A **manager** is a person in the People list with the manager mark. Only managers and the admin create boards.
 - Each board has one **owner**: the manager who created it (an admin board has none). The owner renames the board, adds and removes members, and can hand the board to another manager. The old owner stays as an editor.
-- An **editor** will be able to change the board's content; a **viewer** can only look.
+- An **editor** changes the board's content; a **viewer** can only look.
 - A guest's email is matched trimmed and in lower case. Their Pana user id is tied to their People row on their first call. A call from the same email with another id, or from the same id with another email, gets `identity_mismatch`; the admin fixes it by removing the person from the People list and adding them again.
 
 ## Calls
@@ -23,7 +23,8 @@ Every call answers one JSON object. A failure is `{"ok": false, "error": "<code>
 ### Queries
 
 - `list_boards` (no inputs, anyone): `boards`, each with `id`, `name`, `role` (`admin`, `owner`, `editor` or `viewer`), `updated_at` (Unix seconds), `element_count`; newest first. All boards for the admin, only their own boards for a guest. Also `is_admin`, `is_manager`, `admin_name` and `my_name` (null until the guest has given a name).
-- `get_board` (`board_id`, `cursor`; viewer): one page of the board's elements. Send an empty `cursor` first, then the `next_cursor` of each answer until it is null. Answers `board` (`id`, `name`), `role`, `as_of`, `elements`, `next_cursor`.
+- `get_board` (`board_id`, `cursor`; viewer): one page of the board's elements. Send an empty `cursor` first, then the `next_cursor` of each answer until it is null. Answers `board` (`id`, `name`), `role`, `as_of` (the board version these pages are from), `elements`, `next_cursor`.
+- `pull` (`board_id`, `since_version`, `presence`; viewer): what changed since a board version. Answers `version`, `role`, `changes` (whole elements changed since then, each with `version` and `deleted`), `presence` (the others who are here), `me`, `holding`, `vote` (null for now) and `reload`. When `reload` is true, read the board again with `get_board`. Send `since_version` `"0"` and an empty `presence` to read everything on a small board.
 - `list_members` (`board_id`; viewer): `members`, the admin row first (`admin: true`), then the owner (`owner: true`), then the rest by name. Each has `email`, `display_name`, `role`, `manager`, `joined`. Also `me`: the caller's email, or `"admin"`.
 - `list_people` (no inputs; managers, and owners of a live board): `people`, each with `email`, `display_name`, `joined`. The admin also gets `manager`, `source` (`visit` or `circle`) and `seen_at`.
 - `read_circle` (no inputs; admin only): the admin's Circle from the Panas trick, as `people` with `display_name`, `email`, and `listed` (already in the People list). Fails with `circle_unavailable` when the Circle cannot be read.
@@ -42,6 +43,21 @@ Every call answers one JSON object. A failure is `{"ok": false, "error": "<code>
 - `set_person` (`email`, `display_name`, `manager`; admin only): adds a person to the People list, or changes their name and manager mark. `manager` is a boolean. For a person already listed, an empty `display_name` keeps their stored name.
 - `remove_person` (`email`; admin only): takes the person off every board and out of the People list. Boards they owned go back to the admin.
 - `probe_echo` (`text`; anyone): answers the length of `text` and stores nothing.
+- `sync` (`board_id`, `since_version` as an integer, `changes`, `presence`; editor): changes to the board's elements. `changes` is a JSON list in a string, `presence` a JSON object in a string (empty string for none). Answers as `pull`, plus `refused` (each refused change's `id` and `code`) and `ids`. A call that changes something moves the board version by one. Changes are accepted or refused one by one.
+
+## Changing a board
+
+A change is one of:
+
+- `{"op": "create", "el": {...}}`: a whole new element. In 0.3.0 every field is needed: `id` (20 characters of `A-Za-z0-9_-`, new and random), `type` (`"sticky"`), `x`, `y` (top-left, board units), `w` (200, or 400 when `wide`), `h` (200 or more), `z` (drawing order, see below), `locked` (false), `color` (one of `blue`, `cyan`, `green`, `orange`, `pink`, `purple`, `red`, `teal`, `yellow`), `wide` (boolean), `text` (`{"s": "the text", "marks": []}`), `show_author` (boolean). The server adds the author.
+- `{"op": "set", "id": "...", "fields": {...}}`: only the fields that change. `type` and `id` cannot change. The last write wins per field.
+- `{"op": "delete", "id": "..."}`.
+
+Add `"via": "pana"` to every change you make, and send `presence` as `{"holding": [], "via": "pana", "note": "added 12 stickies"}`, so the people on the board see that your person's Pana did it. Every change is safe to send twice. `z` keys sort as plain strings from back to front: `"a0"` is the first, and `"a1"`, `"a2"`, ... `"a9"`, `"aA"`, ... `"az"`, `"b00"`, `"b01"`, ... come after it. To put a sticky in front of everything, use a key above the highest `z` on the board.
+
+**Split big batches.** One `sync` carries at most 2,000 changes, and its `changes` field must stay under about 100 KB; one element must stay under 90 KB. Send more in several calls, each with the `version` the last one answered as its `since_version`. A board holds at most 5,000 live elements.
+
+**The selection lock.** A sticky someone has selected is theirs while their board is open. A `set` or `delete` of it is refused as `held`. Do not retry it at once: tell Juan who has it, or try again later. A locked element is refused as `locked`.
 
 Names are trimmed and must not be empty: a board name has at most 100 characters, a display name at most 60. A board has at most 100 members; the People list at most 1,000 people.
 
@@ -57,14 +73,17 @@ Names are trimmed and must not be empty: a board name has at most 100 characters
 - `admin_only`: only the admin can do this.
 - `owner_fixed`: the owner's role cannot be changed or removed; hand the board over first.
 - `board_in_trash`: the board is in Trash.
-- `not_found`: the board, member or person does not exist.
+- `not_found`: the board, member, person or element does not exist.
+- `locked`: the element is locked.
+- `held`: someone else has this element selected right now.
 - `bad_input`, `too_large`, `limit_reached`: the input is wrong, too long, or over a limit.
 - `internal`: something failed in Pizarra. Tell Juan.
 
-Later releases add `locked`, `held`, `vote_running`, `no_vote`, `no_votes_left` and `not_votable`; no call answers them yet.
+Later releases add `vote_running`, `no_vote`, `no_votes_left` and `not_votable`; no call answers them yet.
 
 ## Rules for any Pana using Pizarra
 
 - Keep every input field under about 100 KB. Each field travels in its own environment variable, and Linux refuses one over 128 KiB.
 - Ask Juan before anything outward-facing. Adding or removing a member or a person, a manager mark or a new owner changes who can see or run a board, so do it only when Juan asks, with the exact email and role.
-- Reading calls (`list_boards`, `get_board`, `list_members`, `list_people`, `overview`) are safe when Juan asks how Pizarra or a board is doing.
+- Reading calls (`list_boards`, `get_board`, `pull`, `list_members`, `list_people`, `overview`) are safe when Juan asks how Pizarra or a board is doing.
+- Change a board's content only when Juan asks, and tell him what you changed. Read the board first (`get_board`) so new stickies do not cover old ones.

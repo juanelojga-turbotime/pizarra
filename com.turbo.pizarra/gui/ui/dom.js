@@ -39,3 +39,14 @@ export function spinner(label, size = 'lg') {
   return h('span', { className: `pana-spinner pana-spinner--${size}`, role: 'progressbar', 'aria-label': label },
     ring('pana-spinner__track'), ring('pana-spinner__arc', dash));
 }
+
+// Tooltips and menus from the design system add their popups to <body>. A part
+// that re-renders keeps them in a bag and drops them before the next render.
+export function popupBag() {
+  let items = [];
+  return {
+    tip(el, text) { const api = window.PanaTooltip?.attach(el, text); if (api) items.push(api.el); return api; },
+    menu(el, entries, onSelect) { const api = window.PanaMenu?.attach(el, entries, onSelect); if (api && api.el) items.push(api.el); return api; },
+    clear() { for (const el of items) el.remove(); items = []; },
+  };
+}

@@ -14,6 +14,8 @@ Then open `http://127.0.0.1:8765/tricks/com.turbo.pizarra/?as=admin`.
 - `?as=ana@example.com` calls as a guest with that email and a fixed id, so the admin, an owner, an editor and a viewer can be open side by side.
 - The Circle trick's `get_circle` answers a sample Circle (Ana, Ben, Cy, Dana), so "Add from Circle" works. `--circle-fail` makes it answer 500, to see the `circle_unavailable` text.
 - `?theme=dark` or `?theme=light` sets the theme, as Pana does.
+- **Two people at once.** Open the same board in two tabs, one as `?as=admin` and one as a member (`?as=ana@example.com`). Each tab polls with `pull` once a second and sends its changes with `sync`, so each sees the other's stickies, presence and selection lock as on the host. After every `sync`, the server also sends `mano-trick-data-changed` to the open tabs, as Pana does, and they pull at once.
+- Each tab keeps one call open at a time; the server runs each call in its own thread and process, as Pana does.
 
 It runs the real handlers through `scripts/run.sh`, with Pana's environment contract and limits (128 KiB per variable, about 2 MiB in all, 30 s). Board data goes to `dev/data/`, which git ignores. Delete it to start empty. It is a stand-in: the real token, frame and SDK are checked on a `.beta` install (`docs/pizarra-plan.md`, section 4).
 

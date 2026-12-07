@@ -314,13 +314,24 @@ A client cannot set `author`, `author_name` or `author_via`; the server ignores 
 - **Colours** are token names from the fixed list of nine tints (`blue`, `cyan`, `green`, `orange`, `pink`, `purple`, `red`, `teal`, `yellow`), never colour values.
 - **Sections** do not own their contents. There is no `section_id` on elements.
 - **Rows and columns** of a table have stable ids (same format as element ids), so adding or removing one does not move anyone else's cell edits.
+- **Sticky sizes** (decided 7 Dec 2026, in `core/limits.py` and `gui/limits.js`): 200 wide when square, 400 when `wide`; at least 200 high, and taller when the text needs it (16 padding). The browser grows `h` with the text and sends it with the `text` change. A new sticky is yellow and shows its author. Quick-add puts the neighbour 40 away.
+
+### Z keys
+
+`z` orders elements from back to front. It is a fractional key, so a new key always fits between two others without renumbering anyone.
+
+- Digits are base 62, `0-9A-Za-z`, in ASCII order, so plain string order is the drawing order.
+- A key is an integer head and a fraction. The head is one letter that says how many digits follow it (`a` is one digit, `b` two, and so on; `Z`, `Y`, ... for keys below `a0`). The first key is `a0`.
+- The fraction never ends in `0`, so each position has one spelling. At most 64 characters.
+- `core/zkey.py` and `gui/ids.js` have the same `between`, `above` and `below`. `tests/gui/zkey_vectors.json` holds shared cases; running `tests/backend/test_zkey.py` as a script writes it again.
+- The server checks a `z` only for its form. Two elements with the same `z` are drawn in id order.
 
 ### Checks on every element
 
 The server checks the merged result of every create and set, not only the fields sent:
 
 - Every required field for the type is present and has the right type.
-- Numbers are finite. Sizes are greater than 0 and at most 100,000. Positions are within ±10,000,000.
+- Numbers are finite (JSON `NaN` and `Infinity` are refused), and `true` and `false` are not numbers. Sizes are greater than 0 and at most 100,000. Positions are within ±10,000,000.
 - Text and names are within the limits of section 13.
 - Token names are from the list.
 - A arrow's `from_id` and `to_id`, when set, name an element on the same board. Each end has either an element or a free point.
@@ -348,7 +359,7 @@ Any change may also carry `"via": "pana"` (section 9).
 
 - Adds the element. All fields for its type are needed, except what a Pana may leave out (next part).
 - If an element with that id already exists and is live: if it is identical, nothing happens (a retry); if not, it is refused as `bad_input` ("id already used").
-- If an element with that id exists as a tombstone, the create brings it back with the new fields. This is how undo of a delete works, for the browser and for a Pana.
+- If an element with that id exists as a tombstone, the create brings it back with the new fields, and keeps its first author. This is how undo of a delete works, for the browser and for a Pana.
 
 ### Creates from a Pana: what the server fills in
 
@@ -419,9 +430,9 @@ After a successful event, the platform tells every open copy of the trick that d
 1. Read the caller (section 11). Find their role on the board. Refuse if they are not a member (`not_member`) or the board is in Trash (`board_in_trash`).
 2. Parse `since_version` (integer, 0 or more) and `presence` (section 9).
 3. Write the caller's presence file.
-4. Read `boards.version` and `floor_version`.
-   - If `since_version` equals `version`: answer at once with no changes.
-   - If `since_version` is below `floor_version`, or is 0: answer `reload: true` (next part).
+4. Read `boards.version` and `floor_version`, in this order:
+   - If `since_version` equals `version`: answer at once with no changes. A new, empty board has version 0, so `since_version` 0 there is this case.
+   - If `since_version` is below `floor_version`, or above `version` (a bug, or a board built again): answer `reload: true` (next part).
 5. Read the elements with `version > since_version`, tombstones included, in version order.
 6. If the reply would pass about 1.5 MB encoded, answer `reload: true` instead.
 7. Read everyone's presence files (section 9).
@@ -432,17 +443,21 @@ After a successful event, the platform tells every open copy of the trick that d
 {"ok": true, "version": 412, "role": "editor",
  "changes": [ {"id": "...", "type": "sticky", "deleted": false, "version": 410, "updated_by": "...", "via": "", ...fields}, ... ],
  "presence": [ ... ],
+ "me": "<the caller's id>",
+ "holding": {"<element id>": 1733400000.5},
  "vote": null,
  "reload": false}
 ```
+
+`me` and `holding` are the caller's own id and fresh holds, with the time each was first held (section 9). The browser needs them to see whose hold came first when two people select the same element. `vote` stays `null` until voting (step 10).
 
 `role` is in every answer (`admin`, `owner`, `editor` or `viewer`), so a role change or a handover applies at once without a reload. A person who was removed gets `not_member` on the next pull, and the GUI closes the board.
 
 ### `sync`
 
 1. Read the caller and role, as in `pull`. A viewer's `sync` is refused as a whole (`role_refused`); viewers send presence through `pull` only.
-2. Parse and check `changes`: valid JSON, a list, at most 2,000 changes. A malformed list is refused as a whole (`bad_input`).
-3. Write the caller's presence file. Read everyone's presence files (for the selection lock).
+2. Parse and check `changes`: valid JSON, a list, at most 2,000 changes. A malformed list is refused as a whole (`bad_input`); a longer list as `limit_reached` (section 13).
+3. Write the caller's presence file (before the transaction, so the lock below sees it). Read everyone's presence files (for the selection lock).
 4. `BEGIN IMMEDIATE`. Read the board row again inside the transaction.
 5. For each change, in order:
    - Resolve refs to ids.
@@ -451,10 +466,12 @@ After a successful event, the platform tells every open copy of the trick that d
 6. Fix arrows left attached to deleted elements (section 7).
 7. Check the board limits (section 13) against the result. If the call would pass one, roll back and refuse the whole call (`limit_reached`).
 8. If anything changed, set `boards.version = version + 1` and update `element_count`. Commit.
-9. Read the elements changed since `since_version` (this includes the caller's own accepted changes, with their new version) and answer like `pull`, plus `refused` and `ids`.
+9. If the call has `via: "pana"`, write the Pana's hold (section 9) with the ids that changed.
+10. Read the elements changed since `since_version` (this includes the caller's own accepted changes, with their new version) and answer like `pull`, plus `refused` and `ids`.
 
 ```json
-{"ok": true, "version": 413, "role": "editor", "changes": [...], "presence": [...], "reload": false,
+{"ok": true, "version": 413, "role": "editor", "changes": [...], "presence": [...],
+ "me": "...", "holding": {...}, "vote": null, "reload": false,
  "refused": [ {"id": "b2...", "code": "locked"} ],
  "ids": { "idea1": "Xk3...", "idea2": "p9Q..." }}
 ```
@@ -467,7 +484,7 @@ After a successful event, the platform tells every open copy of the trick that d
 | The element is not locked, unless the change is a `set` whose only field is `locked: false`. Applies to `set`, `delete` and `table`. | `locked` |
 | A arrow being created or reattached does not attach to a locked element. | `locked` |
 | The change does not touch an element that someone else holds with a fresh selection lock (section 9). This covers `set`, `delete` and `table`, and every cell of a held table. | `held` |
-| The element exists and is live (`set`, `table`). | `not_found` |
+| The element exists and is live (`set`, `table`). A `delete` of an id that never existed is refused too; a delete of a tombstone is a retry. | `not_found` |
 | The merged element passes the checks of section 6, and the text limits of section 13. | `bad_input` or `too_large` |
 
 - `via: "pana"` is stored and shown. It never changes what a caller may do: rights come only from the caller's role.
@@ -476,7 +493,7 @@ After a successful event, the platform tells every open copy of the trick that d
 ### Tombstones and reload
 
 - A tombstone is kept for 24 hours after its delete. Housekeeping then removes it and raises the board's `floor_version` to the highest version it removed.
-- A `pull` or `sync` whose `since_version` is below `floor_version` might have missed a delete, so it gets `reload: true` and no changes. The same answer is used for `since_version` 0 and for any reply that would pass about 1.5 MB.
+- A `pull` or `sync` whose `since_version` is below `floor_version` might have missed a delete, so it gets `reload: true` and no changes. The same answer is used for a `since_version` above the board's version and for any reply that would pass about 1.5 MB. `since_version` 0 is not a reload by itself: it equals the version of a new board.
 - On `reload: true`, the browser loads the board again through `get_board` pages and keeps its unsent changes on top.
 - Undo of a delete still works after the tombstone is gone: the browser and the Pana keep the full element and send it back as a `create`.
 
@@ -521,7 +538,7 @@ The server adds the rest when it writes the file:
 
 ### What a person gets back
 
-Every file in the board's folder with `seen` in the last 10 seconds, except the caller's own, with `holding` as a plain list of ids. Older files are skipped, and removed by housekeeping after an hour.
+Every file in the board's folder with `seen` in the last 10 seconds, except the caller's own: `caller`, `name`, `color`, `holding`, `via`, `note`, `seen`. `holding` stays a map from id to first-held time, and is empty when `seen` is 5 seconds old or more (the hold is no longer fresh). Older files are skipped, and removed by housekeeping after an hour. The caller's own fresh holds come back apart, as `holding` at the top of the reply, next to `me` (section 8).
 
 ### The selection lock
 
@@ -761,9 +778,9 @@ Tests stay out of `gui/`, because everything under `gui/` is served and scanned 
 
 ### The load gate
 
-`tests/load.py` fakes about 20 people on one board against a side-by-side `<trick id>.beta` install on the host (its own empty data folder; never the live trick). Each fake person pulls once a second with presence; a few of them send `sync` calls with small changes; one sends a Pana-sized batch of 200 creates every minute, split into calls under 100 KB. It runs for 5 minutes and reports the median and 95th percentile time of `pull` and `sync`, errors, and the host's CPU use.
+`tests/load.py` fakes 20 people on one board. It runs the real `scripts/run.sh`, one process per call as Pana does, in a fresh data folder that the real `install.sh` makes, so it never touches a live trick's data. Each fake person pulls once a second with presence; every 6 seconds each one sends a `sync` with one new sticky and a move of their last one, about 200 creates a minute in all, every call far under 100 KB. It runs for 5 minutes (`--seconds` and `--people` change that) and reports the median and 95th percentile time of `pull` and `sync`, errors, the host's CPU (from `/proc/stat`) and the calls' own CPU (their user and system time).
 
-Proposed pass mark, to confirm on the first run: 95th percentile under 250 ms for `pull` and under 500 ms for `sync`, no errors, and the trick's handlers using under half of the host's CPU. If it fails, section 16 applies.
+Pass mark (`pizarra-plan.md`, step 3): 95th percentile under 250 ms for `pull` and under 500 ms for `sync`, no errors, and the trick's handlers using under half of the host's CPU. If it fails, section 16 applies. What the data-changed signal costs is measured on the host by hand, as `load.py` calls the handlers directly.
 
 ### Running them
 
@@ -811,4 +828,4 @@ Kept in mind so the MVP does not block them. None of this is built in the MVP.
 - **Pana costs.** The weekly housekeeping routine wakes the host's Pana once a week. Whether a guest's events also wake it is **unknown**.
 - **Reading the Circle.** `read_circle` uses the Circle trick's `get_circle` over the loopback, which is not documented for tricks and can change. If it breaks, "Add from Circle" fails with `circle_unavailable`, and people join the People list only on their first visit.
 - **Email as the key before a first visit.** The Circle and Pana's share list give emails only, so `people` is keyed by email until the Pana user id is bound. Whether a person's email can change while their id stays is **unknown**.
-- **The pass mark of the load gate** (section 15) is proposed, not agreed. Confirm it on the first run.
+- **The pass mark of the load gate** (section 15) is the plan's; it may need tuning after the first run on the host.
