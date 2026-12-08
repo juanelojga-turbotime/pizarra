@@ -72,6 +72,8 @@ export function renderPng(els, opts) {
   canvas.width = size.width;
   canvas.height = size.height;
   const ctx = canvas.getContext('2d');
+  // A browser that cannot hold a canvas this large gives no context.
+  if (!ctx) throw new Error('canvas');
   ctx.fillStyle = opts.tokens.body;
   ctx.fillRect(0, 0, size.width, size.height);
   ctx.setTransform(size.scale, 0, 0, size.scale, -b.x * size.scale, -b.y * size.scale);

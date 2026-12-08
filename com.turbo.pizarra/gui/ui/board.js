@@ -845,12 +845,17 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   let linkPress = null;
   area.addEventListener('pointerdown', (e) => {
     linkPress = null;
+    // A second finger (a pinch) never opens a link.
+    if (e.pointerType === 'touch' && !e.isPrimary) return;
     if (e.button !== 0 || e.target !== canvas.overlay || hand.isSpace()) return;
     if (voting.mode()) return; // a click votes; the voting listener above has it
     if (canEdit() && !(e.ctrlKey || e.metaKey)) return;
     const href = linkAtPoint(...boardPoint(e));
     if (!href) return;
-    if (!canEdit()) { linkPress = { id: e.pointerId, href, x: e.clientX, y: e.clientY }; return; }
+    if (!canEdit()) {
+      linkPress = { id: e.pointerId, href, x: e.clientX, y: e.clientY, slop: e.pointerType === 'touch' ? 10 : 3 };
+      return;
+    }
     e.preventDefault();
     e.stopPropagation();
     openLink(href);
@@ -858,7 +863,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   area.addEventListener('pointerup', (e) => {
     const p = linkPress;
     linkPress = null;
-    if (p && e.pointerId === p.id && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 3) openLink(p.href);
+    if (p && e.pointerId === p.id && Math.hypot(e.clientX - p.x, e.clientY - p.y) < p.slop) openLink(p.href);
   }, true);
 
   area.addEventListener('pointermove', (e) => {
@@ -1240,6 +1245,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   // ---- PNG export (pizarra-frontend.md, section 17) ----
 
   let lastExport = null;
+  let exportPanel = null; // the open export dialog, closed with the board
   // `ids` and, for each section among them, what is inside its frame.
   function withContents(ids) {
     const picked = [...ids].map((id) => store.get(id)).filter(Boolean);
@@ -1260,20 +1266,23 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     naming?.close(true);
     const secs = [...sections].map((id) => store.get(id)).filter(Boolean).sort((a, b) => (a.y - b.y) || (a.x - b.x))
       .map((el) => ({ id: el.id, name: el.name }));
-    openExport({
+    exportPanel?.close();
+    const panel = openExport({
       t, selected: selection.size, sections: secs,
       onExport: async ({ what, sectionId, scale }) => {
+        if (!alive) return;
         const els = what === 'selection' ? withContents(selection)
           : what === 'section' ? withContents(new Set([sectionId])) : [...store.all()];
         const v = voting.state();
         const votes = v && v.ended && v.totals ? { totals: v.totals, top: topIds(v.totals) } : null;
-        const out = renderPng(els.map((el) => live(el)), {
-          tokens, layout, authorLabel, scale, placeholder: '', votes,
-          arrowGeo: (el) => arrowGeo(el, true), drawnBox: (el) => drawnBox(el, layout, tokens),
-        });
-        if (!out) { toast(t('export.nothing')); return; }
-        const name = fileName(board.name);
         try {
+          // The browser may refuse a canvas this large (renderPng throws).
+          const out = renderPng(els.map((el) => live(el)), {
+            tokens, layout, authorLabel, scale, placeholder: '', votes,
+            arrowGeo: (el) => arrowGeo(el, true), drawnBox: (el) => drawnBox(el, layout, tokens),
+          });
+          if (!out) { toast(t('export.nothing')); return; }
+          const name = fileName(board.name);
           const blob = await download(out.canvas, name);
           lastExport = { name, width: out.width, height: out.height, shrunk: out.shrunk, bytes: blob.size, count: els.length };
           if (out.shrunk) toast(t('export.shrunk'));
@@ -1282,6 +1291,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
         }
       },
     });
+    exportPanel = panel;
+    panel.el.addEventListener('close', () => { if (exportPanel === panel) exportPanel = null; });
   }
 
   // ---- the shortcuts panel and the tips (pizarra-frontend.md, section 19) ----
@@ -1616,6 +1627,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   return {
     destroy() {
       helpPanel?.close();
+      exportPanel?.close();
       closeEditor(true);
       naming?.close(true);
       sync?.flush(); // leaving with unsent changes: send them one last time

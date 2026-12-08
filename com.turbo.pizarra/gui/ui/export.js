@@ -77,6 +77,7 @@ export function openExport({ t, selected, sections, onExport }) {
   const panel = openPanel({ title: t('export.title'), body, footer: [cancel, go], t });
   cancel.addEventListener('click', () => panel.close());
   go.addEventListener('click', async () => {
+    if (go.getAttribute('aria-busy') === 'true') return; // a second click while one runs
     go.setAttribute('aria-busy', 'true');
     // Let the busy state paint before the drawing holds the page.
     await new Promise((r) => setTimeout(r, 30));
