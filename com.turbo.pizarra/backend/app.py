@@ -226,7 +226,8 @@ def get_board(caller):
 
 def read_board_text(caller):
     """The board as plain text, for a Pana (core/readtext.py). `version` is the
-    board version it was read at, to send as since_version in a later sync."""
+    board version it was read at, to send as since_version in a later sync;
+    `bounds` is the box around the content, to place a recipe beside it."""
     board_id = board_id_of(param("board_id"))
     with db.Opened() as conn:
         role = board_role(conn, caller, board_id)
@@ -242,7 +243,7 @@ def read_board_text(caller):
             conn.execute("COMMIT")
     text, truncated = readtext.board_text(name, elements, vote)
     return {"board": {"id": board_id, "name": name}, "role": role, "version": version,
-            "text": text, "truncated": truncated}
+            "bounds": readtext.bounds(elements), "text": text, "truncated": truncated}
 
 
 MEMBERS = ("SELECT p.id, p.display_name, m.role, p.manager, p.caller_id IS NOT NULL "

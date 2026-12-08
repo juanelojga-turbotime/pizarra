@@ -298,6 +298,7 @@ Added on 7 Dec 2026, after the FigJam design review moved voting into the MVP (`
   - `read_board_text` lists arrows in their own group at the end, and also answers `version`.
   - `SKILL.md`: rules, every call, what can be left out, placement, undo, voting, the retro and brainstorm recipes (English and Spanish), the worked examples of `pizarra-product.md`, section 6.9, and the admin's weekly housekeeping routine. A test checks it names every call in the manifest and that its JSON example is accepted.
   - Tests: `tests/backend/test_place.py` and `tests/backend/test_readtext.py`, plus a row in `test_rules.MinimumRoleTest`. Four checks that a create with a field left out is refused now leave out a field the server cannot fill.
+- **0.11.1** (8 Dec 2026), from a second build of this step compared against PR #33. A create with its own id that leaves fields out is safe to send twice again, as `SKILL.md` promises (it was refused as "already used" the second time). `read_board_text` answers `bounds`, and the recipes in `SKILL.md` use it instead of paging through `get_board`. A ref used twice is named in its refusal; moving a missing element into a section is `not_found`. Tests in `test_place.py` and `test_readtext.py`.
 - **Merged:** not yet.
 
 ### Step 12. Export, phone and finishing (0.12.0, M)
