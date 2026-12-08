@@ -319,6 +319,7 @@ Added on 7 Dec 2026, after the FigJam design review moved voting into the MVP (`
   - Speed script on Juan's computer: a 500-element board opens in about 163 ms; at 1,000 elements every frame drew in under 16 ms (p95 3.7 ms).
   - Still to check on the host (`.beta`): the download inside Pana's frame, and the phone view on a real phone.
 - **0.12.6** (8 Dec 2026), issue #44 from the UAT on the host. On a phone a board opens at 50% or closer, on its top-left part when the fit would go lower (it went to about 24%, where labels draw as lines); "Fit" still fits it all. The board list on a phone offers no changes: no New board, Trash or People, no card menu. Product 6.11 and `pizarra-frontend.md`, section 16, say so; flow 7 covers both. Tests in `tests/gui/phone.test.js`.
+- **0.12.7** (8 Dec 2026), issue #42 from the UAT on the host. Voting is easier to see and use: my dots are 14 pixels across at any zoom and easier to click to take back (5 pixels more on an element big enough, never outside it); the Vote button always reads "Vote", with a small dot while a round runs, so the toolbar does not move; the bar is shorter, with how to vote on its own line; the top results get a dashed success-colour frame and a star, so they cannot be taken for a selection. Product 6.14 and `pizarra-frontend.md`, section 10, say so; the voting flow in `tests/e2e/flows.mjs` checks the button. Tests in `tests/gui/vote.test.js`.
 - **Merged:** not yet.
 
 ### Step 13. Pilot and first Production release (1.0.0)

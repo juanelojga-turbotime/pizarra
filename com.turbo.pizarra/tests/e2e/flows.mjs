@@ -827,9 +827,11 @@ try {
   await untilIn(ab2, `pizarraDebug.voting() && ${myVote}.left === 2 && ${q('.board-vote-bar')}`, 5000);
   assert.match(evalIn(ab2, `${q('.board-vote-bar')}.textContent`), /Which first\?You have 2 of 2 votes left.*Started by Ana/);
   assert.equal(evalIn(ab2, `!!${byText('.board-vote-bar button', 'End vote')}`), false, 'only the starter, the owner or the admin ends it');
-  // The label stays "Vote" so the toolbar does not move (issue #42); the running round is in its name.
+  // The label stays "Vote" so the toolbar does not move (issue #42); a dot shows the running round.
+  // Ana is already voting, so the button does not invite her to click to vote.
   assert.equal(evalJs(`${q('.board-vote-button')}.textContent.trim()`), 'Vote');
-  assert.equal(evalJs(`${q('.board-vote-button')}.getAttribute('aria-label')`), 'A vote is running. Click to vote.');
+  assert.equal(evalJs(`!!${q('.board-vote-button .board-vote-button__live')}`), true);
+  assert.equal(evalJs(`${q('.board-vote-button')}.getAttribute('aria-label')`), 'Vote');
   const voteA = `(${stickyWith('Vote A')}).id`;
   const voteB = `(${stickyWith('Vote B')}).id`;
   const mine = (run) => JSON.parse(evalIn(run, `JSON.stringify((() => { const v = ${myVote}, a = ${voteA}, b = ${voteB}; return [v.mine[a] || 0, v.mine[b] || 0, v.left, 'totals' in v]; })())`));

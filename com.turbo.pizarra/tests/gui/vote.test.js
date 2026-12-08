@@ -50,6 +50,19 @@ test('dots are at least 10 pixels across, with a larger area to take a vote back
   assert.ok(!onDot(box, 1, p.x - VOTE_DOT_R - VOTE_DOT_HIT - 1, p.y));
 });
 
+test('a click outside the element, or on a small element away from the dot, never takes a vote back', () => {
+  const box = { x: 0, y: 0, w: 200, h: 200 };
+  const [p] = dotPoints(box, 1);
+  // Just past the right edge, on a neighbour: within reach of the dot, but outside the box.
+  assert.ok(!onDot(box, 1, box.w + 1, p.y));
+  assert.ok(!onDot(box, 1, p.x, -1));
+  // A small element (zoomed out): only the dot itself counts, not the extra distance.
+  const tiny = { x: 0, y: 0, w: 30, h: 30 };
+  const [q] = dotPoints(tiny, 1);
+  assert.ok(onDot(tiny, 1, q.x, q.y));
+  assert.ok(!onDot(tiny, 1, q.x - VOTE_DOT_R - 2, q.y));
+});
+
 test('the three highest totals are highlighted, ties included', () => {
   assert.deepEqual([...topIds({ a: 5, b: 4, c: 4, d: 2 })].sort(), ['a', 'b', 'c']);
   assert.deepEqual([...topIds({ a: 5, b: 3, c: 3, d: 3, e: 1 })].sort(), ['a', 'b', 'c', 'd']);
