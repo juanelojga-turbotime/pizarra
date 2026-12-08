@@ -9,6 +9,14 @@ export function errorText(t, err, vars = {}) {
   return text === key ? t('error.internal') : text;
 }
 
+// What a screen that could not load says, and whether "Try again" can help.
+// A 401 (no Pana session) has its own text and no retry.
+export function loadFailure(err, offlineKey) {
+  const code = err && err.code;
+  if (code === 'no_session') return { key: 'error.no_session', retry: false };
+  return { key: code === 'offline' ? offlineKey : 'error.internal', retry: true };
+}
+
 export function toast(message, opts = {}) {
   return window.PanaToast?.show({ message, ...opts });
 }

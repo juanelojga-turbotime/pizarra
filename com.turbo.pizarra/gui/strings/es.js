@@ -106,6 +106,7 @@ export default {
   'error.server_error': 'Algo falló en el anfitrión.',
   'error.offline': 'No se puede conectar con el anfitrión. Tus cambios se enviarán cuando vuelva.',
   'error.share_ended': 'Este enlace compartido terminó.',
+  'error.no_session': 'Abre Pizarra desde tu Pana.',
   'error.no_caller': 'Algo falló.',
   'error.bad_request': 'Algo falló.',
 

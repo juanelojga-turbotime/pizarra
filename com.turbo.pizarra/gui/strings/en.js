@@ -106,6 +106,7 @@ export default {
   'error.server_error': 'Something went wrong on the host.',
   'error.offline': 'Can\'t reach the host. Your changes will be sent when it\'s back.',
   'error.share_ended': 'This share has ended.',
+  'error.no_session': 'Open Pizarra from your Pana.',
   'error.no_caller': 'Something went wrong.',
   'error.bad_request': 'Something went wrong.',
 

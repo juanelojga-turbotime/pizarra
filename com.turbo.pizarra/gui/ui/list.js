@@ -5,6 +5,7 @@
 // Dropdown has rename, duplicate and delete for the owner and the admin;
 // duplicate also needs the manager mark, because it creates a board.
 import { h } from './dom.js';
+import { loadFailure } from './notices.js';
 import { icon } from '../icons.js';
 import { ago } from '../format.js';
 import { MAX_NAME } from '../limits.js';
@@ -17,17 +18,17 @@ export function renderListLoading(view, t) {
         style: { '--pana-skeleton-index': String(i) } }))));
 }
 
-// The list could not load: say why, with a Retry, instead of an empty list.
+// The list could not load: say why, with a Retry when it can help, instead of an empty list.
 export function renderListFailure(view, t, err, onRetry) {
+  const { key, retry } = loadFailure(err, 'list.offline');
   view.replaceChildren(
     h('header', { className: 'list-header' }, h('h1', { className: 'list-title' }, t('list.title'))),
     h('div', { className: 'pana-empty-state' },
       h('div', { className: 'pana-empty-state__text' },
-        h('p', { className: 'pana-empty-state__description' },
-          t(err && err.code === 'offline' ? 'list.offline' : 'error.internal'))),
-      h('div', { className: 'pana-empty-state__actions' },
+        h('p', { className: 'pana-empty-state__description' }, t(key))),
+      retry ? h('div', { className: 'pana-empty-state__actions' },
         h('button', { type: 'button', className: 'pana-button pana-button--secondary', onClick: onRetry },
-          t('common.retry')))));
+          t('common.retry'))) : null));
 }
 
 export const ROLE_BADGE = { admin: ' pana-badge--purple', owner: ' pana-badge--green', editor: ' pana-badge--blue', viewer: '' };

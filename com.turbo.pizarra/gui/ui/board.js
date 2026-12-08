@@ -64,7 +64,7 @@ import { makeWho } from './who.js';
 import { openMembers } from './members.js';
 import { makeBoardMenu } from './menu.js';
 import { openRename } from './newboard.js';
-import { banner, toast, toastError } from './notices.js';
+import { banner, loadFailure, toast, toastError } from './notices.js';
 import { makeVoting } from './vote.js';
 import { onDot, topIds } from '../canvas/draw/vote.js';
 import { openHelp } from './help.js';
@@ -1495,9 +1495,10 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   // ---- loading ----
 
   function showFailure(err) {
+    const { key, retry } = loadFailure(err, 'error.offline');
     loading.replaceChildren(h('div', { className: 'board-failure' },
-      h('p', {}, t(err.code === 'offline' ? 'error.offline' : 'error.internal')),
-      h('button', { type: 'button', className: 'pana-button pana-button--secondary', onClick: () => { loading.replaceChildren(spinner(t('common.loading'))); load(); } },
+      h('p', {}, t(key)),
+      retry && h('button', { type: 'button', className: 'pana-button pana-button--secondary', onClick: () => { loading.replaceChildren(spinner(t('common.loading'))); load(); } },
         t('common.retry'))));
   }
 
