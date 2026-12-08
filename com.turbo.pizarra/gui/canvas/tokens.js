@@ -35,6 +35,8 @@ export function readTokens(root = document.documentElement) {
     borderStrong: color('--pana-color-border-strong'),
     accent: color('--pana-color-accent'),
     focus: color('--pana-color-focus-ring'),
+    success: color('--pana-color-success'),
+    onSuccess: color('--pana-color-on-success'),
     font: raw('--pana-font-family') || 'Inter, system-ui, sans-serif',
     shadow: color('--pana-color-text-primary'),
     tints,

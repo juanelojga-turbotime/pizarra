@@ -185,7 +185,17 @@ body.screen-board #view { max-width: none; padding: 0; height: 100dvh; }
 /* Voting (step 10): the Vote button sits next to the toolbar; the bar is a Banner in .board-notices. */
 .board-tools { display: flex; align-items: center; gap: var(--pana-space-2); justify-self: center; }
 .board-vote-button--on { border-color: var(--pana-color-accent); }
+/* Issue #42: the button keeps its place (and the toolbar its position) when it
+   is not offered, and a running round shows as a small dot, not a longer label. */
+.board-vote-button { position: relative; }
+.board-vote-button--away { visibility: hidden; }
+.board-vote-button__live {
+  position: absolute; top: 4px; right: 4px; width: 8px; height: 8px;
+  border-radius: 50%; background: var(--pana-color-success);
+  box-shadow: 0 0 0 2px var(--pana-color-background-surface);
+}
 .board-vote-bar .pana-banner__description { overflow-wrap: anywhere; }
+.board-vote-bar .board-vote-bar__how { color: var(--pana-color-text-secondary); }
 
 /* Step 12: the hint on an empty board, the shortcuts panel, the tips, the
    hidden list, the export dialog and the phone view. */
@@ -215,3 +225,15 @@ body.screen-board #view { max-width: none; padding: 0; height: 100dvh; }
 .board-name--phone { margin: 0; font-family: var(--pana-font-family); font-size: var(--pana-font-size-body); font-weight: 600; line-height: inherit; }
 .board--phone .board-bottom__row { grid-template-columns: 1fr auto; }
 .board--phone .board-bottom__row > span:first-child { display: none; }
+
+/* Issue #41: nothing floats over the toolbar, a section's name or a handle.
+   On the board, toasts rise above the bottom bar (ui/clear.js measures it).
+   A control with a selection handle under it fades and lets clicks through. */
+body.screen-board .pana-toast-region {
+  bottom: calc(max(var(--pana-space-4), env(safe-area-inset-bottom)) + var(--board-toast-lift, 0px) + var(--pana-space-2));
+}
+/* The wrappers let clicks through; only the controls in them catch them. */
+.board-top__end, .board-tools { pointer-events: none; }
+.board-top__end > *, .board-tools > * { pointer-events: auto; }
+.board-yield { opacity: 0.25; pointer-events: none !important; transition: opacity var(--pana-motion-duration-fast, 120ms) linear; }
+@media (prefers-reduced-motion: reduce) { .board-yield { transition: none; } }
