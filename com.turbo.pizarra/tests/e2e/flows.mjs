@@ -1032,6 +1032,66 @@ try {
   await until(`!${stickyWith('First idea')} && !pizarraDebug.busy()`);
   await until(`!${q('.board-empty')}.hidden`);
   console.log('ok flow 22: PNG export of the board (made smaller) and of a section at 1x and 2x, the shortcuts panel, the tips once, the empty-board hint, the hidden list');
+
+  // 23. Keys after a click on a button (issue #36), with real clicks and key
+  //     presses: a clicked button keeps the focus, and the next key still acts
+  //     on the board. A dialog keeps its keys.
+  const pressedTool = () => evalJs(`[...document.querySelectorAll('.board-toolbar button')].find(b => b.getAttribute('aria-pressed') === 'true')?.value`);
+  const areaFocused = () => evalJs(`document.activeElement === ${q('.board-area')}`);
+  // A real click must not land on a Toast left by an earlier step.
+  const noToasts = () => evalJs(`document.querySelectorAll('.pana-toast').forEach(t => t.remove()), true`);
+  noToasts();
+  ab('click', '.board-toolbar button[value="hand"]');
+  assert.equal(evalJs('document.activeElement.value'), 'hand', 'the clicked tool keeps the focus');
+  ab('press', 'r');
+  assert.equal(pressedTool(), 'rect', 'R after a click on the hand tool');
+  assert.equal(areaFocused(), true, 'the focus is back on the board area');
+  ab('click', '.board-zoom button[aria-label="Zoom out"]');
+  ab('press', 'f');
+  assert.equal(pressedTool(), 'section', 'F after a click on Zoom out');
+  ab('click', '.board-zoom button[aria-label="Zoom out"]');
+  ab('press', 'Escape');
+  assert.equal(pressedTool(), 'select', 'Escape after a click on Zoom out');
+  // The colour bar: a click on a swatch, then Ctrl+Z undoes it.
+  evalJs(key('s'));
+  evalJs(pressAt(0, 0));
+  await until(q('.board-editor'));
+  typeIn('Keys');
+  await closeEditor();
+  evalJs(pressOn(stickyWith('Keys')));
+  await until(`${q('.board-options')} && !${q('.board-options')}.hidden && ${q('.board-options .board-swatch--blue')}`);
+  const colourBefore = evalJs(`(${stickyWith('Keys')}).color`);
+  noToasts();
+  ab('click', '.board-options .board-swatch--blue');
+  await until(`(${stickyWith('Keys')}).color === 'blue'`);
+  ab('press', 'Control+z');
+  await until(`(${stickyWith('Keys')}).color === ${JSON.stringify(colourBefore)}`);
+  ab('press', 'Escape');
+  // A dialog keeps its keys: S in the shortcuts panel picks no tool.
+  ab('press', 'r');
+  assert.equal(pressedTool(), 'rect');
+  ab('press', '?');
+  await until(q('dialog[open] .help-list'));
+  ab('press', 's');
+  assert.equal(pressedTool(), 'rect', 'S in a dialog picks no tool');
+  ab('press', 'Escape');
+  await until(`!${q('dialog[open]')}`);
+  // The tips: after "Next" and after "Got it".
+  evalJs(`localStorage.removeItem('pizarra.tips.v1'), true`);
+  ab('open', `${base}?as=ana@example.com&board=${boardId}`);
+  await until(`${boardReady} && ${q('.board-tip')}`);
+  evalJs(`${byText('.board-tip button', 'Next')}.setAttribute('data-test', 'next'), true`);
+  noToasts();
+  ab('click', '.board-tip button[data-test="next"]');
+  await until(`${q('.board-tip')}?.dataset.tip === 'move'`);
+  ab('press', 'h');
+  assert.equal(pressedTool(), 'hand', 'H after "Next"');
+  evalJs(`${byText('.board-tip button', 'Got it')}.setAttribute('data-test', 'got'), true`);
+  ab('click', '.board-tip button[data-test="got"]');
+  await until(`!${q('.board-tip')}`);
+  ab('press', 's');
+  assert.equal(pressedTool(), 'sticky', 'S after "Got it"');
+  console.log('ok flow 23: keys reach the board after a click on a tool, Zoom out, a swatch and a tip\'s buttons; a dialog keeps its keys');
   console.log('flows: all passed');
 } finally {
   try { ab('close'); } catch { /* already closed */ }
