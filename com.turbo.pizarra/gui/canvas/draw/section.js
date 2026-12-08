@@ -7,7 +7,7 @@
 import { SECTION_NAME_PX, SECTION_NAME_GAP_PX, SECTION_NAME_PAD_PX } from '../../limits.js';
 
 // How a section is filled (issue #43). In the light theme: its tint at 60% of
-// the token's strength (18% until 0.12.5, which was faint). In the dark theme:
+// the token's strength (18% until 0.12.10, which was faint). In the dark theme:
 // the tint's "on" colour at 12%, because some dark tints are opaque greys (blue,
 // the default) and a tint at low strength was almost invisible on the dark
 // board. The border is the "on" colour, stronger in the dark theme.
