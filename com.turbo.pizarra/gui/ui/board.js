@@ -1370,10 +1370,20 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     try { return !!document.querySelector('dialog[open], [popover="auto"]:popover-open'); }
     catch { return !!document.querySelector('dialog[open]'); }
   };
+  // Text selected on the page (not in the board area): Ctrl or Cmd plus C copies
+  // it, and the board must not put its own copy over it.
+  const pageText = () => {
+    const sel = document.getSelection?.();
+    return !!sel && !sel.isCollapsed && !area.contains(sel.anchorNode);
+  };
   const onKey = (e) => {
-    const from = boardKeySource(e, { area, root, dialogOpen: dialogOpen() });
-    if (!from || !boardKey(e) || from === 'area') return;
-    if (alive && root.isConnected) area.focus({ preventScroll: true });
+    const from = boardKeySource(e, { area, root, dialogOpen: dialogOpen(), pageText: pageText() });
+    if (!from) return;
+    const before = document.activeElement;
+    if (!boardKey(e) || from === 'area') return;
+    // A key that moved the focus itself (Enter opens the editor or the section's
+    // name, "?" the shortcuts panel) keeps it there: taking it back would close them.
+    if (alive && root.isConnected && document.activeElement === before) area.focus({ preventScroll: true });
   };
   document.addEventListener('keydown', onKey);
   cleanups.push(() => document.removeEventListener('keydown', onKey));

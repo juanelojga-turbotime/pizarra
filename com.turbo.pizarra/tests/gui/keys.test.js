@@ -56,6 +56,20 @@ test('nothing focused: the board takes the key, unless a dialog is open', () => 
   assert.equal(boardKeySource(key(body), { ...ctx, dialogOpen: true }), null);
 });
 
+test('text selected on the page keeps Ctrl or Cmd plus C and X; other keys still reach the board', () => {
+  const tool = el('BUTTON', root);
+  const sel = { ...ctx, pageText: true };
+  for (const target of [body, tool]) {
+    assert.equal(boardKeySource(key(target, 'c', { ctrlKey: true }), sel), null);
+    assert.equal(boardKeySource(key(target, 'C', { metaKey: true }), sel), null);
+    assert.equal(boardKeySource(key(target, 'x', { ctrlKey: true }), sel), null);
+    assert.notEqual(boardKeySource(key(target, 'v', { ctrlKey: true }), sel), null);
+    assert.notEqual(boardKeySource(key(target, 'c'), sel), null);
+  }
+  assert.notEqual(boardKeySource(key(body, 'c', { ctrlKey: true }), ctx), null);
+  assert.equal(boardKeySource(key(area, 'c', { ctrlKey: true }), sel), 'area');
+});
+
 test('an open picker Popover keeps the keys of its opener and of the page; the area still gives them', () => {
   const tableTool = el('BUTTON', el('DIV', root, ['.board-tools']));
   const open = { ...ctx, dialogOpen: true };

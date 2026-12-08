@@ -20,10 +20,13 @@ const KEEPS_KEYS = 'dialog, [role="dialog"]:not(.board-tip), [role="menu"], [rol
 // neither does a key already used (a group's arrow keys, a tip's Escape).
 // dialogOpen is true while a dialog or a menu or picker Popover is open (the
 // table picker, say): then only the board area gives its keys to the board.
-export function boardKeySource(e, { area, root, dialogOpen = false }) {
+// pageText is true while text outside the board area is selected: then Ctrl or
+// Cmd plus C (and X) copies that text, and only the board area gives them.
+export function boardKeySource(e, { area, root, dialogOpen = false, pageText = false }) {
   const tg = e.target;
   if (tg === area) return 'area';
   if (e.defaultPrevented || e.isComposing || dialogOpen) return null;
+  if (pageText && (e.ctrlKey || e.metaKey) && /^[cx]$/i.test(e.key)) return null;
   if (!tg || !tg.tagName) return null;
   if (tg.tagName === 'BODY' || tg.tagName === 'HTML') return 'page';
   if (tg.tagName !== 'BUTTON' || BUTTON_KEYS.has(e.key)) return null;
