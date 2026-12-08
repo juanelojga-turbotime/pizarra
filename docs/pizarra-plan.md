@@ -219,12 +219,21 @@ The heart of Pizarra: people work on one board together.
   - Tests are in `tests/backend/test_sections.py` and `tests/gui/sections.test.js`. The browser flows add flow 17: a section drawn around two stickies and named, dragged by its name with what is inside for both people; flow 5 of `pizarra-frontend.md` (Mia, offline, nudges a sticky that Ana then locks; back online, her move is refused and undone with a Toast); unlocking and moving it; a locked section that does not move; all after a reload.
 - **Merged:** not yet.
 
-### Step 7. Tables (0.7.0, M)
+### Step 7. Tables (0.8.0, M)
 
 - **Back end.** The `table` change (insert, delete and move rows and columns) and cell changes, last write wins per cell; the table size limit.
 - **Front end.** `draw/table.js`, `tools/table.js`, cell editing with the text editor.
 - **Product features.** Basic table.
 - **Done when.** Two people add rows at the same spot and both rows survive. Typing in two different cells at once loses nothing. A table that would pass 90 KB is refused with a clear message.
+- **Version.** Built as `0.8.0`, not `0.7.0`: steps 6 (sections, `0.7.0`) and 10 (voting, `0.9.0`) were built at the same time (8 Dec 2026), each with its own minor version.
+- **How it was built, where it differs from or adds to the documents** (written back into them, 8 Dec 2026).
+  - No migration: a table is one element in `elements.data`. The server checks the table fields (`core/model.py`), merges `cells` per cell and applies the `table` change (`core/changes.py`). A cell of a row someone deleted is dropped, not refused; the last row or column cannot be deleted.
+  - The selection lock still holds the whole table, so in the browser one person works on a table at a time. "Two people at the same spot" and "two cells at once" are proved where they can happen: two calls from the same board version (a lapsed hold, a Pana, an offline queue) in `tests/backend/test_tables.py`, and the same rules in the store in `tests/gui/tables.test.js`. Flow 17 shows the two people one after the other in the browser.
+  - The interaction (`tools/table.js`, `attachTable`): handles above the columns and beside the rows of a selected table; a plus on the nearest edge while the pointer is near them; a column line to drag; a click on a cell of the selected table, or a double-click on any table, opens the editor; Tab past the last cell adds a row. The product document's "column headers" are these handles.
+  - `canvas/draw/table.js` gives the rows, columns, cell frames and handles. The layout cache keeps each cell as `<table id>|<row id>:<col id>`.
+  - Proposed sizes: a new table 3 by 3, columns 160 (at least 40), rows at least 36, cell padding 8, cell text 14; handles 12 screen pixels, 4 from the table; pluses 8 in radius; a column line within 5. In `core/limits.py` and `gui/limits.js`.
+  - The table tool's icon is the design system's own `table`. The NumberInput component is added to `dev/vendor_design.py` (step 10 needs it too).
+  - A refused table shows "This table is too big to save. Shorten some cells or remove rows." The browser flows add flow 18 (tables, two people, too big).
 - **Merged:** not yet.
 
 ### Step 8. Undo and clipboard (0.8.0, M)

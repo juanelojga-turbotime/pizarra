@@ -7,12 +7,23 @@
 // What is drawn is the server copy with `sent`, then `pending`, applied on top.
 // A change is drawn at once; the host's answer only confirms or refuses it.
 
+import { mergeCells, tableAction } from './tools/table.js';
+
 const clone = (v) => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
+
+// A set's fields over an element. A table's `cells` merge per cell, as on the
+// server (pizarra-backend.md, section 7).
+function setFields(base, fields) {
+  const next = { ...base, ...clone(fields) };
+  if (base.type === 'table' && fields.cells) next.cells = mergeCells({ ...next, cells: base.cells }, fields.cells);
+  return next;
+}
 
 function applyOne(base, change) {
   if (change.op === 'create') return { ...clone(change.el), deleted: false };
   if (change.op === 'delete') return null;
-  if (change.op === 'set') return base ? { ...base, ...clone(change.fields) } : null;
+  if (change.op === 'set') return base ? setFields(base, change.fields) : null;
+  if (change.op === 'table') return base ? tableAction(base, change) : null;
   return base;
 }
 
@@ -49,8 +60,17 @@ export function makeStore() {
     for (let i = pending.length - 1; i >= 0; i--) if (pending[i].id === id) { last = i; break; }
     const prev = last >= 0 ? pending[last].change : null;
     if (change.op === 'set' && prev && last === pending.length - 1) {
-      if (prev.op === 'set') { prev.fields = { ...prev.fields, ...clone(change.fields) }; return; }
-      if (prev.op === 'create') { prev.el = { ...prev.el, ...clone(change.fields) }; return; }
+      // Sets of different table cells stay apart, so a refused cell (a table
+      // grown too big) never takes another cell's text with it.
+      const a = prev.op === 'set' && prev.fields.cells ? Object.keys(prev.fields.cells).sort().join() : null;
+      const b = change.fields.cells ? Object.keys(change.fields.cells).sort().join() : null;
+      if (prev.op === 'set' && (a === null || b === null || a === b)) {
+        const cells = prev.fields.cells && change.fields.cells ? { ...prev.fields.cells, ...clone(change.fields.cells) } : null;
+        prev.fields = { ...prev.fields, ...clone(change.fields) };
+        if (cells) prev.fields.cells = cells;
+        return;
+      }
+      if (prev.op === 'create') { prev.el = setFields(prev.el, change.fields); return; }
     }
     if (change.op === 'delete' && prev && prev.op === 'create') {
       const known = server.has(id) || sent.some((p) => p.id === id);

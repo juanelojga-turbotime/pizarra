@@ -1,7 +1,7 @@
 """The element format and its checks (pizarra-backend.md, section 6).
 
 Step 3 knew the sticky; step 4 adds the shapes and the text box; step 5 the
-arrow; step 6 the section. Later steps add their types to TYPES. The
+arrow; step 6 the section; step 7 the table. Later steps add their types to TYPES. The
 server checks the merged element after every create and set, never only the
 fields sent, and refuses unknown fields so a typo is never stored.
 """
@@ -28,6 +28,7 @@ TYPES = {
     "arrow": ("from_id", "to_id", "from_anchor", "to_anchor", "from_point", "to_point",
               "style", "label"),
     "section": ("name", "color"),
+    "table": ("row_ids", "col_ids", "col_widths", "cells"),
 }
 SHAPES = ("rect", "ellipse", "diamond")
 TEXT_SIZES = ("small", "medium", "large")
@@ -143,6 +144,49 @@ def _check_end(el, end):
         raise _bad("A free end needs %s_point [x, y] on the board." % end)
 
 
+def cell_key(row, col):
+    return "%s:%s" % (row, col)
+
+
+def _check_ids(el, key, most, what):
+    ids = el[key]
+    if not isinstance(ids, list) or not all(is_element_id(v) for v in ids):
+        raise _bad("%s must be a list of ids." % key)
+    if not ids:
+        raise _bad("A table needs at least one %s." % what)
+    if len(set(ids)) != len(ids):
+        raise _bad("%s holds the same id twice." % key)
+    if len(ids) > most:
+        raise Fail("too_large", "A table has at most %d %ss." % (most, what))
+
+
+def _check_table(el):
+    """A table: ordered row and column ids, a width per column (a column with
+    none takes TABLE_COL_W), and a text per non-empty cell, keyed "row:col"."""
+    _check_ids(el, "row_ids", limits.MAX_TABLE_ROWS, "row")
+    _check_ids(el, "col_ids", limits.MAX_TABLE_COLS, "column")
+    if set(el["row_ids"]) & set(el["col_ids"]):
+        raise _bad("A row and a column cannot share an id.")
+    widths, cols = el["col_widths"], set(el["col_ids"])
+    if not isinstance(widths, dict):
+        raise _bad("col_widths must be a map from column id to width.")
+    for col, w in widths.items():
+        if col not in cols:
+            raise _bad("col_widths names a column the table does not have.")
+        if (isinstance(w, bool) or not isinstance(w, (int, float)) or not math.isfinite(w)
+                or not limits.TABLE_COL_MIN <= w <= limits.MAX_SIZE):
+            raise _bad("A column width must be a number from %d to %d."
+                       % (limits.TABLE_COL_MIN, limits.MAX_SIZE))
+    cells, rows = el["cells"], set(el["row_ids"])
+    if not isinstance(cells, dict):
+        raise _bad("cells must be a map from \"row:col\" to text.")
+    for key, text in cells.items():
+        row, _, col = key.partition(":")
+        if row not in rows or col not in cols:
+            raise _bad("cells names a cell the table does not have.")
+        check_text(text, "A cell")
+
+
 def check(el):
     """Checks a whole element (columns, data and server-set fields together)."""
     if not isinstance(el, dict):
@@ -196,8 +240,12 @@ def check(el):
         if el["color"] not in TINTS:
             raise _bad("color must be a tint name.")
         check_name(el["name"])
+    elif kind == "table":
+        _check_table(el)
     if len(encode(el).encode("utf-8")) > limits.MAX_ELEMENT_BYTES:
-        raise Fail("too_large", "The element would be larger than %d bytes." % limits.MAX_ELEMENT_BYTES)
+        what = "The table" if kind == "table" else "The element"
+        raise Fail("too_large", "%s would be larger than %d bytes, too big for one call."
+                   % (what, limits.MAX_ELEMENT_BYTES))
 
 
 def split(el):

@@ -19,7 +19,7 @@ import { onBorder } from '../canvas/draw/section.js';
 import { endFields } from './arrow.js';
 
 // Tools that place an element with a click or a drag.
-const PLACERS = new Set(['text', 'rect', 'ellipse', 'diamond', 'section']);
+const PLACERS = new Set(['text', 'rect', 'ellipse', 'diamond', 'section', 'table']);
 
 const DRAG_PX = 3;
 

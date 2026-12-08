@@ -24,8 +24,10 @@ import {
 // the height its text of textH board units needs. inkFor(el) -> the text colour.
 // boxFor(el, text) -> the box the element is drawn in with this text; the bar
 // sits above it. onInput() is called after every change, so the canvas redraws.
+// onTab(back), for a table cell: Tab and Shift plus Tab close the editor and
+// call it, so the next cell opens; list lines are indented with the bar there.
 export function openEditor({
-  view, el, t, label, frameFor, inkFor, boxFor, onInput, onText, onClose, onQuickAdd, tabIndents = true,
+  view, el, t, label, frameFor, inkFor, boxFor, onInput, onText, onClose, onQuickAdd, onTab, tabIndents = true,
   setTimer = setTimeout, clearTimer = clearTimeout,
 }) {
   const div = h('div', {
@@ -252,6 +254,12 @@ export function openEditor({
       e.preventDefault();
       const r = splitLine(text, c.start, c.end);
       show(r.text, r.caret);
+      return;
+    }
+    if (e.key === 'Tab' && onTab && !mod && !e.altKey) {
+      e.preventDefault();
+      close();
+      onTab(e.shiftKey);
       return;
     }
     // Tab indents list lines only; on plain lines it moves focus as usual.

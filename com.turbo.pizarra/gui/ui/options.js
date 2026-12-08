@@ -105,7 +105,10 @@ export function makeOptions({ t, view, onColor, onAuthor, onFill, onSize, onStyl
     const [x, y] = toScreen(cam, b.x + b.w / 2, b.y);
     const w = root.offsetWidth;
     const left = Math.max(8, Math.min(view.width - w - 8, x - w / 2));
-    const gap = els.every((e) => e.type === 'sticky') ? Math.max(14, plusReach(cam.zoom) + 4) : 14;
+    // Over stickies it keeps clear of the quick-add pluses; over a table, of
+    // its column handles and their pluses.
+    const gap = els.every((e) => e.type === 'sticky') ? Math.max(14, plusReach(cam.zoom) + 4)
+      : els.length === 1 && els[0].type === 'table' ? 44 : 14;
     const top = y - root.offsetHeight - gap < 56 ? toScreen(cam, 0, b.y + b.h)[1] + gap : y - root.offsetHeight - gap;
     root.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
   }

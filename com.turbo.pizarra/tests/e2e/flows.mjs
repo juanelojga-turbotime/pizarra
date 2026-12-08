@@ -35,6 +35,12 @@
 //      5): Mia, offline, nudges a sticky; Ana locks it; when Mia is back her move
 //      is refused, undone on her screen, with a Toast. Mia cannot drag it, unlocks
 //      it and moves it. A locked section does not move. All of it after a reload.
+//  18. tables (step 7): Ana places a 2 by 3 table from the table tool's
+//      Popover and types in two cells, Tab between them; Mia sees both. Mia
+//      adds a row after the first with its plus, then Ana adds one at the
+//      same spot: both rows stay. Mia widens a column by its line and deletes
+//      a column by its handle; Ana sees both. Ana fills cells until the table
+//      would pass 90 KB: the host refuses it and she sees why.
 //   node tests/e2e/flows.mjs
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -697,6 +703,84 @@ try {
   await until(boardReady);
   await until(`${theSection}.name === 'Plan' && ${theSection}.locked === true && ${theSection}.x === -2900 && ${stickyWith('Out')}.x === ${before[2][0]}`);
   console.log('ok flow 17: a section moves what is inside it for both, a locked element refuses a move from someone else, and unlocking frees it');
+  // 18. Tables (step 7), with Ana (ab) and Mia (ab2) on the same board.
+  evalJs(key('Escape'));
+  evalIn(ab2, key('Escape'));
+  evalIn(ab2, `pizarraDebug.zoomTo(1), pizarraDebug.lookAt(-2600, 6400), true`);
+  evalJs(`pizarraDebug.zoomTo(1), pizarraDebug.lookAt(-2600, 6400), true`);
+  evalJs(`${q('button[aria-label="Table"]')}.click(), true`);
+  await until(`${q('.board-table-picker')}.matches(':popover-open')`);
+  evalJs(`(() => { const [r, c] = document.querySelectorAll('.board-table-picker input'); r.value = '2'; c.value = '3'; return true; })()`);
+  evalJs(pressAt(-2600, 6400));
+  const theTable = `pizarraDebug.elements().find(e => e.type === 'table')`;
+  const cellOf = (r, c) => `(${theTable}).row_ids[${r}] + ':' + (${theTable}).col_ids[${c}]`;
+  const cellText = (r, c) => `(((${theTable}).cells[${cellOf(r, c)}]) || {}).s`;
+  await until(`${theTable} && pizarraDebug.editCell() === ${cellOf(0, 0)} && ${q('.board-editor')}`);
+  assert.deepEqual(JSON.parse(evalJs(`JSON.stringify([(${theTable}).row_ids.length, (${theTable}).col_ids.length])`)), [2, 3]);
+  assert.equal(evalJs(`${q('.board-editor')}.getAttribute('aria-label')`), 'Table cell');
+  typeIn('Item');
+  editorKey('Tab');
+  await until(`pizarraDebug.editCell() === ${cellOf(0, 1)} && ${q('.board-editor')}`);
+  typeIn('Owner');
+  await closeEditor();
+  await until(`${cellText(0, 0)} === 'Item' && ${cellText(0, 1)} === 'Owner' && !pizarraDebug.busy()`);
+  await untilIn(ab2, `${cellText(0, 0)} === 'Item' && ${cellText(0, 1)} === 'Owner'`, 5000);
+  // Ana lets go; Mia selects the table and adds a row after the first with its plus.
+  evalJs(key('Escape'));
+  await untilIn(ab2, `!pizarraDebug.held()[(${theTable}).id]`, 5000);
+  evalIn(ab2, pressOn(theTable));
+  await untilIn(ab2, `pizarraDebug.selection()[0] === (${theTable}).id`);
+  // The row plus shows only while the pointer is near the row handles.
+  const rowPlus = (r) => `(() => { const g = pizarraDebug.tableGeo((${theTable}).id); const { o, toClient } = ${overlayAt};
+    const [x0] = toClient(g.x, g.y); const [, y] = toClient(g.x, g.rows[${r}].y + g.rows[${r}].h); const x = x0 - 26;
+    ${ptr('pointermove', 'x', 'y')}; ${ptr('pointerdown', 'x', 'y')}; ${ptr('pointerup', 'x', 'y')}; return true; })()`;
+  const firstRow = evalJs(`(${theTable}).row_ids[0]`);
+  evalIn(ab2, rowPlus(0));
+  await untilIn(ab2, `(${theTable}).row_ids.length === 3 && !pizarraDebug.busy()`);
+  const miaRow = evalIn(ab2, `(${theTable}).row_ids[1]`);
+  evalIn(ab2, key('Escape'));
+  await until(`(${theTable}).row_ids.length === 3 && !pizarraDebug.held()[(${theTable}).id]`, 5000);
+  evalJs(pressOn(theTable));
+  await until(`pizarraDebug.selection()[0] === (${theTable}).id`);
+  evalJs(rowPlus(0));
+  await until(`(${theTable}).row_ids.length === 4 && !pizarraDebug.busy()`);
+  const order = (run) => JSON.parse(evalIn(run, `JSON.stringify((${theTable}).row_ids)`));
+  const anaRows = order(ab);
+  assert.equal(anaRows[0], firstRow);
+  assert.equal(anaRows[2], miaRow, "Mia's row stays");
+  assert.ok(![firstRow, miaRow].includes(anaRows[1]), "Ana's row goes right after the first, before Mia's");
+  await untilIn(ab2, `JSON.stringify((${theTable}).row_ids) === ${JSON.stringify(JSON.stringify(anaRows))}`, 5000);
+  // Mia widens the first column by its line, and deletes the last column by its handle.
+  evalJs(key('Escape'));
+  await untilIn(ab2, `!pizarraDebug.held()[(${theTable}).id]`, 5000);
+  evalIn(ab2, pressOn(theTable));
+  await untilIn(ab2, `pizarraDebug.selection()[0] === (${theTable}).id`);
+  evalIn(ab2, `(() => { const g = pizarraDebug.tableGeo((${theTable}).id); const x = g.x + g.cols[0].w, y = g.y + 20;
+    return ${drag('x', 'y', 'x + 60', 'y')}; })()`);
+  const firstCol = evalJs(`(${theTable}).col_ids[0]`);
+  await untilIn(ab2, `(${theTable}).col_widths[${JSON.stringify(firstCol)}] === 220 && !pizarraDebug.busy()`);
+  evalIn(ab2, `(() => { const g = pizarraDebug.tableGeo((${theTable}).id); const c = g.cols[2]; const { o, toClient } = ${overlayAt};
+    const [x, y] = toClient(c.x + c.w / 2, g.y); const yy = y - 10; ${ptr('pointerdown', 'x', 'yy')}; ${ptr('pointerup', 'x', 'yy')}; return true; })()`);
+  await untilIn(ab2, `pizarraDebug.tablePart() && pizarraDebug.tablePart().kind === 'col'`);
+  evalIn(ab2, key('Delete'));
+  await untilIn(ab2, `(${theTable}).col_ids.length === 2 && !pizarraDebug.busy()`);
+  await until(`(${theTable}).col_ids.length === 2 && (${theTable}).col_widths[${JSON.stringify(firstCol)}] === 220
+    && (${theTable}).w === 220 + 160 && ${cellText(0, 0)} === 'Item'`, 5000);
+  // Too big: Ana fills cells with 9,000 two-byte letters each; the fifth would pass 90 KB.
+  evalIn(ab2, key('Escape'));
+  await until(`!pizarraDebug.held()[(${theTable}).id]`, 5000);
+  evalJs(pressOn(theTable));
+  await until(`pizarraDebug.selection()[0] === (${theTable}).id`);
+  evalJs(key('Enter'));
+  for (let i = 0; i < 5; i++) {
+    await until(`${q('.board-editor')} && pizarraDebug.editCell() === ${cellOf(Math.floor(i / 2), i % 2)}`);
+    evalJs(`(document.querySelector('.board-editor').focus(), document.execCommand('selectAll'), document.execCommand('insertText', false, 'é'.repeat(9000)), true)`);
+    if (i < 4) editorKey('Tab');
+  }
+  await closeEditor();
+  await toastSeen('This table is too big to save');
+  await until(`(${cellText(1, 1)} || '').length === 9000 && !(${cellText(2, 0)}) && !pizarraDebug.busy()`);
+  console.log('ok flow 18: a table from the Popover, cells and Tab, rows added at the same spot by two people, a column widened and deleted, and too big refused');
   console.log('flows: all passed');
 } finally {
   try { ab('close'); } catch { /* already closed */ }
