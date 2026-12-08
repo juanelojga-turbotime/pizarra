@@ -223,7 +223,7 @@ Undo comes after every element type exists, so it covers them all at once.
 - **Front end.** `ui/menu.js` (the board menu: rename, export, members), `ui/trash.js`; duplicate and delete in the board list card's menu (`ui/list.js`), as `pizarra-frontend.md`, section 15, says.
 - **Product features.** Trash; duplicate and delete a board. Rename came in step 2.
 - **Done when.** A deleted board shows in Trash with its days left and can be restored. Housekeeping removes old Trash, old tombstones and old presence, and a client that is too far behind reloads cleanly.
-- **Built ahead of steps 5 to 8** (8 Dec 2026), because it touches none of the element types. No migration: `deleted_at`, `floor_version` and `meta` were in migration 001. Until step 12 builds PNG export, the board menu shows "Export as PNG (coming soon)", disabled.
+- **Built ahead of steps 5 to 8** (8 Dec 2026), because it touches none of the element types. No migration: `deleted_at`, `floor_version` and `meta` were in migration 001. Until step 12 builds PNG export, the board menu shows "Export as PNG (coming soon)", disabled. It takes version 0.6.0, after step 5 (0.5.0, PR #26), so the version never goes backwards (Juan, 8 Dec 2026).
 - **Merged:** not yet.
 
 ### Step 10. Voting (0.10.0, M)
