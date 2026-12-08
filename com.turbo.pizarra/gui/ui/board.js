@@ -107,7 +107,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   let naming = null;            // the open name field of a section
   const sections = new Set();   // ids of the live sections, for their names
   const cleanups = [];
-  const state = { drag: null, box: null, hover: null, create: null, resize: null, arrow: null,
+  const state = { drag: null, box: null, hover: null, create: null, resize: null, arrow: null, plus: null,
     table: { part: null, hover: null } };
   // The key of the table cell the editor is open on, if it is on one.
   let cellEdit = null;
@@ -178,7 +178,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       glow, now: performance.now(), layout, authorLabel, nameTag, table: tableUi(),
       votes: voting.draw(), voteBox: (id) => voteBox(id),
       focus: focusId ? focusBox(focusId) : null,
-    }), drawGhost(ctx, cam)),
+    }), drawGhost(ctx, cam), drawPlusGhost(ctx, cam), drawPlusTarget(ctx, cam)),
   });
   cleanups.push(() => canvas.destroy());
   // Toasts above the bottom bar, header controls off the handles (issue #41).
@@ -714,9 +714,80 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     edit(el.id);
   }
 
-  function quickAdd(el, side) {
+  // FigJam-style quick add: a new sticky beside `el` on `side`, joined to it by
+  // an arrow bound to both. `at` (board point) places it there instead.
+  const OPPOSITE = { right: 'left', left: 'right', top: 'bottom', bottom: 'top' };
+  function plusSticky(el, side, at) {
+    if (!at) return neighbour(store, el, side);
+    const n = neighbour(store, el, side);
+    return { ...n, x: Math.round(at[0] - n.w / 2), y: Math.round(at[1] - n.h / 2) };
+  }
+  function plusArrowBox(a, n) {
+    const ea = elementBox(a.id, true) || a;
+    const pts = [[ea.x + ea.w / 2, ea.y + ea.h / 2], [n.x + n.w / 2, n.y + n.h / 2]];
+    const x = Math.min(pts[0][0], pts[1][0]); const y = Math.min(pts[0][1], pts[1][1]);
+    return boxFields({ x, y, w: Math.abs(pts[0][0] - pts[1][0]), h: Math.abs(pts[0][1] - pts[1][1]) });
+  }
+  function quickAdd(el, side, at = null) {
     if (!canEdit()) return;
-    create(neighbour(store, el, side));
+    state.plus = null;
+    const n = plusSticky(el, side, at);
+    const arrow = newArrow(store, { id: el.id, anchor: at ? null : side }, { id: n.id, anchor: at ? null : OPPOSITE[side] }, lastStyle);
+    arrow.z = zAbove(n.z);
+    apply([{ op: 'create', el: n }, { op: 'create', el: { ...arrow, ...plusArrowBox(el, n) } }]);
+    setSelection(new Set([n.id]));
+    edit(n.id);
+  }
+  // An arrow from `el`'s side to an existing element `targetId`.
+  function quickLink(el, side, targetId) {
+    if (!canEdit() || !store.get(targetId) || targetId === el.id) return;
+    state.plus = null;
+    const arrow = newArrow(store, { id: el.id, anchor: side }, { id: targetId, anchor: null }, lastStyle);
+    apply([{ op: 'create', el: { ...arrow, ...plusArrowBox(el, store.get(targetId)) } }]);
+    setSelection(new Set([arrow.id]));
+  }
+  function setPlusHover(p) {
+    const same = (p && state.plus && p.id === state.plus.id && p.side === state.plus.side) || (!p && !state.plus);
+    if (same) return;
+    state.plus = p;
+    canvas.markOverlay();
+  }
+  // The see-through sticky and arrow a click on the hovered plus would add.
+  function drawPlusGhost(ctx, cam) {
+    if (!state.plus || state.arrow || !canEdit() || editor) return;
+    const el = store.get(state.plus.id);
+    if (!el) return;
+    const n = plusSticky(el, state.plus.side);
+    const ea = elementBox(el.id, true) || el;
+    const anchor = (b, side) => ({ right: [b.x + b.w, b.y + b.h / 2], left: [b.x, b.y + b.h / 2],
+      top: [b.x + b.w / 2, b.y], bottom: [b.x + b.w / 2, b.y + b.h] }[side]);
+    const [x0, y0] = anchor(ea, state.plus.side);
+    const [x1, y1] = anchor(n, OPPOSITE[state.plus.side]);
+    ctx.save();
+    ctx.globalAlpha = 0.45;
+    ctx.setTransform(ctx.getTransform().scale(cam.zoom, cam.zoom).translate(-cam.x, -cam.y));
+    drawElement(ctx, n, cam.zoom, tokens, layout, { authorLabel });
+    ctx.globalAlpha = 0.8;
+    ctx.strokeStyle = tokens.text; ctx.fillStyle = tokens.text;
+    ctx.lineWidth = 2 / cam.zoom;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    const ang = Math.atan2(y1 - y0, x1 - x0); const hl = 10 / cam.zoom;
+    ctx.beginPath(); ctx.moveTo(x1, y1);
+    ctx.lineTo(x1 - hl * Math.cos(ang - 0.45), y1 - hl * Math.sin(ang - 0.45));
+    ctx.lineTo(x1 - hl * Math.cos(ang + 0.45), y1 - hl * Math.sin(ang + 0.45));
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  // While dragging from a plus: an accent outline on the element it would join.
+  function drawPlusTarget(ctx, cam) {
+    if (!state.arrow || !state.arrow.fromPlus || !state.arrow.hover) return;
+    const b = elementBox(state.arrow.hover, true);
+    if (!b) return;
+    ctx.save();
+    ctx.strokeStyle = tokens.accent; ctx.lineWidth = 2;
+    const [x, y] = toScreen(cam, b.x, b.y);
+    ctx.strokeRect(x - 3, y - 3, b.w * cam.zoom + 6, b.h * cam.zoom + 6);
+    ctx.restore();
   }
 
   function place(bx, by) {
@@ -1220,7 +1291,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     get selection() { return selection; },
     tool: () => toolbar.tool(), isSpace: () => hand.isSpace(), canEdit,
     showPlus: () => canEdit() && !editor,
-    setSelection, apply, edit, quickAdd, place, placeAt, showHeld, deleteSelection, resized,
+    setSelection, apply, edit, quickAdd, quickLink, setPlusHover, place, placeAt, showHeld, deleteSelection, resized,
     hit, carried, rename: renameSection, toggleLock, say: (key) => toast(t(key)), duplicate: (dx, dy, ids) => duplicate([Math.round(dx), Math.round(dy)], ids),
     drawnBox: (el) => drawnBox(el, layout, tokens),
     near: nearArrow, reach: arrowReach, arrowGeo: (el) => arrowGeo(el), endAt, finishArrow, moved,

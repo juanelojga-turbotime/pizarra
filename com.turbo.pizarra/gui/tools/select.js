@@ -151,7 +151,12 @@ export function attachSelect(b) {
     // and a plus hidden under it must not become clickable on the way.
     const plus = plusAt(sx, sy);
     b.area.focus({ preventScroll: true });
-    if (plus) { e.preventDefault(); b.quickAdd(plus.el, plus.side); return; }
+    if (plus) {
+      e.preventDefault();
+      try { el.setPointerCapture(e.pointerId); } catch { /* a synthetic pointer */ }
+      press = { id: e.pointerId, sx, sy, bx, by, plus, moved: false };
+      return;
+    }
     const handle = onHandle(sx, sy);
     if (handle) { e.preventDefault(); b.setWidth(handle, !handle.wide); return; }
     const hit = b.hit(bx, by, HANDLE_PX / b.view.camera.zoom);
@@ -188,7 +193,9 @@ export function attachSelect(b) {
       // A plus comes first: at low zoom it reaches over a neighbour sticky.
       const [bx, by] = toBoard(b.view.camera, sx, sy);
       let next = null;
-      if (plusAt(sx, sy)) next = b.state.hover;
+      const onPlus = plusAt(sx, sy);
+      b.setPlusHover(onPlus ? { id: onPlus.el.id, side: onPlus.side } : null);
+      if (onPlus) next = b.state.hover;
       else {
         const hit = b.hit(bx, by, 0);
         const cur = b.state.hover && b.store.get(b.state.hover);
@@ -204,6 +211,14 @@ export function attachSelect(b) {
     const [bx, by] = toBoard(b.view.camera, sx, sy);
     if (press.place) {
       b.state.create = { tool: press.place, x0: press.bx, y0: press.by, x1: bx, y1: by, square: e.shiftKey };
+      b.markOverlay();
+      return;
+    }
+    if (press.plus) {
+      const { el: src, side } = press.plus;
+      const to = b.endAt(bx, by, src.id);
+      b.setPlusHover(null);
+      b.state.arrow = { el: b.draftArrow({ id: src.id, anchor: side }, to.id ? to : { point: [bx, by] }), hover: to.id || null, anchor: to.anchor || null, isNew: true, fromPlus: true };
       b.markOverlay();
       return;
     }
@@ -263,6 +278,18 @@ export function attachSelect(b) {
       b.markOverlay();
       return;
     }
+    if (p.plus) {
+      const a = b.state.arrow;
+      b.state.arrow = null;
+      const [sx, sy] = point(e);
+      const { el: src, side } = p.plus;
+      if (!p.moved || Math.hypot(sx - p.sx, sy - p.sy) < ARROW_MIN_PX) b.quickAdd(src, side);
+      else if (a && a.hover) b.quickLink(src, side, a.hover);
+      else b.quickAdd(src, side, toBoard(b.view.camera, sx, sy));
+      b.markScene();
+      b.markOverlay();
+      return;
+    }
     if (p.arrow || p.end) {
       const a = b.state.arrow;
       b.state.arrow = null;
@@ -315,6 +342,7 @@ export function attachSelect(b) {
   }
 
   function leave() {
+    if (!press) b.setPlusHover(null);
     if (b.state.hover && !press) { b.state.hover = null; b.markOverlay(); }
   }
 
