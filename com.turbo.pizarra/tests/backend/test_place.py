@@ -186,6 +186,24 @@ class RefTest(PanaCase):
         other = self.ok_sync([pana(dict(note("Other"), id=eid))])
         self.assertEqual([x["code"] for x in other["refused"]], ["bad_input"])
 
+    def test_a_table_with_its_own_id_is_safe_to_send_twice(self):
+        # `rows` and `cells` are stored in another shape; the same send again is a retry.
+        rid = "pt" + "0" * 18
+        cid = "pc" + "0" * 18
+        rows = pana({"type": "table", "id": rid, "rows": [["a", "b"], ["c"]]})
+        r1, c1 = "ra" + "0" * 18, "ca" + "0" * 18
+
+        def by_cells():
+            return pana({"type": "table", "id": cid, "row_ids": [r1], "col_ids": [c1],
+                         "cells": {r1 + ":" + c1: {"s": "x"}}})
+        first = self.ok_sync([rows, by_cells()])
+        self.assertEqual((first["refused"], first["created"]), ([], [rid, cid]))
+        again = self.ok_sync([pana({"type": "table", "id": rid, "rows": [["a", "b"], ["c"]]}),
+                              by_cells()])
+        self.assertEqual((again["refused"], again["created"]), ([], []))
+        other = self.ok_sync([pana({"type": "table", "id": rid, "rows": [["a", "B"], ["c"]]})])
+        self.assertEqual([x["code"] for x in other["refused"]], ["bad_input"])
+
     def test_a_refused_create_gives_its_ref_back(self):
         r = self.ok_sync([pana(note("a", color="gray"), ref="bad")])
         self.assertEqual([(x["code"], x["ref"]) for x in r["refused"]], [("bad_input", "bad")])
@@ -307,6 +325,13 @@ class SectionGridTest(PanaCase):
         self.make_section()
         r = self.ok_sync([{"op": "set", "id": "zz" + "0" * 18, "fields": {}, "in_section": "Went well"}])
         self.assertEqual([x["code"] for x in r["refused"]], ["not_found"])
+
+    def test_an_empty_move_of_an_element_made_in_the_same_call_is_not_not_found(self):
+        self.make_section()
+        r = self.ok_sync([pana(note("a"), ref="a"),
+                          {"op": "set", "id": "a", "fields": {}, "in_section": "Went well"}])
+        self.assertEqual(len(r["created"]), 1)
+        self.assertNotIn("not_found", [x["code"] for x in r["refused"]])
 
     def test_a_move_of_a_held_element_is_refused_and_takes_no_place(self):
         self.make_section()

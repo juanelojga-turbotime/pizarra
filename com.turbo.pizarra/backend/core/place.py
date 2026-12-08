@@ -174,6 +174,26 @@ def _table_from_rows(el):
         el["h"] = sum(_row_height(row) for row in rows)
 
 
+def _rows_as_stored(rows, stored):
+    """True when `rows`, a Pana's short way to give a table, is what the stored
+    table holds, row by row: so a second send of the same create is a retry."""
+    row_ids, col_ids = stored.get("row_ids"), stored.get("col_ids")
+    cells = stored.get("cells")
+    if (stored.get("type") != "table" or not isinstance(rows, list)
+            or not isinstance(row_ids, list) or not isinstance(col_ids, list)
+            or not isinstance(cells, dict) or len(rows) != len(row_ids)):
+        return False
+    for r, row in zip(row_ids, rows):
+        if not isinstance(row, list) or len(row) > len(col_ids):
+            return False
+        padded = list(row) + [""] * (len(col_ids) - len(row))
+        for c, text in zip(col_ids, padded):
+            cell = cells.get(model.cell_key(r, c))
+            if (cell["s"] if isinstance(cell, dict) else "") != text:
+                return False
+    return True
+
+
 def fill(el):
     """Fills in what a create left out, except the id, z, x and y."""
     kind = el.get("type")
@@ -367,6 +387,10 @@ def prepare(conn, board_id, items, holders=None, caller_id=None):
             for key in ("text", "label"):
                 if key in el:
                     el[key] = _plain_text(el[key])  # as the first send stored it
+            if isinstance(el.get("cells"), dict):
+                el["cells"] = {k: _plain_text(v) for k, v in el["cells"].items()}
+            if "rows" in el and _rows_as_stored(el["rows"], live[el["id"]]):
+                del el["rows"]  # the first send made it into row_ids, col_ids and cells
     top = None
     if any("z" not in c["el"] for c in creates):
         top = board.top_z()
@@ -413,7 +437,7 @@ def prepare(conn, board_id, items, holders=None, caller_id=None):
                 and "x" not in change["fields"] and "y" not in change["fields"]):
             eid = change.get("id")
             stored = board.all().get(eid) if isinstance(eid, str) else None
-            if stored is None and not change["fields"]:
+            if stored is None and not change["fields"] and eid not in new_by_id:
                 _refuse(work, change, Fail("not_found", "There is no such element."))
                 continue
             if stored is None or stored["type"] in ("arrow", "section"):
