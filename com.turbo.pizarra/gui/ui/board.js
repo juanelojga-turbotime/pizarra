@@ -18,7 +18,7 @@
 import { h, spinner } from './dom.js';
 import { icon } from '../icons.js';
 import { makeView } from '../canvas/view.js';
-import { drawScene, drawnBox, byZ } from '../canvas/scene.js';
+import { drawScene, drawnBox, byZ, drawElement } from '../canvas/scene.js';
 import { drawOverlay } from '../canvas/overlay.js';
 import { makeClearance } from './clear.js';
 import { readTokens, watchTheme } from '../canvas/tokens.js';
@@ -178,7 +178,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       glow, now: performance.now(), layout, authorLabel, nameTag, table: tableUi(),
       votes: voting.draw(), voteBox: (id) => voteBox(id),
       focus: focusId ? focusBox(focusId) : null,
-    })),
+    }), drawGhost(ctx, cam)),
   });
   cleanups.push(() => canvas.destroy());
   // Toasts above the bottom bar, header controls off the handles (issue #41).
@@ -285,7 +285,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   function onTool(tool) {
     if (tool !== 'hand' && voting.mode()) voting.leave();
     hand.update();
-    canvas.overlay.style.cursor = tool === 'select' || tool === 'hand' ? '' : 'crosshair';
+    canvas.overlay.style.cursor = '';
+    setGhost(null);
     if (tool !== 'select' && tool !== 'sticky') setSelection(new Set());
   }
 
@@ -723,6 +724,70 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     create(stickyAt(store, bx, by, { color: lastColor, wide: false }));
   }
 
+  // ---- placement preview ----
+
+  // With a tool that adds an element picked, a see-through copy of what a
+  // click would place follows a hovering pointer, centred on it, at the real
+  // size and zoom. Only for a pointer that hovers: touch never shows it; the cursor is
+  // left alone.
+  const GHOST_TOOLS = new Set(['sticky', 'table', 'text', 'section', 'rect', 'ellipse', 'diamond']);
+  let ghostAt = null; // board point the pointer hovers, or null
+
+  // The element a click at board point (bx, by) with `tool` would make.
+  function ghostElement(tool, bx, by) {
+    if (tool === 'sticky') return stickyAt(store, bx, by, { color: lastColor, wide: false });
+    if (tool === 'table') return newTable(store, bx, by, picker ? picker.rows() : undefined, picker ? picker.cols() : undefined);
+    if (tool === 'text') return textAt(bx, by);
+    if (tool === 'section') return newSection(store, sectionBox(bx, by, null, null), lastSection, t('section.untitled'));
+    return newShape(store, tool, shapeBox(bx, by, null, null), lastFill);
+  }
+
+  function drawGhost(ctx, cam) {
+    const tool = toolbar.tool();
+    if (!ghostAt || !GHOST_TOOLS.has(tool) || !canEdit() || editor || state.create || voting.mode()) return;
+    const el = ghostElement(tool, ghostAt[0], ghostAt[1]);
+    ctx.save();
+    ctx.globalAlpha = 0.5;
+    ctx.setTransform(ctx.getTransform().scale(cam.zoom, cam.zoom).translate(-cam.x, -cam.y));
+    if (el.type === 'text') {
+      // An empty text box draws nothing: show its box and caret instead.
+      const b = drawnBox(el, layout, tokens);
+      ctx.strokeStyle = tokens.text;
+      ctx.lineWidth = 1 / cam.zoom;
+      ctx.setLineDash([4 / cam.zoom, 4 / cam.zoom]);
+      ctx.strokeRect(b.x, b.y, b.w, b.h);
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(b.x + b.w / 2, b.y + b.h * 0.2);
+      ctx.lineTo(b.x + b.w / 2, b.y + b.h * 0.8);
+      ctx.stroke();
+    } else {
+      drawElement(ctx, el, cam.zoom, tokens, layout, { authorLabel, placeholder: t('section.untitled') });
+    }
+    ctx.restore();
+  }
+
+  function setGhost(p) {
+    if (!p && !ghostAt) return;
+    ghostAt = p;
+    canvas.markOverlay();
+  }
+  area.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch' || e.buttons || e.target !== canvas.overlay
+      || !GHOST_TOOLS.has(toolbar.tool())) { setGhost(null); return; }
+    setGhost(boardPoint(e));
+  });
+  area.addEventListener('pointerleave', () => setGhost(null));
+  area.addEventListener('pointerdown', () => setGhost(null), true);
+  cleanups.push(canvas.onCamera(() => setGhost(null)));
+
+  // A text box from a click, centred on board point (bx, by).
+  function textAt(bx, by) {
+    const el = newTextBox(store, { x: bx, y: by });
+    const b = drawnBox(el, layout, tokens);
+    return { ...el, x: Math.round(bx - b.w / 2), y: Math.round(by - b.h / 2) };
+  }
+
   // The text and shape tools: a click at (bx, by), or the dragged box `drag`.
   // Then the tool goes back to Select.
   function placeAt(tool, bx, by, drag) {
@@ -738,10 +803,9 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       return;
     }
     if (tool === 'text') {
-      const lh = lineHeight(TEXT_SIZES.medium);
       const el = drag
         ? newTextBox(store, { x: Math.min(drag.x0, drag.x1), y: Math.min(drag.y0, drag.y1), w: Math.abs(drag.x1 - drag.x0) })
-        : newTextBox(store, { x: bx, y: by - lh / 2 });
+        : textAt(bx, by);
       create(el);
       return;
     }

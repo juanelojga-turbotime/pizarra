@@ -182,7 +182,7 @@ export function attachSelect(b) {
       if (b.tool() !== 'select' && b.tool() !== 'sticky') return;
       const rz = b.tool() === 'select' ? resizeAt(sx, sy) : null;
       const onEnd = !rz && b.tool() === 'select' && arrowEndAt(sx, sy);
-      el.style.cursor = rz ? CURSORS[rz.key] : onEnd ? 'grab' : (b.tool() === 'sticky' ? 'crosshair' : '');
+      el.style.cursor = rz ? CURSORS[rz.key] : onEnd ? 'grab' : '';
       // Hover: the quick-add pluses stay while the pointer is on a plus, then on
       // an element, then anywhere the pluses reach around the hovered sticky.
       // A plus comes first: at low zoom it reaches over a neighbour sticky.
