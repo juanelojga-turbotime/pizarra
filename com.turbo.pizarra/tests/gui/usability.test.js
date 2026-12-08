@@ -51,6 +51,12 @@ test('a locked selection still offers Duplicate and Copy after Unlock', () => {
   assert.deepEqual(items.map((i) => i.value), ['unlock', 'duplicate', 'copy']);
 });
 
+test('a viewer\'s element menu holds Copy alone: the rest would change the board', () => {
+  assert.deepEqual(menuItems(t, [sticky()], 'Ctrl', false), [{ label: 'Copy (Ctrl+C)', value: 'copy' }]);
+  assert.deepEqual(menuItems(t, [sticky({ locked: true })], 'Ctrl', false).map((i) => i.value), ['copy']);
+  assert.ok(menuItems(t, [sticky()], 'Ctrl').some((i) => i.value === 'delete'));
+});
+
 test('a right-click on empty board offers Paste only when there is something to paste', () => {
   assert.deepEqual(emptyMenuItems(t, { canPaste: true }), [{ label: 'Paste', value: 'paste' }]);
   assert.deepEqual(emptyMenuItems(tEs, { canPaste: true }), [{ label: 'Pegar', value: 'paste' }]);

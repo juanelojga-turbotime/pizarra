@@ -1163,7 +1163,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       apply([{ op: 'set', id: el.id, fields: { wide, w, h: heightFor({ ...el, w }) } }]);
     },
     contextMenu: (x, y) => !voting.mode() && window.PanaContextMenu?.open(area,
-      menuItems(t, [...selection].map((id) => store.get(id)).filter(Boolean)), onMenu, x, y),
+      menuItems(t, [...selection].map((id) => store.get(id)).filter(Boolean), undefined, canEdit()), onMenu, x, y),
     // A right-click on empty board offers Paste, at the click (issue #45).
     emptyMenu: (x, y, bx, by) => {
       const items = emptyMenuItems(t, { canPaste: canEdit() && !voting.mode() && !clipboard.empty });

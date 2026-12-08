@@ -25,10 +25,13 @@ import { isMac } from './help.js';
 // section is selected: sections do not sit inside each other in the MVP.
 // Duplicate and Copy carry their keys in the label, because the design system's
 // menu has no place for a shortcut (issue #45). `mod` is "Ctrl" or "Cmd".
-export function menuItems(t, els = [], mod = isMac() ? 'Cmd' : 'Ctrl') {
+// A viewer (`edit` false) gets Copy alone: the other items change the board.
+export function menuItems(t, els = [], mod = isMac() ? 'Cmd' : 'Ctrl', edit = true) {
+  const copyItem = { label: t('menu.copy', { key: `${mod}+C` }), value: 'copy' };
+  if (!edit) return [copyItem];
   const clip = [
     { label: t('menu.duplicate', { key: `${mod}+D` }), value: 'duplicate' },
-    { label: t('menu.copy', { key: `${mod}+C` }), value: 'copy' },
+    copyItem,
   ];
   if (els.length > 0 && els.every((e) => e.locked)) return [{ label: t('menu.unlock'), value: 'unlock' }, { type: 'divider' }, ...clip];
   const arrows = els.length > 0 && els.every((e) => e.type === 'arrow');
