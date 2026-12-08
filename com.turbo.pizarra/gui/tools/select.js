@@ -14,7 +14,7 @@
 import { HANDLE_PX, NUDGE_PX, NUDGE_BIG_PX, MAX_SELECT, ARROW_MIN_PX, NUDGE_JOIN_MS } from '../limits.js';
 import { toBoard, toScreen } from '../canvas/camera.js';
 import { byZ, drawOrder } from '../canvas/scene.js';
-import { plusPoints, handlePoint, nearPluses, PLUS_R, sides, resizeHandles } from '../canvas/overlay.js';
+import { plusPoints, handlePoint, nearPluses, PLUS_R, sides, resizeHandles, handleScreen } from '../canvas/overlay.js';
 import { isShape } from '../canvas/draw/frame.js';
 import { onBorder } from '../canvas/draw/section.js';
 import { endFields } from './arrow.js';
@@ -88,7 +88,7 @@ export function attachSelect(b) {
     const s = b.store.get([...b.selection][0]);
     if (!s || s.locked || (!isShape(s) && s.type !== 'text' && s.type !== 'section')) return null;
     for (const hd of resizeHandles(s, b.drawnBox(s))) {
-      const [hx, hy] = toScreen(b.view.camera, hd.x, hd.y);
+      const [hx, hy] = handleScreen(b.view.camera, s, hd);
       if (Math.abs(hx - sx) <= HANDLE_PX + 2 && Math.abs(hy - sy) <= HANDLE_PX + 2) return { el: s, key: hd.key };
     }
     return null;

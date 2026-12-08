@@ -58,10 +58,16 @@ export function makeOptions({ t, view, onColor, onAuthor, onFill, onSize, onStyl
 
   function swatchGroup(label, current, pick, extra = []) {
     return h('div', { className: 'board-swatches', role: 'group', 'aria-label': label },
-      SWATCHES.map((c) => h('button', {
+      SWATCHES.map((c) => named(h('button', {
         type: 'button', className: `board-swatch board-swatch--${c}`, 'aria-label': t(`color.${c}`),
         'aria-pressed': String(c === current), onClick: () => pick(c),
-      })), extra);
+      }), t(`color.${c}`))), extra);
+  }
+
+  // Each swatch shows its colour's name on hover and focus (issue #43).
+  function named(button, name) {
+    popups.tip(button, name);
+    return button;
   }
 
   function segmented(label, values, current, strings, pick) {
@@ -90,8 +96,8 @@ export function makeOptions({ t, view, onColor, onAuthor, onFill, onSize, onStyl
         h('span', { className: 'pana-switch-field__labels' }, h('span', { className: 'pana-switch-field__label' }, t('options.author')))));
     } else if (els.every((e) => isShape(e))) {
       const fill = same('fill');
-      const none = h('button', { type: 'button', className: 'board-swatch board-swatch--none', 'aria-label': t('options.noFill'),
-        'aria-pressed': String(fill === 'none'), onClick: () => onFill('none') });
+      const none = named(h('button', { type: 'button', className: 'board-swatch board-swatch--none', 'aria-label': t('options.noFill'),
+        'aria-pressed': String(fill === 'none'), onClick: () => onFill('none') }), t('options.noFill'));
       parts.push(swatchGroup(t('options.fill'), fill, onFill, [none]));
     } else if (els.every((e) => e.type === 'text')) {
       parts.push(segmented(t('options.size'), ['small', 'medium', 'large'], same('size'), 'size', onSize));

@@ -128,6 +128,21 @@ test('the hover reaches every quick-add plus at 50%, 100% and 200% (issue #17)',
   }
 });
 
+test('a text box frame keeps clear of its text, and its handles sit on that frame (issue #43)', async () => {
+  const { frameGap, handleScreen, resizeHandles } = await import('../../gui/canvas/overlay.js');
+  const { TEXT_FRAME_PX } = await import('../../gui/limits.js');
+  const cam = { ...makeCamera(), x: 0, y: 0, zoom: 1 };
+  const text = { type: 'text', x: 100, y: 50, w: 80, h: 22 };
+  assert.ok(TEXT_FRAME_PX >= 4);
+  assert.equal(frameGap(text), TEXT_FRAME_PX);
+  assert.equal(frameGap({ type: 'rect' }), 1, 'other elements keep the 1 px frame');
+  const [w, e] = resizeHandles(text, text).map((hd) => handleScreen(cam, text, hd));
+  assert.deepEqual(w, [100 - (TEXT_FRAME_PX - 1), 61]);
+  assert.deepEqual(e, [180 + (TEXT_FRAME_PX - 1), 61]);
+  const rect = { type: 'rect', x: 0, y: 0, w: 10, h: 10 };
+  assert.deepEqual(handleScreen(cam, rect, { key: 'e', x: 10, y: 5 }), [10, 5]);
+});
+
 // Step 4: shapes and text boxes (pizarra-frontend.md, sections 9 to 11).
 import { shapeArea, shapeNeed, textFrame, textBoxSize, textTop, lineLeft, linkHit, resizeBox, hasText } from '../../gui/canvas/draw/frame.js';
 import { layoutText as layOut4 } from '../../gui/text/layout.js';

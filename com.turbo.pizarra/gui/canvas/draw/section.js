@@ -1,13 +1,18 @@
 // Drawing a section, and the geometry of its frame and name
-// (pizarra-frontend.md, sections 9 and 10; step 6). A section is its tint at low
-// strength with a thin border in the tint's "on" colour, and its name above the
+// (pizarra-frontend.md, sections 9 and 10; step 6). A section is a light fill
+// (see FILL) with a thin border in its tint's "on" colour, and its name above the
 // top-left corner. The name is drawn at a fixed screen size, so it stays
 // readable at every zoom. A section is hit only on its border or its name, so
 // clicks inside it reach the board and what sits on it. No DOM here.
 import { SECTION_NAME_PX, SECTION_NAME_GAP_PX, SECTION_NAME_PAD_PX } from '../../limits.js';
 
-export const FILL_ALPHA = 0.18;
-export const BORDER_ALPHA = 0.5;
+// How a section is filled (issue #43). In the light theme: its tint at 60% of
+// the token's strength (18% until 0.12.10, which was faint). In the dark theme:
+// the tint's "on" colour at 12%, because some dark tints are opaque greys (blue,
+// the default) and a tint at low strength was almost invisible on the dark
+// board. The border is the "on" colour, stronger in the dark theme.
+export const FILL = { light: { from: 'tint', alpha: 0.6 }, dark: { from: 'on', alpha: 0.12 } };
+export const BORDER_ALPHA = { light: 0.55, dark: 0.8 };
 export const RADIUS = 8;
 
 export const nameFont = (tokens) => `600 ${SECTION_NAME_PX}px ${tokens.font}`;
@@ -57,13 +62,15 @@ export function fitName(name, maxW, measure) {
 // out while its field is open; opts.placeholder is drawn, faded, for an empty name.
 export function drawSection(ctx, el, zoom, tokens, { hideName = false, placeholder = '' } = {}) {
   const tint = tokens.tints[el.color] || tokens.tints.blue;
-  const ink = tokens.onTints[el.color] || tokens.text;
+  const ink = tokens.onTints[el.color] || tokens.onTints.blue || tokens.text;
+  const theme = tokens.dark ? 'dark' : 'light';
+  const fill = FILL[theme];
   ctx.beginPath();
   if (ctx.roundRect) ctx.roundRect(el.x, el.y, el.w, el.h, RADIUS); else ctx.rect(el.x, el.y, el.w, el.h);
-  ctx.globalAlpha = FILL_ALPHA;
-  ctx.fillStyle = tint;
+  ctx.globalAlpha = fill.alpha;
+  ctx.fillStyle = fill.from === 'on' ? ink : tint;
   ctx.fill();
-  ctx.globalAlpha = BORDER_ALPHA;
+  ctx.globalAlpha = BORDER_ALPHA[theme];
   ctx.strokeStyle = ink;
   ctx.lineWidth = 1.5 / zoom;
   ctx.stroke();

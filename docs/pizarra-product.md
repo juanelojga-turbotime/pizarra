@@ -431,7 +431,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 #### Section colour
 
-- **What it is.** A background colour for the section, for colour coding.
+- **What it is.** A background colour for the section, for colour coding. The colour is light, with a clear border in the same colour, and stays visible on the dark board too.
 - **How you use it.** Select the section and pick a palette colour.
 - **Who.** Editor.
 
@@ -569,7 +569,7 @@ The meeting of 4 Dec made this a requirement: Pizarra must feel smooth, not like
 - **Languages.** The whole interface is in English and Spanish and follows your Pana language setting. Board content is not translated.
 - **Themes.** Light and dark, following Pana.
 - **Keyboard.** The toolbar and every dialog can be reached and used with the keyboard alone.
-- **Contrast.** Every preset colour for stickies, shapes and sections is checked for contrast with its text in both themes.
+- **Contrast.** Every preset colour for stickies, shapes and sections is checked for contrast with its text in both themes. In the dark theme, stickies are drawn a little stronger than the design system's tints, so close colours such as cyan, teal and green stay apart, and each colour swatch shows its colour's name on hover (issue #43).
 
 ### 6.13 Easy to start
 
