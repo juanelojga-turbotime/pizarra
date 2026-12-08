@@ -254,14 +254,23 @@ export function makeHistory({ get, send, blocked = () => false, max = MAX_STEPS,
     redo() { return replay(redos, undos); },
     canUndo: () => undos.length > 0,
     canRedo: () => redos.length > 0,
-    // Forget every step's part for these elements (refused by the server, or
-    // a text box that went away empty), and the steps left empty.
-    forget(ids) {
-      const prune = (list) => list
-        .map((s) => ({ ...s, entries: s.entries.filter((e) => !ids.has(e.id)) }))
-        .filter((s) => s.entries.length);
-      undos = prune(undos);
-      redos = prune(redos);
+    // Forget every step's part for these elements (a text box that went away
+    // empty), and the steps left empty. With `latest`, only the newest step's
+    // part for each (the change the server refused). Steps are pruned in
+    // place, so a step the delete Toast holds is still found by undoStep.
+    forget(ids, { latest = false } = {}) {
+      const all = [...undos, ...redos];
+      if (latest) {
+        for (const id of ids) {
+          let newest = null;
+          for (const s of all) if (s.entries.some((e) => e.id === id) && (!newest || s.at >= newest.at)) newest = s;
+          if (newest) newest.entries = newest.entries.filter((e) => e.id !== id);
+        }
+      } else {
+        for (const s of all) s.entries = s.entries.filter((e) => !ids.has(e.id));
+      }
+      undos = undos.filter((s) => s.entries.length);
+      redos = redos.filter((s) => s.entries.length);
     },
     clear() { undos = []; redos = []; },
     get size() { return undos.length; },

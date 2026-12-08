@@ -290,7 +290,7 @@ export function attachSelect(b) {
         .map((x) => ({ op: 'set', id: x.id, fields: b.moved(x, dx, dy, true, ends.get(x.id)) }))
         .filter((c) => Object.keys(c.fields).length);
       // Alt-drag drags out a copy: the originals stay, the copy lands at the drop point.
-      if ((dx || dy) && e.altKey && b.duplicate) b.duplicate(dx, dy);
+      if ((dx || dy) && e.altKey && b.duplicate) b.duplicate(dx, dy, new Set(ids));
       else if (changes.length && (dx || dy)) b.apply(changes);
       b.markScene();
     } else if (b.state.box) {

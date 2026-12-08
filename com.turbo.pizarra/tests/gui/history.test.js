@@ -264,6 +264,28 @@ test('forget drops refused elements from every step', () => {
   assert.equal(history.size, 0);
 });
 
+test('forget with latest drops only the newest step for a refused element', () => {
+  let at = 0;
+  const store = makeStore();
+  store.merge([sticky('s')].map((el) => ({ ...el, version: 1, updated_by: 'me', via: '', deleted: false })));
+  const history = makeHistory({ get: (id) => store.get(id), send: (c) => store.apply(c), now: () => ++at });
+  const first = history.apply([{ op: 'set', id: 's', fields: { x: 1 } }]);
+  const second = history.apply([{ op: 'set', id: 's', fields: { x: 2 } }]);
+  history.forget(new Set(['s']), { latest: true });
+  assert.equal(history.size, 1);
+  assert.equal(history.undoStep(second), null);
+  assert.equal(first.entries.length, 1);
+});
+
+test('a step the delete Toast holds is still found after forget', () => {
+  const { store, history } = board(sticky('s'), textBox('t'));
+  const step = history.apply([{ op: 'delete', id: 's' }]);
+  history.apply([{ op: 'set', id: 't', fields: { x: 5 } }]);
+  history.forget(new Set(['t']));
+  history.undoStep(step);
+  assert.ok(store.has('s'));
+});
+
 test('same compares values with keys in any order', () => {
   assert.ok(same({ a: 1, b: [1, { c: 2 }] }, { b: [1, { c: 2 }], a: 1 }));
   assert.ok(!same({ a: 1 }, { a: 1, b: 2 }));

@@ -899,10 +899,10 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
 
   // ---- copy, paste and duplicate (pizarra-frontend.md, section 13) ----
 
-  // The selection with each selected section's contents now (locked ones
-  // too), as copyItems keeps them.
-  function copied() {
-    const picked = [...selection].map((id) => store.get(id)).filter(Boolean);
+  // The selection (or `from`) with each selected section's contents now
+  // (locked ones too), as copyItems keeps them.
+  function copied(from = selection) {
+    const picked = [...from].map((id) => store.get(id)).filter(Boolean);
     const frames = picked.filter((el) => el.type === 'section');
     const ids = new Set(picked.map((el) => el.id));
     if (frames.length) {
@@ -973,10 +973,11 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   }
 
   // Duplicate: a copy and paste in one step, one grid step away (or moved by
-  // `offset`, the drop point of an Alt-drag). The clipboard is not touched.
-  function duplicate(offset = [DOT_SPACING, DOT_SPACING]) {
-    if (!canEdit() || !selection.size) return;
-    pasteItems(copied(), offset);
+  // `offset`, the drop point of an Alt-drag, with `from` the elements the drag
+  // moved). The clipboard is not touched.
+  function duplicate(offset = [DOT_SPACING, DOT_SPACING], from = selection) {
+    if (!canEdit() || !from.size) return;
+    pasteItems(copied(from), offset);
   }
 
   // The system clipboard's events reach the focused board area. Ctrl or Cmd
@@ -984,6 +985,9 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   // frame may not pass it on), the in-memory clipboard is used alone.
   let copyWait = null;
   let pasteWait = null;
+  let pastedLate = 0; // when the wait pasted alone: a paste event after it is the same press
+  // The system clipboard may change line ends on the way, so compare without them.
+  const sameText = (a, b) => String(a).replace(/\r\n?/g, '\n').trim() === String(b).replace(/\r\n?/g, '\n').trim();
   const onCopy = (e) => {
     if (e.target !== area) return;
     clearTimeout(copyWait);
@@ -998,8 +1002,10 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     clearTimeout(pasteWait);
     pasteWait = null;
     e.preventDefault();
+    if (pastedLate && Date.now() - pastedLate < 1000) { pastedLate = 0; return; }
+    pastedLate = 0;
     const text = e.clipboardData?.getData('text/plain') ?? '';
-    if (!clipboard.empty && text === clipboard.text()) pasteItems(clipboard.items());
+    if (!clipboard.empty && sameText(text, clipboard.text())) pasteItems(clipboard.items());
     else if (text.trim()) pasteText(text);
     else if (!clipboard.empty) pasteItems(clipboard.items());
   };
@@ -1029,7 +1035,13 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     }
     if (k === 'v') {
       clearTimeout(pasteWait);
-      pasteWait = setTimeout(() => { pasteWait = null; if (!clipboard.empty) pasteItems(clipboard.items()); }, PASTE_WAIT_MS);
+      pastedLate = 0;
+      pasteWait = setTimeout(() => {
+        pasteWait = null;
+        if (clipboard.empty) return;
+        pastedLate = Date.now();
+        pasteItems(clipboard.items());
+      }, PASTE_WAIT_MS);
       return true;
     }
     return false;
@@ -1089,7 +1101,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     tool: () => toolbar.tool(), isSpace: () => hand.isSpace(), canEdit,
     showPlus: () => canEdit() && !editor,
     setSelection, apply, edit, quickAdd, place, placeAt, showHeld, deleteSelection, resized,
-    hit, carried, rename: renameSection, toggleLock, duplicate: (dx, dy) => duplicate([Math.round(dx), Math.round(dy)]),
+    hit, carried, rename: renameSection, toggleLock, duplicate: (dx, dy, ids) => duplicate([Math.round(dx), Math.round(dy)], ids),
     drawnBox: (el) => drawnBox(el, layout, tokens),
     near: nearArrow, reach: arrowReach, arrowGeo: (el) => arrowGeo(el), endAt, finishArrow, moved,
     draftArrow: (from, to) => ({ ...newArrow(store, from, to, lastStyle), id: draftId }),
@@ -1256,7 +1268,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
 
   function onRefused(refused) {
     // A refused change is no longer mine to undo (section 7).
-    history.forget(new Set(refused.map((r) => r.id)));
+    history.forget(new Set(refused.map((r) => r.id)), { latest: true });
     const counts = {};
     for (const r of refused) counts[r.code] = (counts[r.code] || 0) + 1;
     const code = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0];
@@ -1276,7 +1288,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       onStatus: (s) => { status = s; renderNotices(); canvas.markOverlay(); },
       onLeave: (err) => leave(err),
       onReload: () => reload(),
-      onError: (err, ids) => { if (ids && ids.size) history.forget(ids); toastError(t, err); },
+      onError: (err, ids) => { if (ids && ids.size) history.forget(ids, { latest: true }); toastError(t, err); },
     });
     cleanups.push(() => sync.stop());
     sync.start();
