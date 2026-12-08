@@ -198,7 +198,7 @@ export default {
   'members.fromAdminCircle': "Del Círculo del admin",
   'members.fromCircle': "De tu Círculo",
   'members.addFromCircle': "¿No aparece? Conecta con esa persona en tu Círculo en Pana. Para abrir la pizarra, también hay que compartirle Pizarra en Pana.",
-  'members.noMatch': "Nadie en la lista de Personas coincide con \"{q}\".",
+  'members.noMatch': "Nadie en la lista de Personas ni en el Círculo coincide con \"{q}\".",
   'members.moreFor': "Más para {name}",
   'members.makeOwner': "Hacer propietario",
   'members.makeOwnerTitle': "¿Hacer a {name} propietario?",

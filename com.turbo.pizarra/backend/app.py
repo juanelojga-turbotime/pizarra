@@ -460,6 +460,7 @@ def circle_key(email):
 def circle_out(name, email, full):
     c = {"key": circle_key(email), "display_name": name}
     if full:
+        c["display_name"] = circle_name(name, email)
         c["email"] = email
     return c
 
@@ -559,7 +560,9 @@ def circle_url():
 
 
 def fetch_circle(timeout=CIRCLE_TIMEOUT):
-    """The Circle's people as [(name, email)], or circle_unavailable."""
+    """The Circle's people as [(name, email)], once per email, or circle_unavailable.
+    The name is cleaned of control characters and can be empty: only the admin's
+    screens fall back to the email (circle_name), so no one else sees part of it."""
     import urllib.request
     url = circle_url()
     try:
@@ -572,15 +575,23 @@ def fetch_circle(timeout=CIRCLE_TIMEOUT):
     if not isinstance(people, list):
         raise Fail("circle_unavailable", "The host's Circle answered in an unknown shape.")
     out = []
+    seen = set()
     for p in people:
         if not isinstance(p, dict):
             continue
         email = norm_email(p.get("email") if isinstance(p.get("email"), str) else "")
         name = p.get("display_name", p.get("name", ""))
-        name = name.strip()[:limits.MAX_DISPLAY_NAME] if isinstance(name, str) else ""
-        if email and len(email) <= limits.MAX_EMAIL and EMAIL.match(email):
-            out.append((name or email.split("@")[0], email))
+        name = name if isinstance(name, str) else ""
+        name = "".join(c for c in name if ord(c) >= 32 and ord(c) != 127).strip()[:limits.MAX_DISPLAY_NAME]
+        if email and email not in seen and len(email) <= limits.MAX_EMAIL and EMAIL.match(email):
+            seen.add(email)
+            out.append((name, email))
     return out
+
+
+def circle_name(name, email):
+    """A Circle name for the admin, who also sees the email: never empty."""
+    return name or email.split("@")[0]
 
 
 def read_circle(caller):
@@ -588,7 +599,7 @@ def read_circle(caller):
     circle = fetch_circle()
     with db.Opened() as conn:
         listed = {r[0] for r in conn.execute("SELECT email FROM people")}
-    return {"people": [{"display_name": n, "email": e, "listed": e in listed} for n, e in circle]}
+    return {"people": [{"display_name": circle_name(n, e), "email": e, "listed": e in listed} for n, e in circle]}
 
 
 # name -> (function, "query" or "event")

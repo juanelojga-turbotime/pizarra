@@ -521,3 +521,20 @@ class CircleInPickerTest(BoardCase):
                              [("p%d@example.com" % i,) for i in range(1000 - 5)])
         self.assertEqual(self.add_from_circle(self.key("Carla Araújo")).get("error"), "limit_reached")
         self.assertIsNone(self.people_row("carla@example.com"))
+
+    def test_names_are_cleaned_once_per_email_and_never_show_an_email_to_a_manager(self):
+        srv = CircleServer({"people": [
+            {"name": "Dana\tVélez\n", "email": "dana@example.com"},
+            {"name": "Dana again", "email": "DANA@example.com"},       # the same email twice
+            {"name": "", "email": "juan.ramirez@example.com"}]})      # no name
+        self.addCleanup(srv.close)
+        self.env = {"PIZARRA_CIRCLE_URL": srv.url}
+        mia = self.people(MIA)["circle"]
+        self.assertEqual([c["display_name"] for c in mia], ["DanaVélez", ""],
+                         "control characters dropped, one row per email, no email part for a manager")
+        admin = self.people({})["circle"]
+        self.assertEqual([c["display_name"] for c in admin], ["DanaVélez", "juan.ramirez"])
+        m = self.ok(self.add_from_circle(mia[1]["key"]))["member"]
+        self.assertEqual(m["display_name"], "", "shown as \"No name yet\" until they type one")
+        self.assertIsNone(self.ok(self.call("list_boards", role="guest", email="juan.ramirez@example.com",
+                                            caller_id="user_jr"))["my_name"], "so they are asked on their first visit")

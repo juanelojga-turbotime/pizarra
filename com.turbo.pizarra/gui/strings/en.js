@@ -198,7 +198,7 @@ export default {
   'members.fromAdminCircle': "From the admin's Circle",
   'members.fromCircle': "From your Circle",
   'members.addFromCircle': "Not here? Connect with them in your Circle in Pana. To open the board, they also need Pizarra shared with them in Pana.",
-  'members.noMatch': "No one in the People list matches \"{q}\".",
+  'members.noMatch': "No one in the People list or the Circle matches \"{q}\".",
   'members.moreFor': "More for {name}",
   'members.makeOwner': "Make owner",
   'members.makeOwnerTitle': "Make {name} the owner?",
