@@ -3,11 +3,12 @@
 // loop: changes made here are drawn at once and sent; other people's changes,
 // their presence and holds arrive with each pull. Stickies, shapes and text
 // boxes can be placed, written in (bold, lists, links), selected, moved, nudged,
-// resized, recoloured or filled, layered and deleted.
+// resized, recoloured or filled, layered and deleted. Arrows join them, follow
+// their ends, carry a label, and keep a free end when an end's element goes.
 import { h, spinner } from './dom.js';
 import { icon } from '../icons.js';
 import { makeView } from '../canvas/view.js';
-import { drawScene, drawnBox } from '../canvas/scene.js';
+import { drawScene, drawnBox, byZ } from '../canvas/scene.js';
 import { drawOverlay } from '../canvas/overlay.js';
 import { readTokens, watchTheme } from '../canvas/tokens.js';
 import { SpatialGrid } from '../canvas/grid.js';
@@ -15,6 +16,8 @@ import { fit, stepZoom, zoomAt, viewRect, toBoard } from '../canvas/camera.js';
 import { stickyHeight, stickyLines, stickyWidth } from '../canvas/draw/sticky.js';
 import { shapeHeight, shapeInk } from '../canvas/draw/shape.js';
 import { laidOut } from '../canvas/draw/text.js';
+import { arrowGeometry } from '../canvas/draw/arrow.js';
+import { distToRoute } from '../canvas/route.js';
 import {
   isShape, hasText, textFrame, textBoxSize, shapeNeed, resizeBox, linkHit, TEXT_SIZES, lineHeight,
 } from '../canvas/draw/frame.js';
@@ -23,14 +26,15 @@ import { attachSelect, hitTest } from '../tools/select.js';
 import { stickyAt, neighbour } from '../tools/sticky.js';
 import { newShape, shapeBox } from '../tools/shape.js';
 import { newTextBox } from '../tools/text.js';
+import { endAt as arrowEndAt, endFields, boxFields, newArrow, movedArrow, freeEnds } from '../tools/arrow.js';
 import { makeLayoutCache } from '../text/layout.js';
 import { textOf } from '../text/model.js';
 import { openEditor } from '../text/editor.js';
 import { makeStore } from '../store.js';
 import { makeSync } from '../sync.js';
 import { heldByOthers } from '../presence.js';
-import { zAbove, zBelow } from '../ids.js';
-import { MAX_SELECT, MAX_HOLDING, GLOW_MS, SHAPE_MIN } from '../limits.js';
+import { zAbove, zBelow, newId } from '../ids.js';
+import { MAX_SELECT, MAX_HOLDING, GLOW_MS, SHAPE_MIN, HANDLE_PX, ATTACH_PX, LABEL_FONT } from '../limits.js';
 import { makeToolbar } from './toolbar.js';
 import { makeZoom, makeBackToContent } from './zoom.js';
 import { makeOptions, menuItems } from './options.js';
@@ -42,7 +46,8 @@ import { banner, toast, toastError } from './notices.js';
 // Errors that close the board and go back to the list.
 export const LEAVE_CODES = new Set(['not_member', 'board_in_trash', 'identity_mismatch', 'not_found']);
 
-// The box of an element, or null if it has none yet (arrows come in step 5).
+// The stored box of an element, or null if it has none. An arrow's box comes
+// from its route instead (arrowGeo).
 export function boxOf(el) {
   const { x, y, w, h: hh } = el;
   return [x, y, w, hh].every(Number.isFinite) && w > 0 && hh > 0 ? { x, y, w, h: hh } : null;
@@ -64,8 +69,12 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   let editor = null;
   let lastColor = 'yellow';
   let lastFill = 'blue';
+  let lastStyle = 'straight';
   const cleanups = [];
-  const state = { drag: null, box: null, hover: null, create: null, resize: null };
+  const state = { drag: null, box: null, hover: null, create: null, resize: null, arrow: null };
+  // Which arrows are attached to each element, so they are placed again when it changes.
+  const attached = new Map();  // element id -> Set of arrow ids
+  const ends = new Map();      // arrow id -> [element ids]
   let selection = new Set();
   let held = new Map();
   const glow = new Map();
@@ -91,7 +100,10 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
 
   // The element being edited, with the text in its editor: the canvas grows a
   // shape or a text box as you type, before the text is sent.
-  const live = (el) => (el && editor && el.id === editor.id ? { ...el, text: editor.text() } : el);
+  const live = (el) => {
+    if (!el || !editor || el.id !== editor.id) return el;
+    return el.type === 'arrow' ? { ...el, label: editor.text() } : { ...el, text: editor.text() };
+  };
   const liveStore = { get: (id) => live(store.get(id)) };
   const skip = new Set();
   const canvas = makeView(area, {
@@ -102,13 +114,14 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       if (state.resize) skip.add(state.resize.el.id);
       drawScene(ctx, cam, w, hh, tokens, {
         visible: (rect) => [...grid.query(rect)].map((id) => live(store.get(id))).filter(Boolean),
-        skip, editing: editor && editor.id, layout, authorLabel,
+        skip, editing: editor && editor.id, layout, authorLabel, arrowGeo: (el) => arrowGeo(el),
       });
     },
     drawOverlay: (ctx, cam, w, hh) => drawOverlay(ctx, cam, w, hh, tokens, {
       store: liveStore, selection, held, drag: state.drag, box: state.box, hover: state.hover,
       resize: state.resize, create: createBox(), editing: !!editor,
-      showPlus: canEdit() && !editor, canEdit: canEdit(),
+      showPlus: canEdit() && !editor && toolbar.tool() !== 'arrow', canEdit: canEdit(),
+      arrowGeo: (el) => arrowGeo(el), draft: state.arrow && state.arrow.isNew ? state.arrow.el : null, dots: dots(),
       unsaved: status === 'ok' ? null : store.unsavedIds(), retryingLabel: t('sync.retrying'),
       glow, now: performance.now(), layout, authorLabel, nameTag,
     }),
@@ -135,18 +148,36 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     onAuthor: (on) => applySelected((el) => ({ show_author: on, h: heightFor({ ...el, show_author: on }) }), 'sticky'),
     onFill: (f) => { lastFill = f; applySelected(() => ({ fill: f }), 'shape'); },
     onSize: (size) => applySelected((el) => ({ size, ...fitFields({ ...el, size }) }), 'text'),
+    onStyle: (style) => { lastStyle = style; applySelected(() => ({ style }), 'arrow'); },
     onMenu,
+    boxOf: (el) => grid.boxes.get(el.id) || el,
   });
   cleanups.push(() => options.destroy());
 
   // ---- the store, the grid and what is drawn ----
 
   store.onChange((ids) => {
+    const place = new Set();
     for (const id of ids) {
       const el = store.get(id);
-      const box = el && boxOf(el);
-      if (box) grid.set(id, box); else grid.delete(id);
+      for (const target of ends.get(id) || []) attached.get(target)?.delete(id);
+      ends.delete(id);
+      if (el && el.type === 'arrow') {
+        const targets = [el.from_id, el.to_id].filter(Boolean);
+        ends.set(id, targets);
+        for (const target of targets) {
+          if (!attached.has(target)) attached.set(target, new Set());
+          attached.get(target).add(id);
+        }
+      }
+      place.add(id);
+      for (const a of attached.get(id) || []) place.add(a);
       if (!el) { selection.delete(id); layout.forget(id); }
+    }
+    for (const id of place) {
+      const el = store.get(id);
+      const box = el && (el.type === 'arrow' ? arrowGeo(el, true)?.box : boxOf(el));
+      if (box) grid.set(id, box); else grid.delete(id);
     }
     if (editor) {
       const el = store.get(editor.id);
@@ -156,6 +187,105 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     canvas.markOverlay();
     refreshOptions();
   });
+
+  // ---- arrows ----
+
+  // The box element `id` is drawn in, or null (arrows have none). Unless
+  // `still`, an element being dragged or resized is where it is shown.
+  function elementBox(id, still = false) {
+    let el = store.get(id);
+    if (!el || el.type === 'arrow') return null;
+    el = !still && state.resize && state.resize.el.id === id ? state.resize.el : live(el);
+    const b = drawnBox(el, layout, tokens);
+    const d = state.drag;
+    return !still && d && d.ids.has(id) ? { ...b, x: b.x + d.dx, y: b.y + d.dy } : b;
+  }
+
+  // An arrow's route, label and box (draw/arrow.js), as it is shown now: with
+  // the end being dragged, its free ends moved with a drag, its label being
+  // typed. With `still`, as stored (the grid uses that).
+  function arrowGeo(el, still = false) {
+    let a = live(el);
+    if (!still && state.arrow && !state.arrow.isNew && state.arrow.el.id === el.id) a = live(state.arrow.el);
+    else if (!still && state.drag && state.drag.ids.has(el.id)) a = { ...a, ...movedArrow(a, state.drag.dx, state.drag.dy, false) };
+    return arrowGeometry(a, (id) => elementBox(id, still), layout, tokens, { editing: !!editor && editor.id === el.id });
+  }
+
+  // Whether board point (bx, by) is on an arrow: near its line, or on its label.
+  function nearArrow(el, bx, by, tol) {
+    const geo = arrowGeo(el);
+    if (!geo) return false;
+    const l = geo.label && geo.label.box;
+    if (l && bx >= l.x && bx <= l.x + l.w && by >= l.y && by <= l.y + l.h) return true;
+    return distToRoute(geo.points, bx, by) <= Math.max(tol, HANDLE_PX / canvas.camera.zoom);
+  }
+
+  // The end an arrow gets at board point (bx, by): the top element there (or
+  // within ATTACH_PX of it) that it may attach to, else a free point.
+  function endAt(bx, by, otherId) {
+    const tol = ATTACH_PX / canvas.camera.zoom;
+    const ids = grid.query({ x: bx - tol, y: by - tol, w: 2 * tol, h: 2 * tol });
+    const els = [...ids].map((id) => store.get(id)).filter((el) => el && el.type !== 'arrow').sort(byZ).reverse();
+    for (const el of els) {
+      const b = elementBox(el.id, true);
+      if (b && bx >= b.x - tol && bx <= b.x + b.w + tol && by >= b.y - tol && by <= b.y + b.h + tol) {
+        return arrowEndAt(el, b, bx, by, otherId);
+      }
+    }
+    return arrowEndAt(null, null, bx, by);
+  }
+
+  // The anchor dots to show: on the element an arrow end is over, or, with
+  // the arrow tool, on the element under the pointer.
+  function dots() {
+    const id = state.arrow ? state.arrow.hover : (toolbar.tool() === 'arrow' && canEdit() ? state.hover : null);
+    const box = id && elementBox(id, true);
+    return box ? { box, anchor: state.arrow ? state.arrow.anchor : null } : null;
+  }
+
+  // A new arrow, or a moved end, let go: create it (and go back to Select), or
+  // send its ends.
+  function finishArrow(el, isNew) {
+    const geo = arrowGeo(el, true);
+    const box = geo ? boxFields(geo.box) : {};
+    if (isNew) {
+      toolbar.setTool('select');
+      onTool('select');
+      apply([{ op: 'create', el: { ...el, ...box } }]);
+      setSelection(new Set([el.id]));
+      draftId = newId();
+      return;
+    }
+    const fields = { ...box };
+    for (const end of ['from', 'to']) {
+      for (const k of [`${end}_id`, `${end}_anchor`, `${end}_point`]) fields[k] = el[k];
+    }
+    apply([{ op: 'set', id: el.id, fields }]);
+  }
+
+  // Where each end of an arrow is drawn now, rounded.
+  function endPoint(a, end) {
+    const geo = arrowGeo(a, true);
+    if (!geo) return null;
+    const p = end === 'from' ? geo.points[0] : geo.points[geo.points.length - 1];
+    return [Math.round(p[0]), Math.round(p[1])];
+  }
+
+  // The fields an element moved by (dx, dy) sends: an arrow moves its free ends.
+  function moved(el, dx, dy, round) {
+    if (el.type === 'arrow') return movedArrow(el, dx, dy, round);
+    return round ? { x: Math.round(el.x + dx), y: Math.round(el.y + dy) } : { x: el.x + dx, y: el.y + dy };
+  }
+
+  // The label's frame while its editor is open: centred on the route, with room
+  // to grow by half a letter on each side as you type.
+  function labelFrame(id) {
+    const el = store.get(id);
+    const geo = el && arrowGeo(el);
+    if (!geo || !geo.label) return null;
+    const f = geo.label.frame;
+    return { ...f, x: f.x - LABEL_FONT / 2, w: f.w + LABEL_FONT };
+  }
 
   function heightFor(el) {
     return stickyHeight(stickyLines(el, layout, tokens).length, el.show_author);
@@ -188,6 +318,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   // Where an element's text goes while its editor is open, given the height
   // the text takes there.
   function frameFor(el, textH) {
+    if (el.type === 'arrow') return labelFrame(el.id) || textFrame({ ...el, type: 'text', size: 'small', fixed_width: false }, tokens.font);
     if (isShape(el)) return textFrame(el, tokens.font, Math.max(el.h, shapeNeed(el.type, textH)));
     return textFrame(el, tokens.font);
   }
@@ -243,7 +374,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   }
 
   function refreshOptions() {
-    const show = canEdit() && !editor && !state.drag && !state.box && !state.resize && selection.size > 0;
+    const show = canEdit() && !editor && !state.drag && !state.box && !state.resize && !state.arrow && selection.size > 0;
     options.show(show ? [...selection].map((id) => store.get(id)).filter(Boolean) : []);
   }
 
@@ -258,17 +389,23 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
 
   function edit(id) {
     const el = store.get(id);
-    if (!el || !hasText(el) || !canEdit() || held.has(id) || el.locked) return;
+    if (!el || !(hasText(el) || el.type === 'arrow') || !canEdit() || held.has(id) || el.locked) return;
     if (editor) closeEditor(true);
     setSelection(new Set([id]));
-    const labels = { sticky: 'editor.label', text: 'editor.text' };
+    const isArrow = el.type === 'arrow';
+    const labels = { sticky: 'editor.label', text: 'editor.text', arrow: 'editor.arrow' };
     editor = openEditor({
-      view: canvas, el, t, label: t(labels[el.type] || 'editor.shape'), frameFor, inkFor,
-      boxFor: (cur, text) => drawnBox({ ...cur, text }, layout, tokens),
+      view: canvas, el: isArrow ? { ...el, text: el.label } : el, t, label: t(labels[el.type] || 'editor.shape'), frameFor, inkFor,
+      boxFor: (cur, text) => {
+        if (!isArrow) return drawnBox({ ...cur, text }, layout, tokens);
+        const geo = store.get(id) && arrowGeo(store.get(id));
+        return geo && geo.label ? geo.label.box : { x: cur.x, y: cur.y, w: 1, h: 1 };
+      },
       onInput: () => { canvas.markScene(); canvas.markOverlay(); },
       onText: (text) => {
         const cur = store.get(id);
         if (!cur) return;
+        if (isArrow) { apply([{ op: 'set', id, fields: { label: text } }]); return; }
         apply([{ op: 'set', id, fields: { text, ...changedFit({ ...cur, text }) } }]);
       },
       onClose: (saved, text) => {
@@ -334,7 +471,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
 
   // The link under a board point, if any (not in the text being edited).
   function linkAtPoint(bx, by) {
-    const el = hitTest(store, grid, bx, by, 0);
+    const el = hitTest(store, grid, bx, by, 0, nearArrow);
     if (!el || !hasText(el) || (editor && editor.id === el.id)) return null;
     const { frame, laid } = laidOut(el, layout, tokens, isShape(el) ? shapeHeight(el, layout, tokens) : undefined);
     return linkHit(frame, laid, bx, by);
@@ -399,7 +536,14 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     const ids = [...selection].filter((id) => { const el = store.get(id); return el && !el.locked; });
     if (!ids.length) return;
     closeEditor(false);
-    apply(ids.map((id) => ({ op: 'delete', id })));
+    // Arrows attached to what goes keep a free end where it was drawn, in the
+    // same call. A locked arrow, or one someone else holds, is left to the server.
+    const gone = new Set(ids);
+    const arrows = new Set();
+    for (const id of ids) for (const a of attached.get(id) || []) arrows.add(a);
+    const frees = freeEnds([...arrows].map((a) => store.get(a)).filter(Boolean), gone, endPoint,
+      (a) => a.locked || held.has(a.id));
+    apply([...frees, ...ids.map((id) => ({ op: 'delete', id }))]);
     setSelection(new Set());
     toast(ids.length === 1 ? t('select.deletedOne') : t('select.deleted', { n: ids.length }));
   }
@@ -409,6 +553,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       .sort((a, b) => (a.z < b.z ? -1 : a.z > b.z ? 1 : 0));
     if (value === 'delete') { deleteSelection(); return; }
     if (!els.length) return;
+    if (value === 'label') { edit(els[0].id); return; }
+    if (value === 'straight' || value === 'elbow') { lastStyle = value; applySelected(() => ({ style: value }), 'arrow'); return; }
     const changes = [];
     if (value === 'front') {
       let top = store.zRange().top;
@@ -425,6 +571,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     toast(t('error.held', { name: p ? nameTag(p) : t('who.someone') }));
   }
 
+  // The arrow being drawn keeps one id from press to release; a new one after.
+  let draftId = newId();
   const select = attachSelect({
     view: canvas, area, store, grid, state, held: { has: (id) => held.has(id) },
     get selection() { return selection; },
@@ -432,11 +580,14 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     showPlus: () => canEdit() && !editor,
     setSelection, apply, edit, quickAdd, place, placeAt, showHeld, deleteSelection, resized,
     drawnBox: (el) => drawnBox(el, layout, tokens),
+    near: nearArrow, arrowGeo: (el) => arrowGeo(el), endAt, finishArrow, moved,
+    draftArrow: (from, to) => ({ ...newArrow(store, from, to, lastStyle), id: draftId }),
     setWidth: (el, wide) => {
       const w = stickyWidth(wide);
       apply([{ op: 'set', id: el.id, fields: { wide, w, h: heightFor({ ...el, w }) } }]);
     },
-    contextMenu: (x, y) => window.PanaContextMenu?.open(area, menuItems(t), onMenu, x, y),
+    contextMenu: (x, y) => window.PanaContextMenu?.open(area,
+      menuItems(t, [...selection].map((id) => store.get(id)).filter(Boolean)), onMenu, x, y),
     markScene: () => { canvas.markScene(); refreshOptions(); },
     markOverlay: () => canvas.markOverlay(),
   });
@@ -705,6 +856,9 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     editing: () => (editor ? editor.id : null),
     editorText: () => (editor ? editor.text() : null),
     drawnBox: (id) => { const el = store.get(id); return el ? drawnBox(el, layout, tokens) : null; },
+    // An arrow's route and label box as drawn, in board units.
+    route: (id) => { const el = store.get(id); const g = el && arrowGeo(el); return g ? g.points.map((p) => [...p]) : null; },
+    labelBox: (id) => { const el = store.get(id); const g = el && arrowGeo(el); return g && g.label ? { ...g.label.box } : null; },
     linkAt: (bx, by) => linkAtPoint(bx, by),
     busy: () => store.busy(),
     frames: () => canvas.frameTimes(),

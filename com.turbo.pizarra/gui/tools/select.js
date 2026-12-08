@@ -4,12 +4,15 @@
 // holds, or that are locked, are skipped. Dragging sends one `set` of x and y
 // on release. Arrow keys nudge by 1 screen pixel, Shift for 10. A sticky's one
 // handle switches its two widths; a shape resizes from its corners and sides
-// (Shift keeps its proportions), a text box from its two sides.
-import { HANDLE_PX, NUDGE_PX, NUDGE_BIG_PX, MAX_SELECT } from '../limits.js';
+// (Shift keeps its proportions), a text box from its two sides. An arrow is hit
+// near its line or on its label; a selected arrow's two end handles drag its
+// ends, and the arrow tool's drag draws a new arrow (tools/arrow.js).
+import { HANDLE_PX, NUDGE_PX, NUDGE_BIG_PX, MAX_SELECT, ARROW_MIN_PX } from '../limits.js';
 import { toBoard, toScreen } from '../canvas/camera.js';
 import { byZ } from '../canvas/scene.js';
 import { plusPoints, handlePoint, nearPluses, PLUS_R, sides, resizeHandles } from '../canvas/overlay.js';
 import { isShape } from '../canvas/draw/frame.js';
+import { endFields } from './arrow.js';
 
 // Tools that place an element with a click or a drag.
 const PLACERS = new Set(['text', 'rect', 'ellipse', 'diamond']);
@@ -18,10 +21,14 @@ const DRAG_PX = 3;
 
 const CURSORS = { n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize', ne: 'nesw-resize', sw: 'nesw-resize', nw: 'nwse-resize', se: 'nwse-resize' };
 
-export function hitTest(store, grid, bx, by, tol) {
+// The top element at board point (bx, by). near(arrow, bx, by, tol) answers
+// whether the point is on an arrow; without it, arrows are never hit.
+export function hitTest(store, grid, bx, by, tol, near = null) {
   const ids = grid.query({ x: bx - tol, y: by - tol, w: 2 * tol, h: 2 * tol });
   const els = [...ids].map((id) => store.get(id)).filter(Boolean).sort(byZ).reverse();
-  return els.find((el) => bx >= el.x - tol && bx <= el.x + el.w + tol && by >= el.y - tol && by <= el.y + el.h + tol) || null;
+  return els.find((el) => (el.type === 'arrow'
+    ? !!near && near(el, bx, by, tol)
+    : bx >= el.x - tol && bx <= el.x + el.w + tol && by >= el.y - tol && by <= el.y + el.h + tol)) || null;
 }
 
 export function attachSelect(b) {
@@ -66,11 +73,43 @@ export function attachSelect(b) {
     return null;
   }
 
+  // An end handle of the one selected arrow under the pointer: {el, end}.
+  function arrowEndAt(sx, sy) {
+    if (!b.canEdit() || b.selection.size !== 1) return null;
+    const s = b.store.get([...b.selection][0]);
+    if (!s || s.type !== 'arrow' || s.locked) return null;
+    const geo = b.arrowGeo(s);
+    if (!geo) return null;
+    const ends = [['to', geo.points[geo.points.length - 1]], ['from', geo.points[0]]];
+    for (const [end, p] of ends) {
+      const [hx, hy] = toScreen(b.view.camera, ...p);
+      if (Math.hypot(hx - sx, hy - sy) <= HANDLE_PX + 3) return { el: s, end };
+    }
+    return null;
+  }
+
+  function capture(e) {
+    e.preventDefault();
+    b.area.focus({ preventScroll: true });
+    try { el.setPointerCapture(e.pointerId); } catch { /* a synthetic pointer */ }
+  }
+
   function down(e) {
     if (e.button !== 0 || b.isSpace()) return;
     const tool = b.tool();
     const [sx, sy] = point(e);
     const [bx, by] = toBoard(b.view.camera, sx, sy);
+    if (tool === 'arrow' && b.canEdit()) {
+      capture(e);
+      press = { id: e.pointerId, sx, sy, bx, by, arrow: b.endAt(bx, by, null), moved: false };
+      return;
+    }
+    const end = tool === 'select' ? arrowEndAt(sx, sy) : null;
+    if (end) {
+      capture(e);
+      press = { id: e.pointerId, sx, sy, bx, by, end, moved: false };
+      return;
+    }
     if (PLACERS.has(tool) && b.canEdit()) {
       e.preventDefault();
       b.area.focus({ preventScroll: true });
@@ -94,7 +133,7 @@ export function attachSelect(b) {
     if (plus) { e.preventDefault(); b.quickAdd(plus.el, plus.side); return; }
     const handle = onHandle(sx, sy);
     if (handle) { e.preventDefault(); b.setWidth(handle, !handle.wide); return; }
-    const hit = hitTest(b.store, b.grid, bx, by, HANDLE_PX / b.view.camera.zoom);
+    const hit = hitTest(b.store, b.grid, bx, by, HANDLE_PX / b.view.camera.zoom, b.near);
     if (tool === 'sticky' && !hit) { e.preventDefault(); b.place(bx, by); return; }
     if (hit && b.held.has(hit.id)) { e.preventDefault(); b.showHeld(hit.id); return; }
     e.preventDefault();
@@ -111,10 +150,18 @@ export function attachSelect(b) {
 
   function move(e) {
     const [sx, sy] = point(e);
+    if (!press && b.tool() === 'arrow') {
+      // The anchor dots show on the element the arrow would start from.
+      const target = b.endAt(...toBoard(b.view.camera, sx, sy), null);
+      const next = target.id || null;
+      if (next !== b.state.hover) { b.state.hover = next; b.markOverlay(); }
+      return;
+    }
     if (!press) {
       if (b.tool() !== 'select' && b.tool() !== 'sticky') return;
       const rz = b.tool() === 'select' ? resizeAt(sx, sy) : null;
-      el.style.cursor = rz ? CURSORS[rz.key] : (b.tool() === 'sticky' ? 'crosshair' : '');
+      const onEnd = !rz && b.tool() === 'select' && arrowEndAt(sx, sy);
+      el.style.cursor = rz ? CURSORS[rz.key] : onEnd ? 'grab' : (b.tool() === 'sticky' ? 'crosshair' : '');
       // Hover: the quick-add pluses stay while the pointer is on a plus, then on
       // an element, then anywhere the pluses reach around the hovered sticky.
       // A plus comes first: at low zoom it reaches over a neighbour sticky.
@@ -122,7 +169,7 @@ export function attachSelect(b) {
       let next = null;
       if (plusAt(sx, sy)) next = b.state.hover;
       else {
-        const hit = hitTest(b.store, b.grid, bx, by, 0);
+        const hit = hitTest(b.store, b.grid, bx, by, 0, b.near);
         const cur = b.state.hover && b.store.get(b.state.hover);
         if (hit) next = hit.id;
         else if (cur && cur.type === 'sticky' && nearPluses(cur, b.view.camera, sx, sy)) next = cur.id;
@@ -136,6 +183,21 @@ export function attachSelect(b) {
     const [bx, by] = toBoard(b.view.camera, sx, sy);
     if (press.place) {
       b.state.create = { tool: press.place, x0: press.bx, y0: press.by, x1: bx, y1: by, square: e.shiftKey };
+      b.markOverlay();
+      return;
+    }
+    if (press.arrow) {
+      const to = b.endAt(bx, by, press.arrow.id || null);
+      b.state.arrow = { el: b.draftArrow(press.arrow, to), hover: to.id || null, anchor: to.anchor || null, isNew: true };
+      b.markOverlay();
+      return;
+    }
+    if (press.end) {
+      const { el: a, end } = press.end;
+      const other = a[`${end === 'from' ? 'to' : 'from'}_id`];
+      const to = b.endAt(bx, by, other);
+      b.state.arrow = { el: { ...a, ...endFields(end, to) }, hover: to.id || null, anchor: to.anchor || null, isNew: false };
+      b.markScene();
       b.markOverlay();
       return;
     }
@@ -155,9 +217,10 @@ export function attachSelect(b) {
     } else if (!press.hit) {
       const box = { x: Math.min(bx, press.bx), y: Math.min(by, press.by), w: Math.abs(bx - press.bx), h: Math.abs(by - press.by) };
       b.state.box = box;
-      const inside = [...b.grid.query(box)].map((id) => b.store.get(id))
-        .filter((x) => x && !x.locked && !b.held.has(x.id) && x.x >= box.x && x.y >= box.y && x.x + x.w <= box.x + box.w && x.y + x.h <= box.y + box.h)
-        .map((x) => x.id);
+      // Inside means the whole drawn box (for an arrow, its route) is inside.
+      const inside = [...b.grid.query(box)].map((id) => [b.store.get(id), b.grid.boxes.get(id)])
+        .filter(([x, g]) => x && g && !x.locked && !b.held.has(x.id) && g.x >= box.x && g.y >= box.y && g.x + g.w <= box.x + box.w && g.y + g.h <= box.y + box.h)
+        .map(([x]) => x.id);
       b.setSelection(new Set([...press.base, ...inside]), true);
     }
     b.markOverlay();
@@ -171,6 +234,16 @@ export function attachSelect(b) {
       const c = b.state.create;
       b.state.create = null;
       b.placeAt(p.place, p.bx, p.by, c && p.moved ? c : null);
+      b.markOverlay();
+      return;
+    }
+    if (p.arrow || p.end) {
+      const a = b.state.arrow;
+      b.state.arrow = null;
+      const [sx, sy] = point(e);
+      const far = Math.hypot(sx - p.sx, sy - p.sy) >= ARROW_MIN_PX;
+      if (a && p.moved && (p.end || far)) b.finishArrow(a.el, a.isNew);
+      b.markScene();
       b.markOverlay();
       return;
     }
@@ -191,7 +264,8 @@ export function attachSelect(b) {
       const { ids, dx, dy } = b.state.drag;
       b.state.drag = null;
       const changes = [...ids].map((id) => b.store.get(id)).filter(Boolean)
-        .map((x) => ({ op: 'set', id: x.id, fields: { x: Math.round(x.x + dx), y: Math.round(x.y + dy) } }));
+        .map((x) => ({ op: 'set', id: x.id, fields: b.moved(x, dx, dy, true) }))
+        .filter((c) => Object.keys(c.fields).length);
       if (changes.length && (dx || dy)) b.apply(changes);
       b.markScene();
     } else if (b.state.box) {
@@ -207,6 +281,7 @@ export function attachSelect(b) {
     b.state.box = null;
     b.state.create = null;
     b.state.resize = null;
+    b.state.arrow = null;
     b.markScene();
     b.markOverlay();
   }
@@ -219,7 +294,7 @@ export function attachSelect(b) {
     if (b.tool() !== 'select' || !b.canEdit()) return;
     const [sx, sy] = point(e);
     const [bx, by] = toBoard(b.view.camera, sx, sy);
-    const hit = hitTest(b.store, b.grid, bx, by, 0);
+    const hit = hitTest(b.store, b.grid, bx, by, 0, b.near);
     if (hit && !b.held.has(hit.id) && !hit.locked) b.edit(hit.id);
   }
 
@@ -227,7 +302,7 @@ export function attachSelect(b) {
     e.preventDefault();
     const [sx, sy] = point(e);
     const [bx, by] = toBoard(b.view.camera, sx, sy);
-    const hit = hitTest(b.store, b.grid, bx, by, 0);
+    const hit = hitTest(b.store, b.grid, bx, by, 0, b.near);
     if (!hit || b.held.has(hit.id)) return;
     if (!b.selection.has(hit.id)) b.setSelection(new Set([hit.id]));
     b.contextMenu(e.clientX, e.clientY);
@@ -250,7 +325,8 @@ export function attachSelect(b) {
     if (dir) {
       const step = (e.shiftKey ? NUDGE_BIG_PX : NUDGE_PX) / b.view.camera.zoom;
       const changes = [...b.selection].map((id) => b.store.get(id)).filter((x) => x && !x.locked)
-        .map((x) => ({ op: 'set', id: x.id, fields: { x: x.x + dir[0] * step, y: x.y + dir[1] * step } }));
+        .map((x) => ({ op: 'set', id: x.id, fields: b.moved(x, dir[0] * step, dir[1] * step, false) }))
+        .filter((c) => Object.keys(c.fields).length);
       if (changes.length) b.apply(changes);
       return true;
     }

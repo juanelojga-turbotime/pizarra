@@ -243,6 +243,13 @@ export default {
   'size.small': "Small",
   'size.medium': "Medium",
   'size.large': "Large",
+  // Step 5: arrows
+  'tool.arrow': "Arrow",
+  'editor.arrow': "Arrow label",
+  'options.style': "Arrow style",
+  'style.straight': "Straight",
+  'style.elbow': "Elbow",
+  'menu.label': "Edit label",
   'format.label': "Formatting",
   'format.bold': "Bold (Ctrl+B)",
   'format.bullets': "Bulleted list",

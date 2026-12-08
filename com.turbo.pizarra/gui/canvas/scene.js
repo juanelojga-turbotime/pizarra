@@ -5,11 +5,14 @@ import { viewRect } from './camera.js';
 import { drawSticky } from './draw/sticky.js';
 import { drawShape, shapeHeight } from './draw/shape.js';
 import { drawTextBox, textBoxBox } from './draw/text.js';
+import { drawArrow } from './draw/arrow.js';
 import { isShape } from './draw/frame.js';
 
-// Draws one element of any type. ctx is in board units.
+// Draws one element of any type. ctx is in board units. An arrow needs its
+// geometry in opts.geo (draw/arrow.js, arrowGeometry).
 export function drawElement(ctx, el, zoom, tokens, layout, opts = {}) {
-  if (el.type === 'sticky') drawSticky(ctx, el, zoom, tokens, layout, opts);
+  if (el.type === 'arrow') drawArrow(ctx, el, zoom, tokens, opts.geo, opts);
+  else if (el.type === 'sticky') drawSticky(ctx, el, zoom, tokens, layout, opts);
   else if (isShape(el)) drawShape(ctx, el, zoom, tokens, layout, opts);
   else if (el.type === 'text') drawTextBox(ctx, el, zoom, tokens, layout, opts);
 }
@@ -33,7 +36,8 @@ export function dotSpacing(zoom) {
 export const byZ = (a, b) => (a.z < b.z ? -1 : a.z > b.z ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 // world: { visible(rect) -> elements, skip: Set of ids drawn on the overlay,
-//          editing: id whose text the editor shows, layout, authorLabel(el) }
+//          editing: id whose text the editor shows, layout, authorLabel(el),
+//          arrowGeo(el) -> an arrow's geometry }
 export function drawScene(ctx, cam, width, height, tokens, world) {
   ctx.fillStyle = tokens.body;
   ctx.fillRect(0, 0, width, height);
@@ -57,7 +61,8 @@ export function drawScene(ctx, cam, width, height, tokens, world) {
   for (const el of els) {
     if (world.skip.has(el.id)) continue;
     drawElement(ctx, el, cam.zoom, tokens, world.layout,
-      { hideText: el.id === world.editing, authorLabel: world.authorLabel });
+      { hideText: el.id === world.editing, authorLabel: world.authorLabel,
+        geo: el.type === 'arrow' ? world.arrowGeo(el) : null });
   }
   ctx.restore();
 }

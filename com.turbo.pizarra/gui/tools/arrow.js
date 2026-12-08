@@ -1,0 +1,74 @@
+// The arrow tool (pizarra-frontend.md, section 10; key A) and the changes an
+// arrow's ends make. Drag from an element or from empty board; anchor dots show
+// on the element under the pointer. An end let go on an element attaches to
+// its nearest anchor; on empty board it stays free. Then the tool goes back to
+// Select. No DOM here.
+import { newId, zAbove } from '../ids.js';
+import { plain } from '../text/model.js';
+import { nearestAnchor } from '../canvas/route.js';
+
+// Arrows attach to every element but another arrow (tables and sections too,
+// once they exist).
+export const attachable = (el) => !!el && el.type !== 'arrow' && !el.locked;
+
+// The end an arrow gets at board point (bx, by): attached to `target` (the
+// element under the point, with its drawn box), or free there. An end cannot
+// attach to the element the other end is on (`otherId`).
+export function endAt(target, box, bx, by, otherId = null) {
+  if (target && box && attachable(target) && target.id !== otherId) {
+    return { id: target.id, anchor: nearestAnchor(box, bx, by) };
+  }
+  return { point: [Math.round(bx), Math.round(by)] };
+}
+
+// The fields one end (`from` or `to`) stores.
+export function endFields(which, end) {
+  return end.id
+    ? { [`${which}_id`]: end.id, [`${which}_anchor`]: end.anchor || null, [`${which}_point`]: null }
+    : { [`${which}_id`]: null, [`${which}_anchor`]: null, [`${which}_point`]: [...end.point] };
+}
+
+// An arrow's own box: the box around its route, as last drawn by the person who
+// wrote it. Drawing never reads it; the grid, fitting and the server do.
+export function boxFields(box) {
+  return { x: Math.round(box.x), y: Math.round(box.y), w: Math.max(1, Math.round(box.w)), h: Math.max(1, Math.round(box.h)) };
+}
+
+export function newArrow(store, from, to, style = 'straight') {
+  return {
+    id: newId(), type: 'arrow', x: 0, y: 0, w: 1, h: 1,
+    z: zAbove(store.zRange().top), locked: false,
+    ...endFields('from', from), ...endFields('to', to), style, label: plain(''),
+  };
+}
+
+// An arrow moved by (dx, dy): its free ends move, its attached ends stay on
+// their elements.
+export function movedArrow(el, dx, dy, round = true) {
+  const r = round ? Math.round : (v) => v;
+  const out = {};
+  for (const end of ['from', 'to']) {
+    const p = el[`${end}_point`];
+    if (!el[`${end}_id`] && Array.isArray(p)) out[`${end}_point`] = [r(p[0] + dx), r(p[1] + dy)];
+  }
+  return out;
+}
+
+// The `set`s that leave a free end on every live arrow attached to the
+// elements in `gone` (a delete): each end stays where it was drawn. pointOf(arrow,
+// end) answers that point, or null. Arrows in `gone` themselves, and those
+// `skip(arrow)` answers true for, are left alone.
+export function freeEnds(arrows, gone, pointOf, skip = () => false) {
+  const changes = [];
+  for (const a of arrows) {
+    if (a.type !== 'arrow' || gone.has(a.id) || skip(a)) continue;
+    const fields = {};
+    for (const end of ['from', 'to']) {
+      if (!gone.has(a[`${end}_id`])) continue;
+      const p = pointOf(a, end);
+      if (p) Object.assign(fields, endFields(end, { point: p }));
+    }
+    if (Object.keys(fields).length) changes.push({ op: 'set', id: a.id, fields });
+  }
+  return changes;
+}
