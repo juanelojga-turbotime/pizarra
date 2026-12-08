@@ -181,6 +181,7 @@ export default {
   'list.people': "Personas",
   'list.emptyManagerTitle': "Aún no hay pizarras",
   'list.emptyManager': "Crea una pizarra y luego añade personas desde su panel de miembros.",
+  'list.emptyPhone': "Abre Pizarra en una computadora para crear una pizarra.",
   'list.hostedByAdmin': "Alojada por el admin",
   'newboard.askPana': "¿Necesitas un diseño listo, como una retro? Pídeselo a tu Pana.",
   'name.title': "Tu nombre",

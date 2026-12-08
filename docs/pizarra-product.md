@@ -558,7 +558,8 @@ The meeting of 4 Dec made this a requirement: Pizarra must feel smooth, not like
 - **What it is.** On a phone you can look at a board, not change it.
 - **How you use it.** Open Pizarra on your phone. Pizarra shows the phone view by itself when it detects a touch screen without a mouse. A banner says "Best on a computer".
 - **What you can do.** Open the board list and a board, pan with one or two fingers, pinch to zoom, use "Fit", and open links.
-- **What you cannot do.** Anything that changes the board. The full phone view comes in Phase 2.
+- **Opening a board.** A board opens where its text can be read: never below 50%. If the whole board fits at 50% or closer, it opens fitted, as on a computer. If not, it opens at 50% on the top-left part of the board, and you pinch out or press "Fit" to see the rest.
+- **What you cannot do.** Anything that changes the board. The board list offers no changes either: no "New board", no Trash, no People, and no rename, duplicate or delete on a card. An admin or a manager with no boards is told to open Pizarra on a computer to make one. The full phone view comes in Phase 2.
 - **Rules.** A tablet with a mouse or trackpad gets the full editor.
 
 ### 6.12 Languages, themes and access for everyone
