@@ -297,7 +297,8 @@ export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
       // The hint sits above the field, so the suggestions list never covers it.
       parts.push(h('div', { className: 'members-section' },
         h('h3', { className: 'members-heading' }, t('members.addTitle'), tip),
-        h('p', { className: 'members-hint members-hint--top' }, t(role === 'admin' ? 'members.addFromCircle' : 'members.askAdmin')),
+        h('p', { className: 'members-hint members-hint--top' }, role === 'admin' ? t('members.addFromCircle')
+          : admin.display_name ? t('members.askAdmin', { admin: admin.display_name }) : t('members.askAdminNoName')),
         addForm(),
         circleOk ? null : h('p', { className: 'members-hint', role: 'status' }, t('members.circleDown'))));
     }

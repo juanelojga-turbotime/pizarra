@@ -2,7 +2,8 @@
 // and roles), driven by agent-browser against dev/server.py:
 //   1. the admin boots to an empty list, names themself in People, creates a board;
 //   2. Mia, Ana and Ben open Pizarra once and type their names (first visit);
-//   3. the admin marks Mia as a manager in the People list; Ben sees no "New board";
+//   3. the admin marks Mia as a manager in the People list, opens the Circle step
+//      and goes back; Ben sees no "New board";
 //   4. Mia creates "Retro", picks Ana (editor) and Ben (viewer) from the People list,
 //      and Dana from the admin's Circle (not yet in People);
 //   5. Ana sees it as editor (no Rename), Ben as viewer with "View only";
@@ -133,10 +134,15 @@ try {
   ab('open', `${base}?as=admin`);
   await until(`${q('.pana-empty-state')} && ${q('.pana-empty-state__title')}.textContent === 'No boards yet'`);
   click('.list-actions .pana-button--secondary');
-  await until(q('dialog[open] .people-admin input'));
-  fill('dialog[open] .people-admin input', 'Juan');
-  submit('dialog[open] .people-admin');
+  // The admin is the list's first row; with no name yet it offers "Add your name".
+  await until(`${q('dialog[open] .people-admin__add')}?.textContent === 'Add your name'`);
+  assert.equal(evalJs(`!!${q('dialog[open] .people-admin [role=switch]')}`), false, 'no Manager switch on the admin row');
+  click('dialog[open] .people-admin__add');
+  await until(q('dialog[open] .panel-form input'));
+  fill('dialog[open] .panel-form input', 'Juan');
+  submit('dialog[open] .panel-form');
   await toastSeen('Your name was saved.');
+  await until(`${q('dialog[open] .people-admin .pana-list__title')}?.textContent === 'Juan'`);
   click('dialog[open] [data-dialog-close]');
   await until(`!${q('dialog[open]')}`);
   click('.list-actions .pana-button--primary');
@@ -164,7 +170,14 @@ try {
   await until(`[...document.querySelectorAll('dialog[open] .members-row .pana-list__title')].map(e => e.textContent).join(',') === 'Ana,Ben,Mia'`, 5000);
   await clickWhen(`${rowWith('mia@example.com')}?.querySelector('[role=switch]')`);
   await toastSeen('Mia can now create boards.');
-  console.log('ok flow 3: the admin makes Mia a manager');
+  // "Add from Circle" swaps the Dialog's body: one Dialog, a back Button to the list.
+  click('dialog[open] .people-from-circle');
+  await until(`${q('dialog[open] .people-back')} && ${q('dialog[open] .people-circle__list')}`);
+  assert.equal(evalJs('document.querySelectorAll("dialog[open]").length'), 1, 'the Circle step is not a second Dialog');
+  assert.equal(evalJs(`[...document.querySelectorAll('dialog[open] .pana-checkbox-input__label')].map(e => e.textContent).join(',')`), 'Cy Moreno,Dana Vélez');
+  click('dialog[open] .people-back');
+  await until(`${q('dialog[open] .people-from-circle')} && ${rowWith('mia@example.com')}`);
+  console.log('ok flow 3: the admin makes Mia a manager; the Circle step goes back to the list');
 
   // 4. Mia creates a board and picks people from the People list.
   ab('open', `${base}?as=mia@example.com`);
