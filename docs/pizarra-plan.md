@@ -198,6 +198,7 @@ The heart of Pizarra: people work on one board together.
   - The line uses the secondary text token: the strong border token was too faint on the dark theme. Proposed sizes in `gui/limits.js`: elbow gap 24, line 2, arrowhead 12, label 14 with 4 of padding; attach within 12 screen pixels of an element, a dot's side within 16, no arrow for a drag under 8.
   - `canvas/draw/arrow.js` gives each arrow's route, label and box to drawing, hit testing and the grid; the board keeps an index of the arrows on each element, so they move in the grid with it. Tests are in `tests/gui/arrows.test.js` and `tests/backend/test_arrows.py`; the browser flows add flow 16 (an arrow drawn by Ana, both ends moved by Ana and Mia, elbow, a label by double-click and by Enter, and a free end after a delete, for both and after a reload).
   - The arrow tool's icon (arrow up right) is copied into `gui/icons.js` from `@hugeicons/core-free-icons` 4.4.0, as step 4's were.
+  - The speed script now makes one element in five an arrow between neighbours (straight, elbow, elbow with a label, one free end). On Juan's computer a 500-element board with 100 arrows opens in about 140 ms and every frame at 1,000 elements with 200 arrows drew in under 16 ms (p95 3.4 ms).
 - **Merged:** not yet.
 
 ### Step 6. Sections and lock (0.6.0, M)
