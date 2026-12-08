@@ -322,4 +322,22 @@ export default {
   'menu.boardMenu': "{name}, menú de la pizarra",
   'menu.export': "Exportar como PNG",
   'menu.exportSoon': "Exportar como PNG (próximamente)",
+
+  // Votación (paso 10)
+  'vote.button': "Votar",
+  'vote.running': "Hay una votación en curso",
+  'vote.title': "Empezar una votación",
+  'vote.prompt': "Pregunta",
+  'vote.promptHint': "¿Qué ideas van primero?",
+  'vote.each': "Votos por persona",
+  'vote.help': "Todos en la pizarra, también quienes solo pueden ver, reciben esta cantidad de votos, de 1 a {max}. Nadie ve los votos de los demás hasta que termines la votación, y nadie ve nunca quién votó por qué.",
+  'vote.start': "Empezar",
+  'vote.left': "Te quedan {left} de {each} votos. Haz clic en una nota, forma o texto para votar; haz clic en uno de tus puntos para quitar el voto.",
+  'vote.noneLeft': "No te quedan votos. Haz clic en uno de tus puntos para quitar un voto.",
+  'vote.startedBy': "La empezó {name}",
+  'vote.leave': "Salir de la votación",
+  'vote.end': "Terminar votación",
+  'vote.results': "Resultados. Las ideas con más votos están resaltadas.",
+  'vote.noVotes': "La votación terminó. Nadie votó.",
+  'vote.clear': "Borrar resultados",
 };

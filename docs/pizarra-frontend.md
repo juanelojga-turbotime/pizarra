@@ -105,7 +105,8 @@ gui/
     overlay.js            draws the overlay layer
     draw/                 sticky.js, shape.js, text.js, table.js, arrow.js, section.js;
                           frame.js (where text sits, shape text areas, text box sizes,
-                          links under the pointer, resize maths; no DOM)
+                          links under the pointer, resize maths; no DOM);
+                          vote.js (my vote dots, the totals, the top ones, my tint)
     route.js              elbow routes and anchor points
   tools/                  select.js, hand.js, sticky.js, text.js, shape.js, arrow.js, section.js, table.js
   ui/                     list.js, newboard.js, toolbar.js, options.js (options popover and
@@ -396,6 +397,15 @@ Elements that arrive in a pull with `via: "pana"`, and that this browser had not
 - **Ending.** "End vote" sends `end_vote`. When `vote.ended` is true, the bar shows the prompt and "Clear results" (for everyone who can edit), which sends `clear_vote_results`. Each element in `vote.totals` gets a Badge with its count; the three highest get the Badge's accent variant. Results are drawn in PNG exports.
 - **Undo** never touches votes. Vote calls are events, outside `store.apply` and the history.
 - **Phone view:** the bar and the results show; voting is not possible there.
+- **How it was built** (step 10, 8 Dec 2026; where it differs from or adds to the points above):
+  - The Vote button is a secondary Button with a checkmark icon next to the toolbar, not a toolbar tool. It reads "Vote", or "A vote is running" while a round runs; a viewer sees it only then. The dialog's votes field is a TextInput of type number, because the design system has no NumberInput.
+  - Voting mode turns the hand tool on, so a drag on empty board still pans; a click (a press and release that moves under 4 pixels) on an element votes. Picking another tool, or Escape, leaves voting mode like "Leave vote". A new round puts everyone in voting mode, including someone who left the last one.
+  - A click on an arrow, a section or a table shows the Toast "You can't vote on this" (the errors table's choice), not a Tooltip.
+  - My dots are 5 pixels in radius, in the strong tone of my presence tint with a ring of the surface colour (the same FNV-1a hash of my caller id as the server's), along the top edge from the top-right corner, on more rows when the element is narrow. A click on any of my dots on an element takes one vote back.
+  - The counter moves at once on a click; vote calls go one after another, and while one is waiting a pull's `vote` object does not overwrite it.
+  - Results: a pill with the count at the element's top-right corner, and a 3-pixel accent frame on the top ones. "The top ones" are the elements whose total is among the three highest, ties included (5, 3, 3, 3 highlights all four). They are drawn on the overlay; PNG export draws them when step 12 builds it.
+  - The bar is an info Banner with the prompt as its title, the votes left and "Started by <name>", and its buttons in the Banner's end slot. While a vote is on the board, a viewer's "View only" Banner gives way to it.
+  - Proposed sizes in `gui/limits.js`: dot radius 5 and gap 4 (screen pixels), top 3.
 
 ## 11. Editing text
 
@@ -624,12 +634,12 @@ Against `dev/server.py` while building, and on the host against the side-by-side
 6. Offline: block the host's calls; the Banner shows, changes wait, and are sent when calls are allowed again.
 7. Phone view at a touch-only viewport: no tools, pinch zoom works, the Banner shows.
 8. Viewer: no tools, links open, can vote.
-9. Voting: one session starts a round; both vote; neither sees the other's dots; after "End vote" both see the same totals; a third session that joins late gets all its votes.
+9. Voting: one session starts a round; both vote; neither sees the other's dots; after "End vote" both see the same totals; a third session that joins late gets all its votes. Built in step 10 as flow 17 of `tests/e2e/flows.mjs`, which also takes a vote back by its dot, runs out of votes, gets the hint on an arrow, has a viewer join late and vote, and clears the results.
 10. Roles: a guest opens Pizarra once, types their name and appears in the admin's People list; a guest who is not a manager sees no "New board"; the admin marks them as a manager; they create a board and own it, add a person picked from the People list, hand the board to another manager; the old owner can no longer remove members.
 
 ### What the tests read from the page
 
-The canvas is opaque to `agent-browser`, so the board sets a read-only `window.pizarraDebug` while it is open: `elements()`, `selection()`, `held()` (element id to holder's name), `presence()`, `camera()`, `role()`, `status()`, `version()`, `editing()`, `busy()`, `route(id)` and `labelBox(id)` (an arrow's drawn route and label box, step 5) and `frames()` (how long each of the last 600 drawn frames took). It only returns copies and changes nothing, so it is safe in production. The board also sets a `pizarra:open` performance mark when the tools turn on. The flows press on elements by sending pointer events to `.board-overlay` at the element's place on screen, worked out from `camera()`.
+The canvas is opaque to `agent-browser`, so the board sets a read-only `window.pizarraDebug` while it is open: `elements()`, `selection()`, `held()` (element id to holder's name), `presence()`, `camera()`, `role()`, `status()`, `version()`, `editing()`, `busy()`, `route(id)` and `labelBox(id)` (an arrow's drawn route and label box, step 5) `frames()` (how long each of the last 600 drawn frames took), and, from step 10, `vote()` (a copy of the `vote` object this browser holds), `voting()` (whether voting mode is on), `voteBusy()` (vote calls not answered yet), `voteBusy()` (vote calls not answered yet) and `voteBox(id)` (an element's box on screen, for pressing on a dot). It only returns copies and changes nothing, so it is safe in production. The board also sets a `pizarra:open` performance mark when the tools turn on. The flows press on elements by sending pointer events to `.board-overlay` at the element's place on screen, worked out from `camera()`.
 
 ### Speed script
 

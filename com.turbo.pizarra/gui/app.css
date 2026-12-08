@@ -170,3 +170,8 @@ body.screen-board #view { max-width: none; padding: 0; height: 100dvh; }
 .board-swatch--teal, .board-who__avatar--teal { --_tint: var(--pana-tint-teal); --_ink: var(--pana-tint-on-teal); }
 .board-swatch--yellow, .board-who__avatar--yellow { --_tint: var(--pana-tint-yellow); --_ink: var(--pana-tint-on-yellow); }
 .board-who__avatar { background: var(--_tint); color: var(--_ink); }
+
+/* Voting (step 10): the Vote button sits next to the toolbar; the bar is a Banner in .board-notices. */
+.board-tools { display: flex; align-items: center; gap: var(--pana-space-2); justify-self: center; }
+.board-vote-button[aria-pressed="true"] { border-color: var(--pana-color-accent); }
+.board-vote-bar .pana-banner__description { overflow-wrap: anywhere; }

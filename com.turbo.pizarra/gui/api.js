@@ -103,6 +103,14 @@ export function makeApi(trick, { setTimer = setTimeout, clearTimer = clearTimeou
       call('event', 'set_person', { person_id: personId, display_name: displayName, manager: !!manager }),
     removePerson: (personId) => call('event', 'remove_person', { person_id: personId }),
 
+    // Voting (backend section 10, "Voting"). Each answers the caller's `vote` object.
+    // A person's click never sends via "pana": Panas do not vote.
+    startVote: (boardId, prompt, votesEach) =>
+      call('event', 'start_vote', { board_id: boardId, prompt, votes_each: votesEach }),
+    endVote: (boardId) => call('event', 'end_vote', { board_id: boardId }),
+    vote: (boardId, elementId, delta) => call('event', 'vote', { board_id: boardId, element_id: elementId, delta, via: '' }),
+    clearVoteResults: (boardId) => call('event', 'clear_vote_results', { board_id: boardId }),
+
     // The sync loop (section 7). changes and presence travel as JSON strings;
     // since_version is a string in the query and an integer in the event.
     pull: (boardId, sinceVersion, presence) =>

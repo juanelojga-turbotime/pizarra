@@ -1,0 +1,168 @@
+"""Voting rounds, votes and results (pizarra-backend.md, section 10, "Voting").
+
+A board keeps at most one round: the running one, or the last ended one with
+its results. Votes are stored with their voter (the caller id, or "admin") so
+votes left can be counted, but nothing here ever returns a voter: a running
+round answers the caller's own votes only, an ended round answers totals only.
+Votes on deleted elements do not count, so a deleted element gives its votes
+back; sync also drops them while the round runs (forget), so an undo of the
+delete does not bring them back over the voter's number.
+
+hot.py imports this module for the `vote` object in pull and sync, so it
+imports only what hot.py may (section 3).
+"""
+import time
+
+from core import db, limits
+from core.caller import admin_name, need
+from core.errors import Fail, check_text
+from core.inputs import is_element_id
+
+VOTABLE = frozenset(("sticky", "rect", "ellipse", "diamond", "text"))
+
+ROUND = ("SELECT id, prompt, votes_each, started_by, ended_at, cleared FROM vote_rounds "
+         "WHERE board_id = ? ORDER BY started_at DESC, id DESC LIMIT 1")
+# Votes of a round on live elements only.
+LIVE = ("FROM votes v JOIN elements e ON e.board_id = ? AND e.id = v.element_id AND e.deleted = 0 "
+        "WHERE v.round_id = ?")
+
+
+def _round(conn, board_id):
+    row = conn.execute(ROUND, (board_id,)).fetchone()
+    if row is None:
+        return None
+    return {"id": row[0], "prompt": row[1], "votes_each": row[2], "started_by": row[3],
+            "ended": row[4] is not None, "cleared": bool(row[5])}
+
+
+def _running(conn, board_id):
+    r = _round(conn, board_id)
+    if r is None or r["ended"]:
+        raise Fail("no_vote", "No vote is running on this board.")
+    return r
+
+
+def _mine(conn, board_id, round_id, voter):
+    return {el: n for el, n in conn.execute(
+        "SELECT v.element_id, v.count " + LIVE + " AND v.voter = ?", (board_id, round_id, voter))}
+
+
+def _starter_name(conn, started_by):
+    if started_by == "admin":
+        return admin_name(conn)
+    row = conn.execute("SELECT display_name, email FROM people WHERE caller_id = ?",
+                       (started_by,)).fetchone()
+    if row is None:
+        return ""
+    return row[0] or row[1].split("@")[0]
+
+
+def can_end(r, caller, role):
+    return caller["id"] == r["started_by"] or role in ("owner", "admin")
+
+
+def state(conn, board_id, caller, role):
+    """The `vote` object of pull, sync and every vote call, for this caller."""
+    r = _round(conn, board_id)
+    if r is None or r["cleared"]:
+        return None
+    if r["ended"]:
+        totals = {el: n for el, n in conn.execute(
+            "SELECT v.element_id, SUM(v.count) " + LIVE + " GROUP BY v.element_id",
+            (board_id, r["id"]))}
+        return {"id": r["id"], "prompt": r["prompt"], "ended": True, "totals": totals}
+    mine = _mine(conn, board_id, r["id"], caller["id"])
+    return {"id": r["id"], "prompt": r["prompt"], "votes_each": r["votes_each"],
+            "started_by_name": _starter_name(conn, r["started_by"]),
+            "can_end": can_end(r, caller, role), "mine": mine,
+            "left": max(0, r["votes_each"] - sum(mine.values()))}
+
+
+def forget(conn, board_id, element_ids):
+    """Inside sync's write: the running round drops its votes on elements that
+    were just deleted, so they go back to their voters for good."""
+    if not element_ids:
+        return
+    r = _round(conn, board_id)
+    if r is None or r["ended"]:
+        return
+    ids = list(element_ids)
+    for i in range(0, len(ids), 500):
+        part = ids[i:i + 500]
+        conn.execute("DELETE FROM votes WHERE round_id = ? AND element_id IN (%s)"
+                     % ",".join("?" * len(part)), [r["id"]] + part)
+
+
+def votes_each_of(value):
+    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= limits.MAX_VOTES_EACH:
+        raise Fail("bad_input", "votes_each must be a whole number from 1 to %d." % limits.MAX_VOTES_EACH)
+    return value
+
+
+def start(conn, board_id, caller, role, prompt, votes_each):
+    """Starts a round. Inside a write transaction. Older rounds and their votes go."""
+    need(role, "editor")
+    prompt = check_text(prompt, "prompt", limits.MAX_PROMPT)
+    votes_each = votes_each_of(votes_each)
+    r = _round(conn, board_id)
+    if r is not None and not r["ended"]:
+        raise Fail("vote_running", "A vote is already running on this board.")
+    conn.execute("DELETE FROM votes WHERE round_id IN (SELECT id FROM vote_rounds WHERE board_id = ?)",
+                 (board_id,))
+    conn.execute("DELETE FROM vote_rounds WHERE board_id = ?", (board_id,))
+    conn.execute("INSERT INTO vote_rounds (id, board_id, prompt, votes_each, started_by, started_at) "
+                 "VALUES (?, ?, ?, ?, ?, ?)",
+                 (db.new_id(), board_id, prompt, votes_each, caller["id"], int(time.time())))
+
+
+def end(conn, board_id, caller, role):
+    """Ends the running round: its starter, the board's owner or the admin."""
+    r = _running(conn, board_id)
+    if not can_end(r, caller, role):
+        raise Fail("role_refused", "Only the person who started the vote, the owner or the admin can end it.")
+    conn.execute("UPDATE vote_rounds SET ended_at = ? WHERE id = ?", (int(time.time()), r["id"]))
+
+
+def cast(conn, board_id, caller, element_id, delta, via):
+    """Adds (delta 1) or takes back (delta -1) one of the caller's votes. Any
+    role may vote; a call labelled as a Pana's may not."""
+    if via not in ("", "pana"):
+        raise Fail("bad_input", "via must be \"pana\" or empty.")
+    if via == "pana":
+        raise Fail("role_refused", "Panas do not vote. A vote is a person's opinion.")
+    if not is_element_id(element_id):
+        raise Fail("bad_input", "element_id is not an element id.")
+    if isinstance(delta, bool) or delta not in (1, -1):
+        raise Fail("bad_input", "delta must be 1 or -1.")
+    r = _running(conn, board_id)
+    row = conn.execute("SELECT type, deleted FROM elements WHERE board_id = ? AND id = ?",
+                       (board_id, element_id)).fetchone()
+    if row is None or row[1] or row[0] not in VOTABLE:
+        raise Fail("not_votable", "This element cannot get votes.")
+    voter = caller["id"]
+    key = (r["id"], voter, element_id)
+    have = conn.execute("SELECT count FROM votes WHERE round_id = ? AND voter = ? AND element_id = ?",
+                        key).fetchone()
+    if delta == 1:
+        if sum(_mine(conn, board_id, r["id"], voter).values()) >= r["votes_each"]:
+            raise Fail("no_votes_left", "You have used all your votes.")
+        if have is None:
+            conn.execute("INSERT INTO votes (round_id, voter, element_id, count) VALUES (?, ?, ?, 1)", key)
+        else:
+            conn.execute("UPDATE votes SET count = count + 1 WHERE round_id = ? AND voter = ? "
+                         "AND element_id = ?", key)
+    elif have is not None:
+        if have[0] > 1:
+            conn.execute("UPDATE votes SET count = count - 1 WHERE round_id = ? AND voter = ? "
+                         "AND element_id = ?", key)
+        else:
+            conn.execute("DELETE FROM votes WHERE round_id = ? AND voter = ? AND element_id = ?", key)
+
+
+def clear(conn, board_id, role):
+    """Removes the results of the last ended round from the board. A running
+    round, or none, is left as it is."""
+    need(role, "editor")
+    r = _round(conn, board_id)
+    if r is not None and r["ended"] and not r["cleared"]:
+        conn.execute("UPDATE vote_rounds SET cleared = 1 WHERE id = ?", (r["id"],))

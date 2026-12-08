@@ -22,6 +22,9 @@ export const MAX_HREF = 2000;
 export const MAX_SIZE = 100000;
 export const MAX_POS = 10000000;
 export const MAX_ZKEY = 64;
+export const MAX_PROMPT = 200;
+export const VOTES_EACH = 3;
+export const MAX_VOTES_EACH = 20;
 export const HOLD_SECONDS = 5;
 export const PRESENCE_SECONDS = 10;
 export const NOTE_SECONDS = 5;
@@ -81,3 +84,8 @@ export const ATTACH_PX = 12;        // an end dropped this close to an element a
 export const DOT_PX = 4;            // the radius of an anchor dot, screen pixels
 export const DOT_SNAP_PX = 16;      // an end let go this close to a dot takes its side, screen pixels
 export const ARROW_MIN_PX = 8;      // a shorter drag with the arrow tool makes no arrow, screen pixels
+
+// Voting (section 10, "Voting mode"; step 10, proposed)
+export const VOTE_DOT_R = 5;        // the radius of one of my vote dots, screen pixels
+export const VOTE_DOT_GAP = 4;      // space between two dots and from the element's edge, screen pixels
+export const VOTE_TOP = 3;          // the elements with the highest totals that are highlighted, ties included

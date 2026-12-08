@@ -13,7 +13,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from core import changes, db, limits, presence  # noqa: E402
+from core import changes, db, limits, presence, votes  # noqa: E402
 from core.caller import admin_name, board_role, is_admin, me, need, read_caller  # noqa: E402
 from core.errors import Fail, internal  # noqa: E402
 from core.inputs import board_id_of, loads, param, payload, version_of  # noqa: E402
@@ -54,13 +54,13 @@ def read_changes(conn, board_id, since, version, floor):
     return out, False
 
 
-def answer(role, version, changed, reload_, files, caller):
+def answer(role, version, changed, reload_, files, caller, vote=None):
     """`me` and `holding` are the caller's own id and fresh holds, with their
     first-held times, so the browser can tell whose hold came first."""
     return {"version": version, "role": role, "changes": changed,
             "presence": presence.out(files, caller["id"]),
             "me": caller["id"], "holding": presence.own(files, caller["id"]),
-            "vote": None, "reload": reload_}
+            "vote": vote, "reload": reload_}
 
 
 def pull(caller):
@@ -76,9 +76,10 @@ def pull(caller):
         try:
             version, floor = board_versions(conn, board_id)
             changed, reload_ = read_changes(conn, board_id, since, version, floor)
+            vote = votes.state(conn, board_id, caller, role)
         finally:
             conn.execute("COMMIT")
-    return answer(role, version, changed, reload_, presence.read_all(board_id), caller)
+    return answer(role, version, changed, reload_, presence.read_all(board_id), caller, vote)
 
 
 def parse_changes(raw):
@@ -119,6 +120,8 @@ def sync(caller):
                 if code:
                     refused.append({"id": changes.change_id(change), "code": code})
             changes.free_ends(board)
+            # A deleted element gives its votes back (section 10, "Voting").
+            votes.forget(conn, board_id, board.deleted)
             if board.changed:
                 count = conn.execute("SELECT element_count FROM boards WHERE id = ?",
                                      (board_id,)).fetchone()[0] + board.count_delta
@@ -129,11 +132,12 @@ def sync(caller):
                 conn.execute("UPDATE boards SET version = ?, element_count = ? WHERE id = ?",
                              (version, count, board_id))
             changed, reload_ = read_changes(conn, board_id, since, version, floor)
+            vote = votes.state(conn, board_id, caller, role)
         if given is not None and given["via"] == "pana":
             # A Pana holds what it changed for HOLD_SECONDS, so others see it working.
             presence.write(board_id, caller["id"], name, given,
                            holding_override=list(dict.fromkeys(board.changed)))
-    out = answer(role, version, changed, reload_, presence.read_all(board_id), caller)
+    out = answer(role, version, changed, reload_, presence.read_all(board_id), caller, vote)
     out.update({"refused": refused, "ids": {}})
     return out
 

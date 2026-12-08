@@ -3,13 +3,15 @@
 // their colour and a name tag), the quick-add buttons, elements being dragged,
 // the "Not saved, retrying" mark, and the Pana glow. An arrow is marked along
 // its route, with a handle on each end; the arrow being drawn or re-ended and
-// the anchor dots of the element under the pointer are drawn here too.
+// the anchor dots of the element under the pointer are drawn here too, and so
+// are my vote dots and a round's results (draw/vote.js).
 import { HANDLE_PX, GLOW_MS, QUICK_ADD_GAP, DOT_PX } from '../limits.js';
 import { toScreen } from './camera.js';
 import { byZ, drawElement, drawnBox } from './scene.js';
 import { isShape } from './draw/frame.js';
 import { shapePath } from './draw/shape.js';
 import { ANCHORS, anchorPoint } from './route.js';
+import { drawVotes } from './draw/vote.js';
 
 const SIDES = ['right', 'bottom', 'left', 'top'];
 
@@ -106,7 +108,8 @@ function tag(ctx, text, x, y, color, tokens) {
 //      box: {x, y, w, h} board | null, hover: id | null, showPlus: bool,
 //      unsaved: Set | null, glow: Map id -> start ms, now: ms, layout, authorLabel,
 //      nameTag(person) -> string, retryingLabel, arrowGeo(el) -> geometry | null,
-//      draft: an arrow being drawn | null, dots: {box, anchor} | null }
+//      draft: an arrow being drawn | null, dots: {box, anchor} | null,
+//      votes: my dots or the totals (draw/vote.js) | null, voteBox(id) -> screen box | null }
 export function drawOverlay(ctx, cam, width, height, tokens, s) {
   const z = cam.zoom;
   s = { ...s, tokens };
@@ -266,6 +269,9 @@ export function drawOverlay(ctx, cam, width, height, tokens, s) {
     ctx.stroke();
     ctx.restore();
   }
+
+  // My vote dots while a round runs; every element's total after it ends.
+  if (s.votes && s.voteBox) drawVotes(ctx, tokens, s.votes, s.voteBox);
 
   // The selection box being dragged out.
   if (s.box) {

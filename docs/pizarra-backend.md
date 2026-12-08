@@ -461,7 +461,7 @@ After a successful event, the platform tells every open copy of the trick that d
  "reload": false}
 ```
 
-`me` and `holding` are the caller's own id and fresh holds, with the time each was first held (section 9). The browser needs them to see whose hold came first when two people select the same element. `vote` stays `null` until voting (step 10).
+`me` and `holding` are the caller's own id and fresh holds, with the time each was first held (section 9). The browser needs them to see whose hold came first when two people select the same element. `vote` is the caller's view of the board's round, or `null` (section 10, "Voting").
 
 `role` is in every answer (`admin`, `owner`, `editor` or `viewer`), so a role change or a handover applies at once without a reload. A person who was removed gets `not_member` on the next pull, and the GUI closes the board.
 
@@ -475,7 +475,7 @@ After a successful event, the platform tells every open copy of the trick that d
    - Resolve refs to ids.
    - Check it against the rules below. If it breaks one, add `{id or ref, code}` to `refused` and go on to the next change. Changes are accepted or refused one by one; one bad change does not stop the rest.
    - Apply it in memory, check the merged element (section 6), and write it with version `version + 1`.
-6. Fix arrows left attached to deleted elements (section 7).
+6. Fix arrows left attached to deleted elements (section 7). If a round is running, delete its votes on the elements this call deleted, so they go back to their voters for good (section 10, "Voting").
 7. Check the board limits (section 13) against the result. If the call would pass one, roll back and refuse the whole call (`limit_reached`).
 8. If anything changed, set `boards.version = version + 1` and update `element_count`. Commit.
 9. If the call has `via: "pana"`, write the Pana's hold (section 9) with the ids that changed.
@@ -637,6 +637,8 @@ For a Pana that wants to read or summarise a board. Text only, no positions beyo
 - **Panas do not vote.** The handler cannot tell a Pana from its person (section 11). `vote` takes a `via` field like `sync` and refuses `pana`, and `SKILL.md` tells Panas never to call it. A Pana that does not label itself is not stopped; this is best effort, like the "<person>'s Pana" label.
 - **Board version.** Voting calls do not change elements and do not move the board version. The next `pull` of each person carries the new `vote` object.
 - **Duplicating a board** does not copy its rounds.
+- **A deleted element** gives its votes back. Votes on deleted elements never count in `mine`, `left` or `totals`. While a round runs, `sync` also deletes the votes on what it deletes, so an undo that brings the element back does not bring its votes back over the voter's number. After the end, totals skip deleted elements; an element brought back shows its total again.
+- **How it is built** (step 10, 8 Dec 2026). `core/votes.py` holds the rules; the four events are in `app.py`, and `hot.py` adds the `vote` object to `pull` (in the same read transaction as the changes) and `sync`. `started_by` and `voter` are the caller id (`TRICK_CALLER_ID`, or `admin`). `started_by_name` is the starter's `people.display_name` (else the part of the email before the `@`), or the admin's name. `clear_vote_results` with no ended round, or while a round runs, changes nothing and still answers `ok`. Every vote call answers in one short write transaction.
 
 ## 11. Who is calling, and roles
 
