@@ -77,7 +77,7 @@ Phase 2 and Phase 3 features get a shorter block.
 
 - Access goes from Pana to Pana. A person joins through their own Pana, never through a typed email or a link.
 - A guest is anyone other than the admin who reaches the host's Pizarra from their own Pana. A guest does not install Pizarra.
-- Two things must be true for a guest to open a board: the admin shared the host's Pizarra with the person's Pana, and the board's owner added the person to the board from the People list.
+- Two things must be true for a guest to open a board: the admin shared the host's Pizarra with the person's Pana, and the board's owner added the person to the board from the members panel (the People list or the host's Circle).
 - A person without Pana cannot join. They watch someone's shared screen.
 - There are no public links, no anonymous visitors and no "anyone with the link" option. This holds in every phase.
 
@@ -94,7 +94,7 @@ Phase 2 and Phase 3 features get a shorter block.
 1. The admin shares the host's Pizarra with the person's Pana, once, in Pana's share panel. The person sees the host's Pizarra in their sidebar with "Pending invitation" and accepts it once.
 2. The person opens the host's Pizarra once. Pizarra adds them to the People list, linked to their Pana user, and asks the name others will see. If the admin added them from the Circle before, they are already on the list with their Circle name.
 3. To let the person create boards, the admin marks them as a manager in the People list.
-4. To bring the person onto a board, the board's owner opens the members panel, picks them from the People list and gives them a role.
+4. To bring the person onto a board, the board's owner opens the members panel, picks them by name and gives them a role. The panel offers the People list and the people in the host's Circle who are not on the list yet; picking one of those adds them to the People list too.
 5. The person opens the host's Pizarra from their sidebar. They see only their boards, with their role.
 
 Someone the admin added from the Circle can be put on boards before their first visit. They show as "Not joined yet" until they accept the share and open Pizarra. The members panel reminds owners that a person missing from the list needs the admin ("Ask your admin").
@@ -194,7 +194,7 @@ The meeting of 4 Dec asked for a board that people who care about design enjoy l
 | Confirm deleting a board | AlertDialog |
 | Trash | Dialog or BottomSheet with a List of deleted boards, each with "Restore" |
 | New table: rows and columns | Popover with NumberInput |
-| Members panel | Dialog or BottomSheet, with a searchable Selector to pick a person from the People list, Selector for the role, List for the members, Avatar and Badge for name and role |
+| Members panel | Dialog or BottomSheet, with a searchable Selector to pick a person from the People list or the host's Circle, Selector for the role, List for the members, Avatar and Badge for name and role |
 | People list (admin) | Dialog or BottomSheet, with List of people, Switch for "Manager", Badge for "Not joined yet", Dropdown for rename and remove, and a Dialog with checkboxes for "Add from Circle" |
 | "Who is here" | AvatarGroup, with "+N" when there are many |
 | "Copied", "Board duplicated", "Undo" after delete | Toast |
@@ -491,8 +491,8 @@ The board looks clean and flat. It does not imitate hand drawing.
 #### Members panel
 
 - **What it is.** The list of people on one board, with their roles.
-- **How you use it.** Click "Members" on the board. Pick a person from the People list by name, choose Editor or Viewer, click Add. Change a role with the selector next to a name. Remove a person with the button on their row. To hand the board over, choose "Make owner" on a manager's row and confirm. The admin shows as the first row and the owner as the second.
-- **Rules.** You pick people by name; you never type an email, and the panel shows names, not emails. Someone added from the Circle shows their Circle name; everyone else shows the name they typed on their first visit. A role change applies at once, without the person reloading. Removing someone closes the board for them. The admin cannot be removed. The owner cannot be removed; after a handover the old owner becomes an editor. Only a manager can be made owner. A person added from the Circle who has not opened Pizarra yet shows "Not joined yet". The name search ignores case and accents, so "Ramirez" finds "Ramírez". If someone is missing from the list, the panel tells an owner "Ask your admin": only the admin can share Pizarra with a person's Pana and add them. It tells the admin to add them from the Circle in People, and that they also need Pizarra shared with them in Pana to open the board.
+- **How you use it.** Click "Members" on the board. Pick a person by name, choose Editor or Viewer, click Add. The list holds the People list first, then the people in the host's Circle who are not on it yet, marked "From your Circle" (for an owner who is not the admin, "From the admin's Circle"). Adding one of those also adds them to the People list, as "Add from Circle" does. Decided by Juan, 7 Dec 2026. Change a role with the selector next to a name. Remove a person with the button on their row. To hand the board over, choose "Make owner" on a manager's row and confirm. The admin shows as the first row and the owner as the second.
+- **Rules.** You pick people by name; you never type an email, and the panel shows names, not emails. Someone added from the Circle shows their Circle name; everyone else shows the name they typed on their first visit. A role change applies at once, without the person reloading. Removing someone closes the board for them. The admin cannot be removed. The owner cannot be removed; after a handover the old owner becomes an editor. Only a manager can be made owner. A person added from the Circle who has not opened Pizarra yet shows "Not joined yet". The name search ignores case and accents, so "Ramirez" finds "Ramírez". Only the Circle's live connections with an email are offered. If the Circle cannot be read, the panel shows the People list and says so. A hint above the field explains who is missing: it tells an owner to ask the admin to connect with the person in Pana and share Pizarra with them; it tells the admin to connect with them in their Circle in Pana, and that they also need Pizarra shared with them in Pana to open the board.
 - **Who.** Everyone on the board can open the list. The owner and the admin change it.
 
 #### People list
@@ -500,7 +500,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 - **What it is.** The admin's list of the people whose Pana can use this host's Pizarra, and who among them is a manager.
 - **How you use it.** The admin opens "People" from the board list. Each row shows a name, the email under it in small text, "Not joined yet" when the person has not opened Pizarra, and a "Manager" switch. This is the only place Pizarra shows an email: it tells two people with the same name apart. "Add from Circle" lists the host's Circle and adds the people picked. The row's menu has rename and remove. To share Pizarra with someone new, the admin uses Pana's share panel; the list says so.
 - **Rules.** A person joins the list on their first visit, linked to their Pana user, and types the name others will see; or the admin adds them earlier from the Circle with their Circle name, and they are linked on their first visit. Each person is known by their Pana user. The email is only a hidden key for the first visit: a Circle entry has no Pana user, only a name and an email, so Pizarra matches a person the admin added from the Circle by email once, then knows them by their Pana user. If that email's person is already linked to another Pana user, the visit is refused with "Ask your admin". A person whose Pana email changes later stays the same person. Decided by Juan, 7 Dec 2026 (issue #14). Turning on "Manager" lets the person create and own boards; turning it off keeps the boards they own. Removing a person takes them off every board, and the admin owns their boards. Adding someone to the list does not share Pizarra with them in Pana. Decided 7 Dec 2026.
-- **Who.** The admin. Managers see the list only as the picker in the members panel.
+- **Who.** The admin. Managers see the list only as the picker in the members panel, where they also see the host's Circle by name (never the email).
 - **Different from FigJam.** FigJam invites by email and has an organisation admin with seats. Pizarra uses Pana users: no emails are typed and there are no seats.
 - **Depends on.** Reading the host's Circle (section 11, item 14). If it fails, people join the list only on their first visit.
 
@@ -1097,7 +1097,7 @@ This is the full inventory from the six tutorial videos and from Figma's help pa
 | 11 | Pana rebuilds a FigJam board well from its PDF and CSV | Phase 3 import | Pana imports stickies and tables from CSV only; layout is rebuilt by hand. |
 | 12 | Whether a guest's change also wakes the host's Pana, which would cost the host tokens | Cost of busy boards | Ask the platform team. |
 | 13 | A trick's back end can list the shares its person accepted and call a shared Pizarra through Pana's local share route | One list of own and shared boards (Phase 2) | Shared boards stay in their own sidebar entries. Ask the platform team for a documented call. |
-| 14 | The host's Pizarra can read the host's Circle with `get_circle` on the Circle trick | "Add from Circle" in the People list | People join the list only on their first visit. Pana confirmed the call from code on 7 Dec 2026; it is local only and not documented for tricks, so it can change. |
+| 14 | The host's Pizarra can read the host's Circle with `get_circle` on the Circle trick | "Add from Circle" in the People list, and the Circle people offered in the members panel | People join the list only on their first visit, and the members panel offers only the People list. Pana confirmed the call from code on 7 Dec 2026; it is local only and not documented for tricks, so it can change. |
 
 The caller's name is settled: Pana gives a trick the caller's id and email, not a name or an avatar. Names come from the People list: the Circle name, or the name a person types on their first visit.
 

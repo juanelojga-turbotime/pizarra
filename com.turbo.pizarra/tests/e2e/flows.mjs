@@ -3,7 +3,8 @@
 //   1. the admin boots to an empty list, names themself in People, creates a board;
 //   2. Mia, Ana and Ben open Pizarra once and type their names (first visit);
 //   3. the admin marks Mia as a manager in the People list; Ben sees no "New board";
-//   4. Mia creates "Retro", picks Ana (editor) and Ben (viewer) from the People list;
+//   4. Mia creates "Retro", picks Ana (editor) and Ben (viewer) from the People list,
+//      and Dana from the admin's Circle (not yet in People);
 //   5. Ana sees it as editor (no Rename), Ben as viewer with "View only";
 //   6. Eve, not a member, gets a Toast for a ?board= link;
 //   7. Mia removes Ben; his link no longer opens the board;
@@ -173,9 +174,14 @@ try {
   assert.equal(evalJs(`[...document.querySelectorAll('dialog[open] .members-row .pana-badge')].map(e => e.textContent).join(',')`), 'Admin,Owner');
   await addPerson('Ana', 'Editor');
   await addPerson('Ben', 'Viewer');
+  // Dana is only in the host's Circle: offered as such, and added in one step.
+  fill('dialog[open] .members-pick input', 'dana velez');
+  await until(`(${q('dialog[open] .pana-typeahead__list')}?.textContent || '').includes("Dana Vélez")
+    && ${q('dialog[open] .pana-typeahead__list')}.textContent.includes("From the admin's Circle")`);
+  await addPerson('Dana Vélez', 'Editor');
   const rows = `[...document.querySelectorAll('dialog[open] .members-row')].map(r => r.querySelector('.pana-list__title').textContent + ':' + (r.querySelector('[role=combobox]')?.textContent.trim() || r.querySelector('.pana-badge').textContent)).join(',')`;
   try {
-    await until(`${rows} === 'Juan:Admin,Mia (you):Owner,Ana:Editor,Ben:Viewer'`, 5000);
+    await until(`${rows} === 'Juan:Admin,Mia (you):Owner,Ana:Editor,Ben:Viewer,Dana Vélez:Editor'`, 5000);
     assert.equal(evalJs(`document.querySelector('dialog[open]').textContent.includes('@')`), false,
       'the members panel shows no email');
   } catch (err) {
@@ -191,7 +197,7 @@ try {
   fill('dialog[open] input', 'Retro');
   submit('dialog[open] form');
   await until(`${q('.board-name')}.textContent === 'Retro'`);
-  console.log('ok flow 4: Mia creates a board, adds Ana and Ben from the People list, renames it');
+  console.log('ok flow 4: Mia creates a board, adds Ana and Ben from the People list and Dana from the Circle, renames it');
 
   // 5. Each person sees the board with their role.
   ab('open', `${base}?as=ana@example.com&theme=light`);

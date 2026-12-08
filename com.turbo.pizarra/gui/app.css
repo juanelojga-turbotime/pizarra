@@ -55,6 +55,7 @@ body {
 .members-role .pana-selector { min-width: 112px; }
 .members-pick { width: 100%; }
 .members-hint { margin: var(--pana-space-2) 0 0; color: var(--pana-color-text-secondary); font-size: var(--pana-font-size-secondary); }
+.members-hint--top { margin: 0 0 var(--pana-space-3); }
 .panel-text { margin: 0; color: var(--pana-color-text-secondary); }
 .list-actions { display: flex; gap: var(--pana-space-2); flex-wrap: wrap; }
 

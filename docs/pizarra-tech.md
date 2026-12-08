@@ -234,7 +234,7 @@ The full rights table is in `pizarra-product.md`, section 3. Roles rank viewer <
 | `create_board`, `list_people` | manager (`list_people` also the owner of a live board) |
 | `sync` element changes, `start_vote`, `clear_vote_results` | editor |
 | `end_vote` | the round's starter, or owner |
-| `set_member`, `remove_member`, `set_owner`, `rename_board`, `delete_board`, `restore_board`, `list_trash` | owner |
+| `set_member`, `add_circle_member`, `remove_member`, `set_owner`, `rename_board`, `delete_board`, `restore_board`, `list_trash` | owner |
 | `duplicate_board` | owner, and a manager |
 | `add_person`, `set_person`, `remove_person`, `read_circle`, `set_admin_name`, `overview`, `housekeeping` | admin only |
 
@@ -259,6 +259,7 @@ The full rights table is in `pizarra-product.md`, section 3. Roles rank viewer <
 | `restore_board` | board_id | ok |
 | `list_trash` | none | boards in Trash that the caller owns (all, for the admin), with days left |
 | `set_member` | board_id, person_id, role | ok; the person must be in `people` |
+| `add_circle_member` | board_id, circle_key, role | ok; adds the Circle person to `people` if needed, then to the board |
 | `remove_member` | board_id, person_id | ok; refuses the owner |
 | `set_owner` | board_id, person_id | ok; hands the board to a manager; the old owner becomes an editor |
 | `list_members` | board_id | members (person id, name, role, manager, joined; no email), the admin first, then the owner |
@@ -269,7 +270,7 @@ The full rights table is in `pizarra-product.md`, section 3. Roles rank viewer <
 | `clear_vote_results` | board_id | ok |
 | `set_admin_name` | display_name | ok; admin only |
 | `set_my_name` | display_name | ok; a guest's own name in `people`, asked on the first visit |
-| `list_people` (query) | none | the People list: person id, name, joined; also email and `manager` for the admin; manager, admin, or the owner of a live board |
+| `list_people` (query) | none | the People list: person id, name, joined; also email and `manager` for the admin; plus `circle` (the host's Circle people not on the list: an opaque key and a name, the email for the admin only) and `circle_ok`; manager, admin, or the owner of a live board |
 | `add_person` | email, display_name | the person; adds someone from the Circle (the email comes from `read_circle`); safe to repeat; admin only |
 | `set_person` | person_id, display_name, manager | the person; updates name and manager mark (an empty name keeps the stored one); admin only |
 | `remove_person` | person_id | ok; takes the person off every board, their boards go to the admin; admin only |
@@ -333,7 +334,7 @@ The full rights table is in `pizarra-product.md`, section 3. Roles rank viewer <
 - **Risk: the fast program.** If the binary is chosen, Pana cannot rebuild it on the host. A change to it needs a build outside the host and a commit.
 - **Risk: Pana reads the screen.** Pana gets a text snapshot of every trick screen. Board content drawn on the canvas is likely not in it, so a Pana reads a board through `get_board`, as the skill doc says. Not tested.
 - **Risk: data is not versioned.** Board data needs its own backup. Backup moved to Phase 2 (decided 5 Dec 2026). In the MVP, only Backstage's copy before each release switch and Pizarra's copy before each migration protect it.
-- **Risk: reading the Circle.** `read_circle` uses the Circle trick's `get_circle` query over the loopback, which is not documented for tricks and can change. If it breaks, "Add from Circle" fails and people join the People list only on their first visit.
+- **Risk: reading the Circle.** `read_circle` uses the Circle trick's `get_circle` query over the loopback, which is not documented for tricks and can change. If it breaks, "Add from Circle" fails, the members panel offers only the People list, and people join the People list only on their first visit.
 - **Risk: Pana costs.** A busy board with Panas working may wake the host's Pana; whether that costs the host tokens is **unknown**.
 - **Asks to the platform team:** a push channel for tricks; view-only shares; a marker on calls that says a Pana made them; public guest links, later.
 

@@ -87,6 +87,9 @@ export function makeApi(trick, { setTimer = setTimeout, clearTimer = clearTimeou
     // People are named by their Pizarra person id. The email travels only in
     // add_person, from the Circle to the handler: nobody types it.
     setMember: (boardId, personId, role) => call('event', 'set_member', { board_id: boardId, person_id: personId, role }),
+    // A Circle person named by the opaque key list_people gave: joins People and the board at once.
+    addCircleMember: (boardId, circleKey, role) =>
+      call('event', 'add_circle_member', { board_id: boardId, circle_key: circleKey, role }),
     removeMember: (boardId, personId) => call('event', 'remove_member', { board_id: boardId, person_id: personId }),
     setOwner: (boardId, personId) => call('event', 'set_owner', { board_id: boardId, person_id: personId }),
     addPerson: (email, displayName) => call('event', 'add_person', { email, display_name: displayName }),
