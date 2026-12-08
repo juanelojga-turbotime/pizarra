@@ -37,9 +37,16 @@ export function dotPoints(box, n) {
 }
 
 // Whether screen point (px, py) is on one of the dots, or within VOTE_DOT_HIT
-// of one, so a vote is easy to take back.
+// of one, so a vote is easy to take back. The dot itself always counts, even
+// where it spills past a tiny element (zoomed out). The extra distance counts
+// only inside the element's box, so a click on a neighbour never takes a vote
+// back, and only on an element at least three dots wide and tall, so on a
+// small one most of it still adds a vote.
 export function onDot(box, n, px, py) {
-  return dotPoints(box, n).some((p) => Math.hypot(p.x - px, p.y - py) <= VOTE_DOT_R + VOTE_DOT_HIT);
+  const inBox = px >= box.x && px <= box.x + box.w && py >= box.y && py <= box.y + box.h;
+  const step = 2 * VOTE_DOT_R + VOTE_DOT_GAP;
+  const reach = inBox && Math.min(box.w, box.h) >= 3 * step ? VOTE_DOT_R + VOTE_DOT_HIT : VOTE_DOT_R;
+  return dotPoints(box, n).some((p) => Math.hypot(p.x - px, p.y - py) <= reach);
 }
 
 // The ids whose total is among the VOTE_TOP highest, ties included: with totals

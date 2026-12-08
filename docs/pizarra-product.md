@@ -620,7 +620,7 @@ Moved from Phase 2 into the MVP on 7 Dec 2026. In the FigJam design review Camil
 - **How you use it.** A bar at the top shows the prompt, "You have 3 of 5 votes left" and one short line on how to vote, and "End vote" for whoever can end it. Click a sticky, shape or text box to put one of your votes on it: a dot in your colour that only you see. Click the same element again to add another vote. Click one of your dots to take that vote back. Dots are big enough to see and click at any zoom. "Leave vote" takes you back to normal editing; "Vote" brings you back while the round is still open.
 - **Rules.**
   - **What can get votes.** Stickies, shapes and text boxes. Not arrows, sections or tables; clicking them does nothing and shows a short hint. Locked elements can get votes, because a vote does not change the element. Someone else's selection lock does not block a vote, because voting is not selecting.
-  - **Several votes on one idea** are allowed, as long as you have votes left. With none left, clicks do nothing and the bar says "No votes left".
+  - **Several votes on one idea** are allowed, as long as you have votes left. With none left, a click adds nothing: a short message says "You have no votes left." and the bar says "No votes left".
   - **You can change your mind** until the round ends.
   - **While you are in voting mode, a click votes instead of selecting.** Other people's changes keep arriving as usual.
   - **Joining late.** Someone who opens the board during a round enters voting mode with all their votes.

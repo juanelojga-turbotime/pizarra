@@ -163,13 +163,11 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, readOnl
     button.toggleAttribute('inert', !show);
     button.setAttribute('aria-hidden', show ? 'false' : 'true');
     button.replaceChildren(icon('checkmark-circle-02', 'pana-icon pana-icon--sm'), t('vote.button'));
-    if (running()) {
-      button.title = t('vote.running');
-      button.append(h('span', { className: 'board-vote-button__live', 'aria-hidden': 'true' }));
-    } else {
-      button.removeAttribute('title');
-    }
-    button.setAttribute('aria-label', running() ? t('vote.running') : t('vote.button'));
+    // "Click to vote" only while I am not voting already.
+    const invite = running() && !mode;
+    if (running()) button.append(h('span', { className: 'board-vote-button__live', 'aria-hidden': 'true' }));
+    if (invite) button.title = t('vote.running'); else button.removeAttribute('title');
+    button.setAttribute('aria-label', invite ? t('vote.running') : t('vote.button'));
     button.classList.toggle('board-vote-button--running', running());
     button.classList.toggle('board-vote-button--on', mode);
     return button;
