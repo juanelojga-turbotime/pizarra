@@ -30,6 +30,14 @@ export const STICKY_WIDE_W = 400;
 export const STICKY_MIN_H = 200;
 export const STICKY_PAD = 16;
 export const QUICK_ADD_GAP = 40;
+export const SHAPE_W = 200;
+export const SHAPE_H = 200;
+export const SHAPE_MIN = 20;
+export const SHAPE_PAD = 16;
+export const TEXT_SMALL = 16;
+export const TEXT_MEDIUM = 24;
+export const TEXT_LARGE = 40;
+export const LIST_INDENT = 24;
 
 // The browser only
 export const ZOOM_MIN = 0.1;

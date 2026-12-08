@@ -14,7 +14,7 @@ MAX_DISPLAY_NAME = 60        # display names, in characters
 MAX_EMAIL = 254              # an email address, in characters
 
 # Content
-MAX_TEXT = 10000             # each text, label and table cell, in characters
+MAX_TEXT = 10000             # each text, label and table cell, in UTF-16 units
 MAX_TABLE_ROWS = 50
 MAX_TABLE_COLS = 20
 
@@ -41,3 +41,11 @@ STICKY_WIDE_W = 400          # a wide sticky's width
 STICKY_MIN_H = 200           # a sticky's height before its text grows it
 STICKY_PAD = 16              # space between a sticky's edge and its text
 QUICK_ADD_GAP = 40           # space between a sticky and the one quick-add makes
+SHAPE_W = 200                # a shape placed with a click, in board units
+SHAPE_H = 200
+SHAPE_MIN = 20               # the smallest side a drawn or resized shape keeps
+SHAPE_PAD = 16               # space between a shape's text area and its text
+TEXT_SMALL = 16              # the three text box sizes, in board units
+TEXT_MEDIUM = 24
+TEXT_LARGE = 40
+LIST_INDENT = 24             # a list line's indent per level, in board units

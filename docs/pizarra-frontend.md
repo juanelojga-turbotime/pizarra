@@ -103,7 +103,9 @@ gui/
     tokens.js             --pana-* tokens read into one plain object
     scene.js              draws the scene layer
     overlay.js            draws the overlay layer
-    draw/                 sticky.js, shape.js, text.js, table.js, arrow.js, section.js
+    draw/                 sticky.js, shape.js, text.js, table.js, arrow.js, section.js;
+                          frame.js (where text sits, shape text areas, text box sizes,
+                          links under the pointer, resize maths; no DOM)
     route.js              elbow routes and anchor points
   tools/                  select.js, hand.js, sticky.js, text.js, shape.js, arrow.js, section.js, table.js
   ui/                     list.js, newboard.js, toolbar.js, options.js (options popover and
@@ -118,7 +120,7 @@ gui/
 
 ### Rules for the modules
 
-- **Logic without the DOM.** `store.js`, `sync.js`, `history.js`, `ids.js`, `limits.js`, `text/model.js`, `text/layout.js`, `canvas/camera.js`, `canvas/grid.js` and `canvas/route.js` never touch `document` or `window`. What they need from outside (the clock, the network, text measuring) is passed in. So they run under `node --test` (section 22).
+- **Logic without the DOM.** `store.js`, `sync.js`, `history.js`, `ids.js`, `limits.js`, `text/model.js`, `text/layout.js`, `canvas/camera.js`, `canvas/grid.js`, `canvas/draw/frame.js` and `canvas/route.js` never touch `document` or `window`. What they need from outside (the clock, the network, text measuring) is passed in. So they run under `node --test` (section 22).
 - **One way in for each call.** Only `api.js` calls the SDK.
 - **One way to change the board.** Every change, from a tool, a menu, undo or paste, goes through `store.apply(changes)`, which draws it at once, queues it for `sync` and records it for undo.
 - **Strings.** Every visible string is in `strings/en.js` and `strings/es.js`. A test checks both files have the same keys.
@@ -306,8 +308,8 @@ Below 30% zoom:
 | Type | Drawn as |
 |---|---|
 | `sticky` | Tint fill, small corner radius, soft shadow from Elevation. Text in Inter at the sticky size, dark ("on" tint token) in both themes. Author name small in the bottom corner when `show_author`. Height from the text layout. |
-| `rect`, `ellipse`, `diamond` | Tint fill or none, outline from the fill colour (or the border token for "none"). Text centred. If the text does not fit, the shape is drawn taller (product 6.3). |
-| `text` | Text only, in one of three sizes. Without `fixed_width` the box grows sideways. |
+| `rect`, `ellipse`, `diamond` | Tint fill or none, outline from the fill's "on" colour (or the strong border token for "none"). Text centred, at the sticky size, in the part of the shape that holds text: all of a rectangle, the square inside an ellipse (w/√2), the square inside a diamond (w/2), less the padding. If the text does not fit, the shape is drawn taller (product 6.3), and that height is sent with the text. |
+| `text` | Text only, in one of three sizes (16, 24, 40 board units). Without `fixed_width` the box grows sideways; its stored `w` and `h` follow the text. |
 | `table` | Grid lines from the border token. Column widths from `col_widths`, row heights from the tallest cell. |
 | `arrow` | Line from the border-strong token with an arrowhead at the `to` end. Label in the middle on a small surface-coloured box. |
 | `section` | Tint fill at low strength, name above the top-left corner. |
@@ -338,6 +340,7 @@ Elements that arrive in a pull with `via: "pana"`, and that this browser had not
 - Pointer events on the overlay canvas. One active tool at a time.
 - **Pan**: Space plus drag, the hand tool, two-finger trackpad scroll, mouse wheel (Shift for sideways).
 - **Zoom**: Ctrl or Cmd plus wheel, trackpad pinch (arrives as Ctrl plus wheel), the zoom control.
+- **Links**: a viewer's click on a link opens it; for an editor a click selects, and Ctrl or Cmd plus click opens it (product 6.3). It opens through a real `<a target="_blank" rel="noopener noreferrer">`, the way other tricks open links. Hovering a link shows a Tooltip with its address, and the pointer cursor when a click would open it. `canvas/draw/frame.js` finds the link under the pointer from the same layout the canvas draws.
 - **Hit testing**: from the grid index, top z first, with a tolerance of 6 screen pixels for arrows and handles. A section is hit only on its name or its border, so clicks inside it reach the board (and box select works inside it).
 
 ### Tools
@@ -347,8 +350,8 @@ Elements that arrive in a pull with `via: "pana"`, and that this browser had not
 | Select | V | Click, Shift-click, box select (skips locked elements and what others hold, does not take a section unless the box contains all of it), Ctrl or Cmd plus A (also skips what others hold). A click on an element someone else holds does nothing and shows a Tooltip with their name. At most 1,000 elements: a bigger box select keeps the first 1,000 and a Toast says so. |
 | Hand | H | |
 | Sticky | S | Click places a sticky in the last used colour, centred on the pointer, and opens its editor. |
-| Text | T | Click for a growing box, drag for a fixed width. |
-| Rectangle, ellipse, diamond | R, O, D | Click for the default size, or drag. |
+| Text | T | Click for a growing box, drag for a fixed width (narrower than 40 counts as a click). A text box left empty is deleted when its editor closes. |
+| Rectangle, ellipse, diamond | R, O, D | Click for 200 by 200, or drag (Shift for a square). A new shape takes the last fill picked for a shape, blue at first. |
 | Arrow | A | Drag from an element; anchor dots show on the element under the pointer. Drop on a dot to attach, on empty board for a free end. Locked elements show no dots. |
 | Section | F | Drag a frame. |
 | Table | button only | Popover with two NumberInputs (rows, columns), then click to place. |
@@ -410,11 +413,13 @@ Elements that arrive in a pull with `via: "pana"`, and that this browser had not
 
 ### The formatting bar
 
-A small Popover above the editor: bold, bullet list, numbered list, indent, outdent, link. Ctrl or Cmd plus B toggles bold. Tab and Shift plus Tab indent and outdent a list line, except in a table cell (there, use the bar).
+A small floating bar above the element being edited, in the board's DOM layer (as built in step 4: a toolbar of design system IconButtons, not a Popover, so the editor keeps its focus and selection): bold, bullet list, numbered list, outdent, indent, link. Ctrl or Cmd plus B toggles bold. Tab and Shift plus Tab indent and outdent a list line, except in a table cell (there, use the bar). On a line that is not in a list, Tab moves focus as usual, so a keyboard user can leave the editor. The link button opens a TextInput row inside the bar: "pana.example" becomes `https://pana.example`, an email becomes `mailto:`; anything else shows "A link starts with http://, https:// or mailto:". With nothing selected, the address itself goes in as a link. Pasting an address over selected text links it.
+
+How typing works (step 4): the editor is `contenteditable="true"`. Plain typing goes through the browser and is read back into the text object after every input, and the editor is drawn again from the model so it always holds one `div` per line. Enter, Backspace at the start of a list line (it ends the list there), Tab, Ctrl or Cmd plus B, and paste go through `text/model.js` and put the caret back by character offset. Enter on a list line goes on with the list; Enter on an empty list line ends it. Ctrl or Cmd plus I and U do nothing (no italic or underline in the MVP). Drawing the editor again clears the browser's own undo, so the editor keeps its own history while it is open: Ctrl or Cmd plus Z undoes, Ctrl or Cmd plus Shift plus Z and Ctrl plus Y redo. A command or a paste is one step; typing that comes within a second of the last key joins one step. The history ends when the editor closes; board undo (section 12) takes over from there. While typing, the canvas draws the element with the editor's text, so a shape or a text box grows at once, before the text is sent.
 
 ### Line breaking
 
-- `text/layout.js` breaks text into lines with the browser's rules for normal text: break at spaces, break a word longer than the line anywhere, keep explicit new lines. It measures with a function passed in (the canvas `measureText` in the browser, a fixed-width stub in tests).
+- `text/layout.js` lays a text object out: bold runs are measured in bold, and a list line is indented by 24 board units per level at the sticky size (1.5 times the font size; the editor uses 1.5em), with its marker in the indent. It breaks text into lines with the browser's rules for normal text: break at spaces, break a word longer than the line anywhere, keep explicit new lines. It measures with a function passed in (the canvas `measureText` in the browser, a fixed-width stub in tests).
 - The editor uses `white-space: pre-wrap` and `overflow-wrap: anywhere`, which follow the same rules, so the lines match when editing starts and ends.
 - Results are cached per element and zoom step, and dropped when the text, width or font changes.
 
@@ -491,7 +496,7 @@ Cmd or Ctrl plus D, or Alt-drag: a copy and paste in one step, offset by one gri
 Every control outside the canvas is a design system component, used with its documented markup. Which one goes where is in `pizarra-product.md`, section 5. Notes for the builder:
 
 - **Dialog on wide screens, BottomSheet on narrow ones**: below 600 px of board width.
-- **Options bar** for the selection: colour (nine tint swatches), show author (Switch), text size (SegmentedControl), arrow style (SegmentedControl), fill including "No fill". Shows only what applies to every selected element. One change for the whole selection, one undo step. As built in step 3: a small floating bar above the selection, in the board's DOM layer, made of design system parts (swatch buttons with Tooltips, Switch, and an IconButton with a Dropdown for "More"). It is always open while something is selected, as in the mockup, so it is not a Popover. It has no width control: the side handle is the only way to switch a sticky's width (decided 7 Dec 2026, issue #17). Over stickies it sits beyond the reach of the quick-add pluses, so it never covers the top or bottom plus.
+- **Options bar** for the selection: colour (nine tint swatches), show author (Switch), text size (SegmentedControl: Small, Medium, Large), arrow style (SegmentedControl), fill including "No fill" (a tenth swatch, after the nine). Shows only what applies to every selected element. One change for the whole selection, one undo step. As built in step 3: a small floating bar above the selection, in the board's DOM layer, made of design system parts (swatch buttons with Tooltips, Switch, and an IconButton with a Dropdown for "More"). It is always open while something is selected, as in the mockup, so it is not a Popover. It has no width control: the side handle is the only way to switch a sticky's width (decided 7 Dec 2026, issue #17). Over stickies it sits beyond the reach of the quick-add pluses, so it never covers the top or bottom plus.
 - **ContextMenu** on right-click, always with the same items in a Dropdown on a "More" IconButton next to the options popover: bring to front, send to back, lock or unlock, create section, duplicate, copy, delete.
 - **Board menu** (Dropdown at the top left of the board): rename (owner and admin), export, members.
 - **Board list cards**: name, last change, role Badge (Admin, Owner, Editor, Viewer), a Dropdown with rename, duplicate, delete (owner and admin only; duplicate also needs `is_manager`). Delete asks with an AlertDialog.

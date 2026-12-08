@@ -2,7 +2,7 @@
 (pizarra-backend.md, sections 6 and 7), through sync."""
 import json
 
-from synchelp import SyncCase, create, delete, set_, sid, sticky
+from synchelp import SyncCase, create, delete, set_, shape, sid, sticky, textbox
 from test_rules import ANA
 
 
@@ -64,7 +64,7 @@ class ChecksTest(SyncCase):
     def test_bad_elements(self):
         bad = [
             dict(sticky(), extra=1),
-            dict(sticky(), type="rect"),
+            dict(sticky(), type="rect"),  # a rect has no color, wide or show_author
             dict(sticky(), x=True),
             dict(sticky(), w=0),
             dict(sticky(), w=100001),
@@ -159,3 +159,63 @@ class SetAndDeleteTest(SyncCase):
         r = self.ok(self.call("get_board", params={"board_id": self.board, "cursor": ""}))
         self.assertEqual(r["elements"][0]["deleted"], False)
         self.assertEqual(r["as_of"], 1)
+
+
+class ShapesAndTextTest(SyncCase):
+    """Step 4: rect, ellipse, diamond and the text box (pizarra-backend.md, section 6)."""
+
+    def test_every_shape_and_a_text_box_are_stored(self):
+        els = [shape(type_=t) for t in ("rect", "ellipse", "diamond")]
+        els += [shape(fill="none"), textbox(), textbox(size="large", fixed_width=True, w=300)]
+        r = self.ok(self.sync([create(e) for e in els]))
+        self.assertEqual(r["refused"], [])
+        got = {c["id"]: c for c in r["changes"]}
+        self.assertEqual(got[els[3]["id"]]["fill"], "none")
+        self.assertEqual(got[els[5]["id"]]["size"], "large")
+        self.assertEqual(self.version(), (1, 6))
+
+    def test_bad_shapes_and_text_boxes(self):
+        bad = [
+            shape(fill="#00f"), shape(fill=None), shape(color="blue"), dict(shape(), wide=False),
+            shape(type_="triangle"), shape(text="Step"),
+            textbox(size="huge"), textbox(fixed_width=1), textbox(fill="blue"),
+        ]
+        no_fill = shape()
+        del no_fill["fill"]
+        no_size = textbox()
+        del no_size["size"]
+        for el in bad + [no_fill, no_size]:
+            with self.subTest(el=el):
+                r = self.ok(self.sync([create(el)]))
+                self.assertEqual([x["code"] for x in r["refused"]], ["bad_input"])
+
+    def test_mark_offsets_count_utf16_units(self):
+        # "😀 hi": the emoji is 2 units, so "hi" is [3, 5] in the browser.
+        ok = shape(text={"s": "\U0001F600 hi", "marks": [{"bold": [3, 5]}]})
+        bad = shape(text={"s": "\U0001F600 hi", "marks": [{"bold": [3, 6]}]})
+        r = self.ok(self.sync([create(ok), create(bad)]))
+        self.assertEqual([x["id"] for x in r["refused"]], [bad["id"]])
+
+    def test_length_counts_utf16_units_and_half_an_emoji_is_refused(self):
+        fits = shape(text={"s": "\U0001F600" * 5000, "marks": []})
+        too_long = shape(text={"s": "\U0001F600" * 5001, "marks": []})
+        half = shape(text={"s": "a\ud83d", "marks": []})
+        r = self.ok(self.sync([create(fits), create(too_long)]))
+        self.assertEqual(r["refused"], [{"id": too_long["id"], "code": "too_large"}])
+        # A browser's JSON.stringify sends half an emoji escaped, as "\ud83d".
+        r = self.ok(self.sync(None, raw=json.dumps([create(half)]), since=1))
+        self.assertEqual(r["refused"], [{"id": half["id"], "code": "bad_input"}])
+
+    def test_set_fill_size_and_rich_text(self):
+        s, t = shape(), textbox()
+        self.ok(self.sync([create(s), create(t)]))
+        text = {"s": "Plan\nOne\nTwo", "marks": [{"bold": [0, 4]},
+                {"line": 1, "list": "number", "level": 1}, {"line": 2, "list": "bullet", "level": 2},
+                {"link": [5, 8], "href": "mailto:a@example.com"}]}
+        r = self.ok(self.sync([set_(s["id"], fill="none", text=text, h=260),
+                               set_(t["id"], size="small", fixed_width=True, w=180),
+                               set_(s["id"], type="text")], since=1))
+        self.assertEqual([x["code"] for x in r["refused"]], ["bad_input"])
+        got = {c["id"]: c for c in r["changes"]}
+        self.assertEqual((got[s["id"]]["fill"], got[s["id"]]["text"], got[s["id"]]["h"]), ("none", text, 260))
+        self.assertEqual((got[t["id"]]["size"], got[t["id"]]["fixed_width"]), ("small", True))

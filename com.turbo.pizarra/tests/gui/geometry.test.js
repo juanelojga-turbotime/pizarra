@@ -127,3 +127,59 @@ test('the hover reaches every quick-add plus at 50%, 100% and 200% (issue #17)',
     }
   }
 });
+
+// Step 4: shapes and text boxes (pizarra-frontend.md, sections 9 to 11).
+import { shapeArea, shapeNeed, textFrame, textBoxSize, textTop, lineLeft, linkHit, resizeBox, hasText } from '../../gui/canvas/draw/frame.js';
+import { layoutText as layOut4 } from '../../gui/text/layout.js';
+
+const mono4 = () => (s) => s.length * 10;
+
+test('the text area of each shape, and the height its text needs', () => {
+  assert.deepEqual(shapeArea('rect', 200, 100), { x: 16, y: 16, w: 168, h: 68 });
+  const e = shapeArea('ellipse', 200, 200);
+  assert.ok(Math.abs(e.w - (200 * Math.SQRT1_2 - 16)) < 1e-9);
+  assert.equal(shapeArea('diamond', 200, 200).w, 84);
+  assert.equal(shapeNeed('rect', 100), 132);
+  assert.equal(shapeNeed('diamond', 100), 232);
+  // What a shape needs always fits its text again.
+  for (const type of ['rect', 'ellipse', 'diamond']) {
+    assert.ok(shapeArea(type, 200, shapeNeed(type, 157)).h >= 157 - 1e-9, type);
+  }
+});
+
+test('text boxes grow sideways, or wrap at a fixed width', () => {
+  const free = { type: 'text', x: 0, y: 0, w: 10, h: 10, size: 'large', fixed_width: false, text: { s: 'abc\nab', marks: [] } };
+  const f = textFrame(free, 'Inter');
+  assert.equal(f.w, Infinity);
+  const laid = layOut4(free.text, f.w, f.fonts, mono4);
+  assert.deepEqual(textBoxSize(free, laid), { w: 31, h: 112 });
+  const empty = layOut4({ s: '', marks: [] }, Infinity, f.fonts, mono4);
+  assert.deepEqual(textBoxSize({ ...free, size: 'small' }, empty), { w: 8, h: 23 });
+  const fixed = { ...free, fixed_width: true, w: 25 };
+  assert.equal(textFrame(fixed, 'Inter').w, 25);
+  assert.equal(textBoxSize(fixed, layOut4(fixed.text, 25, f.fonts, mono4)).w, 25);
+  assert.equal(hasText(free) && hasText({ type: 'diamond' }) && !hasText({ type: 'arrow' }), true);
+});
+
+test('shape text is centred, and a link is found under the pointer', () => {
+  const el = { type: 'rect', x: 0, y: 0, w: 232, h: 132, fill: 'blue',
+    text: { s: 'see docs', marks: [{ link: [4, 8], href: 'https://d.example' }] } };
+  const f = textFrame(el, 'Inter');
+  const laid = layOut4(el.text, f.w, f.fonts, mono4);
+  // One line of 80 in an area 200 wide and 100 high, from (16, 16).
+  assert.equal(lineLeft(f, laid.lines[0]), 16 + 60);
+  assert.equal(textTop(f, laid), 16 + (100 - 22.4) / 2);
+  const y = textTop(f, laid) + 5;
+  assert.equal(linkHit(f, laid, 76 + 45, y), 'https://d.example');
+  assert.equal(linkHit(f, laid, 76 + 15, y), null);
+  assert.equal(linkHit(f, laid, 76 + 45, y + 40), null);
+});
+
+test('resizing keeps the opposite side, the minimum and, with Shift, the proportions', () => {
+  const box = { x: 0, y: 0, w: 200, h: 100 };
+  assert.deepEqual(resizeBox(box, 'se', 50, 20, 20), { x: 0, y: 0, w: 250, h: 120 });
+  assert.deepEqual(resizeBox(box, 'nw', 300, 10, 20), { x: 180, y: 10, w: 20, h: 90 });
+  assert.deepEqual(resizeBox(box, 'e', 10, 99, 20), { x: 0, y: 0, w: 210, h: 100 });
+  assert.deepEqual(resizeBox(box, 'se', 100, 0, 20, true), { x: 0, y: 0, w: 300, h: 150 });
+  assert.deepEqual(resizeBox(box, 'e', 100, 0, 20, true), { x: 0, y: 0, w: 300, h: 100 });
+});

@@ -20,6 +20,21 @@ def sticky(id_=None, **fields):
     return el
 
 
+def shape(id_=None, type_="rect", **fields):
+    el = {"id": id_ or sid(), "type": type_, "x": 0, "y": 0, "w": 200, "h": 200,
+          "z": "a0", "locked": False, "fill": "blue", "text": {"s": "Step", "marks": []}}
+    el.update(fields)
+    return el
+
+
+def textbox(id_=None, **fields):
+    el = {"id": id_ or sid(), "type": "text", "x": 0, "y": 0, "w": 120, "h": 34,
+          "z": "a0", "locked": False, "text": {"s": "Title", "marks": []},
+          "size": "medium", "fixed_width": False}
+    el.update(fields)
+    return el
+
+
 def create(el):
     return {"op": "create", "el": el}
 

@@ -1,7 +1,8 @@
 // The options bar for the selection, and the menu that mirrors the right-click
 // menu (pizarra-frontend.md, section 15; mockup Board.dc.html). For stickies:
-// the nine colour swatches, Show author, and "More" with Bring to front, Send
-// to back and Delete. A sticky's width switches only with its side handle
+// the nine colour swatches and Show author; for shapes: the nine swatches and
+// "No fill"; for text boxes: Small, Medium and Large; for all: "More" with Bring
+// to front, Send to back and Delete. A sticky's width switches only with its side handle
 // (select.js). It shows only what applies to every selected element, and each
 // choice sends one change for the whole selection. Over stickies it keeps clear
 // of the quick-add pluses, so the top and bottom plus stay clickable.
@@ -11,6 +12,7 @@ import { SWATCHES } from '../canvas/tokens.js';
 import { toScreen } from '../canvas/camera.js';
 import { boundsOf } from '../canvas/camera.js';
 import { plusReach } from '../canvas/overlay.js';
+import { isShape } from '../canvas/draw/frame.js';
 
 export function menuItems(t) {
   return [
@@ -21,7 +23,7 @@ export function menuItems(t) {
   ];
 }
 
-export function makeOptions({ t, view, onColor, onAuthor, onMenu }) {
+export function makeOptions({ t, view, onColor, onAuthor, onFill, onSize, onMenu }) {
   const root = h('div', { className: 'board-options', role: 'toolbar', 'aria-label': t('options.label') });
   root.hidden = true;
   view.domLayer.append(root);
@@ -29,24 +31,40 @@ export function makeOptions({ t, view, onColor, onAuthor, onMenu }) {
   let key = '';
   const popups = popupBag();
 
+  function swatchGroup(label, current, pick, extra = []) {
+    return h('div', { className: 'board-swatches', role: 'group', 'aria-label': label },
+      SWATCHES.map((c) => h('button', {
+        type: 'button', className: `board-swatch board-swatch--${c}`, 'aria-label': t(`color.${c}`),
+        'aria-pressed': String(c === current), onClick: () => pick(c),
+      })), extra);
+  }
+
   function render() {
     popups.clear();
-    const stickies = els.filter((e) => e.type === 'sticky');
-    const all = (fn) => stickies.length > 0 && stickies.every(fn);
-    const color = all((e) => e.color === stickies[0].color) ? stickies[0].color : null;
+    const same = (key) => (els.length && els.every((e) => e[key] === els[0][key]) ? els[0][key] : null);
     const parts = [];
-    if (stickies.length === els.length) {
-      const swatches = h('div', { className: 'board-swatches', role: 'group', 'aria-label': t('options.color') },
-        SWATCHES.map((c) => h('button', {
-          type: 'button', className: `board-swatch board-swatch--${c}`, 'aria-label': t(`color.${c}`),
-          'aria-pressed': String(c === color), onClick: () => onColor(c),
-        })));
-      parts.push(swatches);
+    if (els.every((e) => e.type === 'sticky')) {
+      parts.push(swatchGroup(t('options.color'), same('color'), onColor));
       const id = domId('author');
       const sw = h('input', { type: 'checkbox', role: 'switch', className: 'pana-switch pana-switch--sm', id,
-        checked: all((e) => e.show_author), onChange: (e) => onAuthor(e.target.checked) });
+        checked: els.every((e) => e.show_author), onChange: (e) => onAuthor(e.target.checked) });
       parts.push(h('label', { className: 'pana-switch-field board-options__author', for: id }, sw,
         h('span', { className: 'pana-switch-field__labels' }, h('span', { className: 'pana-switch-field__label' }, t('options.author')))));
+    } else if (els.every((e) => isShape(e))) {
+      const fill = same('fill');
+      const none = h('button', { type: 'button', className: 'board-swatch board-swatch--none', 'aria-label': t('options.noFill'),
+        'aria-pressed': String(fill === 'none'), onClick: () => onFill('none') });
+      parts.push(swatchGroup(t('options.fill'), fill, onFill, [none]));
+    } else if (els.every((e) => e.type === 'text')) {
+      const size = same('size');
+      const group = h('div', { className: 'pana-segmented pana-segmented--sm', role: 'radiogroup', 'aria-label': t('options.size') },
+        ['small', 'medium', 'large'].map((v) => h('button', {
+          type: 'button', role: 'radio', className: 'pana-segmented__item', 'data-value': v,
+          'aria-checked': String(v === size), tabindex: v === (size || 'small') ? '0' : '-1',
+        }, h('span', { className: 'pana-segmented__label' }, t(`size.${v}`)))));
+      group.addEventListener('change', (e) => onSize(e.detail.value));
+      parts.push(group);
+      requestAnimationFrame(() => window.PanaSegmented?.bind(group));
     }
     const more = h('button', { type: 'button', className: 'pana-button pana-button--ghost pana-icon-button',
       'aria-label': t('options.more') }, icon('more-horizontal', 'pana-icon'));
@@ -73,7 +91,7 @@ export function makeOptions({ t, view, onColor, onAuthor, onMenu }) {
     // Show the bar for these elements, or hide it with an empty list.
     show(next) {
       // Re-render only when what the bar shows changes, not on every move.
-      const nextKey = JSON.stringify(next.map((e) => [e.id, e.type, e.color, e.wide, e.show_author]));
+      const nextKey = JSON.stringify(next.map((e) => [e.id, e.type, e.color, e.wide, e.show_author, e.fill, e.size]));
       els = next;
       root.hidden = !next.length;
       if (nextKey !== key && next.length) {

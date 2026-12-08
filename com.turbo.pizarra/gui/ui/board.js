@@ -1,28 +1,36 @@
 // The board screen (pizarra-frontend.md, sections 6 to 15; mockup Board.dc.html).
 // It loads the board through get_board pages, then keeps it live with the sync
 // loop: changes made here are drawn at once and sent; other people's changes,
-// their presence and holds arrive with each pull. Stickies can be placed,
-// written in, selected, moved, nudged, resized, recoloured, layered and deleted.
+// their presence and holds arrive with each pull. Stickies, shapes and text
+// boxes can be placed, written in (bold, lists, links), selected, moved, nudged,
+// resized, recoloured or filled, layered and deleted.
 import { h, spinner } from './dom.js';
 import { icon } from '../icons.js';
 import { makeView } from '../canvas/view.js';
-import { drawScene } from '../canvas/scene.js';
+import { drawScene, drawnBox } from '../canvas/scene.js';
 import { drawOverlay } from '../canvas/overlay.js';
 import { readTokens, watchTheme } from '../canvas/tokens.js';
 import { SpatialGrid } from '../canvas/grid.js';
-import { fit, stepZoom, zoomAt, viewRect } from '../canvas/camera.js';
+import { fit, stepZoom, zoomAt, viewRect, toBoard } from '../canvas/camera.js';
 import { stickyHeight, stickyLines, stickyWidth } from '../canvas/draw/sticky.js';
+import { shapeHeight, shapeInk } from '../canvas/draw/shape.js';
+import { laidOut } from '../canvas/draw/text.js';
+import {
+  isShape, hasText, textFrame, textBoxSize, shapeNeed, resizeBox, linkHit, TEXT_SIZES, lineHeight,
+} from '../canvas/draw/frame.js';
 import { attachHand } from '../tools/hand.js';
-import { attachSelect } from '../tools/select.js';
+import { attachSelect, hitTest } from '../tools/select.js';
 import { stickyAt, neighbour } from '../tools/sticky.js';
+import { newShape, shapeBox } from '../tools/shape.js';
+import { newTextBox } from '../tools/text.js';
 import { makeLayoutCache } from '../text/layout.js';
-import { plain, textOf } from '../text/model.js';
+import { textOf } from '../text/model.js';
 import { openEditor } from '../text/editor.js';
 import { makeStore } from '../store.js';
 import { makeSync } from '../sync.js';
 import { heldByOthers } from '../presence.js';
 import { zAbove, zBelow } from '../ids.js';
-import { MAX_SELECT, MAX_HOLDING, GLOW_MS } from '../limits.js';
+import { MAX_SELECT, MAX_HOLDING, GLOW_MS, SHAPE_MIN } from '../limits.js';
 import { makeToolbar } from './toolbar.js';
 import { makeZoom, makeBackToContent } from './zoom.js';
 import { makeOptions, menuItems } from './options.js';
@@ -55,8 +63,9 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   let status = 'ok';
   let editor = null;
   let lastColor = 'yellow';
+  let lastFill = 'blue';
   const cleanups = [];
-  const state = { drag: null, box: null, hover: null };
+  const state = { drag: null, box: null, hover: null, create: null, resize: null };
   let selection = new Set();
   let held = new Map();
   const glow = new Map();
@@ -80,19 +89,25 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     notices, area, loading, bottom);
   view.replaceChildren(root);
 
+  // The element being edited, with the text in its editor: the canvas grows a
+  // shape or a text box as you type, before the text is sent.
+  const live = (el) => (el && editor && el.id === editor.id ? { ...el, text: editor.text() } : el);
+  const liveStore = { get: (id) => live(store.get(id)) };
   const skip = new Set();
   const canvas = makeView(area, {
     label: t('board.canvas'),
     drawScene: (ctx, cam, w, hh) => {
       skip.clear();
       if (state.drag) for (const id of state.drag.ids) skip.add(id);
+      if (state.resize) skip.add(state.resize.el.id);
       drawScene(ctx, cam, w, hh, tokens, {
-        visible: (rect) => [...grid.query(rect)].map((id) => store.get(id)).filter(Boolean),
+        visible: (rect) => [...grid.query(rect)].map((id) => live(store.get(id))).filter(Boolean),
         skip, editing: editor && editor.id, layout, authorLabel,
       });
     },
     drawOverlay: (ctx, cam, w, hh) => drawOverlay(ctx, cam, w, hh, tokens, {
-      store, selection, held, drag: state.drag, box: state.box, hover: state.hover,
+      store: liveStore, selection, held, drag: state.drag, box: state.box, hover: state.hover,
+      resize: state.resize, create: createBox(), editing: !!editor,
       showPlus: canEdit() && !editor, canEdit: canEdit(),
       unsaved: status === 'ok' ? null : store.unsavedIds(), retryingLabel: t('sync.retrying'),
       glow, now: performance.now(), layout, authorLabel, nameTag,
@@ -108,7 +123,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
 
   function onTool(tool) {
     hand.update();
-    canvas.overlay.style.cursor = tool === 'sticky' ? 'crosshair' : '';
+    canvas.overlay.style.cursor = tool === 'select' || tool === 'hand' ? '' : 'crosshair';
     if (tool !== 'select' && tool !== 'sticky') setSelection(new Set());
   }
 
@@ -116,8 +131,10 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   cleanups.push(() => who.destroy());
   const options = makeOptions({
     t, view: canvas,
-    onColor: (c) => { lastColor = c; applySelected((el) => ({ color: c })); },
-    onAuthor: (on) => applySelected((el) => ({ show_author: on, h: heightFor({ ...el, show_author: on }) })),
+    onColor: (c) => { lastColor = c; applySelected((el) => ({ color: c }), 'sticky'); },
+    onAuthor: (on) => applySelected((el) => ({ show_author: on, h: heightFor({ ...el, show_author: on }) }), 'sticky'),
+    onFill: (f) => { lastFill = f; applySelected(() => ({ fill: f }), 'shape'); },
+    onSize: (size) => applySelected((el) => ({ size, ...fitFields({ ...el, size }) }), 'text'),
     onMenu,
   });
   cleanups.push(() => options.destroy());
@@ -144,14 +161,67 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     return stickyHeight(stickyLines(el, layout, tokens).length, el.show_author);
   }
 
+  // The size fields an element's text asks for: a sticky's height, a shape's
+  // height when its text no longer fits, a text box's width and height.
+  function fitFields(el) {
+    if (el.type === 'sticky') return { h: heightFor(el) };
+    if (isShape(el)) return { h: shapeHeight(el, layout, tokens) };
+    if (el.type === 'text') return textBoxSize(el, laidOut(el, layout, tokens).laid);
+    return {};
+  }
+
+  // The fields of fitFields that differ from the element's.
+  function changedFit(el) {
+    const out = {};
+    for (const [k, v] of Object.entries(fitFields(el))) if (v !== el[k]) out[k] = v;
+    return out;
+  }
+
+  // The box of the shape or text box being drawn out, in board units.
+  function createBox() {
+    const c = state.create;
+    if (!c) return null;
+    if (c.tool === 'text') return { x: Math.min(c.x0, c.x1), y: Math.min(c.y0, c.y1), w: Math.abs(c.x1 - c.x0), h: Math.abs(c.y1 - c.y0) };
+    return { ...shapeBox(c.x0, c.y0, c.x1, c.y1, c.square), type: c.tool };
+  }
+
+  // Where an element's text goes while its editor is open, given the height
+  // the text takes there.
+  function frameFor(el, textH) {
+    if (isShape(el)) return textFrame(el, tokens.font, Math.max(el.h, shapeNeed(el.type, textH)));
+    return textFrame(el, tokens.font);
+  }
+
+  function inkFor(el) {
+    if (el.type === 'sticky') return tokens.onTints[el.color] || tokens.text;
+    if (isShape(el)) return shapeInk(el, tokens);
+    return tokens.text;
+  }
+
+  // An element resized from handle `key` by (dx, dy): what the overlay shows
+  // and what is sent on release. A shape never gets shorter than its text; a
+  // text box changes width only, and its height follows its lines.
+  function resized(el, key, box, dx, dy, keep) {
+    if (el.type === 'text') {
+      const size = TEXT_SIZES[el.size] || TEXT_SIZES.medium;
+      const b = resizeBox(box, key, dx, 0, size, false);
+      const next = { ...el, x: b.x, w: b.w, fixed_width: true };
+      return { ...next, ...textBoxSize(next, laidOut(next, layout, tokens).laid) };
+    }
+    const b = resizeBox(box, key, dx, dy, SHAPE_MIN, keep);
+    const next = { ...el, ...b };
+    return { ...next, h: shapeHeight(next, layout, tokens) };
+  }
+
   function apply(changes) {
     if (!canEdit() || !changes.length) return;
     store.apply(changes);
     sync?.kick();
   }
 
-  function applySelected(fieldsOf) {
-    const changes = [...selection].map((id) => store.get(id)).filter((el) => el && !el.locked && el.type === 'sticky')
+  function applySelected(fieldsOf, kind) {
+    const fits = (el) => (kind === 'shape' ? isShape(el) : el.type === kind);
+    const changes = [...selection].map((id) => store.get(id)).filter((el) => el && !el.locked && fits(el))
       .map((el) => ({ op: 'set', id: el.id, fields: fieldsOf(el) }));
     apply(changes);
   }
@@ -173,7 +243,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   }
 
   function refreshOptions() {
-    const show = canEdit() && !editor && !state.drag && !state.box && selection.size > 0;
+    const show = canEdit() && !editor && !state.drag && !state.box && !state.resize && selection.size > 0;
     options.show(show ? [...selection].map((id) => store.get(id)).filter(Boolean) : []);
   }
 
@@ -188,30 +258,34 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
 
   function edit(id) {
     const el = store.get(id);
-    if (!el || !canEdit() || held.has(id) || el.locked) return;
+    if (!el || !hasText(el) || !canEdit() || held.has(id) || el.locked) return;
     if (editor) closeEditor(true);
     setSelection(new Set([id]));
+    const labels = { sticky: 'editor.label', text: 'editor.text' };
     editor = openEditor({
-      view: canvas, el, tokens, label: t('editor.label'),
-      onText: (s) => {
+      view: canvas, el, t, label: t(labels[el.type] || 'editor.shape'), frameFor, inkFor,
+      boxFor: (cur, text) => drawnBox({ ...cur, text }, layout, tokens),
+      onInput: () => { canvas.markScene(); canvas.markOverlay(); },
+      onText: (text) => {
         const cur = store.get(id);
         if (!cur) return;
-        const text = textOf(cur.text) === s ? cur.text : plain(s);
-        const next = { ...cur, text };
-        const fields = { text };
-        const hh = heightFor(next);
-        if (hh !== cur.h) fields.h = hh;
-        apply([{ op: 'set', id, fields }]);
+        apply([{ op: 'set', id, fields: { text, ...changedFit({ ...cur, text }) } }]);
       },
-      onClose: () => {
+      onClose: (saved, text) => {
         editor = null;
+        const cur = store.get(id);
+        // A text box left empty goes away.
+        if (cur && cur.type === 'text' && !textOf(cur.text).trim() && !textOf(text).trim()) {
+          apply([{ op: 'delete', id }]);
+          setSelection(new Set());
+        }
         canvas.markScene();
         canvas.markOverlay();
         refreshOptions();
         sync?.presenceChanged();
         area.focus({ preventScroll: true });
       },
-      onQuickAdd: () => { const cur = store.get(id); if (cur) quickAdd(cur, 'right'); },
+      onQuickAdd: el.type === 'sticky' ? () => { const cur = store.get(id); if (cur) quickAdd(cur, 'right'); } : null,
     });
     canvas.markScene();
     refreshOptions();
@@ -237,6 +311,89 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     if (!canEdit()) return;
     create(stickyAt(store, bx, by, { color: lastColor, wide: false }));
   }
+
+  // The text and shape tools: a click at (bx, by), or the dragged box `drag`.
+  // Then the tool goes back to Select.
+  function placeAt(tool, bx, by, drag) {
+    if (!canEdit()) return;
+    toolbar.setTool('select');
+    onTool('select');
+    if (tool === 'text') {
+      const lh = lineHeight(TEXT_SIZES.medium);
+      const el = drag
+        ? newTextBox(store, { x: Math.min(drag.x0, drag.x1), y: Math.min(drag.y0, drag.y1), w: Math.abs(drag.x1 - drag.x0) })
+        : newTextBox(store, { x: bx, y: by - lh / 2 });
+      create(el);
+      return;
+    }
+    const box = drag ? shapeBox(drag.x0, drag.y0, drag.x1, drag.y1, drag.square) : shapeBox(bx, by, null, null);
+    create(newShape(store, tool, box, lastFill));
+  }
+
+  // ---- links ----
+
+  // The link under a board point, if any (not in the text being edited).
+  function linkAtPoint(bx, by) {
+    const el = hitTest(store, grid, bx, by, 0);
+    if (!el || !hasText(el) || (editor && editor.id === el.id)) return null;
+    const { frame, laid } = laidOut(el, layout, tokens, isShape(el) ? shapeHeight(el, layout, tokens) : undefined);
+    return linkHit(frame, laid, bx, by);
+  }
+
+  function openLink(href) {
+    // A real link with target=_blank, the way other tricks open links.
+    const a = h('a', { href, target: '_blank', rel: 'noopener noreferrer', hidden: true });
+    document.body.append(a);
+    a.click();
+    a.remove();
+  }
+
+  const linkAnchor = h('span', { className: 'board-link-anchor', 'aria-hidden': 'true' });
+  canvas.domLayer.append(linkAnchor);
+  const linkTip = window.PanaTooltip?.attach(linkAnchor, '');
+  cleanups.push(() => linkTip?.el?.remove());
+  let tipHref = null;
+
+  function boardPoint(e) {
+    const r = canvas.overlay.getBoundingClientRect();
+    return toBoard(canvas.camera, e.clientX - r.left, e.clientY - r.top);
+  }
+
+  // A viewer's click opens a link; an editor's Ctrl or Cmd plus click does. A
+  // viewer's press goes on to the hand tool, so a drag that starts on a link
+  // still pans; the link opens on release only if the pointer did not move.
+  let linkPress = null;
+  area.addEventListener('pointerdown', (e) => {
+    linkPress = null;
+    if (e.button !== 0 || e.target !== canvas.overlay || hand.isSpace()) return;
+    if (canEdit() && !(e.ctrlKey || e.metaKey)) return;
+    const href = linkAtPoint(...boardPoint(e));
+    if (!href) return;
+    if (!canEdit()) { linkPress = { id: e.pointerId, href, x: e.clientX, y: e.clientY }; return; }
+    e.preventDefault();
+    e.stopPropagation();
+    openLink(href);
+  }, true);
+  area.addEventListener('pointerup', (e) => {
+    const p = linkPress;
+    linkPress = null;
+    if (p && e.pointerId === p.id && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 3) openLink(p.href);
+  }, true);
+
+  area.addEventListener('pointermove', (e) => {
+    if (e.target !== canvas.overlay || e.buttons) { area.classList.remove('board-area--link'); return; }
+    const href = linkAtPoint(...boardPoint(e));
+    area.classList.toggle('board-area--link', !!href && (!canEdit() || e.ctrlKey || e.metaKey));
+    if (href !== tipHref) {
+      tipHref = href;
+      if (!href) { linkTip?.hide(); return; }
+      const r = area.getBoundingClientRect();
+      linkAnchor.style.transform = `translate(${e.clientX - r.left}px, ${e.clientY - r.top + 8}px)`;
+      linkTip?.setText(t(canEdit() ? 'link.openEditor' : 'link.open', { href }));
+      linkTip?.show();
+    }
+  });
+  area.addEventListener('pointerleave', () => { tipHref = null; linkTip?.hide(); area.classList.remove('board-area--link'); });
 
   function deleteSelection() {
     const ids = [...selection].filter((id) => { const el = store.get(id); return el && !el.locked; });
@@ -273,7 +430,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     get selection() { return selection; },
     tool: () => toolbar.tool(), isSpace: () => hand.isSpace(), canEdit,
     showPlus: () => canEdit() && !editor,
-    setSelection, apply, edit, quickAdd, place, showHeld, deleteSelection,
+    setSelection, apply, edit, quickAdd, place, placeAt, showHeld, deleteSelection, resized,
+    drawnBox: (el) => drawnBox(el, layout, tokens),
     setWidth: (el, wide) => {
       const w = stickyWidth(wide);
       apply([{ op: 'set', id: el.id, fields: { wide, w, h: heightFor({ ...el, w }) } }]);
@@ -545,6 +703,9 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     status: () => status,
     version: () => (sync ? sync.version : null),
     editing: () => (editor ? editor.id : null),
+    editorText: () => (editor ? editor.text() : null),
+    drawnBox: (id) => { const el = store.get(id); return el ? drawnBox(el, layout, tokens) : null; },
+    linkAt: (bx, by) => linkAtPoint(bx, by),
     busy: () => store.busy(),
     frames: () => canvas.frameTimes(),
   };

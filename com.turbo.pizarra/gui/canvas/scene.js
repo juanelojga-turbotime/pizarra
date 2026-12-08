@@ -3,6 +3,24 @@
 import { DOT_SPACING, DOT_MIN_PX } from '../limits.js';
 import { viewRect } from './camera.js';
 import { drawSticky } from './draw/sticky.js';
+import { drawShape, shapeHeight } from './draw/shape.js';
+import { drawTextBox, textBoxBox } from './draw/text.js';
+import { isShape } from './draw/frame.js';
+
+// Draws one element of any type. ctx is in board units.
+export function drawElement(ctx, el, zoom, tokens, layout, opts = {}) {
+  if (el.type === 'sticky') drawSticky(ctx, el, zoom, tokens, layout, opts);
+  else if (isShape(el)) drawShape(ctx, el, zoom, tokens, layout, opts);
+  else if (el.type === 'text') drawTextBox(ctx, el, zoom, tokens, layout, opts);
+}
+
+// The box an element is drawn in: a shape is never shorter than its text needs,
+// and a text box is as big as its text.
+export function drawnBox(el, layout, tokens) {
+  if (isShape(el)) return { x: el.x, y: el.y, w: el.w, h: shapeHeight(el, layout, tokens) };
+  if (el.type === 'text') return textBoxBox(el, layout, tokens);
+  return { x: el.x, y: el.y, w: el.w, h: el.h };
+}
 
 // The spacing of dots in board units at this zoom: every other dot is skipped
 // while dots would be closer than DOT_MIN_PX on screen.
@@ -38,10 +56,8 @@ export function drawScene(ctx, cam, width, height, tokens, world) {
   ctx.setTransform(ctx.getTransform().scale(cam.zoom, cam.zoom).translate(-cam.x, -cam.y));
   for (const el of els) {
     if (world.skip.has(el.id)) continue;
-    if (el.type === 'sticky') {
-      drawSticky(ctx, el, cam.zoom, tokens, world.layout,
-        { hideText: el.id === world.editing, authorLabel: world.authorLabel });
-    }
+    drawElement(ctx, el, cam.zoom, tokens, world.layout,
+      { hideText: el.id === world.editing, authorLabel: world.authorLabel });
   }
   ctx.restore();
 }

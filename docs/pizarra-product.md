@@ -349,8 +349,8 @@ The board looks clean and flat. It does not imitate hand drawing.
 #### Shapes
 
 - **What it is.** Rectangle, ellipse and diamond. Used for flows and diagrams.
-- **How you use it.** Press R, O or D, or pick the shape tool, then click or drag on the board.
-- **Rules.** Shapes resize freely. They never show an author name.
+- **How you use it.** Press R, O or D, or pick the shape tool, then click or drag on the board. A click makes a shape 200 by 200; a drag draws its box, and Shift keeps it square (proposed). The tool then goes back to Select.
+- **Rules.** Shapes resize freely from their corners and sides; Shift keeps the proportions. They never show an author name.
 - **Who.** Editor.
 - **Different from FigJam.** FigJam has 14 basic shapes and 16 flowchart shapes. The MVP has three. The rest come in Phase 2.
 
@@ -365,14 +365,14 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 - **What it is.** The colour inside a shape.
 - **How you use it.** Select the shape and pick a colour from the palette, or choose "No fill" to keep only the outline.
-- **Rules.** Colours come from the same fixed palette as stickies. The outline takes its colour from the fill.
+- **Rules.** Colours come from the same fixed palette as stickies. The outline takes its colour from the fill. A new shape takes the last fill picked for a shape, blue at first (decided by Juan, 7 Dec 2026).
 - **Who.** Editor.
 
 #### Text box
 
 - **What it is.** Text on the board that is not inside a shape. Used for titles and instructions.
 - **How you use it.** Press T, click the board and type. Choose one of three sizes: small, medium, large.
-- **Rules.** Click for a box that grows sideways as you type. Drag for a box with a fixed width that wraps.
+- **Rules.** Click for a box that grows sideways as you type. Drag for a box with a fixed width that wraps. Dragging a side handle sets a fixed width. The sizes are 16, 24 and 40 board units; a new text box is medium (proposed). A text box left empty is removed when you stop editing.
 - **Who.** Editor.
 - **Different from FigJam.** FigJam has four fonts, five preset sizes and custom sizes. The MVP has one font and three sizes.
 
@@ -380,7 +380,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 - **What it is.** Simple formatting inside stickies, shapes, text boxes and table cells.
 - **How you use it.** While editing text, select some of it and press Ctrl or Cmd plus B for bold, or use the small formatting bar: bold, bullet list, numbered list, indent, outdent, link. For a link, paste or type the address.
-- **Rules.** A link opens in a new browser tab. It works for viewers too. A numbered list counts by itself as you add or remove lines.
+- **Rules.** A link opens in a new browser tab. It works for viewers too: a viewer clicks the link. An editor's click selects the element as usual, and Ctrl or Cmd plus click opens the link; hovering a link shows its address (decided by Juan, 7 Dec 2026). With nothing selected, the link button adds the address itself as a link. A numbered list counts by itself as you add or remove lines. Enter on an empty list line ends the list.
 - **Nested lists.** A list line can be indented up to three levels, so a card can hold an outline such as "1. Whiteboard, a. Section, i. no grouping". Tab indents the line and Shift plus Tab moves it back. A numbered list counts 1, 2, 3 at the first level, a, b, c at the second and i, ii, iii at the third. Bullets and numbers can be mixed across levels. In a table cell, Tab still moves to the next cell, so indent there with the formatting bar (proposed).
 - **Who.** Editor. Everyone can open links.
 

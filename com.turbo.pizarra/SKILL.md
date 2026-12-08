@@ -1,11 +1,11 @@
 ---
 name: Pizarra
-description: Pizarra, a shared whiteboard trick meant to replace FigJam for the team. Release 0.3.0 has boards, the People list, managers, owners, editors and viewers, and sticky notes that everyone on a board sees change live, with a selection lock. Code lives in GitHub repo juanelojga-turbotime/pizarra (branch release/next). Use it when Juan mentions Pizarra, the whiteboard, a board, its members or the People list.
+description: Pizarra, a shared whiteboard trick meant to replace FigJam for the team. Release 0.4.0 has boards, the People list, managers, owners, editors and viewers, and sticky notes, shapes (rectangle, ellipse, diamond) and text boxes with bold, lists and links, that everyone on a board sees change live, with a selection lock. Code lives in GitHub repo juanelojga-turbotime/pizarra (branch release/next). Use it when Juan mentions Pizarra, the whiteboard, a board, its members or the People list.
 ---
 
 # Pizarra
 
-Release 0.3.0 adds **stickies and live sync** to the roles of the MVP. Managers create boards and choose who may use each one. Editors add, write in, colour, resize, move and delete sticky notes; everyone on the board sees each change within about a second, and sees who is here. A sticky someone has selected is theirs until they let go. Stickies are the only element type so far. The probe of 0.1.1 is still there, at `?probe=1`.
+Release 0.3.0 adds **stickies and live sync** to the roles of the MVP. Managers create boards and choose who may use each one. Editors add, write in, colour, resize, move and delete sticky notes; everyone on the board sees each change within about a second, and sees who is here. A sticky someone has selected is theirs until they let go. Release 0.4.0 adds **shapes and text boxes**, and **bold, lists and links** in every text. Arrows, sections and tables come later. The probe of 0.1.1 is still there, at `?probe=1`.
 
 ## People and roles
 
@@ -50,15 +50,20 @@ Every call answers one JSON object. A failure is `{"ok": false, "error": "<code>
 
 A change is one of:
 
-- `{"op": "create", "el": {...}}`: a whole new element. In 0.3.0 every field is needed: `id` (20 characters of `A-Za-z0-9_-`, new and random), `type` (`"sticky"`), `x`, `y` (top-left, board units), `w` (200, or 400 when `wide`), `h` (200 or more), `z` (drawing order, see below), `locked` (false), `color` (one of `blue`, `cyan`, `green`, `orange`, `pink`, `purple`, `red`, `teal`, `yellow`), `wide` (boolean), `text` (`{"s": "the text", "marks": []}`), `show_author` (boolean). The server adds the author.
+- `{"op": "create", "el": {...}}`: a whole new element. In 0.4.0 every field is needed. Every element has `id` (20 characters of `A-Za-z0-9_-`, new and random), `type`, `x`, `y` (top-left, board units), `w`, `h` (above 0), `z` (drawing order, see below), `locked` (false) and `text`. Then, by type:
+  - `"sticky"`: `color` (one of `blue`, `cyan`, `green`, `orange`, `pink`, `purple`, `red`, `teal`, `yellow`), `wide` (boolean), `show_author` (boolean). `w` is 200, or 400 when `wide`; `h` is 200 or more.
+  - `"rect"`, `"ellipse"`, `"diamond"`: `fill` (one of the nine colours, or `"none"` for an outline only). 200 by 200 is the usual size. The text is centred.
+  - `"text"` (a text box for titles and instructions): `size` (`"small"`, `"medium"`, `"large"`), `fixed_width` (true wraps the text at `w`; false lets the box grow sideways). A medium line is about 34 high.
+  The server adds the author.
+- **Text** is `{"s": "the text", "marks": [...]}`. `s` holds new lines as `\n`. A mark is `{"bold": [start, end]}`, `{"link": [start, end], "href": "https://..."}` (only `http://`, `https://` and `mailto:` addresses), or `{"line": 2, "list": "bullet" | "number", "level": 1}` for a list line (level 1 to 3; numbers count 1, a, i by level and are never written in `s`). `start` and `end` count characters of `s`. Example: `{"s": "Goals\nShip it\nTest it", "marks": [{"bold": [0, 5]}, {"line": 1, "list": "number", "level": 1}, {"line": 2, "list": "number", "level": 1}]}`.
 - `{"op": "set", "id": "...", "fields": {...}}`: only the fields that change. `type` and `id` cannot change. The last write wins per field.
 - `{"op": "delete", "id": "..."}`.
 
-Add `"via": "pana"` to every change you make, and send `presence` as `{"holding": [], "via": "pana", "note": "added 12 stickies"}`, so the people on the board see that your person's Pana did it. Every change is safe to send twice. `z` keys sort as plain strings from back to front: `"a0"` is the first, and `"a1"`, `"a2"`, ... `"a9"`, `"aA"`, ... `"az"`, `"b00"`, `"b01"`, ... come after it. To put a sticky in front of everything, use a key above the highest `z` on the board.
+Add `"via": "pana"` to every change you make, and send `presence` as `{"holding": [], "via": "pana", "note": "added 12 stickies"}`, so the people on the board see that your person's Pana did it. Every change is safe to send twice. `z` keys sort as plain strings from back to front: `"a0"` is the first, and `"a1"`, `"a2"`, ... `"a9"`, `"aA"`, ... `"az"`, `"b00"`, `"b01"`, ... come after it. To put an element in front of everything, use a key above the highest `z` on the board.
 
 **Split big batches.** One `sync` carries at most 2,000 changes, and its `changes` field must stay under about 100 KB; one element must stay under 90 KB. Send more in several calls, each with the `version` the last one answered as its `since_version`. A board holds at most 5,000 live elements.
 
-**The selection lock.** A sticky someone has selected is theirs while their board is open. A `set` or `delete` of it is refused as `held`. Do not retry it at once: tell Juan who has it, or try again later. A locked element is refused as `locked`.
+**The selection lock.** An element someone has selected is theirs while their board is open. A `set` or `delete` of it is refused as `held`. Do not retry it at once: tell Juan who has it, or try again later. A locked element is refused as `locked`.
 
 Names are trimmed and must not be empty: a board name has at most 100 characters, a display name at most 60. A board has at most 100 members; the People list at most 1,000 people.
 

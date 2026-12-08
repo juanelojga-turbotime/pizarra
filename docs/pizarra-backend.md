@@ -320,10 +320,11 @@ A client cannot set `author`, `author_name` or `author_via`; the server ignores 
 | `arrow` | `from_id`, `to_id` (element id or null), `from_anchor`, `to_anchor` (`top`, `right`, `bottom`, `left`, or null), `from_point`, `to_point` (`[x, y]` for a free end, or null), `style` (`straight`, `elbow`), `label` (text) |
 | `section` | `name`, `color` (tint token name) |
 
-- **Text** is an object: `{"s": "<plain string>", "marks": [...]}`. A mark is one of `{"bold": [start, end]}`, `{"link": [start, end], "href": "<address>"}`, or `{"line": <line index>, "list": "bullet" | "number", "level": 1..3}`. The browser works out the numbering. Links must start with `http://`, `https://` or `mailto:`.
+- **Text** is an object: `{"s": "<plain string>", "marks": [...]}`. A mark is one of `{"bold": [start, end]}`, `{"link": [start, end], "href": "<address>"}`, or `{"line": <line index>, "list": "bullet" | "number", "level": 1..3}`. The browser works out the numbering. Links must start with `http://`, `https://` or `mailto:`. `start` and `end` count UTF-16 code units, as the browser's strings do: an emoji counts 2. Half an emoji (a lone surrogate) is refused with `bad_input` (fixed 7 Dec 2026, PR #23).
 - **Colours** are token names from the fixed list of nine tints (`blue`, `cyan`, `green`, `orange`, `pink`, `purple`, `red`, `teal`, `yellow`), never colour values.
 - **Sections** do not own their contents. There is no `section_id` on elements.
 - **Rows and columns** of a table have stable ids (same format as element ids), so adding or removing one does not move anyone else's cell edits.
+- **Shape and text sizes** (step 4, proposed, in `core/limits.py` and `gui/limits.js`): a shape placed with a click is 200 by 200, and a drawn or resized one keeps at least 20 on each side; shape text has 16 padding. Text box sizes are 16, 24 and 40 board units, with a line height of 1.4 times the size. A list line is indented 24 per level at the 16 size. `fill` is a tint name or `none`.
 - **Sticky sizes** (decided 7 Dec 2026, in `core/limits.py` and `gui/limits.js`): 200 wide when square, 400 when `wide`; at least 200 high, and taller when the text needs it (16 padding). The browser grows `h` with the text and sends it with the `text` change. A new sticky is yellow and shows its author. Quick-add puts the neighbour 40 away.
 
 ### Z keys
@@ -725,7 +726,7 @@ All in `core/limits.py`, so they can be raised later in one place.
 | Limit | Value | Refused with |
 |---|---|---|
 | Live elements per board | 5,000 | `limit_reached` |
-| Text per element (each `text`, `label`, each table cell) | 10,000 characters | `too_large` |
+| Text per element (each `text`, `label`, each table cell) | 10,000 characters, counted in UTF-16 units as the browser does (an emoji counts 2) | `too_large` |
 | Table size | 50 rows × 20 columns | `too_large` |
 | Changes per `sync` call | 2,000 | `limit_reached` |
 | Encoded size of one input field (`changes`, `presence`, each as the server receives it) | 100 KB | `too_large` |
@@ -737,6 +738,7 @@ All in `core/limits.py`, so they can be raised later in one place.
 | Members per board | 100 | `limit_reached` |
 | People in the People list | 1,000 | `limit_reached` |
 | Reply size (`pull`, `sync`, a `get_board` page, `read_board_text`) | about 1.5 MB | `reload: true`, next page, or `truncated: true` |
+| A link's address | 2,000 characters, starting with `http://`, `https://` or `mailto:` | `bad_input` |
 
 The product targets are 500 elements to open in under 2 seconds and 1,000 to stay smooth. 5,000 is a ceiling, not a target.
 
