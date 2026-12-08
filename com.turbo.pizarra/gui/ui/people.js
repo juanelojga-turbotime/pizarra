@@ -164,6 +164,7 @@ export function openPeople({ t, api, adminName, onChanged }) {
 
   function showList() {
     step = 'list';
+    delete panel.el.dataset.purpose;
     footer.replaceChildren(add);
     render();
     add.focus();
@@ -173,6 +174,8 @@ export function openPeople({ t, api, adminName, onChanged }) {
   // person not yet in the People list. One add_person per person picked.
   function showCircle() {
     step = 'circle';
+    // A task now: a click on the scrim must not close the Dialog and lose the ticks.
+    panel.el.dataset.purpose = 'form';
     clearLayers();
     const picked = new Map();
     const back = h('button', { type: 'button', className: 'pana-button pana-button--ghost people-back' },

@@ -217,7 +217,7 @@ export default {
   'people.adminNameTitle': "Your name",
   'people.notOpenedHint': "{email} · Share Pizarra with them in Pana if you haven't yet.",
   'members.askAdminNoName': "Not here? Ask your admin to connect with them in Pana and share Pizarra with them.",
-  'people.empty': "Nobody yet. People appear here when they open Pizarra, or add them from your Circle.",
+  'people.empty': "No one else yet. People appear here when they open Pizarra, or add them from your Circle.",
   'people.fromCircle': "Add from Circle",
   'people.manager': "Manager",
   'people.managerOf': "{name} is a manager",
