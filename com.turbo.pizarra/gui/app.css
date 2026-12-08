@@ -206,8 +206,10 @@ body.screen-board #view { max-width: none; padding: 0; height: 100dvh; }
 .board-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 96px var(--pana-space-5) 120px; pointer-events: none; }
 .board-empty[hidden] { display: none; }
 .board-empty .pana-empty-state { max-width: 420px; }
-.board-empty kbd, .help-keys kbd {
-  font-family: var(--pana-font-family-code); font-size: var(--pana-font-size-caption); padding: 1px 6px;
+/* Key caps at the secondary size and bold: at the caption size a capital S
+   next to body text read as "s" (issue #45). */
+.board-empty kbd, .help-keys kbd, .board-tip kbd {
+  font-family: var(--pana-font-family-code); font-size: var(--pana-font-size-secondary); font-weight: 600; padding: 1px 6px;
   border-radius: 6px; background: var(--pana-color-state-selected); color: var(--pana-color-text-primary); white-space: nowrap;
 }
 .board-zoom__help { font-weight: 600; font-size: var(--pana-font-size-body); }

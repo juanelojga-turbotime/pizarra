@@ -168,7 +168,7 @@ These come from the design system's own `DESIGN.md`.
 - Every colour, space, corner radius, font size, shadow and motion value comes from a design system token. No hand-picked colour values.
 - Icons are Hugeicons only.
 - Light and dark themes, and every state of every control, are designed.
-- Pana already draws the frame around a trick: the title, back, share, refresh, expand and close. So Pizarra shows no title bar, no back button and no close button of its own. It starts straight with the board list or the board.
+- Pana already draws the frame around a trick: the title, back, share, refresh, expand and close. So Pizarra shows no title bar, no back button and no close button of its own. It starts straight with the board list or the board. Inside a board, "All boards" in the board's name menu goes back to the list (issue #45, 8 Dec 2026).
 - The design system is a starting point, not a ceiling. Where it has no component, the new part is built from its tokens. In Pizarra that part is the canvas and the elements on it.
 
 ### Polish
@@ -260,7 +260,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 - **What it is.** Changing where an element is.
 - **How you use it.** Drag the selection. Or press the arrow keys to move it a little; Shift plus an arrow moves it further.
-- **Rules.** Arrows attached to a moved element follow it. Dragging a section also moves what is inside it at that moment (see 6.6). A locked element cannot be moved until an editor unlocks it.
+- **Rules.** Arrows attached to a moved element follow it. Dragging a section also moves what is inside it at that moment (see 6.6). A locked element cannot be moved until an editor unlocks it. Trying to drag it shows a short message, "Locked. Unlock it to move it.", once per drag.
 - **Who.** Editor.
 
 #### Resize
@@ -280,8 +280,8 @@ The board looks clean and flat. It does not imitate hand drawing.
 #### Copy, paste and duplicate
 
 - **What it is.** Making more of what you already have.
-- **How you use it.** Ctrl or Cmd plus C, then V. Ctrl or Cmd plus D duplicates in one step. Alt-drag also drags out a copy.
-- **Rules.** A copy lands next to the original, or at the pointer when you paste. Copying also puts the text of the copied elements on your computer's clipboard, so you can paste it into chat, email or a document. Copying a section copies what is inside it at that moment. Arrows between copied elements are copied with them. Pasting plain text from another app makes one text box.
+- **How you use it.** Ctrl or Cmd plus C, then V. Ctrl or Cmd plus D duplicates in one step. Alt-drag also drags out a copy. With the mouse: Duplicate and Copy are in the element's right-click menu and in its "More" menu, with their keys next to the name. A right-click on empty board offers Paste, which lands where you clicked (issue #45, 8 Dec 2026).
+- **Rules.** A copy lands next to the original, or at the pointer when you paste. Paste from the menu uses what you copied in Pizarra; text from another app comes in with Ctrl or Cmd plus V only, because a menu cannot read your computer's clipboard. Copying also puts the text of the copied elements on your computer's clipboard, so you can paste it into chat, email or a document. Copying a section copies what is inside it at that moment. Arrows between copied elements are copied with them. Pasting plain text from another app makes one text box.
 - **Between boards.** You can copy on one board, go back to the board list, open another board of the same host and paste there. This is how you reuse what you already made without a template. It works inside one host's Pizarra, in the same browser tab. Copying between two hosts' Pizarras comes in Phase 2.
 - **Who.** Editor.
 - **Depends on.** Reading the clipboard on paste (section 11, item 3). If Pana blocks it, copy and paste still work inside Pizarra, but not from other apps.
@@ -303,7 +303,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 #### Toolbar and shortcuts
 
 - **What it is.** One bar at the bottom of the board holds every tool. Each tool also has a key.
-- **How you use it.** Click a tool or press its key. Planned keys: V select, H hand, S sticky, T text, R rectangle, O ellipse, D diamond, A arrow, F section, Shift plus 1 fit. The table tool has a button only (proposed). Escape returns to select.
+- **How you use it.** Click a tool or press its key. Planned keys: V select, H hand, S sticky, T text, R rectangle, O ellipse, D diamond, A arrow, F section, Shift plus 1 fit. The table tool has a button only (proposed). Escape returns to select. While you type in a sticky, one Escape ends the typing and returns to select (issue #45, 8 Dec 2026).
 - **Rules.** Hovering a tool shows its name and key. The bar shows only what your role can use. The toolbar and all dialogs can be used with the keyboard alone. The "?" button lists every shortcut (see 6.13).
 - **Who.** Everyone sees the tools their role allows.
 - **Depends on.** Which keys reach the trick (section 11, item 2).
@@ -313,7 +313,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 #### Sticky note
 
 - **What it is.** A coloured note with text. The main element in every brainstorm and retro.
-- **How you use it.** Press S or pick the sticky tool, then click the board. The note appears and you type straight away. Click away to finish. Double-click a sticky to edit it again.
+- **How you use it.** Press S or pick the sticky tool, then click the board. The note appears and you type straight away. Click away to finish; the sticky tool stays on, so the next click makes the next sticky. Press Escape to finish and go back to select in one step. Double-click a sticky to edit it again.
 - **Rules.** A sticky holds text only. The text keeps one readable size; it does not shrink to fit.
 - **Who.** Editor.
 - **Different from FigJam.** In FigJam, dragging a corner shrinks the note and its text. In the MVP the text size never changes.
@@ -415,7 +415,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 - **What it is.** Rows and columns of text cells, for lists, comparisons and plans.
 - **How you use it.** Pick the table tool, choose the number of rows and columns, and click the board. Click a cell of the selected table (or double-click any table) and type. Tab moves to the next cell; Tab in the last cell adds a row. A selected table shows a handle above each column and beside each row. Hover near the handles and click the plus on a row or column edge to add one there; click a handle to select that row or column and press Delete to remove it. Drag the line between two columns, in the table or between their handles, to resize a column.
-- **Rules.** Each cell holds text with the same formatting as a sticky. A row grows in height to fit its tallest cell. A table has at least one row and one column, and at most 50 rows and 20 columns. A table too big to save in one call (about 90 KB of text) is refused, and the person sees why. The whole table moves, copies and deletes as one element. Selecting the table or anything in it, typing in a cell included, holds the whole table: one person works on a table at a time (see 6.7).
+- **Rules.** Each cell holds text with the same formatting as a sticky. A row grows in height to fit its tallest cell. A table has at least one row and one column, and at most 50 rows and 20 columns. A table too big to save in one call (about 90 KB of text) is refused, and the person sees why. The first row is drawn as a header: a light tint behind it and a stronger line under it. Every table has it; it is drawing only, so nothing is stored for it (issue #45, 8 Dec 2026). A switch to turn it off comes with "More for tables" in Phase 2. The whole table moves, copies and deletes as one element. Selecting the table or anything in it, typing in a cell included, holds the whole table: one person works on a table at a time (see 6.7).
 - **Who.** Editor.
 - **Different from FigJam.** No cell colour, no merged cells, no paste from a spreadsheet and no CSV in the MVP. They come in Phase 2.
 
@@ -439,7 +439,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 - **What it is.** Protecting an element or a section's frame from being moved or changed by accident.
 - **How you use it.** Select it, then right-click and choose Lock, or press Ctrl or Cmd plus Shift plus L. Do the same to unlock.
-- **Rules.** A locked element cannot be moved, edited, deleted or connected to until someone unlocks it. It shows a small lock when selected. Locking a section locks its frame only; to lock what is inside, select it too (proposed).
+- **Rules.** A locked element cannot be moved, edited, deleted or connected to until someone unlocks it. It shows a small lock when selected. Dragging it says "Locked. Unlock it to move it." (issue #45, 8 Dec 2026). Locking a section locks its frame only; to lock what is inside, select it too (proposed).
 - **Who.** Editor.
 - **Different from FigJam.** Same as FigJam: any editor can lock and unlock.
 
@@ -473,7 +473,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 #### Board list
 
 - **What it is.** The home screen of Pizarra: the boards on this Pizarra that you are a member of.
-- **How you use it.** Open Pizarra. Click a board to open it. "New board" creates an empty board; only managers and the admin see it. Each board's menu has rename, duplicate and delete. For a ready layout, ask your Pana (see 6.9).
+- **How you use it.** Open Pizarra. Click a board to open it. "New board" creates an empty board; only managers and the admin see it. Each board's menu has rename, duplicate and delete. For a ready layout, ask your Pana (see 6.9). From an open board, "All boards" at the top of the board's name menu comes back here; so does the back button of Pana's frame.
 - **Rules.** The list shows only the boards you are a member of, which for a manager includes the boards they own; the admin sees every board on the host. Creating a board makes you its owner. Duplicate copies the content, not the members, and the person who duplicates becomes the owner of the copy. Boards hosted by other people are in their shared Pizarra in your sidebar, not in this list.
 - **Who.** Everyone sees their boards. Managers and the admin create boards. The owner and the admin rename and delete; duplicating also needs the manager mark, because it creates a board.
 
@@ -579,7 +579,7 @@ Ramírez's board of 4 Dec lists "anti intuitivo" as one of FigJam's problems. Pi
 
 - **What it is.** A short hint in the middle of a new, empty board.
 - **How you use it.** It shows by itself. It says, for example: "Press S for a sticky. Hold Space and drag to move around. Or ask your Pana to fill this board."
-- **Rules.** It disappears as soon as the board has one element, and comes back if the board is empty again. Viewers see a shorter text without the tools.
+- **Rules.** It disappears as soon as the board has one element, and comes back if the board is empty again. Viewers see a shorter text without the tools. Keys show as a capital letter in a key cap, the same in the hint, the tips, the shortcuts panel and the tool tooltips (issue #45).
 - **Who.** Everyone.
 
 #### Shortcuts panel
@@ -746,7 +746,7 @@ These are planned after the MVP. Each is described briefly. Details will be sett
 | Feature | What it will do | Depends on |
 |---|---|---|
 | Images | Paste, drop or pick an image. Crop it, resize it, add alt text. | Whether a trick can store and serve image files, and the size limits |
-| More for tables | Cell colour, merged cells, moving rows and columns, paste from a spreadsheet, CSV import and export. | Nothing new |
+| More for tables | Cell colour, merged cells, moving rows and columns, paste from a spreadsheet, CSV import and export, a switch to turn the header row off. | Nothing new |
 | Mind maps | A root node with "add child" and "add sibling" buttons; branches arrange themselves. | Nothing new |
 | Link preview cards | Pasting a web address makes a card with the page's title, description and picture. It opens in a new tab. | Whether a trick's back end can fetch outside pages |
 
@@ -955,7 +955,7 @@ This is the full inventory from the six tutorial videos and from Figma's help pa
 
 | FigJam feature | Phase |
 |---|---|
-| Tables: create, rows, columns, cell text, add and delete, resize columns | MVP |
+| Tables: create, rows, columns, cell text, add and delete, resize columns, header row look | MVP |
 | Tables: cell colour, merge, move rows and columns | 2 |
 | Paste from a spreadsheet, CSV import and export | 2 |
 | Mind map: nodes, add child, add sibling, styles | 2 |

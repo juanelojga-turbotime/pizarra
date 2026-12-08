@@ -1,6 +1,7 @@
 // The sticky tool (pizarra-frontend.md, section 10; key S). A click places a
 // sticky in the last colour used and opens its editor. The tool stays on, so
-// a run of stickies is quick; Escape goes back to Select.
+// a run of stickies is quick; Escape goes back to Select, and one Escape in a
+// sticky's editor does it too (issue #45).
 import { STICKY_W, STICKY_WIDE_W, STICKY_MIN_H, QUICK_ADD_GAP } from '../limits.js';
 import { newId, zAbove } from '../ids.js';
 import { plain } from '../text/model.js';
@@ -30,4 +31,10 @@ export function neighbour(store, el, side) {
     top: [el.x, el.y - STICKY_MIN_H - gap],
   }[side];
   return newSticky(store, { x: pos[0], y: pos[1], color: el.color, wide: el.wide });
+}
+
+// The tool after Escape in the editor of an element of `type`: a sticky made
+// with the sticky tool goes back to Select at once, not after three Escapes.
+export function toolAfterEscape(tool, type) {
+  return tool === 'sticky' && type === 'sticky' ? 'select' : tool;
 }

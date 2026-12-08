@@ -51,10 +51,10 @@ test('days left in both languages', () => {
 });
 
 test('board menu per role; export waits for step 12', () => {
-  assert.deepEqual(values(boardMenuItems(t, 'owner')), ['rename', 'export', 'members']);
-  assert.deepEqual(values(boardMenuItems(t, 'admin')), ['rename', 'export', 'members']);
-  assert.deepEqual(values(boardMenuItems(t, 'editor')), ['export', 'members']);
-  assert.deepEqual(values(boardMenuItems(t, 'viewer')), ['members']);
+  assert.deepEqual(values(boardMenuItems(t, 'owner')), ['list', 'rename', 'export', 'members']);
+  assert.deepEqual(values(boardMenuItems(t, 'admin')), ['list', 'rename', 'export', 'members']);
+  assert.deepEqual(values(boardMenuItems(t, 'editor')), ['list', 'export', 'members']);
+  assert.deepEqual(values(boardMenuItems(t, 'viewer')), ['list', 'members']);
   assert.equal(boardMenuItems(t, 'owner').find((i) => i.value === 'export').disabled, true);
   assert.equal(boardMenuItems(t, 'owner', { exportReady: true }).find((i) => i.value === 'export').disabled, undefined);
 });

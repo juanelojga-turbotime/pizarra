@@ -21,7 +21,7 @@ Every build step follows these.
 - Every colour, space, radius, font size, shadow and motion value comes from a `--pana-*` token. No raw hex values, on the canvas or off it.
 - Icons are Hugeicons only.
 - Light and dark themes both work. Every state of every control is designed.
-- The Pana app owns the frame. The trick shows no title heading, no back button, no close button and no chat box.
+- The Pana app owns the frame. The trick shows no title heading, no back button, no close button and no chat box. The way back to the board list inside the trick is "All boards" in the board menu (issue #45, 8 Dec 2026).
 - All interface strings live in the `en` and `es` string files. Nothing is hard-coded.
 - Back end: Python standard library with SQLite (no packages: the host has no `pip`). `pull` and `sync` use a lean Python start; a static binary replaces them only if the load gate fails (section 5). The platform always runs a handler with `bash`, so every query and event points to one bash wrapper that starts the right program.
 - Every handler prints JSON and exits 0. A failure is `{"ok": false, "error": "<code>", "detail": "..."}`, never a non-zero exit, so the screen can show it. The screen shows its own English or Spanish text for each code; the codes are in `pizarra-backend.md`, section 12. Details go to stderr, which only the server log sees.

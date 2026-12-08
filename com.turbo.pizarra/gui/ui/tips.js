@@ -6,11 +6,12 @@
 // this browser: localStorage, key pizarra.tips.v1, the only thing Pizarra keeps
 // in the browser. Never on a phone.
 import { h, newId } from './dom.js';
+import { keyOfTool } from './help.js';
 
 export const TIPS_KEY = 'pizarra.tips.v1';
 
 export const TIPS = [
-  { id: 'sticky', title: 'tips.stickyTitle', text: 'tips.stickyText', role: 'editor' },
+  { id: 'sticky', title: 'tips.stickyTitle', text: 'tips.stickyText', role: 'editor', key: keyOfTool('sticky') },
   { id: 'move', title: 'tips.moveTitle', text: 'tips.moveText', role: 'viewer' },
   { id: 'pana', title: 'tips.panaTitle', text: 'tips.panaText', role: 'editor' },
 ];
@@ -21,6 +22,13 @@ const RANK = { viewer: 1, editor: 2, owner: 3, admin: 4 };
 export function tipsFor(role, seen) {
   if (seen) return [];
   return TIPS.filter((tip) => (RANK[role] || 0) >= RANK[tip.role]);
+}
+
+// A tip's text in parts: strings, and {kbd} where the text says {key}, so the
+// key shows in a key cap as in the hint on an empty board (issue #45). No DOM.
+export function tipParts(text, key) {
+  if (!key) return [text];
+  return text.split('{key}').flatMap((part, i) => (i ? [{ kbd: key }, part] : [part])).filter((p) => p !== '');
 }
 
 // localStorage may be closed to the frame: then the tips show on each visit.
@@ -63,7 +71,7 @@ export function showTips({ t, role, anchor }) {
       popover: 'manual', 'data-placement': 'above', 'data-alignment': 'center', 'data-tip': tip.id },
     h('p', { className: 'board-tip__count' }, t('tips.count', { n: i + 1, of: list.length })),
     h('p', { className: 'board-tip__title', id: titleId }, t(tip.title)),
-    h('p', { className: 'board-tip__text' }, t(tip.text)),
+    h('p', { className: 'board-tip__text' }, tipParts(t(tip.text), tip.key).map((p) => (typeof p === 'string' ? p : h('kbd', {}, p.kbd)))),
     h('div', { className: 'board-tip__actions' }, got, next));
     pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); close(true); } });
     document.body.append(pop);

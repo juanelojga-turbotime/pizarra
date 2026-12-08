@@ -237,6 +237,9 @@ export function attachSelect(b) {
       if (!press.carry) press.carry = b.carried(b.selection);
       b.state.drag = { ...press.carry, dx: bx - press.bx, dy: by - press.by };
       b.markScene();
+    } else if (press.hit && b.canEdit()) {
+      // A locked element stays put: say why, once per drag (issue #45).
+      if (!press.saidLocked) { press.saidLocked = true; b.say?.('lock.cannotMove'); }
     } else if (!press.hit) {
       const box = { x: Math.min(bx, press.bx), y: Math.min(by, press.by), w: Math.abs(bx - press.bx), h: Math.abs(by - press.by) };
       b.state.box = box;
@@ -329,7 +332,8 @@ export function attachSelect(b) {
     const [sx, sy] = point(e);
     const [bx, by] = toBoard(b.view.camera, sx, sy);
     const hit = b.hit(bx, by, 0);
-    if (!hit || b.held.has(hit.id)) return;
+    if (!hit) { b.emptyMenu?.(e.clientX, e.clientY, bx, by); return; }
+    if (b.held.has(hit.id)) return;
     if (!b.selection.has(hit.id)) b.setSelection(new Set([hit.id]));
     b.contextMenu(e.clientX, e.clientY);
   }
