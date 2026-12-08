@@ -106,8 +106,6 @@ const submit = (sel) => evalJs(`(${q(sel)}).requestSubmit(), true`);
 // The People button of the list (step 9 put Trash, also secondary, before it).
 const peopleButton = `[...document.querySelectorAll('.list-actions button')].find(b => b.textContent.trim() === 'People')`;
 const toastSeen = (text) => until(`[...document.querySelectorAll('.pana-toast')].some(t => t.textContent.includes(${JSON.stringify(text)}))`);
-// The People button: since step 9 the Trash button comes before it.
-const peopleButton = byText('.list-actions .pana-button--secondary', 'People');
 const cardRole = `[...document.querySelectorAll('.list-card')].map(c => c.querySelector('.list-card__title').textContent + '|' + c.querySelector('.pana-badge').textContent).join(',')`;
 
 let server;
