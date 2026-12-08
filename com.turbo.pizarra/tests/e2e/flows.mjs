@@ -47,7 +47,8 @@
 //      Ben, a viewer joining late, gets all his votes and votes; after "End
 //      vote" all see the same totals, the top ones highlighted, and no names;
 //      Ana clears the results.
-//  20. the phone view (step 12; section 22, flow 7): Mia, an editor, opens the
+//  20. the phone view (step 12; section 22, flow 7; issue #44): the admin's list
+//      offers no changes on a phone; Mia, an editor, opens the
 //      board with ?phone=1 at 390 by 844: no tools, the "Best on a computer"
 //      Banner, "View only"; S places nothing; two fingers pinch to zoom and one
 //      pans; Ana's new sticky shows within 2 seconds; a tap opens a link.
@@ -826,7 +827,9 @@ try {
   await untilIn(ab2, `pizarraDebug.voting() && ${myVote}.left === 2 && ${q('.board-vote-bar')}`, 5000);
   assert.match(evalIn(ab2, `${q('.board-vote-bar')}.textContent`), /Which first\?You have 2 of 2 votes left.*Started by Ana/);
   assert.equal(evalIn(ab2, `!!${byText('.board-vote-bar button', 'End vote')}`), false, 'only the starter, the owner or the admin ends it');
-  assert.equal(evalJs(`${q('.board-vote-button')}.textContent.trim()`), 'A vote is running');
+  // The label stays "Vote" so the toolbar does not move (issue #42); the running round is in its name.
+  assert.equal(evalJs(`${q('.board-vote-button')}.textContent.trim()`), 'Vote');
+  assert.equal(evalJs(`${q('.board-vote-button')}.getAttribute('aria-label')`), 'A vote is running. Click to vote.');
   const voteA = `(${stickyWith('Vote A')}).id`;
   const voteB = `(${stickyWith('Vote B')}).id`;
   const mine = (run) => JSON.parse(evalIn(run, `JSON.stringify((() => { const v = ${myVote}, a = ${voteA}, b = ${voteB}; return [v.mine[a] || 0, v.mine[b] || 0, v.left, 'totals' in v]; })())`));
@@ -836,7 +839,7 @@ try {
   evalJs(pressOn(stickyWith('Vote A')));
   await until(`${myVote}.left === 0 && !pizarraDebug.voteBusy()`);
   evalJs(pressOn(stickyWith('Vote B')));
-  await toastSeen('No votes left.');
+  await toastSeen('You have no votes left.');
   assert.deepEqual(mine(ab), [2, 0, 0, false]);
   assert.equal(evalJs('pizarraDebug.selection().length'), 0, 'a click in voting mode does not select');
   const pressDot = (idJs) => `(() => { const b = pizarraDebug.voteBox(${idJs}); const o = document.querySelector('.board-overlay'); const r = o.getBoundingClientRect();
@@ -900,6 +903,10 @@ try {
 
   // 20. The phone view (section 22, flow 7): Mia, an editor, on a phone.
   ab2('set', 'viewport', '390', '844');
+  // The admin's board list on a phone offers no changes (issue #44).
+  ab2('open', `${base}?as=admin&phone=1`);
+  await untilIn(ab2, q('.list-card'));
+  assert.equal(evalIn(ab2, `document.querySelectorAll('.list-actions button, .list-more').length`), 0, 'no New board, Trash, People or card menu on a phone');
   ab2('open', `${base}?as=mia@example.com&board=${boardId}&phone=1`);
   await untilIn(ab2, `${boardReady} && pizarraDebug.phone() && pizarraDebug.role() === 'editor'`);
   assert.equal(evalIn(ab2, `!!${q('.board-toolbar')} || !!${q('.board-vote-button')} || !!${q('.board-menu')}`), false, 'no tools, no Vote, no board menu');
@@ -908,6 +915,7 @@ try {
   assert.equal(evalIn(ab2, `${q('.board-phone-hint')}.textContent`), 'Pinch to zoom · drag to move');
   assert.equal(evalIn(ab2, `document.querySelectorAll('.board-zoom button').length`), 2, 'the percentage and Fit');
   assert.equal(evalIn(ab2, `!!${q('.board-tip')}`), false, 'no tips on a phone');
+  assert.ok(evalIn(ab2, 'pizarraDebug.camera().zoom') >= 0.5, 'a board opens on a phone where text can be read');
   const phoneCount = evalIn(ab2, 'pizarraDebug.elements().length');
   evalIn(ab2, `pizarraDebug.lookAt(0, 0), ${key('s')}`);
   evalIn(ab2, pressAt(0, 0));

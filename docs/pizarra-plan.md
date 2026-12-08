@@ -318,6 +318,7 @@ Added on 7 Dec 2026, after the FigJam design review moved voting into the MVP (`
   - Tests: `tests/gui/finishing.test.js` and `tests/gui/contrast.test.js`; flows 20 (doc flow 7), 21 (doc flow 8) and 22 (export, shortcuts, tips, empty-board hint, hidden list) in `tests/e2e/flows.mjs`.
   - Speed script on Juan's computer: a 500-element board opens in about 163 ms; at 1,000 elements every frame drew in under 16 ms (p95 3.7 ms).
   - Still to check on the host (`.beta`): the download inside Pana's frame, and the phone view on a real phone.
+- **0.12.6** (8 Dec 2026), issue #44 from the UAT on the host. On a phone a board opens at 50% or closer, on its top-left part when the fit would go lower (it went to about 24%, where labels draw as lines); "Fit" still fits it all. The board list on a phone offers no changes: no New board, Trash or People, no card menu. Product 6.11 and `pizarra-frontend.md`, section 16, say so; flow 7 covers both. Tests in `tests/gui/phone.test.js`.
 - **Merged:** not yet.
 
 ### Step 13. Pilot and first Production release (1.0.0)

@@ -50,10 +50,13 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
     phone = next;
     document.body.classList.toggle('pizarra-phone', phone);
     if (screen && screenId) showBoard(screenId);
+    else if (lastList) showList(lastList);
   });
   let listToken = 0;
+  let lastList = null; // the list on screen, drawn again when the device changes
 
   function closeBoard() {
+    lastList = null;
     screen?.destroy();
     screen = null;
     screenId = null;
@@ -72,6 +75,7 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
   }
 
   function showListFailure(onRetry = () => showList()) {
+    lastList = null;
     renderListFailure(view, t, loadError, onRetry);
   }
 
@@ -84,8 +88,9 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
     }
     if (token !== listToken || screen) return;
     if (!data) { showListFailure(); return; }
+    lastList = data;
     renderList({
-      view, t, lang, data,
+      view, t, lang, data, phone,
       onOpen: (board) => {
         history.pushState({ board: board.id }, '', boardSearch(location.search, board.id));
         showBoard(board.id);

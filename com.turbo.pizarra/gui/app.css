@@ -185,7 +185,17 @@ body.screen-board #view { max-width: none; padding: 0; height: 100dvh; }
 /* Voting (step 10): the Vote button sits next to the toolbar; the bar is a Banner in .board-notices. */
 .board-tools { display: flex; align-items: center; gap: var(--pana-space-2); justify-self: center; }
 .board-vote-button--on { border-color: var(--pana-color-accent); }
+/* Issue #42: the button keeps its place (and the toolbar its position) when it
+   is not offered, and a running round shows as a small dot, not a longer label. */
+.board-vote-button { position: relative; }
+.board-vote-button--away { visibility: hidden; }
+.board-vote-button__live {
+  position: absolute; top: 4px; right: 4px; width: 8px; height: 8px;
+  border-radius: 50%; background: var(--pana-color-success);
+  box-shadow: 0 0 0 2px var(--pana-color-background-surface);
+}
 .board-vote-bar .pana-banner__description { overflow-wrap: anywhere; }
+.board-vote-bar .board-vote-bar__how { color: var(--pana-color-text-secondary); }
 
 /* Step 12: the hint on an empty board, the shortcuts panel, the tips, the
    hidden list, the export dialog and the phone view. */
