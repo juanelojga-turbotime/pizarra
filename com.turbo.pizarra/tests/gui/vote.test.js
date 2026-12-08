@@ -61,6 +61,12 @@ test('a click outside the element, or on a small element away from the dot, neve
   const [q] = dotPoints(tiny, 1);
   assert.ok(onDot(tiny, 1, q.x, q.y));
   assert.ok(!onDot(tiny, 1, q.x - VOTE_DOT_R - 2, q.y));
+  // A very small element: the dot spills past its edge, and that part still takes the vote back.
+  const speck = { x: 0, y: 0, w: 8, h: 8 };
+  const [s] = dotPoints(speck, 1);
+  assert.ok(s.x < speck.x || s.y > speck.y + speck.h);
+  assert.ok(onDot(speck, 1, s.x, s.y));
+  assert.ok(!onDot(speck, 1, s.x - VOTE_DOT_R - 1, s.y));
 });
 
 test('the three highest totals are highlighted, ties included', () => {
