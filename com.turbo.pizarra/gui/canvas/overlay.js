@@ -59,6 +59,28 @@ export function resizeHandles(el, box) {
   ];
 }
 
+// The handles drawn for my selection, in screen pixels: { kind, x, y } with kind
+// 'end' (an arrow's end; `at` is its board point), 'side' (a sticky's width
+// handle) or 'resize' (a shape's, section's or text box's square). Only one
+// unlocked element I can edit has handles, and none while dragging or editing.
+// `s` is drawOverlay's state with `tokens`; `off` gives the element as shown
+// (moved or resized). The board uses the same points to keep its floating
+// controls off the handles (issue #41).
+export function handlePoints(cam, s, off = (el) => el) {
+  if (s.selection.size !== 1 || s.drag || !s.canEdit || s.editing) return [];
+  const el = s.store.get([...s.selection][0]);
+  if (!el || el.locked) return [];
+  const at = (kind, p) => { const [x, y] = toScreen(cam, ...p); return { kind, x, y, at: p }; };
+  if (el.type === 'arrow') {
+    const geo = s.arrowGeo ? s.arrowGeo(el) : null;
+    return geo ? [at('end', geo.points[0]), at('end', geo.points[geo.points.length - 1])] : [];
+  }
+  if (el.type === 'sticky') return [at('side', handlePoint(el))];
+  const shown = off(el);
+  const box = s.tokens ? drawnBox(shown, s.layout, s.tokens) : shown;
+  return resizeHandles(shown, box).map((hd) => at('resize', [hd.x, hd.y]));
+}
+
 function screenBox(cam, el, s) {
   const geo = el.type === 'arrow' && s && s.arrowGeo ? s.arrowGeo(el) : null;
   const box = geo ? geo.box : s && s.tokens ? drawnBox(el, s.layout, s.tokens) : el;
@@ -146,6 +168,8 @@ function tag(ctx, text, x, y, color, tokens) {
 //      draft: an arrow being drawn | null, dots: {box, anchor} | null,
 //      table: the selected table's handles (draw/table.js, drawTableChrome) | null,
 //      votes: my dots or the totals (draw/vote.js) | null, voteBox(id) -> screen box | null }
+// It returns the handles it drew (handlePoints), so the board can keep its
+// floating controls off them.
 export function drawOverlay(ctx, cam, width, height, tokens, s) {
   const z = cam.zoom;
   s = { ...s, tokens };
@@ -221,30 +245,19 @@ export function drawOverlay(ctx, cam, width, height, tokens, s) {
   }
   ctx.strokeStyle = tokens.accent;
   ctx.lineWidth = 2;
-  if (s.selection.size === 1 && !s.drag && s.canEdit && !s.editing) {
-    const el = s.store.get([...s.selection][0]);
-    const geo = el && el.type === 'arrow' && !el.locked && s.arrowGeo ? s.arrowGeo(el) : null;
-    if (geo) {
-      endHandle(ctx, cam, geo.points[0], tokens);
-      endHandle(ctx, cam, geo.points[geo.points.length - 1], tokens);
-    } else if (el && el.type === 'arrow') {
-      // A locked arrow has no handles.
-    } else if (el && el.type === 'sticky' && !el.locked) {
-      const [hx, hy] = toScreen(cam, ...handlePoint(el));
-      ctx.fillStyle = tokens.surface;
+  const handles = handlePoints(cam, s, off);
+  for (const hd of handles) {
+    if (hd.kind === 'end') { endHandle(ctx, cam, hd.at, tokens); continue; }
+    ctx.fillStyle = tokens.surface;
+    if (hd.kind === 'side') {
       ctx.beginPath();
-      ctx.arc(hx, hy, HANDLE_PX, 0, Math.PI * 2);
+      ctx.arc(hd.x, hd.y, HANDLE_PX, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-    } else if (el && !el.locked) {
-      const shown = off(el);
-      ctx.fillStyle = tokens.surface;
+    } else {
       ctx.lineWidth = 1.5;
-      for (const hd of resizeHandles(shown, drawnBox(shown, s.layout, tokens))) {
-        const [hx, hy] = toScreen(cam, hd.x, hd.y);
-        ctx.fillRect(hx - HANDLE_PX / 2 - 1, hy - HANDLE_PX / 2 - 1, HANDLE_PX + 2, HANDLE_PX + 2);
-        ctx.strokeRect(hx - HANDLE_PX / 2 - 1, hy - HANDLE_PX / 2 - 1, HANDLE_PX + 2, HANDLE_PX + 2);
-      }
+      ctx.fillRect(hd.x - HANDLE_PX / 2 - 1, hd.y - HANDLE_PX / 2 - 1, HANDLE_PX + 2, HANDLE_PX + 2);
+      ctx.strokeRect(hd.x - HANDLE_PX / 2 - 1, hd.y - HANDLE_PX / 2 - 1, HANDLE_PX + 2, HANDLE_PX + 2);
       ctx.lineWidth = 2;
     }
   }
@@ -367,4 +380,5 @@ export function drawOverlay(ctx, cam, width, height, tokens, s) {
       ctx.fillText(text, x + 6, y + 9);
     }
   }
+  return handles;
 }

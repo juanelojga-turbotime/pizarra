@@ -20,6 +20,7 @@ import { icon } from '../icons.js';
 import { makeView } from '../canvas/view.js';
 import { drawScene, drawnBox, byZ } from '../canvas/scene.js';
 import { drawOverlay } from '../canvas/overlay.js';
+import { makeClearance } from './clear.js';
 import { readTokens, watchTheme } from '../canvas/tokens.js';
 import { SpatialGrid } from '../canvas/grid.js';
 import { fit, stepZoom, zoomAt, viewRect, toBoard, toScreen } from '../canvas/camera.js';
@@ -152,6 +153,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   };
   const liveStore = { get: (id) => live(store.get(id)) };
   const skip = new Set();
+  let clearance = null; // set just below, once the canvas is there
   const canvas = makeView(area, {
     label: t('board.canvas'),
     drawScene: (ctx, cam, w, hh) => {
@@ -166,7 +168,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
         renaming: naming && naming.id, sectionPlaceholder: t('section.untitled'),
       });
     },
-    drawOverlay: (ctx, cam, w, hh) => drawOverlay(ctx, cam, w, hh, tokens, {
+    drawOverlay: (ctx, cam, w, hh) => clearance?.update(drawOverlay(ctx, cam, w, hh, tokens, {
       store: liveStore, selection, held, drag: state.drag, box: state.box, hover: state.hover,
       resize: state.resize, create: createBox(), editing: !!editor,
       showPlus: canEdit() && !editor && toolbar.tool() !== 'arrow', canEdit: canEdit(),
@@ -175,9 +177,12 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       glow, now: performance.now(), layout, authorLabel, nameTag, table: tableUi(),
       votes: voting.draw(), voteBox: (id) => voteBox(id),
       focus: focusId ? focusBox(focusId) : null,
-    }),
+    })),
   });
   cleanups.push(() => canvas.destroy());
+  // Toasts above the bottom bar, header controls off the handles (issue #41).
+  clearance = makeClearance({ root, bottom, surface: canvas.overlay });
+  cleanups.push(() => clearance.destroy());
   cleanups.push(watchTheme(() => { tokens = readTokens(); layout.clear(); canvas.markScene(); canvas.markOverlay(); }));
 
   // The table tool's Popover (rows and columns), on its toolbar button.
@@ -282,7 +287,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     onStyle: (style) => { lastStyle = style; applySelected(() => ({ style }), 'arrow'); },
     onSectionColor: (c) => { lastSection = c; applySelected(() => ({ color: c }), 'section'); },
     onMenu,
-    boxOf: (el) => grid.boxes.get(el.id) || el,
+    boxOf: (el) => grid.boxes.get(el.id) || el, nameBox: (el) => nameBoxOf(el),
   });
   cleanups.push(() => options.destroy());
 
