@@ -181,6 +181,7 @@ export default {
   'list.people': "People",
   'list.emptyManagerTitle': "No boards yet",
   'list.emptyManager': "Make a board, then add people to it from its members panel.",
+  'list.emptyPhone': "Open Pizarra on a computer to make a board.",
   'list.hostedByAdmin': "Hosted by the admin",
   'newboard.askPana': "Need a ready layout, like a retro? Ask your Pana.",
   'name.title': "Your name",

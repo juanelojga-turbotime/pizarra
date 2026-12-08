@@ -47,7 +47,8 @@
 //      Ben, a viewer joining late, gets all his votes and votes; after "End
 //      vote" all see the same totals, the top ones highlighted, and no names;
 //      Ana clears the results.
-//  20. the phone view (step 12; section 22, flow 7): Mia, an editor, opens the
+//  20. the phone view (step 12; section 22, flow 7; issue #44): the admin's list
+//      offers no changes on a phone; Mia, an editor, opens the
 //      board with ?phone=1 at 390 by 844: no tools, the "Best on a computer"
 //      Banner, "View only"; S places nothing; two fingers pinch to zoom and one
 //      pans; Ana's new sticky shows within 2 seconds; a tap opens a link.
@@ -900,6 +901,10 @@ try {
 
   // 20. The phone view (section 22, flow 7): Mia, an editor, on a phone.
   ab2('set', 'viewport', '390', '844');
+  // The admin's board list on a phone offers no changes (issue #44).
+  ab2('open', `${base}?as=admin&phone=1`);
+  await untilIn(ab2, q('.list-card'));
+  assert.equal(evalIn(ab2, `document.querySelectorAll('.list-actions button, .list-more').length`), 0, 'no New board, Trash, People or card menu on a phone');
   ab2('open', `${base}?as=mia@example.com&board=${boardId}&phone=1`);
   await untilIn(ab2, `${boardReady} && pizarraDebug.phone() && pizarraDebug.role() === 'editor'`);
   assert.equal(evalIn(ab2, `!!${q('.board-toolbar')} || !!${q('.board-vote-button')} || !!${q('.board-menu')}`), false, 'no tools, no Vote, no board menu');
@@ -908,6 +913,7 @@ try {
   assert.equal(evalIn(ab2, `${q('.board-phone-hint')}.textContent`), 'Pinch to zoom · drag to move');
   assert.equal(evalIn(ab2, `document.querySelectorAll('.board-zoom button').length`), 2, 'the percentage and Fit');
   assert.equal(evalIn(ab2, `!!${q('.board-tip')}`), false, 'no tips on a phone');
+  assert.ok(evalIn(ab2, 'pizarraDebug.camera().zoom') >= 0.5, 'a board opens on a phone where text can be read');
   const phoneCount = evalIn(ab2, 'pizarraDebug.elements().length');
   evalIn(ab2, `pizarraDebug.lookAt(0, 0), ${key('s')}`);
   evalIn(ab2, pressAt(0, 0));

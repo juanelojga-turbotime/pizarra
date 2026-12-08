@@ -1,6 +1,6 @@
 ---
 name: Pizarra
-description: Pizarra, a shared whiteboard trick meant to replace FigJam for the team. Release 0.12.1 lets a Pana work on boards from chat or a routine, as its person: read a board as text, add stickies, shapes, text, tables, sections and arrows that Pizarra lays out by itself, group stickies, draw flows, run votes, undo its last change, and set up retro and brainstorm boards. Boards have the People list, managers, owners, editors and viewers, locks, a selection lock, Trash and voting rounds, and everyone on a board sees changes live. Code lives in GitHub repo juanelojga-turbotime/pizarra (branch release/next). Use it when your person mentions Pizarra, the whiteboard, a board, a retro, a brainstorm, a flow on a board, its members or the People list.
+description: Pizarra, a shared whiteboard trick meant to replace FigJam for the team. Release 0.12.6 lets a Pana work on boards from chat or a routine, as its person: read a board as text, add stickies, shapes, text, tables, sections and arrows that Pizarra lays out by itself, group stickies, draw flows, run votes, undo its last change, and set up retro and brainstorm boards. Boards have the People list, managers, owners, editors and viewers, locks, a selection lock, Trash and voting rounds, and everyone on a board sees changes live. Code lives in GitHub repo juanelojga-turbotime/pizarra (branch release/next). Use it when your person mentions Pizarra, the whiteboard, a board, a retro, a brainstorm, a flow on a board, its members or the People list.
 ---
 
 # Pizarra
