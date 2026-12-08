@@ -118,6 +118,7 @@ def sync(caller):
                 code = changes.apply(board, change)
                 if code:
                     refused.append({"id": changes.change_id(change), "code": code})
+            changes.free_ends(board)
             if board.changed:
                 count = conn.execute("SELECT element_count FROM boards WHERE id = ?",
                                      (board_id,)).fetchone()[0] + board.count_delta

@@ -190,6 +190,15 @@ The heart of Pizarra: people work on one board together.
 - **Back end.** The arrow type, its ends, and what happens to an arrow when an end's element is deleted.
 - **Product features.** Arrow tool, straight or elbow, label.
 - **Done when.** Arrows stay attached while either end moves, for both people. Labels can be edited. Deleting an end leaves a free end.
+- **Started before the gates (Juan, 8 Dec 2026).** As for step 4: the host checks and the two gates still run on `.beta`.
+- **How it was built, where it differs from or adds to the documents** (written back into them, 8 Dec 2026).
+  - An end let go on a dot takes that side; let go anywhere else on an element it attaches with no side (`*_anchor` null), so it takes the side facing the other end and turns as the elements move. A press inside an element starts an arrow from it the same way. The server and `canvas/route.js` share the rule for that side.
+  - A selected arrow shows a handle on each end; dragging one moves that end. Dragging or nudging an arrow moves its free ends only. Enter or "Edit label" in the menu also opens the label. The label has the same bold, lists and links as other text. A new arrow is straight, or takes the style last picked.
+  - The server refuses an arrow whose ends are on the same element, on another arrow, or on an element that is gone. It frees the ends of locked and held arrows too, with the `via` of the delete. An arrow's `x`, `y`, `w`, `h` are only the box around it when last written.
+  - The line uses the secondary text token: the strong border token was too faint on the dark theme. Proposed sizes in `gui/limits.js`: elbow gap 24, line 2, arrowhead 12, label 14 with 4 of padding; attach within 12 screen pixels of an element, a dot's side within 16, no arrow for a drag under 8.
+  - `canvas/draw/arrow.js` gives each arrow's route, label and box to drawing, hit testing and the grid; the board keeps an index of the arrows on each element, so they move in the grid with it. Tests are in `tests/gui/arrows.test.js` and `tests/backend/test_arrows.py`; the browser flows add flow 16 (an arrow drawn by Ana, both ends moved by Ana and Mia, elbow, a label by double-click and by Enter, and a free end after a delete, for both and after a reload).
+  - The arrow tool's icon (arrow up right) is copied into `gui/icons.js` from `@hugeicons/core-free-icons` 4.4.0, as step 4's were.
+  - The speed script now makes one element in five an arrow between neighbours (straight, elbow, elbow with a label, one free end). On Juan's computer a 500-element board with 100 arrows opens in about 140 ms and every frame at 1,000 elements with 200 arrows drew in under 16 ms (p95 3.4 ms).
 - **Merged:** not yet.
 
 ### Step 6. Sections and lock (0.6.0, M)

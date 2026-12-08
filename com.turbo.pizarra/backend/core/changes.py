@@ -4,7 +4,7 @@ Each change is checked against the rules and applied on its own: a refused
 change does not stop the others. Every kind of change is safe to repeat; a
 change that leaves the element as it was writes nothing.
 """
-from core import clock, model
+from core import clock, limits, model
 from core.errors import Fail
 from core.inputs import is_element_id
 
@@ -22,6 +22,7 @@ class Board(object):
         self.author_name = author_name
         self.holders = holders        # {element id: caller id} of fresh holds
         self.changed = []             # ids written by this call, in order
+        self.deleted = {}             # id -> via, of the elements this call deleted
         self.count_delta = 0
 
 
@@ -105,6 +106,7 @@ def _create(board, change, via):
         el.update({"author": board.caller_id, "author_name": board.author_name,
                    "author_via": via})
     model.check(el)
+    _check_targets(board, el, None)
     _write(board, el, False, via, insert=stored is None)
     board.count_delta += 1
 
@@ -128,6 +130,7 @@ def _set(board, change, via):
     if merged == stored:
         return  # a retry
     model.check(merged)
+    _check_targets(board, merged, stored)
     _write(board, merged, False, via, insert=False)
 
 
@@ -143,7 +146,79 @@ def _delete(board, change, via):
     if _held(board, eid):
         raise Fail("held", "Someone else has this element selected.")
     _write(board, stored, True, via, insert=False)
+    board.deleted[eid] = via
     board.count_delta -= 1
+
+
+def _check_targets(board, el, stored):
+    """An arrow's attached ends name live elements of this board that are not
+    arrows. An end being attached or moved to another element must not go to
+    a locked one; an end that stays where it was is not checked again."""
+    if el["type"] != "arrow":
+        return
+    for end in model.ENDS:
+        target = el[end + "_id"]
+        if target is None:
+            continue
+        found, deleted = _load(board, target)
+        if found is None or deleted or found["type"] == "arrow":
+            raise Fail("bad_input", "An arrow end must attach to a live element that is not an arrow.")
+        if found.get("locked") and (stored is None or stored.get(end + "_id") != target):
+            raise Fail("locked", "An arrow cannot attach to a locked element.")
+
+
+def anchor_point(el, anchor, toward):
+    """Where an arrow end on element `el` sits: the middle of side `anchor`, or
+    without one, of the side facing the point `toward` (gui/canvas/route.js)."""
+    x, y, w, h = el["x"], el["y"], el["w"], el["h"]
+    cx, cy = x + w / 2, y + h / 2
+    if anchor is None:
+        dx, dy = toward[0] - cx, toward[1] - cy
+        if abs(dx) * h >= abs(dy) * w:
+            anchor = "right" if dx >= 0 else "left"
+        else:
+            anchor = "bottom" if dy >= 0 else "top"
+    return {"top": [cx, y], "right": [x + w, cy], "bottom": [cx, y + h], "left": [x, cy]}[anchor]
+
+
+def _centre(el):
+    return [el["x"] + el["w"] / 2, el["y"] + el["h"] / 2]
+
+
+def free_ends(board):
+    """Step 6 of a sync call: every live arrow still attached to an element this
+    call deleted gets that end turned into a free point at the anchor's last
+    position, so no arrow points at a tombstone. The browser normally sends
+    these changes itself; this covers whatever it left attached, and Panas.
+    The arrow is written with the `via` of the delete that freed it."""
+    if not board.deleted:
+        return
+    gone = board.deleted
+    rows = board.conn.execute(
+        "SELECT id, type, z, data FROM elements WHERE board_id = ? AND type = 'arrow' "
+        "AND deleted = 0", (board.id,)).fetchall()
+    for id_, type_, z, data in rows:
+        arrow = model.join(id_, type_, z, data)
+        if arrow["from_id"] not in gone and arrow["to_id"] not in gone:
+            continue
+        via = ""
+        for end, other in (("from", "to"), ("to", "from")):
+            target = arrow[end + "_id"]
+            if target not in gone:
+                continue
+            via = via or gone[target]
+            el, _ = _load(board, target)
+            other_id = arrow[other + "_id"]
+            if other_id is None:
+                toward = arrow[other + "_point"]
+            else:
+                other_el, _ = _load(board, other_id)
+                toward = _centre(other_el) if other_el else _centre(el)
+            # Kept on the board, so the arrow can still be changed later.
+            point = [max(-limits.MAX_POS, min(limits.MAX_POS, v))
+                     for v in anchor_point(el, arrow[end + "_anchor"], toward)]
+            arrow.update({end + "_id": None, end + "_anchor": None, end + "_point": point})
+        _write(board, arrow, False, via, insert=False)
 
 
 def change_id(change):
