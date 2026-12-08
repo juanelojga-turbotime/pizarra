@@ -110,8 +110,8 @@ export function makeApi(trick, { setTimer = setTimeout, clearTimer = clearTimeou
 
     // Voting (backend section 10, "Voting"). Each answers the caller's `vote` object.
     // A person's click never sends via "pana": Panas do not vote.
-    startVote: (boardId, prompt, votesEach) =>
-      call('event', 'start_vote', { board_id: boardId, prompt, votes_each: votesEach }),
+    startVote: (boardId, prompt, votesEach, minutes) =>
+      call('event', 'start_vote', { board_id: boardId, prompt, votes_each: votesEach, minutes }),
     endVote: (boardId) => call('event', 'end_vote', { board_id: boardId }),
     vote: (boardId, elementId, delta) => call('event', 'vote', { board_id: boardId, element_id: elementId, delta, via: '' }),
     clearVoteResults: (boardId) => call('event', 'clear_vote_results', { board_id: boardId }),

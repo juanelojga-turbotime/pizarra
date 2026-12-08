@@ -227,7 +227,10 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       area.classList.toggle('board-area--voting', on);
     },
     onChange: () => { renderVoting(); canvas.markOverlay(); },
+    // A timed round reached 0:00: pull soon, so its totals show.
+    onTimeUp: () => sync?.hint(),
   });
+  cleanups.push(() => voting.destroy());
 
   // The box the focus ring goes round, in board units: an element's drawn box,
   // or an arrow's route box.

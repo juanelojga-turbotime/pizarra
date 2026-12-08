@@ -138,7 +138,7 @@ Each board has one owner, any number of editors and any number of viewers. Roles
 - **A Pana is not a member.** Your Pana acts as you, with your role on that board, and nothing more (see 6.9).
 - **A phone is always view-only**, whatever your role (see 6.11).
 
-**Different from FigJam.** FigJam has an owner and "can edit" and "can view", like Pizarra, and an organisation admin above them. Voting is in the MVP (see 6.14). FigJam's other facilitator tools (timer, hide) are in Phase 2.
+**Different from FigJam.** FigJam has an owner and "can edit" and "can view", like Pizarra, and an organisation admin above them. Voting is in the MVP (see 6.14), with a time limit on each round. FigJam's other facilitator tools (the shared timer, hide) are in Phase 2.
 
 ## 4. How it works on Pana
 
@@ -604,20 +604,21 @@ Moved from Phase 2 into the MVP on 7 Dec 2026. In the FigJam design review Camil
 #### Voting round
 
 - **What it is.** A round in which everyone on the board places a few votes on the ideas they prefer. Votes stay hidden until the round ends; then the totals show.
-- **How you use it.** Click "Vote" in the toolbar, type a prompt (for example "Which ideas first?") and the number of votes each person gets, and click "Start". Everyone on the board enters voting mode. To finish, click "End vote".
+- **How you use it.** Click "Vote" in the toolbar, type a prompt (for example "Which ideas first?"), the number of votes each person gets and the time limit, and click "Start". Everyone on the board enters voting mode. The round ends by itself when the time is up; to finish earlier, click "End vote".
 - **Rules.**
   - **One round at a time per board.** While a round runs, the "Vote" button shows a small dot and its tooltip says "A vote is running". Its label stays "Vote", so the toolbar does not move. Other boards are not affected.
   - **Votes per person.** 3 unless the starter changes it, from 1 to 20.
-  - **Who ends it.** The person who started the round, the board's owner or the admin. There is no time limit: a round stays open until one of them ends it. A timer comes in Phase 2.
+  - **Time limit.** 3 minutes unless the starter changes it, from 1 to 60 minutes, or "No time limit". Everyone sees the time left in the voting bar, for example "2:41 left". In the last 10 seconds the bar turns to the warning colour. At zero the bar says "Time is up", the round ends by itself and the results show for everyone within a few seconds. There is no sound, because a trick cannot play one yet (see 11, fact 4). Added on 8 Dec 2026 (step 14). The time cannot be paused or extended during a round; that comes with the shared timer in Phase 2.
+  - **Who ends it.** The person who started the round, the board's owner or the admin can end it before the time is up. A round with no time limit stays open until one of them ends it.
   - **Who votes.** Everyone on the board, viewers included. Panas do not vote.
   - **Phones.** View-only, as everywhere in the MVP. Voting on a phone comes in Phase 2.
 - **Who.** Editor starts a round. The starter, the owner or the admin ends it. Everyone votes.
-- **Different from FigJam.** Same idea as FigJam's voting session, without the timer and without voting with stamps.
+- **Different from FigJam.** Same idea as FigJam's voting session, with a time limit too, but without voting with stamps.
 
 #### Voting mode
 
 - **What it is.** How the board behaves for you while a round runs.
-- **How you use it.** A bar at the top shows the prompt, "You have 3 of 5 votes left" and one short line on how to vote, and "End vote" for whoever can end it. Click a sticky, shape or text box to put one of your votes on it: a dot in your colour that only you see. Click the same element again to add another vote. Click one of your dots to take that vote back. Dots are big enough to see and click at any zoom. "Leave vote" takes you back to normal editing; "Vote" brings you back while the round is still open.
+- **How you use it.** A bar at the top shows the prompt, the time left when the round has a time limit, "You have 3 of 5 votes left" and one short line on how to vote, and "End vote" for whoever can end it. Click a sticky, shape or text box to put one of your votes on it: a dot in your colour that only you see. Click the same element again to add another vote. Click one of your dots to take that vote back. Dots are big enough to see and click at any zoom. "Leave vote" takes you back to normal editing; "Vote" brings you back while the round is still open.
 - **Rules.**
   - **What can get votes.** Stickies, shapes and text boxes. Not arrows, sections or tables; clicking them does nothing and shows a short hint. Locked elements can get votes, because a vote does not change the element. Someone else's selection lock does not block a vote, because voting is not selecting.
   - **Several votes on one idea** are allowed, as long as you have votes left. With none left, a click adds nothing: a short message says "You have no votes left." and the bar says "No votes left".
@@ -720,7 +721,7 @@ These are planned after the MVP. Each is described briefly. Details will be sett
 
 | Feature | What it will do |
 |---|---|
-| Shared timer | One countdown that everyone on the board sees. |
+| Shared timer | One countdown that everyone on the board sees, not tied to a vote, with pause and "add a minute". A voting round's time limit moved to the MVP on 8 Dec 2026 (6.14). |
 | Stamps | Small marks on anything: thumbs up, thumbs down, star, question mark, check, your initial. |
 | Emoji stamps | Any emoji as a stamp, plus recent ones. |
 | Vote with any stamp | Voters choose which stamp marks their votes. |
@@ -993,6 +994,7 @@ This is the full inventory from the six tutorial videos and from Figma's help pa
 |---|---|
 | Voting session: prompt, votes per person, hidden until ended | MVP |
 | Votes-left counter | MVP |
+| Voting time limit, counted down in the voting bar, round ends by itself | MVP |
 | Votes only on elements | MVP (stickies, shapes, text boxes) |
 | Timer: set, start, pause, add a minute, stop | 2 |
 | End-of-timer signal | 2 |

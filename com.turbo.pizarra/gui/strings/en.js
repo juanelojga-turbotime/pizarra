@@ -373,6 +373,11 @@ export default {
   'vote.results': "Results. The ideas with the most votes are highlighted.",
   'vote.noVotes': "The vote has ended. Nobody voted.",
   'vote.clear': "Clear results",
+  'vote.minutes': "Time limit in minutes",
+  'vote.noLimit': "No time limit",
+  'vote.minutesHelp': "From 1 to {max} minutes. The vote ends by itself when the time is up, and everyone sees the results.",
+  'vote.timeLeft': "{time} left",
+  'vote.timeUp': "Time is up",
 
   // Step 12: the shortcuts panel (ui/help.js)
   'help.title': "Shortcuts",

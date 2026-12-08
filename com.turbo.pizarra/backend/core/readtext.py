@@ -4,7 +4,8 @@ summarises it (pizarra-backend.md, section 10, "read_board_text").
 Each section by name, with the elements whose centre is inside its frame, top
 to bottom then left to right; then the elements in no section; then the
 arrows. Every line carries the element's id in brackets, so a Pana can act on
-it. Votes: a running round adds one line with its prompt and nothing else; an
+it. Votes: a running round adds one line with its prompt (and the minutes left
+when it has a time limit) and nothing else; an
 ended round adds "(votes: n)" to each line that got votes and a last line with
 the top ones. Who voted is never in it.
 """
@@ -124,7 +125,10 @@ def board_text(name, elements, vote):
             loose.append(el)
     lines = ["Board: %s" % name]
     if vote and not vote.get("ended"):
-        lines.append("A vote is running: \"%s\". Its results show when it ends." % vote["prompt"])
+        line = "A vote is running: \"%s\". Its results show when it ends." % vote["prompt"]
+        if vote.get("ends_in") is not None:
+            line += " It ends by itself in about %d min." % max(1, (vote["ends_in"] + 59) // 60)
+        lines.append(line)
     elif vote:
         lines.append("Results of the vote \"%s\" (ended):" % vote["prompt"])
     if not elements:

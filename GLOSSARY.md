@@ -75,7 +75,7 @@ _Avoid_: Reader, spectator, observer
 ### Working together and releases
 
 **Voting round**:
-A time on one **Board** when everyone on it places a set number of **Votes** on the **Elements** they prefer. Only one runs per Board at a time. Totals stay hidden until it ends.
+A time on one **Board** when everyone on it places a set number of **Votes** on the **Elements** they prefer. Only one runs per Board at a time. Totals stay hidden until it ends. It may have a time limit (3 minutes unless changed); then it ends by itself at zero.
 _Avoid_: Poll, session (alone), voting session
 
 **Vote**:

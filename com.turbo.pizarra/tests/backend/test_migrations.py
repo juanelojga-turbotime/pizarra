@@ -164,7 +164,9 @@ class Migration003Test(TrickCase):
             "INSERT INTO members (board_id, email, display_name, role) VALUES (?, ?, '', ?)",
             [("B" * 16, "mia@example.com", "editor"), ("B" * 16, "ana@example.com", "viewer"),
              ("C" * 16, "cy@example.com", "editor"), ("C" * 16, "lost@example.com", "viewer")])
-        self.assertEqual(db.migrate(conn), 3)
+        upto3 = db.migration_files()[:3]
+        with mock.patch.object(db, "migration_files", lambda: upto3):
+            self.assertEqual(db.migrate(conn), 3)
         people = dict(conn.execute("SELECT email, id FROM people").fetchall())
         self.assertEqual(set(people), {"mia@example.com", "ana@example.com", "cy@example.com",
                                        "lost@example.com", "gone@example.com"},
@@ -185,4 +187,27 @@ class Migration003Test(TrickCase):
                                   ("C" * 16, None, None),
                                   ("D" * 16, people["gone@example.com"], "gone@example.com")])
         self.assertTrue(any(n.startswith("pre-migration-003-") for n in os.listdir(os.path.join(self.data, "backups"))))
+        conn.close()
+
+
+class Migration004Test(TrickCase):
+    """A 0.12.x database (schema 3) gets the voting timer's column; its rounds keep no time limit."""
+    install = False
+
+    def setUp(self):
+        super().setUp()
+        os.environ["TRICK_APP_SUPPORT"] = self.data
+        self.addCleanup(os.environ.pop, "TRICK_APP_SUPPORT", None)
+
+    def test_rounds_get_ends_at_and_keep_no_limit(self):
+        conn = db.open_db()
+        first = db.migration_files()[:3]
+        with mock.patch.object(db, "migration_files", lambda: first):
+            self.assertEqual(db.migrate(conn), 3)
+        conn.execute("INSERT INTO boards (id, name, created_at) VALUES (?, 'B', 1)", ("B" * 16,))
+        conn.execute("INSERT INTO vote_rounds (id, board_id, prompt, votes_each, started_by, started_at) "
+                     "VALUES ('R', ?, 'Which?', 3, 'admin', 1)", ("B" * 16,))
+        self.assertEqual(db.migrate(conn), 4)
+        self.assertEqual(conn.execute("SELECT prompt, ends_at FROM vote_rounds").fetchall(), [("Which?", None)])
+        self.assertTrue(any(n.startswith("pre-migration-004-") for n in os.listdir(os.path.join(self.data, "backups"))))
         conn.close()

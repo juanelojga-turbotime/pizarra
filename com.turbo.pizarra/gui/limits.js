@@ -25,6 +25,8 @@ export const MAX_ZKEY = 64;
 export const MAX_PROMPT = 200;
 export const VOTES_EACH = 3;
 export const MAX_VOTES_EACH = 20;
+export const VOTE_MINUTES = 3;
+export const MAX_VOTE_MINUTES = 60;
 export const HOLD_SECONDS = 5;
 export const PRESENCE_SECONDS = 10;
 export const NOTE_SECONDS = 5;
@@ -120,6 +122,7 @@ export const VOTE_DOT_R = 7;        // the radius of one of my vote dots, screen
 export const VOTE_DOT_HIT = 5;      // a click this far outside a dot still takes the vote back, screen pixels
 export const VOTE_DOT_GAP = 4;      // space between two dots and from the element's edge, screen pixels
 export const VOTE_TOP = 3;          // the elements with the highest totals that are highlighted, ties included
+export const VOTE_WARN_S = 10;      // a timed round's bar turns to the warning style for its last seconds (step 14)
 // Export, phone and helps (sections 16 to 19; step 12, proposed)
 export const EXPORT_MARGIN = 32;    // around what a PNG shows, board units
 export const EXPORT_MAX_SIDE = 16384; // a PNG is made smaller to fit this many pixels on a side

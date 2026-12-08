@@ -12,7 +12,7 @@ import time
 ID_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
 
 # The number of the last migration this code knows. A test checks it matches the files.
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 BACKUPS_KEPT = 3
 
 HERE = os.path.dirname(os.path.abspath(__file__))

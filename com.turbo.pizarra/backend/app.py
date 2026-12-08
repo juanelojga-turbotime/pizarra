@@ -744,8 +744,8 @@ def vote_call(caller, act):
 
 
 def start_vote(caller):
-    prompt, votes_each = payload("prompt"), payload("votes_each")
-    return vote_call(caller, lambda conn, b, role: votes.start(conn, b, caller, role, prompt, votes_each))
+    prompt, votes_each, minutes = payload("prompt"), payload("votes_each"), payload("minutes")
+    return vote_call(caller, lambda conn, b, role: votes.start(conn, b, caller, role, prompt, votes_each, minutes))
 
 
 def end_vote(caller):
