@@ -29,7 +29,7 @@ test('a handler error keeps its code and detail', async () => {
 });
 
 test('HTTP statuses map to the table of frontend section 5', () => {
-  const cases = [[410, 'share_ended'], [413, 'too_large'], [400, 'bad_request'], [404, 'bad_request'],
+  const cases = [[410, 'share_ended'], [401, 'no_session'], [413, 'too_large'], [400, 'bad_request'], [404, 'bad_request'],
     [500, 'server_error'], [502, 'server_error'], [504, 'offline']];
   for (const [status, code] of cases) assert.equal(fromThrown(httpError(status)).code, code, String(status));
   assert.equal(fromThrown(new TypeError('Failed to fetch')).code, 'offline');

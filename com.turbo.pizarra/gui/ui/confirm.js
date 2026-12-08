@@ -5,7 +5,7 @@ import { h, newId } from './dom.js';
 export function confirmAction({ t, title, text, confirmLabel, destructive = false }) {
   const titleId = newId('alert-title');
   const textId = newId('alert-text');
-  const cancel = h('button', { className: 'pana-button pana-button--secondary', value: 'cancel', autofocus: true },
+  const cancel = h('button', { className: 'pana-button pana-button--secondary', value: 'cancel' },
     t('common.cancel'));
   const ok = h('button', { className: `pana-button ${destructive ? 'pana-button--destructive' : 'pana-button--primary'}`,
     value: 'confirm' }, confirmLabel);
@@ -24,5 +24,7 @@ export function confirmAction({ t, title, text, confirmLabel, destructive = fals
     });
     dialog.returnValue = '';
     dialog.showModal();
+    // Pana's cross-origin frame ignores autofocus, so focus Cancel by hand (issue #39).
+    setTimeout(() => cancel.focus(), 50);
   });
 }

@@ -1,6 +1,10 @@
 /* Layout only. Colours, type and components come from design/pana.css (the Pana
    design system); every value here is a --pana-* token or plain layout. */
-html, body { margin: 0; min-height: 100%; }
+/* The page fills the whole frame on every screen, not just the board, so a
+   dialog's backdrop and the page colour reach the frame's bottom edge even when
+   the board list is short (issue #37). */
+html { height: 100%; background: var(--pana-color-background-body); }
+body { margin: 0; min-height: 100%; }
 [hidden] { display: none !important; }
 body {
   background: var(--pana-color-background-body);
