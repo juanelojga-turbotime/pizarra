@@ -236,13 +236,23 @@ The heart of Pizarra: people work on one board together.
   - A refused table shows "This table is too big to save. Shorten some cells or remove rows." The browser flows add flow 18 (tables, two people, too big).
 - **Merged:** not yet.
 
-### Step 8. Undo and clipboard (0.8.0, M)
+### Step 8. Undo and clipboard (0.10.0, M)
 
 Undo comes after every element type exists, so it covers them all at once.
 
 - **Front end.** `history.js` and the inverse of each change; copy, paste (through the `paste` event, or the fallback step 1 found), duplicate.
 - **Product features.** Undo and redo, copy, paste and duplicate. Templates left the MVP on 7 Dec 2026 (`pizarra-product.md`, section 6.8), so this step no longer builds them.
 - **Done when.** Undo and redo work for every kind of change, including when someone else changed the element since. A paste of 200 stickies is split into calls under 100 KB and lands whole.
+- **Version.** 0.10.0, not 0.8.0: tables took 0.8.0 and voting 0.9.0 (8 Dec 2026). The version never goes backwards.
+- **Started before the gates (8 Dec 2026).** As for steps 4 to 7: the host checks and the two gates still run on `.beta`. Whether the `paste` event reaches Pana's frame is still to see there (step 1's host check); the fallback below works either way.
+- **How it was built, where it differs from or adds to the documents** (written back into them, 8 Dec 2026).
+  - Front end only. The server already brought a tombstone back on `create`, keeping its first author (step 3B), so undo of a delete needed no back-end change. `SKILL.md` now says so in "Changing a board".
+  - `history.js` keeps the element before and after each step, not a list of inverse changes. Undo works the inverse out against the board as it is now, field by field, table cell by cell and column width by width, and skips what someone else changed since, what someone holds, what is locked (but an unlock), and what someone deleted. Redo is the inverse of the undo, with the same rules. Typing in one editor is one step; arrow-key nudges less than a second apart are one step; a paste is one step.
+  - Steps refused by the server lose the refused elements; a call refused as a whole loses all of its elements (`sync.js` passes them to `onError`). A text box left empty when its editor closes leaves no step.
+  - The delete Toast has "Undo", which undoes that delete even after other steps. Undo and redo are also two IconButtons left of the toolbar (product 6.1), with Hugeicons' `undo` and `redo` copied into `gui/icons.js` from `@hugeicons/core-free-icons` 4.4.0.
+  - `clipboard.js` holds the logic without the DOM; `app.js` holds the in-memory clipboard and passes it to each board. Ctrl or Cmd plus C and V use the `copy` and `paste` events, and fall back after 150 ms (`PASTE_WAIT_MS`) to the in-memory clipboard and `navigator.clipboard.writeText`. Duplicate (Ctrl or Cmd plus D) moves the copy one grid step (24); Alt-drag lands it at the drop point. Copies land unlocked. Arrows to an element left out of a copy get a free end at copy time.
+  - Proposed in `gui/limits.js`: `MAX_UNDO` (100), `NUDGE_JOIN_MS` (1,000), `PASTE_WAIT_MS` (150).
+  - Tests: `tests/gui/history.test.js` (every element type, the "changed since" rules, tables) and `tests/gui/clipboard.test.js` (a paste of 200 stickies of about 2 KB each splits into calls under 100 KB and lands whole, then one undo takes it away). On `dev/server.py` in the browser: 206 long stickies copied and pasted in 5 `sync` calls (largest 97.5 KB), all saved, one Ctrl+Z removed them and a reload showed it; the delete Toast's Undo brought a sticky back. No new browser flow yet.
 - **Merged:** not yet.
 
 ### Step 9. Board menu, Trash and housekeeping (0.9.0, S)

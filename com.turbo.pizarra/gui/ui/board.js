@@ -9,7 +9,9 @@
 // have a name and a colour; any element can be locked and unlocked (step 6).
 // Tables hold text cells, gain and lose rows and columns, and resize by their
 // column lines. A voting round puts everyone in voting mode, where a click
-// votes (ui/vote.js).
+// votes (ui/vote.js). Undo and redo cover every change made here (history.js);
+// copy, paste and duplicate go through the in-memory clipboard app.js holds
+// (clipboard.js).
 import { h, spinner } from './dom.js';
 import { icon } from '../icons.js';
 import { makeView } from '../canvas/view.js';
@@ -43,12 +45,14 @@ import { makeLayoutCache } from '../text/layout.js';
 import { textOf, plain } from '../text/model.js';
 import { openEditor } from '../text/editor.js';
 import { makeStore } from '../store.js';
+import { makeHistory } from '../history.js';
+import { makeClipboard, copyItems, plainText, boundsOf, pasteChanges, pastedText } from '../clipboard.js';
 import { makeSync } from '../sync.js';
 import { heldByOthers } from '../presence.js';
 import { zAbove, zBelow, newId } from '../ids.js';
 import {
   MAX_SELECT, MAX_HOLDING, GLOW_MS, SHAPE_MIN, SECTION_MIN, HANDLE_PX, ATTACH_PX, DOT_SNAP_PX, LABEL_FONT,
-  STRIP_PX, STRIP_GAP_PX, TABLE_PLUS_R,
+  STRIP_PX, STRIP_GAP_PX, TABLE_PLUS_R, DOT_SPACING, MAX_ELEMENTS, PASTE_WAIT_MS,
 } from '../limits.js';
 import { makeToolbar } from './toolbar.js';
 import { makeZoom, makeBackToContent } from './zoom.js';
@@ -73,7 +77,7 @@ export function boxOf(el) {
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, onLeave, onRenamed }) {
+export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, onLeave, onRenamed, clipboard = makeClipboard() }) {
   let alive = true;
   let tokens = readTokens();
   const grid = new SpatialGrid();
@@ -102,6 +106,13 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   let selection = new Set();
   let held = new Map();
   const glow = new Map();
+  // Undo and redo of my own changes on this board (pizarra-frontend.md, section 12).
+  const history = makeHistory({
+    get: (id) => store.get(id),
+    send: (changes) => { store.apply(changes); sync?.kick(); },
+    blocked: (id) => held.has(id),
+  });
+  let editSession = 0;          // each opened editor's changes join one step
 
   const canEdit = () => role === 'editor' || role === 'owner' || role === 'admin';
 
@@ -293,6 +304,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     canvas.markScene();
     canvas.markOverlay();
     refreshOptions();
+    renderUndo();
   });
 
   // ---- arrows ----
@@ -485,10 +497,11 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     return { ...next, h: shapeHeight(next, layout, tokens) };
   }
 
-  function apply(changes) {
-    if (!canEdit() || !changes.length) return;
-    store.apply(changes);
-    sync?.kick();
+  // Every change made here goes through history.js, which records it for undo.
+  // `opts.group` joins changes into one step (typing in one editor).
+  function apply(changes, opts) {
+    if (!canEdit() || !changes.length) return null;
+    return history.apply(changes, opts);
   }
 
   function applySelected(fieldsOf, kind) {
@@ -545,6 +558,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     if (editor) closeEditor(true);
     setSelection(new Set([id]));
     const isArrow = el.type === 'arrow';
+    const group = `edit:${++editSession}`;
     const labels = { sticky: 'editor.label', text: 'editor.text', arrow: 'editor.arrow' };
     editor = openEditor({
       view: canvas, el: isArrow ? { ...el, text: el.label } : el, t, label: t(labels[el.type] || 'editor.shape'), frameFor, inkFor,
@@ -557,15 +571,17 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       onText: (text) => {
         const cur = store.get(id);
         if (!cur) return;
-        if (isArrow) { apply([{ op: 'set', id, fields: { label: text } }]); return; }
-        apply([{ op: 'set', id, fields: { text, ...changedFit({ ...cur, text }) } }]);
+        if (isArrow) { apply([{ op: 'set', id, fields: { label: text } }], { group }); return; }
+        apply([{ op: 'set', id, fields: { text, ...changedFit({ ...cur, text }) } }], { group });
       },
       onClose: (saved, text) => {
         editor = null;
         const cur = store.get(id);
-        // A text box left empty goes away.
-        if (cur && cur.type === 'text' && !textOf(cur.text).trim() && !textOf(text).trim()) {
-          apply([{ op: 'delete', id }]);
+        // A text box left empty goes away, and leaves nothing to undo.
+        if (cur && cur.type === 'text' && !textOf(cur.text).trim() && !textOf(text).trim() && canEdit()) {
+          history.forget(new Set([id]));
+          store.apply([{ op: 'delete', id }]);
+          sync?.kick();
           setSelection(new Set());
         }
         canvas.markScene();
@@ -596,6 +612,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     setSelection(new Set([id]));
     state.table.part = null;
     cellEdit = key;
+    const group = `edit:${++editSession}`;
     editor = openEditor({
       view: canvas, el: { ...el, text: el.cells[key] || plain('') }, t, label: t('editor.cell'), frameFor, inkFor,
       tabIndents: false,
@@ -613,7 +630,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
         if (!cur) return;
         const value = textOf(text) === '' && !text.marks.length ? null : text;
         const next = { ...cur, cells: mergeCells(cur, { [key]: value }) };
-        apply([{ op: 'set', id, fields: { cells: { [key]: value }, ...changedFit(next) } }]);
+        apply([{ op: 'set', id, fields: { cells: { [key]: value }, ...changedFit(next) } }], { group });
       },
       onClose: () => {
         editor = null;
@@ -849,9 +866,185 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     for (const id of ids) for (const a of attached.get(id) || []) arrows.add(a);
     const frees = freeEnds([...arrows].map((a) => store.get(a)).filter(Boolean), gone, endPoint,
       (a) => a.locked || held.has(a.id));
-    apply([...frees, ...ids.map((id) => ({ op: 'delete', id }))]);
+    const step = apply([...frees, ...ids.map((id) => ({ op: 'delete', id }))]);
     setSelection(new Set());
-    toast(ids.length === 1 ? t('select.deletedOne') : t('select.deleted', { n: ids.length }));
+    toast(ids.length === 1 ? t('select.deletedOne') : t('select.deleted', { n: ids.length }),
+      step ? { action: t('common.undo'), onAction: () => undoStep(step) } : {});
+  }
+
+  // ---- undo and redo (pizarra-frontend.md, section 12) ----
+
+  // What undo or redo did: a Toast when part of it was left, as someone
+  // changed it after me; the toolbar buttons follow.
+  function afterReplay(done) {
+    if (done && done.skipped) toast(t('undo.changedSince'));
+    renderUndo();
+  }
+  function undo() {
+    if (!canEdit()) return;
+    closeEditor(true);
+    naming?.close(true);
+    afterReplay(history.undo());
+  }
+  function redo() {
+    if (!canEdit()) return;
+    closeEditor(true);
+    naming?.close(true);
+    afterReplay(history.redo());
+  }
+  function undoStep(step) {
+    if (!alive || !canEdit()) return;
+    afterReplay(history.undoStep(step));
+  }
+
+  // ---- copy, paste and duplicate (pizarra-frontend.md, section 13) ----
+
+  // The selection (or `from`) with each selected section's contents now
+  // (locked ones too), as copyItems keeps them.
+  function copied(from = selection) {
+    const picked = [...from].map((id) => store.get(id)).filter(Boolean);
+    const frames = picked.filter((el) => el.type === 'section');
+    const ids = new Set(picked.map((el) => el.id));
+    if (frames.length) {
+      const near = new Set();
+      for (const f of frames) for (const id of grid.query(f)) near.add(id);
+      const c = contentsOf(frames, [...near].map((id) => store.get(id)).filter(Boolean),
+        (el) => elementBox(el.id, true), () => false);
+      for (const id of c.ids) ids.add(id);
+    }
+    const els = [...ids].map((id) => store.get(id)).filter(Boolean);
+    return copyItems(els, endPoint);
+  }
+
+  // Copy: the in-memory clipboard, and the text for the system clipboard.
+  // Answers the text, or null when nothing is selected.
+  function copy() {
+    if (!selection.size) return null;
+    const items = copied();
+    if (!items.length) return null;
+    const text = plainText(items);
+    clipboard.put(items, text);
+    toast(t('clip.copied'));
+    return text;
+  }
+
+  // The last pointer position over the board, in board units; null when the
+  // pointer is not over it. A paste lands there.
+  let pointer = null;
+  area.addEventListener('pointermove', (e) => { if (e.target === canvas.overlay) pointer = boardPoint(e); });
+  area.addEventListener('pointerleave', () => { pointer = null; });
+
+  // Paste `items` moved by (dx, dy), or else at the pointer, next to the
+  // originals if they are in view, or in the middle of the view. The pasted
+  // elements become the selection. One undo step.
+  function pasteItems(items, offset = null) {
+    if (!canEdit() || !items || !items.length) return;
+    if (store.size + items.length > MAX_ELEMENTS) { toastError(t, { code: 'limit_reached' }); return; }
+    const b = boundsOf(items) || { x: 0, y: 0, w: 0, h: 0 };
+    let dx, dy;
+    if (offset) [dx, dy] = offset;
+    else {
+      const view = viewRect(canvas.camera, canvas.width, canvas.height);
+      const inView = b.x < view.x + view.w && b.x + b.w > view.x && b.y < view.y + view.h && b.y + b.h > view.y;
+      const [cx, cy] = pointer || (inView ? [b.x + b.w / 2 + DOT_SPACING, b.y + b.h / 2 + DOT_SPACING]
+        : [view.x + view.w / 2, view.y + view.h / 2]);
+      dx = cx - (b.x + b.w / 2);
+      dy = cy - (b.y + b.h / 2);
+    }
+    closeEditor(true);
+    naming?.close(true);
+    const { changes, ids } = pasteChanges(items, { top: store.zRange().top, dx, dy });
+    apply(changes);
+    setSelection(new Set(ids));
+    area.focus({ preventScroll: true });
+  }
+
+  // Text from another app: one text box at the pointer, or in the middle of the view.
+  function pasteText(s) {
+    if (!canEdit()) return;
+    const view = viewRect(canvas.camera, canvas.width, canvas.height);
+    const [x, y] = pointer || [view.x + view.w / 2, view.y + view.h / 2];
+    const base = newTextBox(store, { x, y });
+    const el = { ...base, text: pastedText(s) };
+    Object.assign(el, fitFields(el));
+    closeEditor(true);
+    apply([{ op: 'create', el }]);
+    setSelection(new Set([el.id]));
+  }
+
+  // Duplicate: a copy and paste in one step, one grid step away (or moved by
+  // `offset`, the drop point of an Alt-drag, with `from` the elements the drag
+  // moved). The clipboard is not touched.
+  function duplicate(offset = [DOT_SPACING, DOT_SPACING], from = selection) {
+    if (!canEdit() || !from.size) return;
+    pasteItems(copied(from), offset);
+  }
+
+  // The system clipboard's events reach the focused board area. Ctrl or Cmd
+  // plus C or V starts a short wait: if the event has not come by then (the
+  // frame may not pass it on), the in-memory clipboard is used alone.
+  let copyWait = null;
+  let pasteWait = null;
+  let pastedLate = 0; // when the wait pasted alone: a paste event after it is the same press
+  // The system clipboard may change line ends on the way, so compare without them.
+  const sameText = (a, b) => String(a).replace(/\r\n?/g, '\n').trim() === String(b).replace(/\r\n?/g, '\n').trim();
+  const onCopy = (e) => {
+    if (e.target !== area) return;
+    clearTimeout(copyWait);
+    copyWait = null;
+    const text = copy();
+    if (text === null) return;
+    e.preventDefault();
+    e.clipboardData?.setData('text/plain', text);
+  };
+  const onPaste = (e) => {
+    if (e.target !== area) return;
+    clearTimeout(pasteWait);
+    pasteWait = null;
+    e.preventDefault();
+    if (pastedLate && Date.now() - pastedLate < 1000) { pastedLate = 0; return; }
+    pastedLate = 0;
+    const text = e.clipboardData?.getData('text/plain') ?? '';
+    if (!clipboard.empty && sameText(text, clipboard.text())) pasteItems(clipboard.items());
+    else if (text.trim()) pasteText(text);
+    else if (!clipboard.empty) pasteItems(clipboard.items());
+  };
+  area.addEventListener('copy', onCopy);
+  area.addEventListener('paste', onPaste);
+  cleanups.push(() => { clearTimeout(copyWait); clearTimeout(pasteWait); });
+
+  // Keys for undo, redo, copy, paste and duplicate. Answers true when used.
+  function clipKey(e) {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey) return false;
+    const k = e.key.toLowerCase();
+    if (k === 'z' || (k === 'y' && e.ctrlKey && !e.shiftKey)) {
+      e.preventDefault();
+      if (k === 'y' || e.shiftKey) redo(); else undo();
+      return true;
+    }
+    if (e.shiftKey) return false;
+    if (k === 'd') { e.preventDefault(); duplicate(); return true; }
+    if (k === 'c') {
+      clearTimeout(copyWait);
+      copyWait = setTimeout(() => {
+        copyWait = null;
+        const text = copy();
+        if (text !== null) navigator.clipboard?.writeText(text).catch(() => {});
+      }, PASTE_WAIT_MS);
+      return true;
+    }
+    if (k === 'v') {
+      clearTimeout(pasteWait);
+      pastedLate = 0;
+      pasteWait = setTimeout(() => {
+        pasteWait = null;
+        if (clipboard.empty) return;
+        pastedLate = Date.now();
+        pasteItems(clipboard.items());
+      }, PASTE_WAIT_MS);
+      return true;
+    }
+    return false;
   }
 
   function onMenu(value) {
@@ -908,7 +1101,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     tool: () => toolbar.tool(), isSpace: () => hand.isSpace(), canEdit,
     showPlus: () => canEdit() && !editor,
     setSelection, apply, edit, quickAdd, place, placeAt, showHeld, deleteSelection, resized,
-    hit, carried, rename: renameSection, toggleLock,
+    hit, carried, rename: renameSection, toggleLock, duplicate: (dx, dy, ids) => duplicate([Math.round(dx), Math.round(dy)], ids),
     drawnBox: (el) => drawnBox(el, layout, tokens),
     near: nearArrow, reach: arrowReach, arrowGeo: (el) => arrowGeo(el), endAt, finishArrow, moved,
     draftArrow: (from, to) => ({ ...newArrow(store, from, to, lastStyle), id: draftId }),
@@ -935,7 +1128,23 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     onFit: () => fitAll(true),
   });
   const back = makeBackToContent({ t, onClick: () => fitAll(true) });
-  const tools = h('div', { className: 'board-tools' }, toolbar.el, voting.button());
+  // Undo and redo are also in the toolbar (product 6.1), for those who can edit.
+  const undoButton = undoIconButton('undo', t('undo.undo'), 'Ctrl+Z', () => undo());
+  const redoButton = undoIconButton('redo', t('undo.redo'), 'Ctrl+Shift+Z', () => redo());
+  const undoGroup = h('div', { className: 'pana-button-group pana-button-group--elevated board-undo', role: 'group',
+    'aria-label': t('undo.label') }, undoButton, redoButton);
+  function undoIconButton(name, label, keys, onClick) {
+    const b = h('button', { type: 'button', className: 'pana-button pana-button--secondary pana-icon-button',
+      'aria-label': label, 'aria-keyshortcuts': keys.replace('Ctrl', 'Control'), onClick }, icon(name, 'pana-icon pana-icon--sm'));
+    window.PanaTooltip?.attach(b, t('tool.withKey', { name: label, key: keys }));
+    return b;
+  }
+  function renderUndo() {
+    undoGroup.hidden = !canEdit();
+    undoButton.disabled = !history.canUndo();
+    redoButton.disabled = !history.canRedo();
+  }
+  const tools = h('div', { className: 'board-tools' }, undoGroup, toolbar.el, voting.button());
   bottom.append(back.el, h('div', { className: 'board-bottom__row' }, h('span'), tools, zoom.el));
 
   canvas.onCamera((cam, byUser) => {
@@ -947,6 +1156,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
 
   area.addEventListener('keydown', (e) => {
     if (e.target !== area) return;
+    if (clipKey(e)) return; // C and V keep their default, so the copy and paste events come
     if (tables.key(e) || select.key(e)) { e.preventDefault(); return; }
     if (e.shiftKey && e.code === 'Digit1' && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
@@ -1017,6 +1227,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     renderToolbar();
     toolbar.setDisabled(false);
     renderChrome();
+    renderUndo();
     canvas.markOverlay();
   }
 
@@ -1056,6 +1267,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   }
 
   function onRefused(refused) {
+    // A refused change is no longer mine to undo (section 7).
+    history.forget(new Set(refused.map((r) => r.id)), { latest: true });
     const counts = {};
     for (const r of refused) counts[r.code] = (counts[r.code] || 0) + 1;
     const code = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0];
@@ -1075,7 +1288,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       onStatus: (s) => { status = s; renderNotices(); canvas.markOverlay(); },
       onLeave: (err) => leave(err),
       onReload: () => reload(),
-      onError: (err) => toastError(t, err),
+      onError: (err, ids) => { if (ids && ids.size) history.forget(ids, { latest: true }); toastError(t, err); },
     });
     cleanups.push(() => sync.stop());
     sync.start();

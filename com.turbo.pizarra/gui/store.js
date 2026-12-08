@@ -145,6 +145,7 @@ export function makeStore() {
       sent = [];
       pending = pending.filter((p) => !ids.has(p.id));
       emit(ids);
+      return ids;
     },
     // Drop every unsent change to these elements (refused before sending).
     discard(ids) {

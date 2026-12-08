@@ -83,6 +83,11 @@ export const NUDGE_BIG_PX = 10;
 export const MAX_SELECT = 1000;     // one selection holds at most this many
 export const GLOW_MS = 2000;        // the Pana glow fades over this long
 
+// Undo and clipboard (sections 12 and 13; step 8, proposed)
+export const MAX_UNDO = 100;        // steps kept per open board
+export const NUDGE_JOIN_MS = 1000;  // arrow-key nudges closer together than this are one undo step
+export const PASTE_WAIT_MS = 150;   // Ctrl+V with no paste event after this long pastes from the in-memory clipboard
+
 // Arrows (section 9, "Arrows"; step 5, proposed)
 export const ARROW_GAP = 24;        // an elbow route leaves its element this far before turning, board units
 export const ARROW_WIDTH = 2;       // the line, board units

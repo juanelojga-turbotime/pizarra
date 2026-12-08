@@ -199,7 +199,7 @@ What the host offers (checked on staging, 5 Dec 2026): `bash`, `python3` 3.12, N
 
 ### Undo
 
-Kept in the browser, per person, as a list of inverse changes for that person's own actions. Undo sends the inverse through `sync` like any other change. Undo puts a field back only if it still holds the value this person set; a field someone else changed since is skipped, with a Toast (`pizarra-frontend.md`, section 12). A Pana's changes do not pass through the browser, so they are not in it. A Pana undoes its own last change from chat: it keeps the ids and the earlier values of what it changed in that conversation and sends the inverse through `sync` (skill doc).
+Kept in the browser, per person: for each of that person's own actions, the elements it touched as they were before and after. The inverse is worked out from those when undo runs. Undo sends the inverse through `sync` like any other change. Undo puts a field back only if it still holds the value this person set; a field someone else changed since is skipped, with a Toast (`pizarra-frontend.md`, section 12). A Pana's changes do not pass through the browser, so they are not in it. A Pana undoes its own last change from chat: it keeps the ids and the earlier values of what it changed in that conversation and sends the inverse through `sync` (skill doc).
 
 ### New items glow
 
