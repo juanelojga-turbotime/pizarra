@@ -59,7 +59,7 @@ The manifest `version` follows the steps: `0.<step>.0`, with the patch number fo
 
 Rules:
 
-- Bump `version` in `manifest.json` in every step. Backstage shows it. GitHub Actions checks it: a pull request that changes `com.turbo.pizarra/` must raise the version above the one on its base branch (`dev/check_version_bump.py`). A pull request that changes only docs, `dev/` or CI needs no bump. When a parallel pull request merges first, rebase and take the next free number.
+- Pull requests leave `version` in `manifest.json` alone. After a merge into `release/next` that changes `com.turbo.pizarra/`, GitHub Actions raises the patch number and pushes the commit (`.github/workflows/version-bump.yml`, `dev/bump_version.py`). Backstage shows the version. A merge that changes only docs, `dev/` or CI gets no new version. A step that opens a new minor version (for example 0.13.0) may set `version` by hand in its pull request; CI then leaves it as it is. `main` gets the version by fast-forward.
 - Every migration is additive and numbered. A pull request that adds one says whether a rollback to the release before stays safe.
 - Do not merge while a session is running on a board that matters. Autoupdate could change the trick mid-session.
 - A doc change that changes behaviour updates `pizarra-product.md` and the tech, backend or frontend design in the same pull request.
