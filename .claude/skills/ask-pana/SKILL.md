@@ -19,8 +19,7 @@ Pana is a personal AI agent. Pizarra is a trick that runs on it. Pana knows the 
 
 ## 2. Open Pana
 
-- Use the Claude app's built-in browser pane (`mcp__Claude_Browser__*`), not Claude in Chrome. Open it with `preview_start` and `url: https://stage.dontfuckwithsancho.com`.
-- Juan must be signed in. If you land on a sign-in page, stop and ask Juan to sign in in the pane. Never type credentials yourself.
+- Follow the `open-pana` skill (`.claude/skills/open-pana/SKILL.md`): it opens the built-in browser pane on `https://stage.dontfuckwithsancho.com` and makes sure Juan is signed in. Never type credentials yourself.
 - Read the page with `read_page` / `find` / `get_page_text`; take screenshots only when the layout is unclear.
 
 ## 3. Always start with `/new`
