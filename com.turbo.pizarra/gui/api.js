@@ -77,6 +77,8 @@ export function makeApi(trick, { setTimer = setTimeout, clearTimer = clearTimeou
 
     listBoards: () => call('query', 'list_boards', {}),
     getBoard: (boardId, cursor = '') => call('query', 'get_board', { board_id: str(boardId), cursor: str(cursor) }),
+    // For Panas (SKILL.md); the GUI does not use it, but every call has a wrapper.
+    readBoardText: (boardId) => call('query', 'read_board_text', { board_id: str(boardId) }),
     listMembers: (boardId) => call('query', 'list_members', { board_id: str(boardId) }),
     listPeople: () => call('query', 'list_people', {}),
     readCircle: () => call('query', 'read_circle', {}),

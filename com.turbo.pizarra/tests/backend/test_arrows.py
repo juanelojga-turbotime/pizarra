@@ -49,7 +49,7 @@ class ArrowCheckTest(SyncCase):
         self.refused(arrow(label="yes"))
         self.refused(arrow(color="blue"))                             # unknown field
         missing = arrow()
-        del missing["label"]
+        del missing["from_point"]                                     # and no from_id either
         self.refused(missing)
 
     def test_an_end_must_name_a_live_element_that_is_not_an_arrow(self):

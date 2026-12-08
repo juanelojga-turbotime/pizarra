@@ -24,6 +24,7 @@ class Board(object):
         self.changed = []             # ids written by this call, in order
         self.deleted = {}             # id -> via, of the elements this call deleted
         self.count_delta = 0
+        self.created = []             # ids this call created or brought back, in order
 
 
 def _load(board, eid):
@@ -64,10 +65,16 @@ def _client_fields(el):
 
 def apply(board, change):
     """Applies one change. Answers None, or the error code it was refused with."""
+    fail = apply_fail(board, change)
+    return fail.code if fail else None
+
+
+def apply_fail(board, change):
+    """Applies one change. Answers None, or the Fail it was refused with."""
     try:
         _apply(board, change)
     except Fail as fail:
-        return fail.code
+        return fail
     return None
 
 
@@ -111,6 +118,7 @@ def _create(board, change, via):
     _check_targets(board, el, None)
     _write(board, el, False, via, insert=stored is None)
     board.count_delta += 1
+    board.created.append(el["id"])
 
 
 def _set(board, change, via):

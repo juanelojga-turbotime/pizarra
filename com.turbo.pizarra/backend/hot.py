@@ -13,7 +13,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from core import changes, db, limits, presence, votes  # noqa: E402
+from core import changes, db, limits, place, presence, votes  # noqa: E402
 from core.caller import admin_name, board_role, is_admin, me, need, read_caller  # noqa: E402
 from core.errors import Fail, internal  # noqa: E402
 from core.inputs import board_id_of, loads, param, payload, version_of  # noqa: E402
@@ -115,10 +115,20 @@ def sync(caller):
                 raise Fail("not_found", "There is no such board.")
             version, floor = row
             board = changes.Board(conn, board_id, version, caller["id"], name, holders)
-            for change in items:
-                code = changes.apply(board, change)
-                if code:
-                    refused.append({"id": changes.change_id(change), "code": code})
+            # What a Pana left out is filled in, and refs swapped for ids (section 7).
+            ready = place.prepare(conn, board_id, items, holders, caller["id"])
+            for change in ready.items:
+                if isinstance(change, place.Grow):
+                    # A section grows only if something was placed in it.
+                    if not any(eid in board.changed for eid in change.members):
+                        continue
+                    change = change.change
+                if isinstance(change, place.Refused):
+                    change, fail = change.change, change.fail
+                else:
+                    fail = changes.apply_fail(board, change)
+                if fail:
+                    refused.append(refusal(change, fail, ready))
             changes.free_ends(board)
             # A deleted element gives its votes back (section 10, "Voting").
             votes.forget(conn, board_id, board.deleted)
@@ -138,7 +148,22 @@ def sync(caller):
             presence.write(board_id, caller["id"], name, given,
                            holding_override=list(dict.fromkeys(board.changed)))
     out = answer(role, version, changed, reload_, presence.read_all(board_id), caller, vote)
-    out.update({"refused": refused, "ids": {}})
+    written = set(board.created)
+    out.update({"refused": refused,
+                "ids": {ref: eid for ref, eid in ready.refs.items() if eid in written},
+                "created": board.created})
+    return out
+
+
+def refusal(change, fail, ready):
+    """One entry of `refused`: the change's id (and ref, for a create that had
+    one), the code, and the English detail a Pana reads."""
+    eid = changes.change_id(change)
+    out = {"id": eid, "code": fail.code, "detail": fail.detail}
+    is_create = isinstance(change, dict) and change.get("op") == "create"
+    ref = ready.ref_of.get(eid) if is_create and isinstance(eid, str) else None
+    if ref is not None:
+        out["ref"] = ref
     return out
 
 

@@ -38,7 +38,8 @@ class SectionCheckTest(SyncCase):
         self.refused(section(name="half \ud83d"))
         self.refused(section(text={"s": "", "marks": []}))            # a field sections do not have
         el = section()
-        del el["name"]
+        del el["color"]
+        el["name"] = 5
         self.refused(el)
         self.refused(section(name="x" * 101), "too_large")
         self.ok(self.sync([create(section(name="x" * 100))]))

@@ -82,8 +82,9 @@ class ChecksTest(SyncCase):
         for el in bad:
             with self.subTest(el=el):
                 self.refused(el)
+        # A field the server cannot fill in is still needed (step 11 fills the rest).
         missing = sticky()
-        del missing["show_author"]
+        del missing["type"]
         self.refused(missing)
 
     def test_good_marks(self):
@@ -180,11 +181,7 @@ class ShapesAndTextTest(SyncCase):
             shape(type_="triangle"), shape(text="Step"),
             textbox(size="huge"), textbox(fixed_width=1), textbox(fill="blue"),
         ]
-        no_fill = shape()
-        del no_fill["fill"]
-        no_size = textbox()
-        del no_size["size"]
-        for el in bad + [no_fill, no_size]:
+        for el in bad:
             with self.subTest(el=el):
                 r = self.ok(self.sync([create(el)]))
                 self.assertEqual([x["code"] for x in r["refused"]], ["bad_input"])
