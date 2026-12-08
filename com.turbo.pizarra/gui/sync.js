@@ -35,7 +35,7 @@ export function makeSync({
   onStatus = () => {},     // ('ok' | 'retrying' | 'offline')
   onLeave = () => {},      // (err) the board must close
   onReload = () => {},     // () the board must be loaded again; call resume(version)
-  onError = () => {},      // (err) a whole call was refused
+  onError = () => {},      // (err, ids) a whole call was refused; ids it dropped
 }) {
   let version = since;
   let timer = null;
@@ -125,8 +125,8 @@ export function makeSync({
       } else {
         // limit_reached, too_large, bad_input, role_refused...: the whole call
         // is refused; undo it on screen and tell the person.
-        if (sending) store.drop();
-        onError(err);
+        const dropped = sending ? store.drop() : new Set();
+        onError(err, dropped);
       }
     } finally {
       inFlight = false;

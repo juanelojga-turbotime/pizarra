@@ -9,8 +9,9 @@
 // ends, and the arrow tool's drag draws a new arrow (tools/arrow.js). A section
 // is hit on its border or its name only; dragging or nudging it carries what
 // is inside its frame (tools/section.js), and a double-click renames it.
-// Ctrl/Cmd+Shift+L locks or unlocks the selection (step 6).
-import { HANDLE_PX, NUDGE_PX, NUDGE_BIG_PX, MAX_SELECT, ARROW_MIN_PX } from '../limits.js';
+// Ctrl/Cmd+Shift+L locks or unlocks the selection (step 6). Alt-drag drags out
+// a copy (step 8).
+import { HANDLE_PX, NUDGE_PX, NUDGE_BIG_PX, MAX_SELECT, ARROW_MIN_PX, NUDGE_JOIN_MS } from '../limits.js';
 import { toBoard, toScreen } from '../canvas/camera.js';
 import { byZ, drawOrder } from '../canvas/scene.js';
 import { plusPoints, handlePoint, nearPluses, PLUS_R, sides, resizeHandles } from '../canvas/overlay.js';
@@ -288,7 +289,9 @@ export function attachSelect(b) {
       const changes = [...ids].map((id) => b.store.get(id)).filter(Boolean)
         .map((x) => ({ op: 'set', id: x.id, fields: b.moved(x, dx, dy, true, ends.get(x.id)) }))
         .filter((c) => Object.keys(c.fields).length);
-      if (changes.length && (dx || dy)) b.apply(changes);
+      // Alt-drag drags out a copy: the originals stay, the copy lands at the drop point.
+      if ((dx || dy) && e.altKey && b.duplicate) b.duplicate(dx, dy);
+      else if (changes.length && (dx || dy)) b.apply(changes);
       b.markScene();
     } else if (b.state.box) {
       b.state.box = null;
@@ -359,7 +362,8 @@ export function attachSelect(b) {
       const changes = [...ids].map((id) => b.store.get(id)).filter(Boolean)
         .map((x) => ({ op: 'set', id: x.id, fields: b.moved(x, dir[0] * step, dir[1] * step, false, ends.get(x.id)) }))
         .filter((c) => Object.keys(c.fields).length);
-      if (changes.length) b.apply(changes);
+      // Nudges in a row are one undo step.
+      if (changes.length) b.apply(changes, { group: `nudge:${[...ids].sort().join()}`, within: NUDGE_JOIN_MS });
       return true;
     }
     return false;

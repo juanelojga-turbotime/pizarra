@@ -337,6 +337,12 @@ export default {
   'table.cols': "Columnas",
   'table.hint': "Luego haz clic en el tablero para colocarla.",
   'table.tooLarge': "Esta tabla es demasiado grande para guardarla. Acorta algunas celdas o quita filas.",
+  // Step 8: undo, redo and the clipboard.
+  'undo.undo': "Deshacer",
+  'undo.redo': "Rehacer",
+  'undo.label': "Deshacer y rehacer",
+  'undo.changedSince': "Alguien cambió esto después que tú.",
+  'clip.copied': "Copiado",
   'table.maxRows': "Una tabla tiene como máximo 50 filas.",
   'table.maxCols': "Una tabla tiene como máximo 20 columnas.",
   'table.lastRow': "Una tabla necesita al menos una fila.",
