@@ -115,3 +115,9 @@ export const COL_EDGE_PX = 5;       // a column line can be dragged this close t
 export const VOTE_DOT_R = 5;        // the radius of one of my vote dots, screen pixels
 export const VOTE_DOT_GAP = 4;      // space between two dots and from the element's edge, screen pixels
 export const VOTE_TOP = 3;          // the elements with the highest totals that are highlighted, ties included
+// Export, phone and helps (sections 16 to 19; step 12, proposed)
+export const EXPORT_MARGIN = 32;    // around what a PNG shows, board units
+export const EXPORT_MAX_SIDE = 16384; // a PNG is made smaller to fit this many pixels on a side
+export const EXPORT_MAX_PIXELS = 268000000; // and this many pixels in all
+export const MIRROR_MAX = 300;      // the hidden list holds at most this many elements in view
+export const MIRROR_MS = 333;       // and is brought up to date at most this often

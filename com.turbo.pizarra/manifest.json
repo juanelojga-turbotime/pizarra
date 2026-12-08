@@ -1,11 +1,12 @@
 {
   "id": "com.turbo.pizarra",
   "name": "Pizarra",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "icon": "hugeicons:pen-tool-03",
   "links": {
     "board": "the id of a board, from list_boards; read on boot and looked up before use",
-    "probe": "1 opens the probe screen, which checks what the platform gives the trick"
+    "probe": "1 opens the probe screen, which checks what the platform gives the trick",
+    "phone": "1 shows the read-only phone view on any device, to check it on a computer"
   },
   "events": {
     "sync": {

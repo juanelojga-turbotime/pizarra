@@ -5,19 +5,22 @@
 // only what the caller's role allows; a viewer gets the hand tool too.
 import { h } from './dom.js';
 import { icon } from '../icons.js';
+import { keyOfTool } from './help.js';
 
-export const TOOLS = [
-  { id: 'select', key: 'V', icon: 'cursor', label: 'tool.select', role: 'editor' },
-  { id: 'hand', key: 'H', icon: 'hand', label: 'tool.hand', role: 'viewer' },
-  { id: 'sticky', key: 'S', icon: 'sticky-note', label: 'tool.sticky', role: 'editor' },
-  { id: 'text', key: 'T', icon: 'text', label: 'tool.text', role: 'editor' },
-  { id: 'rect', key: 'R', icon: 'square', label: 'tool.rect', role: 'editor' },
-  { id: 'ellipse', key: 'O', icon: 'circle', label: 'tool.ellipse', role: 'editor' },
-  { id: 'diamond', key: 'D', icon: 'diamond', label: 'tool.diamond', role: 'editor' },
-  { id: 'arrow', key: 'A', icon: 'arrow-up-right-01', label: 'tool.arrow', role: 'editor' },
-  { id: 'section', key: 'F', icon: 'frame', label: 'tool.section', role: 'editor' },
-  { id: 'table', key: null, icon: 'table', label: 'tool.table', role: 'editor' },
+// The letter keys come from the shortcut table (ui/help.js, step 12).
+const TOOL_LIST = [
+  { id: 'select', icon: 'cursor', label: 'tool.select', role: 'editor' },
+  { id: 'hand', icon: 'hand', label: 'tool.hand', role: 'viewer' },
+  { id: 'sticky', icon: 'sticky-note', label: 'tool.sticky', role: 'editor' },
+  { id: 'text', icon: 'text', label: 'tool.text', role: 'editor' },
+  { id: 'rect', icon: 'square', label: 'tool.rect', role: 'editor' },
+  { id: 'ellipse', icon: 'circle', label: 'tool.ellipse', role: 'editor' },
+  { id: 'diamond', icon: 'diamond', label: 'tool.diamond', role: 'editor' },
+  { id: 'arrow', icon: 'arrow-up-right-01', label: 'tool.arrow', role: 'editor' },
+  { id: 'section', icon: 'frame', label: 'tool.section', role: 'editor' },
+  { id: 'table', icon: 'table', label: 'tool.table', role: 'editor' },
 ];
+export const TOOLS = TOOL_LIST.map((tool) => ({ ...tool, key: keyOfTool(tool.id) }));
 
 // decorate(toolId, button) lets the board add to a tool's button (the table
 // tool's Popover).

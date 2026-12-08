@@ -18,10 +18,11 @@ export function toastError(t, err, vars) {
   return toast(errorText(t, err, vars));
 }
 
-// A lasting state: "View only", "Can't reach the host", ...
-export function banner(text, kind = 'info') {
+// A lasting state: "View only", "Can't reach the host", ... with an optional title.
+export function banner(text, kind = 'info', title = null) {
   return h('div', { className: 'pana-banner-frame', role: 'status' },
     h('div', { className: `pana-banner pana-banner--${kind}` },
       h('div', { className: 'pana-banner__content' },
+        title ? h('div', { className: 'pana-banner__title' }, title) : null,
         h('div', { className: 'pana-banner__description' }, text))));
 }

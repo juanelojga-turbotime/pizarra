@@ -316,6 +316,18 @@ export function drawOverlay(ctx, cam, width, height, tokens, s) {
     ctx.restore();
   }
 
+  // The focus ring of the element whose hidden-list item has the keyboard
+  // focus (ui/mirror.js): the focus-ring token, 2 px, a little outside.
+  if (s.focus) {
+    const [x, y] = toScreen(cam, s.focus.x, s.focus.y);
+    ctx.strokeStyle = tokens.focus;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x - 5, y - 5, s.focus.w * z + 10, s.focus.h * z + 10, 6);
+    else ctx.rect(x - 5, y - 5, s.focus.w * z + 10, s.focus.h * z + 10);
+    ctx.stroke();
+  }
+
   // My vote dots while a round runs; every element's total after it ends.
   if (s.votes && s.voteBox) drawVotes(ctx, tokens, s.votes, s.voteBox);
 

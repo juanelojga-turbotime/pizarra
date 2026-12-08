@@ -288,7 +288,7 @@ The full rights table is in `pizarra-product.md`, section 3. Roles rank viewer <
 
 ## 8. Screens and devices
 
-- **Phone or computer.** Pana gives no flag. Use `pointer: coarse` and `hover: none` plus the panel width. Touch without a mouse gets the read-only phone view. A mouse or trackpad gets the full editor, even in the half-width panel.
+- **Phone or computer.** Pana gives no flag. Use `pointer: coarse` and `hover: none`, whatever the panel width (Juan, 8 Dec 2026, step 12). Touch without a mouse gets the read-only phone view. A mouse or trackpad gets the full editor, even in the half-width panel.
 - **Phone view.** Board list, a board, pan, pinch zoom, Fit, links. No tools. A Banner says "Best on a computer". It still polls, so it shows live changes.
 - **Language.** `pizarra-product.md` says the interface follows the person's Pana language setting. How a trick reads that setting is **unknown**; the design system's rule is to pick from `navigator.languages`. Until the first build step finds out, use `navigator.languages`: Spanish if it comes first, else English.
 - **Hidden frame.** Closing the trick hides its frame but keeps it running. Polling slows while `document.hidden` (section 5).

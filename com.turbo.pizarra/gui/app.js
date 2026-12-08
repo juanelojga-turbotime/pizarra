@@ -14,12 +14,13 @@ import { openTrash } from './ui/trash.js';
 import { confirmAction } from './ui/confirm.js';
 import { toast, toastError } from './ui/notices.js';
 import { makeClipboard } from './clipboard.js';
+import { isPhone, watchPhone } from './phone.js';
 
 // Every address parameter the GUI reads goes through here and is declared under
 // "links" in manifest.json. Values are untrusted: only shown as text, or looked up.
 export function params() {
   const q = new URLSearchParams(location.search);
-  return { board: q.get('board'), probe: q.get('probe') };
+  return { board: q.get('board'), probe: q.get('probe'), phone: q.get('phone') };
 }
 
 export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
@@ -39,11 +40,23 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
   // board pastes on another board of this host (pizarra-frontend.md, section 13).
   const clipboard = makeClipboard();
   let screen = null;         // the open board, if any
+  let screenId = null;       // its id
+  // The phone view (phone.js): a change of device opens the board again in
+  // the other view, at the same place.
+  let phone = isPhone();
+  document.body.classList.toggle('pizarra-phone', phone);
+  watchPhone((next) => {
+    if (next === phone) return;
+    phone = next;
+    document.body.classList.toggle('pizarra-phone', phone);
+    if (screen && screenId) showBoard(screenId);
+  });
   let listToken = 0;
 
   function closeBoard() {
     screen?.destroy();
     screen = null;
+    screenId = null;
     document.body.classList.remove('screen-board');
   }
 
@@ -139,10 +152,12 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
     closeBoard();
     listToken++;
     document.body.classList.add('screen-board');
+    screenId = id;
     screen = openBoard({
       view, api, t, lang, boardId: id,
       savedCamera: cameras.get(id),
       clipboard,
+      phone,
       onCamera: (cam) => cameras.set(id, cam),
       onLeave: (err) => leaveBoard(err),
     });

@@ -305,6 +305,18 @@ Added on 7 Dec 2026, after the FigJam design review moved voting into the MVP (`
 - **Front end.** `png.js`, `ui/export.js`; `phone.js`; `ui/help.js` (shortcuts panel), `ui/tips.js`, the hint on an empty board; `ui/mirror.js` (the hidden list); keyboard use of the toolbar and every dialog; the contrast check of every preset colour.
 - **Product features.** PNG export, phones, languages, themes and access for everyone, hint on an empty board, shortcuts panel, first-use tips.
 - **Done when.** Flows 7 and 8 pass. Every screen matches its mockup in both themes and at each window size. The speed script still passes at 500 and 1,000 elements.
+- **Decisions (Juan, 8 Dec 2026).** The phone view follows `(pointer: coarse) and (hover: none)` alone, whatever the width, as `pizarra-frontend.md`, section 4, says; `pizarra-tech.md` and `pana-platform.md` now agree. Export lives in the board menu only; the header "Export" button of the mockups is not built. The contrast check is a test at WCAG AA (4.5:1); a failure would go to the design system, not be fixed in Pizarra.
+- **How it was built** (written back into `pizarra-frontend.md`, sections 4, 10 and 15 to 22).
+  - No back-end change and no migration: export happens in the browser. The manifest declares a new link, `?phone=1`, which forces the phone view so it can be checked on a computer (`agent-browser` cannot make a touch-only pointer).
+  - `ui/help.js` holds the shortcut table: it gives the toolbar its letters and fills the panel. The other keys stay where steps 3 to 8 bound them, and a test checks that each is a row of the table.
+  - `png.js` draws each element with the scene's `drawElement` at zoom 1 (full detail), with the pixel scale in the transform; margin 32, room for section names, an ended round's results. Limits in `gui/limits.js` (`EXPORT_MARGIN`, `EXPORT_MAX_SIDE`, `EXPORT_MAX_PIXELS`, `MIRROR_MAX`, `MIRROR_MS`). RadioList is added to the vendored design system.
+  - The phone view keeps the person's role but offers nothing that changes the board: the viewer's toolbar (hand), a read-only vote bar, no tips or shortcuts panel. Two fingers pinch in `tools/hand.js`.
+  - Tips are Popovers that do not take the focus, so the board keys keep working; the wording of tips 2 and 3, the viewer's and the phone's empty-board text and every Spanish string were written in this step for Juan to check.
+  - The hidden list sits after the toolbar in the tab order; focusing an item selects it for those who can edit and rings it on the canvas.
+  - Contrast: all nine tints pass in both themes; the lowest is 5.41:1 (blue, dark theme).
+  - Tests: `tests/gui/finishing.test.js` and `tests/gui/contrast.test.js`; flows 20 (doc flow 7), 21 (doc flow 8) and 22 (export, shortcuts, tips, empty-board hint, hidden list) in `tests/e2e/flows.mjs`.
+  - Speed script on Juan's computer: a 500-element board opens in about 163 ms; at 1,000 elements every frame drew in under 16 ms (p95 3.7 ms).
+  - Still to check on the host (`.beta`): the download inside Pana's frame, and the phone view on a real phone.
 - **Merged:** not yet.
 
 ### Step 13. Pilot and first Production release (1.0.0)

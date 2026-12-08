@@ -39,7 +39,8 @@
     "segmentedcontrol",
     "contextmenu",
     "avatargroup",
-    "numberinput"
+    "numberinput",
+    "radiolist"
   ],
   "sha256": {
     "fonts/LICENSES.md": "30d261ab9943380f3487adf9786f5794f33b72a3ff549d9776d34b7b42c15c7d",
@@ -47,7 +48,7 @@
     "fonts/inter-latin.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
     "fonts/jetbrainsmono-latin-ext.woff2": "505dfba8ecbe77e82765f36d317ed7ef4ac42719dc5f4ae68d1c483fd22d0d14",
     "fonts/jetbrainsmono-latin.woff2": "14425ba9c695763c1547f48a206b7aa60350a33ae23de09f0407877f3fcd89eb",
-    "pana.css": "1d1e1011ea4bedab86e329ece3f329595bebc3353db32dbe48fa8e5f998a19e6",
+    "pana.css": "5b0562560946b5083631631a4ccf4362a028ec13708105279714c8ab69654a34",
     "pana.js": "4188d41c932d2179148b3915541258b4ee1cae214bc9891b6d4965fa2371b353"
   }
 }

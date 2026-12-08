@@ -87,3 +87,16 @@ export function wheel(cam, e, sx, sy) {
   if (e.shiftKey && !dx) return panBy(cam, -dy, 0);
   return panBy(cam, -dx, -dy);
 }
+
+// Two fingers moved from (a0, b0) to (a1, b1), screen points [x, y]: the view
+// zooms by how much they spread or closed, and the board point that was
+// between them stays between them (so they pan too).
+export function pinch(cam, a0, b0, a1, b1) {
+  const d0 = Math.hypot(b0[0] - a0[0], b0[1] - a0[1]);
+  const d1 = Math.hypot(b1[0] - a1[0], b1[1] - a1[1]);
+  const zoom = clampZoom(d0 > 0 && d1 > 0 ? cam.zoom * (d1 / d0) : cam.zoom);
+  const [bx, by] = toBoard(cam, (a0[0] + b0[0]) / 2, (a0[1] + b0[1]) / 2);
+  const mx = (a1[0] + b1[0]) / 2;
+  const my = (a1[1] + b1[1]) / 2;
+  return { x: bx - mx / zoom, y: by - my / zoom, zoom };
+}

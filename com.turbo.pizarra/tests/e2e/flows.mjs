@@ -47,6 +47,18 @@
 //      Ben, a viewer joining late, gets all his votes and votes; after "End
 //      vote" all see the same totals, the top ones highlighted, and no names;
 //      Ana clears the results.
+//  20. the phone view (step 12; section 22, flow 7): Mia, an editor, opens the
+//      board with ?phone=1 at 390 by 844: no tools, the "Best on a computer"
+//      Banner, "View only"; S places nothing; two fingers pinch to zoom and one
+//      pans; Ana's new sticky shows within 2 seconds; a tap opens a link.
+//  21. a viewer (step 12; section 22, flow 8): Ben gets the hand tool only, no
+//      undo, no Export, three rows in the shortcuts panel, and opens a link with
+//      a click. Flow 19 has him vote.
+//  22. finishing (step 12): Ana exports the whole board as a PNG (too tall, so
+//      made smaller, with a Toast) and one section at 1x and 2x; "?" opens the shortcuts panel; the first-use tips show
+//      once, then never after a reload; a new board shows the empty-board hint,
+//      which goes with its first sticky and comes back when it is deleted; the
+//      hidden list names the sticky, and focusing its item selects it.
 //   node tests/e2e/flows.mjs
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -874,6 +886,152 @@ try {
   await until(`${myVote} === null && !${q('.board-vote-bar')}`);
   await untilIn(ab2, `${myVote} === null && !${q('.board-vote-bar')}`, 5000);
   console.log('ok flow 19: a round runs for Ana, Mia and Ben (a viewer, late), votes stay private, and the same totals show for all after the end');
+
+  // A link in the text box of flow 15, pressed on screen; answers what opened.
+  const tapLink = (pointerType) => `(() => { window.__opened = []; HTMLAnchorElement.prototype.click = function () { window.__opened.push(this.href + ' ' + this.target); };
+    const el = ${textBox}; const b = pizarraDebug.drawnBox(el.id);
+    pizarraDebug.zoomTo(1); pizarraDebug.lookAt(b.x + b.w / 2, b.y + b.h / 2);
+    for (let y = b.y; y < b.y + b.h; y += 4) for (let x = b.x; x < b.x + b.w; x += 4) {
+      if (pizarraDebug.linkAt(x, y)) { const cam = pizarraDebug.camera(); const o = document.querySelector('.board-overlay'); const r = o.getBoundingClientRect();
+        const cx = r.left + (x + 2 - cam.x) * cam.zoom, cy = r.top + (y + 2 - cam.y) * cam.zoom;
+        for (const type of ['pointerdown', 'pointerup']) o.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: cx, clientY: cy, pointerId: 7, pointerType: '${pointerType}', button: 0, buttons: type === 'pointerdown' ? 1 : 0, isPrimary: true }));
+        return window.__opened.join(','); } }
+    return 'no link found'; })()`;
+
+  // 20. The phone view (section 22, flow 7): Mia, an editor, on a phone.
+  ab2('set', 'viewport', '390', '844');
+  ab2('open', `${base}?as=mia@example.com&board=${boardId}&phone=1`);
+  await untilIn(ab2, `${boardReady} && pizarraDebug.phone() && pizarraDebug.role() === 'editor'`);
+  assert.equal(evalIn(ab2, `!!${q('.board-toolbar')} || !!${q('.board-vote-button')} || !!${q('.board-menu')}`), false, 'no tools, no Vote, no board menu');
+  assert.match(evalIn(ab2, `${q('.board-notices')}.textContent`), /Best on a computer\.On a phone you can look at the board, not change it\./);
+  assert.equal(evalIn(ab2, `${q('.board-title .pana-badge')}.textContent`), 'View only');
+  assert.equal(evalIn(ab2, `${q('.board-phone-hint')}.textContent`), 'Pinch to zoom · drag to move');
+  assert.equal(evalIn(ab2, `document.querySelectorAll('.board-zoom button').length`), 2, 'the percentage and Fit');
+  assert.equal(evalIn(ab2, `!!${q('.board-tip')}`), false, 'no tips on a phone');
+  const phoneCount = evalIn(ab2, 'pizarraDebug.elements().length');
+  evalIn(ab2, `pizarraDebug.lookAt(0, 0), ${key('s')}`);
+  evalIn(ab2, pressAt(0, 0));
+  await sleep(400);
+  assert.equal(evalIn(ab2, 'pizarraDebug.elements().length'), phoneCount, 'S and a tap place nothing on a phone');
+  assert.equal(evalIn(ab2, '!!document.querySelector(".board-editor")'), false);
+  // Two fingers spread from 100 to 200 pixels apart: twice the zoom; then one finger pans.
+  const touch = `(type, id, x, y) => { const o = document.querySelector('.board-overlay'); const r = o.getBoundingClientRect();
+    o.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: r.left + x, clientY: r.top + y, pointerId: id, pointerType: 'touch', button: 0, buttons: type === 'pointerup' ? 0 : 1, isPrimary: id === 1 })); }`;
+  const zoomed = evalIn(ab2, `(() => { const t = ${touch}; pizarraDebug.zoomTo(1); const z0 = pizarraDebug.camera().zoom;
+    t('pointerdown', 1, 150, 400); t('pointerdown', 2, 250, 400);
+    for (let i = 1; i <= 5; i++) { t('pointermove', 1, 150 - 10 * i, 400); t('pointermove', 2, 250 + 10 * i, 400); }
+    t('pointerup', 1, 100, 400); t('pointerup', 2, 300, 400);
+    const c = pizarraDebug.camera(); t('pointerdown', 3, 200, 300); t('pointermove', 3, 150, 250); t('pointerup', 3, 150, 250);
+    const d = pizarraDebug.camera(); return JSON.stringify([z0, Math.round(c.zoom * 100) / 100, Math.round((d.x - c.x) * c.zoom), Math.round((d.y - c.y) * c.zoom)]); })()`);
+  assert.deepEqual(JSON.parse(zoomed), [1, 2, 50, 50], 'pinch zooms in, one finger pans');
+  // Ana's new sticky shows on the phone.
+  evalJs(key('Escape'));
+  evalJs(`pizarraDebug.zoomTo(1), pizarraDebug.lookAt(6000, 16000), true`);
+  evalJs(key('s'));
+  evalJs(pressAt(6000, 16000));
+  try {
+    await until(q('.board-editor'), 5000);
+  } catch (err) {
+    console.log('flow 20 state:', evalJs(`JSON.stringify({ url: location.search, role: pizarraDebug.role(), voting: pizarraDebug.voting(), vote: pizarraDebug.vote(),
+      tool: [...document.querySelectorAll('.board-toolbar button')].find(b => b.getAttribute('aria-pressed') === 'true')?.value,
+      sel: pizarraDebug.selection(), n: pizarraDebug.elements().length, cam: pizarraDebug.camera(), dialog: !!document.querySelector('dialog[open]'),
+      active: document.activeElement && document.activeElement.className })`));
+    throw err;
+  }
+  typeIn('Seen on a phone');
+  await closeEditor();
+  await untilIn(ab2, stickyWith('Seen on a phone'), 2500);
+  assert.equal(evalIn(ab2, tapLink('touch')), 'https://example.com/docs _blank', 'a tap opens a link on a phone');
+  ab2('set', 'viewport', '1280', '800');
+  console.log('ok flow 20: the phone view has no tools, says so, pinches to zoom, shows live changes and opens links');
+
+  // 21. A viewer (section 22, flow 8): Ben.
+  ab2('open', `${base}?as=ben@example.com&board=${boardId}`);
+  await untilIn(ab2, `${boardReady} && pizarraDebug.role() === 'viewer' && !pizarraDebug.phone()`);
+  assert.equal(evalIn(ab2, `[...document.querySelectorAll('.board-toolbar button')].map(b => b.value).join(',')`), 'hand');
+  assert.equal(evalIn(ab2, `${q('.board-undo')}.hidden`), true, 'no undo for a viewer');
+  evalIn(ab2, `${q('.board-menu')}.click(), true`);
+  await untilIn(ab2, `[...document.querySelectorAll('[role=menuitem]')].some(i => i.textContent.trim() === 'Members')`);
+  assert.equal(evalIn(ab2, `[...document.querySelectorAll('[role=menuitem]')].some(i => i.textContent.includes('Export'))`), false, 'no Export for a viewer');
+  evalIn(ab2, `document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })), true`);
+  evalIn(ab2, key('?'));
+  await untilIn(ab2, q('dialog[open] .help-list'));
+  assert.equal(evalIn(ab2, `[...document.querySelectorAll('dialog[open] .help-row')].map(r => r.dataset.id).join(',')`), 'hand,fit,help');
+  evalIn(ab2, `${q('dialog[open] [data-dialog-close]')}.click(), true`);
+  await untilIn(ab2, `!${q('dialog[open]')}`);
+  assert.equal(evalIn(ab2, tapLink('mouse')), 'https://example.com/docs _blank', 'a viewer opens a link with a click');
+  console.log('ok flow 21: a viewer has the hand tool only, no undo or Export, the shortcuts for viewers, and opens links');
+
+  // 22. Export, the shortcuts panel, the tips, the empty-board hint and the hidden list (step 12), as Ana.
+  ab('open', `${base}?as=ana@example.com&board=${boardId}`);
+  await until(boardReady);
+  const exportVia = async (what, double) => {
+    evalJs(`window.__dl = []; HTMLAnchorElement.prototype.click = function () { if (this.download) window.__dl.push(this.download); }; true`);
+    click('.board-menu');
+    await until(`[...document.querySelectorAll('[role=menuitem]')].find(i => i.textContent.trim() === 'Export as PNG')`);
+    evalJs(`[...document.querySelectorAll('[role=menuitem]')].find(i => i.textContent.trim() === 'Export as PNG').click(), true`);
+    await until(q(`dialog[open] input[value=${what}]`));
+    evalJs(`${q(`dialog[open] input[value=${what}]`)}.click(), true`);
+    if (double) evalJs(`${q('dialog[open] .pana-switch')}.click(), true`);
+    evalJs(`[...document.querySelectorAll('dialog[open] button')].find(b => b.textContent.trim() === 'Export').click(), true`);
+    await until(`!${q('dialog[open]')} && window.__dl.length === 1`);
+    return JSON.parse(evalJs(`JSON.stringify([window.__dl[0], pizarraDebug.lastExport()])`));
+  };
+  const [name1, one] = await exportVia('board', false);
+  assert.equal(name1, `${evalJs(`${q('.board-name')}.textContent`)}.png`);
+  assert.ok(one.width > 100 && one.height > 100 && one.bytes > 1000, JSON.stringify(one));
+  assert.equal(one.count, evalJs('pizarraDebug.elements().length'));
+  // This board is taller than 16,384 pixels: the picture is made smaller, and a Toast says so.
+  assert.ok(one.shrunk && Math.max(one.width, one.height) <= 16384, JSON.stringify(one));
+  await toastSeen('made it smaller to fit');
+  // One section, at 1x and 2x.
+  const [, sec] = await exportVia('section', false);
+  assert.ok(sec.count >= 1 && sec.count < one.count && !sec.shrunk, JSON.stringify(sec));
+  const [, sec2] = await exportVia('section', true);
+  assert.ok(Math.abs(sec2.width - 2 * sec.width) <= 1 && Math.abs(sec2.height - 2 * sec.height) <= 1, JSON.stringify([sec, sec2]));
+  // "?" opens the shortcuts panel; an owner sees every row.
+  evalJs(key('?'));
+  await until(q('dialog[open] .help-list'));
+  assert.equal(evalJs(`document.querySelectorAll('dialog[open] .help-row').length`), 25);
+  click('dialog[open] [data-dialog-close]');
+  await until(`!${q('dialog[open]')}`);
+  // The tips: once, then never again in this browser.
+  evalJs(`localStorage.removeItem('pizarra.tips.v1'), true`);
+  ab('open', `${base}?as=ana@example.com&board=${boardId}`);
+  await until(`${boardReady} && ${q('.board-tip')}`);
+  assert.equal(evalJs(`${q('.board-tip')}.dataset.tip`), 'sticky');
+  evalJs(`${byText('.board-tip button', 'Next')}.click(), true`);
+  await until(`${q('.board-tip')}?.dataset.tip === 'move'`);
+  evalJs(`${byText('.board-tip button', 'Got it')}.click(), true`);
+  await until(`!${q('.board-tip')} && localStorage.getItem('pizarra.tips.v1') === 'done'`);
+  ab('open', `${base}?as=ana@example.com&board=${boardId}`);
+  await until(boardReady);
+  await sleep(500);
+  assert.equal(evalJs(`!!${q('.board-tip')}`), false, 'the tips do not come back');
+  // A new board: the hint shows, goes with the first sticky, comes back when it is deleted.
+  ab('open', `${base}?as=ana@example.com`);
+  await until(q('.list-actions .pana-button--primary'));
+  click('.list-actions .pana-button--primary');
+  await until(q('dialog[open] input'));
+  fill('dialog[open] input', 'Empty one');
+  submit('dialog[open] form');
+  await until(`${boardReady} && ${q('.board-name')}.textContent === 'Empty one'`);
+  await until(`!${q('.board-empty')}.hidden && ${q('.board-empty')}.textContent.includes('This board is empty')`);
+  evalJs(key('s'));
+  evalJs(pressAt(0, 0));
+  await until(q('.board-editor'));
+  typeIn('First idea');
+  await closeEditor();
+  await until(`${q('.board-empty')}.hidden`);
+  // The hidden list names it; focusing its item selects it.
+  await until(`[...document.querySelectorAll('.mirror__item')].some(b => b.textContent === 'Sticky: First idea, by Ana')`);
+  assert.match(evalJs(`${q('.mirror')}.getAttribute('aria-label')`), /Empty one$/);
+  evalJs(`${q('.mirror__item')}.dispatchEvent(new FocusEvent('focus')), true`);
+  await until(`pizarraDebug.selection()[0] === (${stickyWith('First idea')}).id && pizarraDebug.focused()`);
+  evalJs(`${q('.mirror__item')}.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true })), true`);
+  await until(`!${stickyWith('First idea')} && !pizarraDebug.busy()`);
+  await until(`!${q('.board-empty')}.hidden`);
+  console.log('ok flow 22: PNG export of the board (made smaller) and of a section at 1x and 2x, the shortcuts panel, the tips once, the empty-board hint, the hidden list');
   console.log('flows: all passed');
 } finally {
   try { ab('close'); } catch { /* already closed */ }
