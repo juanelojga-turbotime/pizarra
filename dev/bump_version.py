@@ -1,16 +1,25 @@
 """Raise the trick's patch version after a merge into release/next.
 
-Run by .github/workflows/version-bump.yml on a push to release/next, with the
-commit before the push and the commit after it. Pull requests leave `version`
-in com.turbo.pizarra/manifest.json alone, except a step that opens a new
-minor version, which may set it by hand (pizarra-plan.md, section 3).
+Run by .github/workflows/version-bump.yml on a push to release/next, in a
+checkout of release/next as it stands when the job starts. Pull requests leave
+`version` in com.turbo.pizarra/manifest.json alone, except a step that opens a
+new minor version, which may set it by hand (pizarra-plan.md, section 3).
+
+The decision is made on the checkout's HEAD, not on the push alone:
 
 - BEFORE is all zeros (a new branch): no bump.
-- Nothing in com.turbo.pizarra/ changed between BEFORE and AFTER: no bump,
-  because only that folder reaches installs.
-- The version at AFTER is higher than at BEFORE (set by hand): no bump.
-- Otherwise the patch number of the manifest in the checkout is raised. Only
-  the "version" value is rewritten, so the file's formatting is kept.
+- The base is the last commit on HEAD's first-parent line that changed the
+  "version" value: the last "Version X.Y.Z" commit, or a merge that set the
+  version by hand.
+- Nothing in com.turbo.pizarra/ changed between the base and HEAD: no bump,
+  because only that folder reaches installs. This also covers a merge that set
+  the version by hand, which is then its own base.
+- Otherwise the patch number of the manifest at HEAD is raised. Only the
+  "version" value is rewritten, so the file's formatting is kept.
+
+So a run that GitHub cancelled, or a merge that landed while another run was
+working, is still counted by the next run: it looks at everything since the
+last version, not only at its own push. AFTER is not used for the decision.
 
 Prints only the new version on stdout, or nothing when there is no bump.
 Messages go to stderr. Exits 1 when git or the manifest cannot be read.
@@ -18,7 +27,6 @@ Messages go to stderr. Exits 1 when git or the manifest cannot be read.
 Usage: python3 dev/bump_version.py BEFORE AFTER
 """
 
-import json
 import re
 import subprocess
 import sys
@@ -27,6 +35,10 @@ from pathlib import Path
 TRICK = "com.turbo.pizarra/"
 MANIFEST = TRICK + "manifest.json"
 VERSION_FIELD = re.compile(r'("version"\s*:\s*")(\d+)\.(\d+)\.(\d+)(")')
+# The same field for `git log -G` (POSIX basic regex). It skips other
+# "version" keys in the manifest, such as `"version": "integer"`.
+VERSION_LINE = (r'"version"[[:space:]]*:[[:space:]]*'
+                r'"[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*"')
 
 
 class Failure(Exception):
@@ -37,44 +49,40 @@ def say(message):
     print(message, file=sys.stderr)
 
 
-def parse(version):
-    match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", str(version))
-    if not match:
-        raise Failure(f"not a MAJOR.MINOR.PATCH version: {version!r}")
-    return tuple(int(part) for part in match.groups())
-
-
-def version_at(root, ref):
-    shown = subprocess.run(
-        ["git", "show", f"{ref}:{MANIFEST}"],
-        cwd=root, capture_output=True, text=True,
+def git(root, *args):
+    done = subprocess.run(
+        ["git", *args], cwd=root, capture_output=True, text=True,
     )
-    if shown.returncode != 0:
-        raise Failure(f"cannot read {MANIFEST} at {ref}: {shown.stderr.strip()}")
-    try:
-        return parse(json.loads(shown.stdout)["version"])
-    except (ValueError, KeyError) as error:
-        raise Failure(f"cannot read the version in {MANIFEST} at {ref}: {error}")
+    if done.returncode != 0:
+        raise Failure(f"git {args[0]} failed: {done.stderr.strip()}")
+    return done.stdout.strip()
 
 
-def bump(root, before, after):
+def last_version_commit(root):
+    """The last commit on HEAD's first-parent line that changed the version."""
+    found = git(
+        root, "log", "--first-parent", "--diff-merges=first-parent",
+        "--no-patch", "-1", "--format=%H", "-G", VERSION_LINE, "HEAD", "--", MANIFEST,
+    )
+    if not found:
+        raise Failure(f"no commit ever set the version in {MANIFEST}")
+    return found
+
+
+def bump(root, before, after=None):
     """Return the new version string, or None when there is no bump."""
     if re.fullmatch(r"0+", before):
         say("no commit before this push: no bump")
         return None
+    base = last_version_commit(root)
     changed = subprocess.run(
-        ["git", "diff", "--quiet", before, after, "--", TRICK], cwd=root,
+        ["git", "diff", "--quiet", base, "HEAD", "--", TRICK], cwd=root,
     )
     if changed.returncode == 0:
-        say(f"no change in {TRICK}: no bump")
+        say(f"no change in {TRICK} since the last version ({base[:7]}): no bump")
         return None
     if changed.returncode != 1:
-        raise Failure(f"git diff {before} {after} failed")
-    old, new = version_at(root, before), version_at(root, after)
-    if new > old:
-        say(f"version raised by hand, {'.'.join(map(str, old))} -> "
-            f"{'.'.join(map(str, new))}: no bump")
-        return None
+        raise Failure(f"git diff {base} HEAD failed")
     path = Path(root) / MANIFEST
     try:
         text = path.read_text()
@@ -88,7 +96,7 @@ def bump(root, before, after):
     path.write_text(VERSION_FIELD.sub(
         lambda m: f"{m.group(1)}{version}{m.group(5)}", text, count=1,
     ))
-    say(f"{major}.{minor}.{patch} -> {version}")
+    say(f"{major}.{minor}.{patch} -> {version} (changes since {base[:7]})")
     return version
 
 

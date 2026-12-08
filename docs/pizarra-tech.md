@@ -397,7 +397,7 @@ The full loop is in `pizarra-plan.md`, section 3. In short:
 2. It opens a pull request into `release/next`. GitHub Actions runs the tests.
 3. For the steps that need it, Juan installs the branch side by side as `com.turbo.pizarra.beta` and asks Pana to run the tests and flows there.
 4. Juan reads the pull request on GitHub and merges it. Backstage has no diff view.
-5. A merged commit that touches the trick's folder is a release. It shows in Backstage's history and "What's new". GitHub Actions then raises the patch number of `version` in `manifest.json` (`pizarra-plan.md`, section 3).
+5. A merged commit that touches the trick's folder is a release. It shows in Backstage's history and "What's new". GitHub Actions then raises the patch number of `version` in `manifest.json` in a second commit, "Version X.Y.Z" (`pizarra-plan.md`, section 3). So Backstage's history shows two entries for each such merge, and the second one is the release that counts.
 6. To ship to Production, `release/next` is fast-forwarded into `main`. The first time is after the internal pilot.
 
 ### Who gets which release, and when
