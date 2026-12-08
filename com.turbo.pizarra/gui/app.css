@@ -174,3 +174,10 @@ body.screen-board #view { max-width: none; padding: 0; height: 100dvh; }
 .board-section-name {
   position: absolute; left: 0; top: 0; width: 240px; pointer-events: auto; z-index: 2;
 }
+
+/* Step 7: the table tool's Popover (rows and columns). */
+.board-table-picker { width: 220px; }
+.board-table-picker__fields { display: grid; grid-template-columns: 1fr 1fr; gap: var(--pana-space-2); }
+.board-table-picker__hint { margin: var(--pana-space-2) 0 0; color: var(--pana-color-text-secondary); font-size: var(--pana-font-size-secondary); }
+/* The visually hidden close button sits at the top, so it adds no scrolling. */
+.board-table-picker .pana-popover__close:not(:focus) { top: 0; left: 0; }

@@ -11,6 +11,7 @@ import { drawOrder, drawElement, drawnBox } from './scene.js';
 import { isShape } from './draw/frame.js';
 import { shapePath } from './draw/shape.js';
 import { ANCHORS, anchorPoint } from './route.js';
+import { drawTableChrome } from './draw/table.js';
 
 const SIDES = ['right', 'bottom', 'left', 'top'];
 
@@ -140,7 +141,8 @@ function tag(ctx, text, x, y, color, tokens) {
 //      box: {x, y, w, h} board | null, hover: id | null, showPlus: bool,
 //      unsaved: Set | null, glow: Map id -> start ms, now: ms, layout, authorLabel,
 //      nameTag(person) -> string, retryingLabel, arrowGeo(el) -> geometry | null,
-//      draft: an arrow being drawn | null, dots: {box, anchor} | null }
+//      draft: an arrow being drawn | null, dots: {box, anchor} | null,
+//      table: the selected table's handles (draw/table.js, drawTableChrome) | null }
 export function drawOverlay(ctx, cam, width, height, tokens, s) {
   const z = cam.zoom;
   s = { ...s, tokens };
@@ -243,6 +245,9 @@ export function drawOverlay(ctx, cam, width, height, tokens, s) {
       ctx.lineWidth = 2;
     }
   }
+
+  // The row and column handles of the one selected table, and the cell being edited.
+  if (s.table && !s.drag) drawTableChrome(ctx, cam, tokens, s.table);
 
   // Quick-add pluses on the hovered sticky.
   // Not on a sticky someone else holds: a click there could not add anything.

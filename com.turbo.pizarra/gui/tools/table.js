@@ -1,0 +1,326 @@
+// The table tool and the table's own rules (pizarra-frontend.md, sections 6, 10
+// and 11; product 6.5). The first half is pure and has no DOM: a new table, the
+// `table` change applied here exactly as the server applies it, cells merged per
+// cell, and the order Tab walks the cells in. The store uses it, so a change is
+// drawn at once. The second half is the table tool's Popover (rows and columns,
+// then a click places the table).
+import {
+  TABLE_ROWS, TABLE_COLS, TABLE_COL_W, TABLE_COL_MIN, TABLE_ROW_H, MAX_TABLE_ROWS, MAX_TABLE_COLS,
+} from '../limits.js';
+import { newId, zAbove } from '../ids.js';
+import { h, newId as domId } from '../ui/dom.js';
+
+export const cellKey = (row, col) => `${row}:${col}`;
+export const splitKey = (key) => { const i = key.indexOf(':'); return [key.slice(0, i), key.slice(i + 1)]; };
+export const colWidth = (el, col) => el.col_widths?.[col] ?? TABLE_COL_W;
+
+const clampInt = (v, lo, hi, dflt) => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : dflt;
+};
+
+// A new table of `rows` by `cols` empty cells, centred on board point (x, y).
+export function newTable(store, x, y, rows = TABLE_ROWS, cols = TABLE_COLS) {
+  rows = clampInt(rows, 1, MAX_TABLE_ROWS, TABLE_ROWS);
+  cols = clampInt(cols, 1, MAX_TABLE_COLS, TABLE_COLS);
+  const w = cols * TABLE_COL_W;
+  const hh = rows * TABLE_ROW_H;
+  return {
+    id: newId(), type: 'table', x: Math.round(x - w / 2), y: Math.round(y - hh / 2), w, h: hh,
+    z: zAbove(store.zRange().top), locked: false,
+    row_ids: Array.from({ length: rows }, () => newId()),
+    col_ids: Array.from({ length: cols }, () => newId()),
+    col_widths: {}, cells: {},
+  };
+}
+
+const isEmpty = (text) => !text || (text.s === '' && !(text.marks && text.marks.length));
+
+// `cells` of a set, merged per cell into the table's cells: a cell set to null
+// or to empty text is cleared, and a cell of a row or column that is gone is
+// dropped (the delete wins), as on the server.
+export function mergeCells(el, given) {
+  const rows = new Set(el.row_ids || []);
+  const cols = new Set(el.col_ids || []);
+  const out = { ...(el.cells || {}) };
+  for (const [key, text] of Object.entries(given || {})) {
+    const [row, col] = splitKey(key);
+    if (!rows.has(row) || !cols.has(col)) continue;
+    if (isEmpty(text)) delete out[key];
+    else out[key] = text;
+  }
+  return out;
+}
+
+const ACTIONS = {
+  insert_row: ['row_ids', 'insert'], insert_col: ['col_ids', 'insert'],
+  delete_row: ['row_ids', 'delete'], delete_col: ['col_ids', 'delete'],
+  move_row: ['row_ids', 'move'], move_col: ['col_ids', 'move'],
+};
+
+function put(ids, target, after) {
+  const i = after === null || after === undefined ? 0 : ids.includes(after) ? ids.indexOf(after) + 1 : ids.length;
+  ids.splice(i, 0, target);
+}
+
+// A `table` change applied to a table, as the server does (backend section 7):
+// every action is safe to repeat, and an `after` that is gone puts the row or
+// column at the end. The last row or column is never deleted.
+export function tableAction(el, change) {
+  const spec = ACTIONS[change.action];
+  if (!el || el.type !== 'table' || !spec) return el;
+  const [key, kind] = spec;
+  const { target, after } = change;
+  const ids = [...el[key]];
+  const out = { ...el };
+  if (kind === 'insert') {
+    if (el.row_ids.includes(target) || el.col_ids.includes(target)) return el;
+    put(ids, target, after);
+  } else if (kind === 'delete') {
+    if (!ids.includes(target) || ids.length === 1) return el;
+    ids.splice(ids.indexOf(target), 1);
+    const side = key === 'row_ids' ? 0 : 1;
+    out.cells = Object.fromEntries(Object.entries(el.cells || {}).filter(([k]) => splitKey(k)[side] !== target));
+    if (key === 'col_ids') out.col_widths = Object.fromEntries(Object.entries(el.col_widths || {}).filter(([k]) => k !== target));
+  } else {
+    if (!ids.includes(target) || target === after) return el;
+    ids.splice(ids.indexOf(target), 1);
+    put(ids, target, after);
+  }
+  out[key] = ids;
+  return out;
+}
+
+// The change that adds a row or column (kind 'row' or 'col') after `after`
+// (null for the start), with a new id.
+export function insertChange(el, kind, after) {
+  return { op: 'table', id: el.id, action: `insert_${kind}`, target: newId(), after: after ?? null };
+}
+
+export function deleteChange(el, kind, target) {
+  return { op: 'table', id: el.id, action: `delete_${kind}`, target };
+}
+
+// Whether a row or column can be added or deleted without passing the limits.
+export const canInsert = (el, kind) => (kind === 'row' ? el.row_ids.length < MAX_TABLE_ROWS : el.col_ids.length < MAX_TABLE_COLS);
+export const canDelete = (el, kind) => (kind === 'row' ? el.row_ids : el.col_ids).length > 1;
+
+// The cell Tab (or Shift plus Tab) goes to from `key`: along the row, then to
+// the next row. Null past the last (or before the first) cell.
+export function nextCell(el, key, back = false) {
+  const [row, col] = splitKey(key);
+  let r = el.row_ids.indexOf(row);
+  let c = el.col_ids.indexOf(col);
+  if (r < 0 || c < 0) return null;
+  c += back ? -1 : 1;
+  if (c >= el.col_ids.length) { c = 0; r += 1; }
+  if (c < 0) { c = el.col_ids.length - 1; r -= 1; }
+  if (r < 0 || r >= el.row_ids.length) return null;
+  return cellKey(el.row_ids[r], el.col_ids[c]);
+}
+
+export const firstCell = (el) => cellKey(el.row_ids[0], el.col_ids[0]);
+
+// ---- the table tool's Popover ----
+
+// The Popover the table tool opens from its toolbar button: two NumberInputs,
+// rows and columns. Answers {rows(), cols(), open(), close()}.
+export function attachTablePicker(button, t) {
+  const pid = domId('table-picker');
+  const field = (label, value, max) => {
+    const id = domId('n');
+    const input = h('input', {
+      className: 'pana-text-input__input pana-number-input__input', id, type: 'text', inputmode: 'numeric',
+      role: 'spinbutton', 'aria-valuemin': '1', 'aria-valuemax': String(max), 'aria-valuenow': String(value), value: String(value),
+    });
+    const row = h('div', { className: 'pana-field' },
+      h('div', { className: 'pana-field__labels' }, h('label', { className: 'pana-field__label', for: id }, label)),
+      h('div', { className: 'pana-field__control' }, h('div', { className: 'pana-text-input pana-text-input--sm pana-number-input' }, input)));
+    return { row, input };
+  };
+  const rows = field(t('table.rows'), TABLE_ROWS, MAX_TABLE_ROWS);
+  const cols = field(t('table.cols'), TABLE_COLS, MAX_TABLE_COLS);
+  const pop = h('div', {
+    className: 'pana-popover board-table-picker', id: pid, popover: 'auto', role: 'dialog',
+    'aria-label': t('table.picker'), 'data-placement': 'above', 'data-alignment': 'center',
+    'data-close-label': t('common.close'),
+  }, h('div', { className: 'board-table-picker__fields' }, rows.row, cols.row),
+  h('p', { className: 'board-table-picker__hint' }, t('table.hint')));
+  // The Popover lives in <body>, outside the board area, so typing a number
+  // never reaches the tool keys; the NumberInputs' arrow keys work on document.
+  pop.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); api?.close(); }
+  });
+  document.body.append(pop);
+  button.setAttribute('aria-controls', pid);
+  button.setAttribute('aria-haspopup', 'dialog');
+  const api = window.PanaPopover?.attach(button);
+  const read = (f, max, dflt) => clampInt(f.input.value, 1, max, dflt);
+  return {
+    rows: () => read(rows, MAX_TABLE_ROWS, TABLE_ROWS),
+    cols: () => read(cols, MAX_TABLE_COLS, TABLE_COLS),
+    close: () => api?.close(),
+    remove: () => pop.remove(),
+  };
+}
+
+// ---- clicks and drags on a selected table ----
+
+// The table's own pointer work, on the overlay, ahead of the select tool
+// (tools/select.js): with one table selected, a handle beside it selects a row
+// or column, a plus adds one, a column line drags its width, and a click on a
+// cell opens the editor there. A double-click on any table opens the cell
+// under it. b: {view, area, store, state, canEdit, tool, isSpace, selection(),
+// held: {has}, geo(el), chrome(el), editCell(id, key), apply(changes),
+// sized(el) -> {w, h}, resizing(el | null), markOverlay, toast(key)}.
+export function attachTable(b) {
+  const over = b.view.overlay;
+  let press = null;   // {id, sx, sy, kind: 'edge' | 'cell', ...}
+
+  function point(e) {
+    const r = over.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  }
+
+  // The one selected table that can be changed now, or null.
+  function selected() {
+    if (b.tool() !== 'select' || !b.canEdit() || b.selection().size !== 1) return null;
+    const el = b.store.get([...b.selection()][0]);
+    return el && el.type === 'table' && !el.locked && !b.held.has(el.id) ? el : null;
+  }
+
+  function setPart(part) {
+    b.state.table.part = part;
+    b.markOverlay();
+  }
+
+  function insert(el, kind, after) {
+    if (!canInsert(el, kind)) { b.toast(kind === 'row' ? 'table.maxRows' : 'table.maxCols'); return; }
+    const change = insertChange(el, kind, after);
+    b.apply([change, { op: 'set', id: el.id, fields: b.sized(tableAction(el, change)) }]);
+  }
+
+  function down(e) {
+    press = null;
+    if (e.button !== 0 || b.isSpace()) return;
+    const el = selected();
+    if (!el) return;
+    const [sx, sy] = point(e);
+    const hit = chromeAtFor(el, sx, sy);
+    if (hit) {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      b.area.focus({ preventScroll: true });
+      try { over.setPointerCapture(e.pointerId); } catch { /* a synthetic pointer */ }
+      if (hit.type === 'plus') { setPart(null); insert(el, hit.kind, hit.after); return; }
+      if (hit.type === 'bar') { setPart({ kind: hit.kind, id: hit.id }); return; }
+      press = { id: e.pointerId, sx, sy, kind: 'edge', el, col: hit.col, w0: colWidth(el, hit.col) };
+      return;
+    }
+    const geo = b.geo(el);
+    const [bx, by] = toBoardPoint(sx, sy);
+    const cell = cellAtGeo(geo, bx, by);
+    if (cell) {
+      if (b.state.table.part) setPart(null);
+      press = { id: e.pointerId, sx, sy, kind: 'cell', el, key: cell.key };
+    }
+  }
+
+  function move(e) {
+    const [sx, sy] = point(e);
+    if (press && e.pointerId === press.id && press.kind === 'edge') {
+      e.stopImmediatePropagation();
+      const w = Math.max(TABLE_COL_MIN, Math.round(press.w0 + (sx - press.sx) / b.view.camera.zoom));
+      const next = { ...press.el, col_widths: { ...press.el.col_widths, [press.col]: w } };
+      b.resizing({ ...next, ...b.sized(next) });
+      return;
+    }
+    if (press) return;
+    const el = selected();
+    const hover = el ? plusHoverFor(el, sx, sy) : null;
+    const old = b.state.table.hover;
+    if ((hover && (!old || old.kind !== hover.kind || old.after !== hover.after)) || (!hover && old)) {
+      b.state.table.hover = hover;
+      b.markOverlay();
+    }
+    const hit = el ? chromeAtFor(el, sx, sy, hover) : null;
+    if (hit) {
+      e.stopImmediatePropagation();
+      over.style.cursor = hit.type === 'edge' ? 'col-resize' : 'pointer';
+    }
+  }
+
+  function up(e) {
+    const p = press;
+    press = null;
+    if (!p || e.pointerId !== p.id) return;
+    const [sx, sy] = point(e);
+    if (p.kind === 'edge') {
+      e.stopImmediatePropagation();
+      const shown = b.resizing(null);
+      if (shown && sx !== p.sx) {
+        b.apply([{ op: 'set', id: p.el.id, fields: { col_widths: shown.col_widths, w: shown.w, h: shown.h } }]);
+      }
+      return;
+    }
+    // A click (no drag) on a cell of the table that was already selected.
+    if (Math.hypot(sx - p.sx, sy - p.sy) < 3 && selected()?.id === p.el.id) b.editCell(p.el.id, p.key);
+  }
+
+  function dblclick(e) {
+    if (b.tool() !== 'select' || !b.canEdit()) return;
+    const [sx, sy] = point(e);
+    const [bx, by] = toBoardPoint(sx, sy);
+    const ids = [...b.store.all()].filter((x) => x.type === 'table' && !x.locked && !b.held.has(x.id));
+    for (const el of ids) {
+      const cell = cellAtGeo(b.geo(el), bx, by);
+      if (!cell) continue;
+      e.stopImmediatePropagation();
+      if (!b.editing(el.id, cell.key)) b.editCell(el.id, cell.key);
+      return;
+    }
+  }
+
+  // Keys on the board area, ahead of select.js: Delete removes the selected
+  // row or column, Escape lets it go. Answers true when it used the key.
+  function key(e) {
+    const part = b.state.table.part;
+    if (!part || e.ctrlKey || e.metaKey || e.altKey) return false;
+    const el = selected();
+    if (!el) { b.state.table.part = null; return false; }
+    if (e.key === 'Escape') { setPart(null); return true; }
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      if (!canDelete(el, part.kind)) { b.toast(part.kind === 'row' ? 'table.lastRow' : 'table.lastCol'); return true; }
+      const change = deleteChange(el, part.kind, part.id);
+      setPart(null);
+      b.apply([change, { op: 'set', id: el.id, fields: b.sized(tableAction(el, change)) }]);
+      return true;
+    }
+    return false;
+  }
+
+  const toBoardPoint = (sx, sy) => {
+    const cam = b.view.camera;
+    return [cam.x + sx / cam.zoom, cam.y + sy / cam.zoom];
+  };
+  const chromeAtFor = (el, sx, sy, hover) => b.chrome(el, sx, sy, hover);
+  const plusHoverFor = (el, sx, sy) => b.plusHover(el, sx, sy);
+  const cellAtGeo = (geo, bx, by) => b.cellAt(geo, bx, by);
+
+  over.addEventListener('pointerdown', down);
+  over.addEventListener('pointermove', move);
+  over.addEventListener('pointerup', up);
+  over.addEventListener('dblclick', dblclick);
+  const leave = () => { if (b.state.table.hover) { b.state.table.hover = null; b.markOverlay(); } };
+  over.addEventListener('pointerleave', leave);
+  return {
+    key,
+    destroy() {
+      over.removeEventListener('pointerdown', down);
+      over.removeEventListener('pointermove', move);
+      over.removeEventListener('pointerup', up);
+      over.removeEventListener('dblclick', dblclick);
+      over.removeEventListener('pointerleave', leave);
+    },
+  };
+}

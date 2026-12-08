@@ -324,6 +324,7 @@ A client cannot set `author`, `author_name` or `author_via`; the server ignores 
 - **Colours** are token names from the fixed list of nine tints (`blue`, `cyan`, `green`, `orange`, `pink`, `purple`, `red`, `teal`, `yellow`), never colour values.
 - **Sections** do not own their contents. There is no `section_id` on elements. As built in step 6: `name` is a plain string, not a text object, of at most 100 characters counted as board names are, with no control characters (so one line). It may be empty; the browser then shows "Section" without storing it. Sizes (proposed, in `core/limits.py` and `gui/limits.js`): a section placed with a click is 600 by 400, and a drawn or resized one keeps at least 100 on each side. Moving a section and what is inside it is one `set` for each, sent by the browser in one call; the server knows nothing of contents. Arrows may end on a section.
 - **Rows and columns** of a table have stable ids (same format as element ids), so adding or removing one does not move anyone else's cell edits.
+- **Tables, as built in step 7.** `row_ids` and `col_ids` each hold 1 to 50 (rows) or 1 to 20 (columns) ids, none twice, and no id in both. `col_widths` names only columns of the table, each from 40 to 100,000; a column without a width is 160 wide. `cells` holds only non-empty cells, keyed `"<row id>:<col id>"` with a row and a column of the table, each a text object. A row is as tall as its tallest cell needs (at least 36); the browser works this out and sends `w` and `h` with each change, as for stickies. Proposed sizes in `core/limits.py` and `gui/limits.js`: a new table is 3 by 3, columns 160, rows at least 36, cell padding 8, cell text 14.
 - **Shape and text sizes** (step 4, proposed, in `core/limits.py` and `gui/limits.js`): a shape placed with a click is 200 by 200, and a drawn or resized one keeps at least 20 on each side; shape text has 16 padding. Text box sizes are 16, 24 and 40 board units, with a line height of 1.4 times the size. A list line is indented 24 per level at the 16 size. `fill` is a tint name or `none`.
 - **Sticky sizes** (decided 7 Dec 2026, in `core/limits.py` and `gui/limits.js`): 200 wide when square, 400 when `wide`; at least 200 high, and taller when the text needs it (16 padding). The browser grows `h` with the text and sends it with the `text` change. A new sticky is yellow and shows its author. Quick-add puts the neighbour 40 away.
 
@@ -401,7 +402,7 @@ A create without `x` and `y` is placed by the server, in the same transaction:
 
 - Merges `fields` into the stored element. Each field replaces the stored value. This is "last write wins per field".
 - `text` and `label` are each one field: the whole text object is replaced.
-- `cells` is merged **per cell**: each key in it replaces that cell; a cell set to `null` is cleared. Only one person works on a table at a time (section 9), so this mainly keeps each change small.
+- `cells` is merged **per cell**: each key in it replaces that cell; a cell set to `null` is cleared. Only one person works on a table at a time (section 9), so this mainly keeps each change small. As built in step 7: a cell set to empty text is cleared too, and a cell of a row or column that is no longer in the table (someone deleted it first) is dropped without a refusal: the delete wins.
 - `type`, `id`, `author`, `author_name`, `author_via` cannot be set.
 - A `set` on a missing element or a tombstone is refused as `not_found`.
 - If the merged element is the same as the stored one, nothing is written and the board version does not move (a retry).
@@ -417,6 +418,8 @@ Changes the order lists of a table on the server, so a retried insert or delete 
 | `move_row`, `move_col` | Moves `target` to right after `after`. If `target` is gone, nothing happens. |
 
 A table may not end with zero rows or zero columns, nor pass the size limit (section 13).
+
+As built in step 7 (`core/changes.py`, `table_action`, with the same rules in `gui/tools/table.js`, so the browser draws a change before the answer): `after` null puts the row or column first. Two inserts after the same row both land, the later one right after `after`. Deleting the last row or column is refused as `bad_input`. A `table` change on an element that is not a table is `bad_input`; on a locked or held table it is `locked` or `held`, as for a `set`. A table that would pass 50 rows, 20 columns or 90 KB is refused as `too_large`, with a detail that says so ("The table would be larger than 90000 bytes, too big for one call."). The browser then shows "This table is too big to save. Shorten some cells or remove rows."
 
 ### `delete`
 
