@@ -46,7 +46,36 @@ export function popupBag() {
   let items = [];
   return {
     tip(el, text) { const api = window.PanaTooltip?.attach(el, text); if (api) items.push(api.el); return api; },
-    menu(el, entries, onSelect) { const api = window.PanaMenu?.attach(el, entries, onSelect); if (api && api.el) items.push(api.el); return api; },
+    menu(el, entries, onSelect) {
+      const api = window.PanaMenu?.attach(el, entries, onSelect);
+      if (api && api.el) { items.push(api.el); holdTipWhileMenuHides(el, api.el); }
+      return api;
+    },
     clear() { for (const el of items) el.remove(); items = []; },
   };
+}
+
+// A menu trigger with a Tooltip (issue #38). When the menu closes from the keys
+// (Escape, Tab, Enter), the browser gives the focus back to the trigger while it
+// is still hiding the menu. The Tooltip's focusin then calls showPopover(), and
+// the browser throws "Invalid to show a popover during another show operation".
+// While the menu hides, the Tooltip waits; it shows once the hide is over, on
+// the same terms the design system uses (the focus is on the trigger and shows).
+export function holdTipWhileMenuHides(trigger, layer) {
+  let hiding = false;
+  layer.addEventListener('beforetoggle', (e) => {
+    if (e.newState !== 'closed') return;
+    hiding = true;
+    setTimeout(() => { hiding = false; });
+  });
+  // Capture on the trigger runs before the Tooltip's own focusin.
+  trigger.addEventListener('focusin', (e) => {
+    if (!hiding) return;
+    e.stopImmediatePropagation();
+    setTimeout(() => {
+      let visible = false;
+      try { visible = trigger.matches(':focus-visible'); } catch { /* old browsers */ }
+      if (visible && document.activeElement === trigger) trigger._panaTooltip?.show();
+    });
+  }, true);
 }
