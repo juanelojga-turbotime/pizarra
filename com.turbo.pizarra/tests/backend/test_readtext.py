@@ -114,6 +114,12 @@ class ReadTextTest(SyncCase):
         other = self.ok(self.call("create_board", "event", payload={"name": "Empty"}))["board"]["id"]
         t = self.ok(self.call("read_board_text", params={"board_id": other}))["text"]
         self.assertEqual(t, "Board: Empty\nThe board is empty.")
+        r = self.ok(self.call("read_board_text", params={"board_id": other}))
+        self.assertIsNone(r["bounds"])
+
+    def test_bounds_is_the_box_around_the_content_without_arrows(self):
+        # Sections to x 1600, the box and title from x -900, y -200, the table down to y 572; no arrow.
+        self.assertEqual(self.ok(self.read())["bounds"], {"x": -900, "y": -200, "w": 2500, "h": 772})
 
 
 class BoardTextTest(SyncCase):

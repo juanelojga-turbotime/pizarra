@@ -162,6 +162,8 @@ def refusal(change, fail, ready):
     out = {"id": eid, "code": fail.code, "detail": fail.detail}
     is_create = isinstance(change, dict) and change.get("op") == "create"
     ref = ready.ref_of.get(eid) if is_create and isinstance(eid, str) else None
+    if is_create and ref is None:
+        ref = change.get("_ref")  # a ref used twice in the call
     if ref is not None:
         out["ref"] = ref
     return out
