@@ -193,6 +193,8 @@ export default {
   'members.suggestions': "Personas",
   'members.pickSomeone': "Elige una persona de la lista.",
   'members.askAdmin': "¿No está en la lista? Pide a tu admin que comparta Pizarra con esa persona en Pana.",
+  'members.addFromPeople': "¿No está en la lista? Añádela desde tu Círculo en Personas, en la lista de pizarras. Para abrir la pizarra, también hay que compartirle Pizarra en Pana.",
+  'members.noMatch': "Nadie en la lista de Personas coincide con \"{q}\".",
   'members.moreFor': "Más para {name}",
   'members.makeOwner': "Hacer propietario",
   'members.makeOwnerTitle': "¿Hacer a {name} propietario?",

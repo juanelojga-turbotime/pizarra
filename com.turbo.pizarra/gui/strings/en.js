@@ -193,6 +193,8 @@ export default {
   'members.suggestions': "People",
   'members.pickSomeone': "Pick a person from the list.",
   'members.askAdmin': "Not in the list? Ask your admin to share Pizarra with them in Pana.",
+  'members.addFromPeople': "Not in the list? Add them from your Circle in People, on the board list. To open the board, they also need Pizarra shared with them in Pana.",
+  'members.noMatch': "No one in the People list matches \"{q}\".",
   'members.moreFor': "More for {name}",
   'members.makeOwner': "Make owner",
   'members.makeOwnerTitle': "Make {name} the owner?",
