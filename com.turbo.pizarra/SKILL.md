@@ -1,11 +1,11 @@
 ---
 name: Pizarra
-description: Pizarra, a shared whiteboard trick meant to replace FigJam for the team. Release 0.4.0 has boards, the People list, managers, owners, editors and viewers, and sticky notes, shapes (rectangle, ellipse, diamond) and text boxes with bold, lists and links, that everyone on a board sees change live, with a selection lock. Code lives in GitHub repo juanelojga-turbotime/pizarra (branch release/next). Use it when Juan mentions Pizarra, the whiteboard, a board, its members or the People list.
+description: Pizarra, a shared whiteboard trick meant to replace FigJam for the team. Release 0.5.0 has boards, the People list, managers, owners, editors and viewers, and sticky notes, shapes (rectangle, ellipse, diamond), text boxes with bold, lists and links, and arrows between them, that everyone on a board sees change live, with a selection lock. Code lives in GitHub repo juanelojga-turbotime/pizarra (branch release/next). Use it when Juan mentions Pizarra, the whiteboard, a board, its members or the People list.
 ---
 
 # Pizarra
 
-Release 0.3.0 adds **stickies and live sync** to the roles of the MVP. Managers create boards and choose who may use each one. Editors add, write in, colour, resize, move and delete sticky notes; everyone on the board sees each change within about a second, and sees who is here. A sticky someone has selected is theirs until they let go. Release 0.4.0 adds **shapes and text boxes**, and **bold, lists and links** in every text. Arrows, sections and tables come later. The probe of 0.1.1 is still there, at `?probe=1`.
+Release 0.3.0 adds **stickies and live sync** to the roles of the MVP. Managers create boards and choose who may use each one. Editors add, write in, colour, resize, move and delete sticky notes; everyone on the board sees each change within about a second, and sees who is here. A sticky someone has selected is theirs until they let go. Release 0.4.0 adds **shapes and text boxes**, and **bold, lists and links** in every text. Release 0.5.0 adds **arrows**: straight or elbow, with a label, that stay on the elements they join while those move. Sections and tables come later. The probe of 0.1.1 is still there, at `?probe=1`.
 
 ## People and roles
 
@@ -55,14 +55,15 @@ Every call answers one JSON object. A failure is `{"ok": false, "error": "<code>
 
 A change is one of:
 
-- `{"op": "create", "el": {...}}`: a whole new element. In 0.4.0 every field is needed. Every element has `id` (20 characters of `A-Za-z0-9_-`, new and random), `type`, `x`, `y` (top-left, board units), `w`, `h` (above 0), `z` (drawing order, see below), `locked` (false) and `text`. Then, by type:
+- `{"op": "create", "el": {...}}`: a whole new element. Every field is needed. Every element has `id` (20 characters of `A-Za-z0-9_-`, new and random), `type`, `x`, `y` (top-left, board units), `w`, `h` (above 0), `z` (drawing order, see below) and `locked` (false); every one but an arrow has `text`. Then, by type:
   - `"sticky"`: `color` (one of `blue`, `cyan`, `green`, `orange`, `pink`, `purple`, `red`, `teal`, `yellow`), `wide` (boolean), `show_author` (boolean). `w` is 200, or 400 when `wide`; `h` is 200 or more.
   - `"rect"`, `"ellipse"`, `"diamond"`: `fill` (one of the nine colours, or `"none"` for an outline only). 200 by 200 is the usual size. The text is centred.
   - `"text"` (a text box for titles and instructions): `size` (`"small"`, `"medium"`, `"large"`), `fixed_width` (true wraps the text at `w`; false lets the box grow sideways). A medium line is about 34 high.
+  - `"arrow"`: `from_id`, `from_anchor`, `from_point`, `to_id`, `to_anchor`, `to_point`, `style` (`"straight"` or `"elbow"`) and `label` (a text, `{"s": "", "marks": []}` for none). The arrowhead is at the `to` end. Each end is either attached, with `*_id` the id of a live element that is not an arrow and `*_point` null, or free, with `*_id` and `*_anchor` null and `*_point` `[x, y]`. An attached end's `*_anchor` is `"top"`, `"right"`, `"bottom"` or `"left"` (the middle of that side), or null to use the side facing the other end, which suits most flows. The two ends cannot be on the same element, and a new end cannot go on a locked element. `x`, `y`, `w`, `h` are only the box around the arrow (`w` and `h` at least 1); the arrow is drawn from its ends. Create the elements first, then the arrows, in the same call or a later one.
   The server adds the author.
 - **Text** is `{"s": "the text", "marks": [...]}`. `s` holds new lines as `\n`. A mark is `{"bold": [start, end]}`, `{"link": [start, end], "href": "https://..."}` (only `http://`, `https://` and `mailto:` addresses), or `{"line": 2, "list": "bullet" | "number", "level": 1}` for a list line (level 1 to 3; numbers count 1, a, i by level and are never written in `s`). `start` and `end` count characters of `s`. Example: `{"s": "Goals\nShip it\nTest it", "marks": [{"bold": [0, 5]}, {"line": 1, "list": "number", "level": 1}, {"line": 2, "list": "number", "level": 1}]}`.
 - `{"op": "set", "id": "...", "fields": {...}}`: only the fields that change. `type` and `id` cannot change. The last write wins per field.
-- `{"op": "delete", "id": "..."}`.
+- `{"op": "delete", "id": "..."}`. An arrow attached to a deleted element keeps that end free, where it was.
 
 Add `"via": "pana"` to every change you make, and send `presence` as `{"holding": [], "via": "pana", "note": "added 12 stickies"}`, so the people on the board see that your person's Pana did it. Every change is safe to send twice. `z` keys sort as plain strings from back to front: `"a0"` is the first, and `"a1"`, `"a2"`, ... `"a9"`, `"aA"`, ... `"az"`, `"b00"`, `"b01"`, ... come after it. To put an element in front of everything, use a key above the highest `z` on the board.
 

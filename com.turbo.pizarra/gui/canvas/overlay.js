@@ -1,12 +1,15 @@
 // The overlay layer (pizarra-frontend.md, section 9): my selection and its
 // handles, the box being dragged out, other people's holds (a 2 px border in
 // their colour and a name tag), the quick-add buttons, elements being dragged,
-// the "Not saved, retrying" mark, and the Pana glow.
-import { HANDLE_PX, GLOW_MS, QUICK_ADD_GAP } from '../limits.js';
+// the "Not saved, retrying" mark, and the Pana glow. An arrow is marked along
+// its route, with a handle on each end; the arrow being drawn or re-ended and
+// the anchor dots of the element under the pointer are drawn here too.
+import { HANDLE_PX, GLOW_MS, QUICK_ADD_GAP, DOT_PX } from '../limits.js';
 import { toScreen } from './camera.js';
 import { byZ, drawElement, drawnBox } from './scene.js';
 import { isShape } from './draw/frame.js';
 import { shapePath } from './draw/shape.js';
+import { ANCHORS, anchorPoint } from './route.js';
 
 const SIDES = ['right', 'bottom', 'left', 'top'];
 
@@ -53,9 +56,36 @@ export function resizeHandles(el, box) {
 }
 
 function screenBox(cam, el, s) {
-  const box = s && s.tokens ? drawnBox(el, s.layout, s.tokens) : el;
+  const geo = el.type === 'arrow' && s && s.arrowGeo ? s.arrowGeo(el) : null;
+  const box = geo ? geo.box : s && s.tokens ? drawnBox(el, s.layout, s.tokens) : el;
   const [x, y] = toScreen(cam, box.x, box.y);
   return { x, y, w: box.w * cam.zoom, h: box.h * cam.zoom };
+}
+
+// An arrow's route in screen pixels, stroked in `color`.
+function strokeRoute(ctx, cam, points, color, width) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  points.forEach((p, i) => { const [x, y] = toScreen(cam, ...p); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+  ctx.stroke();
+  ctx.restore();
+}
+
+function endHandle(ctx, cam, p, tokens) {
+  const [x, y] = toScreen(cam, ...p);
+  ctx.save();
+  ctx.fillStyle = tokens.surface;
+  ctx.strokeStyle = tokens.accent;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(x, y, HANDLE_PX, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
 }
 
 function tag(ctx, text, x, y, color, tokens) {
@@ -75,7 +105,8 @@ function tag(ctx, text, x, y, color, tokens) {
 //      editing: bool,
 //      box: {x, y, w, h} board | null, hover: id | null, showPlus: bool,
 //      unsaved: Set | null, glow: Map id -> start ms, now: ms, layout, authorLabel,
-//      nameTag(person) -> string, retryingLabel }
+//      nameTag(person) -> string, retryingLabel, arrowGeo(el) -> geometry | null,
+//      draft: an arrow being drawn | null, dots: {box, anchor} | null }
 export function drawOverlay(ctx, cam, width, height, tokens, s) {
   const z = cam.zoom;
   s = { ...s, tokens };
@@ -88,7 +119,8 @@ export function drawOverlay(ctx, cam, width, height, tokens, s) {
   }
   // Elements being dragged, drawn where they will land.
   if (s.drag) {
-    const els = [...s.drag.ids].map((id) => s.store.get(id)).filter(Boolean).sort(byZ);
+    // Arrows are not moved here: the scene draws them, following their ends.
+    const els = [...s.drag.ids].map((id) => s.store.get(id)).filter((el) => el && el.type !== 'arrow').sort(byZ);
     ctx.save();
     ctx.setTransform(ctx.getTransform().scale(z, z).translate(-cam.x + s.drag.dx, -cam.y + s.drag.dy));
     for (const el of els) drawElement(ctx, el, z, tokens, s.layout, { authorLabel: s.authorLabel });
@@ -105,9 +137,11 @@ export function drawOverlay(ctx, cam, width, height, tokens, s) {
     if (!el) continue;
     const b = screenBox(cam, off(el), s);
     const color = tokens.onTints[person.color] || tokens.accent;
+    const geo = el.type === 'arrow' && s.arrowGeo ? s.arrowGeo(el) : null;
+    if (geo) strokeRoute(ctx, cam, geo.points, color, 4);
     ctx.strokeStyle = color;
     ctx.lineWidth = 2;
-    ctx.strokeRect(b.x - 2, b.y - 2, b.w + 4, b.h + 4);
+    if (!geo) ctx.strokeRect(b.x - 2, b.y - 2, b.w + 4, b.h + 4);
     tag(ctx, s.nameTag(person), b.x - 2, b.y - 3, color, tokens);
   }
 
@@ -133,12 +167,23 @@ export function drawOverlay(ctx, cam, width, height, tokens, s) {
   for (const id of s.selection) {
     const el = s.store.get(id);
     if (!el) continue;
+    if (el.type === 'arrow') {
+      const geo = s.arrowGeo ? s.arrowGeo(el) : null;
+      if (geo) strokeRoute(ctx, cam, geo.points, tokens.accent, 3);
+      continue;
+    }
     const b = screenBox(cam, off(el), s);
     ctx.strokeRect(b.x - 1, b.y - 1, b.w + 2, b.h + 2);
   }
   if (s.selection.size === 1 && !s.drag && s.canEdit && !s.editing) {
     const el = s.store.get([...s.selection][0]);
-    if (el && el.type === 'sticky' && !el.locked) {
+    const geo = el && el.type === 'arrow' && !el.locked && s.arrowGeo ? s.arrowGeo(el) : null;
+    if (geo) {
+      endHandle(ctx, cam, geo.points[0], tokens);
+      endHandle(ctx, cam, geo.points[geo.points.length - 1], tokens);
+    } else if (el && el.type === 'arrow') {
+      // A locked arrow has no handles.
+    } else if (el && el.type === 'sticky' && !el.locked) {
       const [hx, hy] = toScreen(cam, ...handlePoint(el));
       ctx.fillStyle = tokens.surface;
       ctx.beginPath();
@@ -179,6 +224,32 @@ export function drawOverlay(ctx, cam, width, height, tokens, s) {
         ctx.moveTo(px, py - 5); ctx.lineTo(px, py + 5);
         ctx.stroke();
       }
+    }
+  }
+
+  // The arrow being drawn with the arrow tool.
+  if (s.draft && s.arrowGeo) {
+    const geo = s.arrowGeo(s.draft);
+    if (geo) {
+      ctx.save();
+      ctx.setTransform(ctx.getTransform().scale(z, z).translate(-cam.x, -cam.y));
+      drawElement(ctx, s.draft, z, tokens, s.layout, { geo });
+      ctx.restore();
+    }
+  }
+
+  // The anchor dots of the element an arrow end is over: the one it would
+  // attach to is filled.
+  if (s.dots) {
+    for (const a of ANCHORS) {
+      const [x, y] = toScreen(cam, ...anchorPoint(s.dots.box, a));
+      ctx.fillStyle = a === s.dots.anchor ? tokens.accent : tokens.surface;
+      ctx.strokeStyle = tokens.accent;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(x, y, DOT_PX + (a === s.dots.anchor ? 1 : 0), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
     }
   }
 

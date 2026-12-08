@@ -389,8 +389,8 @@ The board looks clean and flat. It does not imitate hand drawing.
 #### Arrow tool
 
 - **What it is.** A line with an arrowhead that connects two elements and stays connected.
-- **How you use it.** Press A. Drag from one element to another. While you drag over an element, dots show where the arrow can attach. Drop on a dot and the end is attached.
-- **Rules.** An arrow can attach to shapes, stickies, text boxes, tables and sections. Moving or resizing an attached element moves the arrow with it. An end dropped on empty board stays free and does not follow anything. Deleting an element leaves its arrows with a free end.
+- **How you use it.** Press A. Drag from one element to another. While you drag over an element, dots show where the arrow can attach. Drop on a dot and the end is attached to that side. Drop anywhere else on the element and the end is attached too, on whichever side faces the other end, so it turns as the elements move (built in step 5). To change an end later, select the arrow and drag the handle on that end.
+- **Rules.** An arrow can attach to shapes, stickies, text boxes, tables and sections, not to another arrow, and not with both ends on the same element. Moving or resizing an attached element moves the arrow with it. An end dropped on empty board stays free and does not follow anything. Dragging a selected arrow moves its free ends only. Deleting an element leaves its arrows with a free end where they were. A new end cannot go on a locked element. A new arrow is straight, or takes the style last picked for an arrow.
 - **Who.** Editor.
 
 #### Straight or elbow
@@ -403,8 +403,8 @@ The board looks clean and flat. It does not imitate hand drawing.
 #### Label
 
 - **What it is.** An optional short text on the arrow, such as "yes" or "no".
-- **How you use it.** Double-click the arrow and type.
-- **Rules.** The label sits in the middle of the arrow and moves with it.
+- **How you use it.** Double-click the arrow and type. Enter on a selected arrow, or "Edit label" in its menu, does the same.
+- **Rules.** The label sits half way along the arrow and moves with it. A click on the label selects the arrow. The label has the same bold, lists and links as other text (built in step 5).
 - **Who.** Editor.
 
 ### 6.5 Tables

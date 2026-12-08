@@ -64,28 +64,55 @@ const ID_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789
 const newId = () => [...randomBytes(20)].map((b) => ID_CHARS[b % 62]).join('');
 const COLORS = ['yellow', 'orange', 'pink', 'purple', 'blue', 'teal', 'green', 'cyan', 'red'];
 
-// A board with `count` elements on a grid, with a few lines of text each: half
-// stickies, the rest shapes and text boxes, some with bold, lists and links.
+// A board with `count` elements on a grid, with a few lines of text each. One in
+// five is an arrow; the rest are half stickies and half shapes and text boxes,
+// some with bold, lists and links. The arrows join neighbours: straight to the
+// right, elbow down, elbow across with a label, and some with one free end.
 function seed(data, name, count) {
   const board = call(data, 'create_board', 'event', { name }).board.id;
+  const arrows = Math.floor(count / 5);
+  const nodes = count - arrows;
+  const cols = Math.ceil(Math.sqrt(nodes * 1.6));
+  const rows = Math.ceil(nodes / cols);
+  const changes = [];
+  const ids = [];
+  for (let i = 0; i < nodes; i++) {
+    const x = (i % cols) * 240;
+    const y = Math.floor(i / cols) * 240;
+    const s = `Item ${i + 1}: an idea for the board,\nlong enough to wrap on three or four lines.`;
+    const marks = i % 3 ? [] : [{ bold: [0, 4] }, { link: [9, 13], href: 'https://example.com' }, { line: 1, list: 'bullet', level: 2 }];
+    const kind = ['sticky', 'sticky', 'rect', 'ellipse', 'diamond', 'text'][i % 6];
+    const el = { id: newId(), type: kind, x, y, w: 200, h: 200, z: 'a0', locked: false, text: { s, marks } };
+    if (kind === 'sticky') Object.assign(el, { color: COLORS[i % COLORS.length], wide: false, show_author: true });
+    else if (kind === 'text') Object.assign(el, { size: 'medium', fixed_width: true });
+    else Object.assign(el, { fill: COLORS[i % COLORS.length] });
+    ids.push(el.id);
+    changes.push({ op: 'create', el });
+  }
+  // Spread the arrows over the grid: arrow j starts at node (j * step) and ends
+  // at its right, lower or lower-right neighbour, whichever exists.
+  const step = Math.max(1, Math.floor(nodes / arrows));
+  for (let j = 0; j < arrows; j++) {
+    const a = (j * step) % nodes;
+    const col = a % cols, row = Math.floor(a / cols);
+    const kind = j % 4;
+    let b = kind === 1 ? a + cols : kind === 2 ? a + cols + 1 : a + 1;
+    if (b >= nodes || (kind !== 1 && col === cols - 1) || (kind !== 0 && row === rows - 1)) b = a > 0 ? a - 1 : a + 1;
+    const ax = col * 240 + 100, ay = row * 240 + 100;
+    const bx = (b % cols) * 240 + 100, by = Math.floor(b / cols) * 240 + 100;
+    const el = { id: newId(), type: 'arrow', x: Math.min(ax, bx), y: Math.min(ay, by),
+      w: Math.max(1, Math.abs(bx - ax)), h: Math.max(1, Math.abs(by - ay)), z: 'a1', locked: false,
+      from_id: ids[a], from_anchor: kind === 1 ? 'bottom' : null, from_point: null,
+      to_id: ids[b], to_anchor: kind === 1 ? 'top' : null, to_point: null,
+      style: kind === 0 ? 'straight' : 'elbow',
+      label: kind === 2 ? { s: `Step ${j + 1}`, marks: j % 8 === 2 ? [{ bold: [0, 4] }] : [] } : { s: '', marks: [] } };
+    if (kind === 3) Object.assign(el, { to_id: null, to_anchor: null, to_point: [ax + 60, ay + 180] });
+    changes.push({ op: 'create', el });
+  }
   let version = 0;
-  const cols = Math.ceil(Math.sqrt(count * 1.6));
-  for (let start = 0; start < count; start += 200) {
-    const changes = [];
-    for (let i = start; i < Math.min(count, start + 200); i++) {
-      const x = (i % cols) * 240;
-      const y = Math.floor(i / cols) * 240;
-      const s = `Item ${i + 1}: an idea for the board,\nlong enough to wrap on three or four lines.`;
-      const marks = i % 3 ? [] : [{ bold: [0, 4] }, { link: [9, 13], href: 'https://example.com' }, { line: 1, list: 'bullet', level: 2 }];
-      const kind = ['sticky', 'sticky', 'rect', 'ellipse', 'diamond', 'text'][i % 6];
-      const el = { id: newId(), type: kind, x, y, w: 200, h: 200, z: 'a0', locked: false, text: { s, marks } };
-      if (kind === 'sticky') Object.assign(el, { color: COLORS[i % COLORS.length], wide: false, show_author: true });
-      else if (kind === 'text') Object.assign(el, { size: 'medium', fixed_width: true });
-      else Object.assign(el, { fill: COLORS[i % COLORS.length] });
-      changes.push({ op: 'create', el });
-    }
+  for (let start = 0; start < changes.length; start += 200) {
     const reply = call(data, 'sync', 'event', { board_id: board, since_version: version,
-      changes: JSON.stringify(changes), presence: '' });
+      changes: JSON.stringify(changes.slice(start, start + 200)), presence: '' });
     if (reply.refused.length) throw new Error(`seeding refused ${reply.refused.length} changes: ${JSON.stringify(reply.refused.slice(0, 3))}`);
     version = reply.version;
   }
@@ -153,7 +180,7 @@ try {
 
   const b500 = seed(data, 'Speed test 500', 500);
   const b1000 = seed(data, 'Speed test 1000', 1000);
-  console.log(`seeded: ${b500} (500 elements), ${b1000} (1000 elements)`);
+  console.log(`seeded: ${b500} (500 elements, 100 of them arrows), ${b1000} (1000 elements, 200 of them arrows)`);
   ab('set', 'viewport', '1440', '900');
 
   const opens = [];

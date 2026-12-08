@@ -251,6 +251,13 @@ export default {
   'size.small': "Pequeño",
   'size.medium': "Mediano",
   'size.large': "Grande",
+  // Step 5: arrows
+  'tool.arrow': "Flecha",
+  'editor.arrow': "Etiqueta de la flecha",
+  'options.style': "Estilo de la flecha",
+  'style.straight': "Recta",
+  'style.elbow': "En ángulo",
+  'menu.label': "Editar etiqueta",
   'format.label': "Formato",
   'format.bold': "Negrita (Ctrl+B)",
   'format.bullets': "Lista con viñetas",

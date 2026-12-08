@@ -311,7 +311,7 @@ Below 30% zoom:
 | `rect`, `ellipse`, `diamond` | Tint fill or none, outline from the fill's "on" colour (or the strong border token for "none"). Text centred, at the sticky size, in the part of the shape that holds text: all of a rectangle, the square inside an ellipse (w/√2), the square inside a diamond (w/2), less the padding. If the text does not fit, the shape is drawn taller (product 6.3), and that height is sent with the text. |
 | `text` | Text only, in one of three sizes (16, 24, 40 board units). Without `fixed_width` the box grows sideways; its stored `w` and `h` follow the text. |
 | `table` | Grid lines from the border token. Column widths from `col_widths`, row heights from the tallest cell. |
-| `arrow` | Line from the border-strong token with an arrowhead at the `to` end. Label in the middle on a small surface-coloured box. |
+| `arrow` | Line from the secondary text token with an arrowhead at the `to` end. Label half way along on a small surface-coloured box. As built in step 5: the line is 2 board units wide, the arrowhead 12 long, the label 14 high with 4 of padding (`limits.js`); the border-strong token of the first design was too faint on the dark theme. |
 | `section` | Tint fill at low strength, name above the top-left corner. |
 
 - Locked elements show a small lock icon when selected (overlay).
@@ -322,6 +322,8 @@ Below 30% zoom:
 - An attached end sits on the anchor of its element (`top`, `right`, `bottom`, `left`, the middle of that side). It is worked out at draw time, so moving or resizing an element sends no change to its arrows.
 - A free end sits at its stored point.
 - **Elbow routes** (`route.js`): leave each end away from its element by a gap from `limits.js`, then join with 2 to 4 right-angle segments. The route avoids its own two end elements only, and may cross others. Without an anchor, the nearest side facing the other end is used.
+- **As built in step 5.** The side facing the other end is the one whose diagonal sector of the element holds the other end's point (a free point, or the other element's centre); the server uses the same rule when it frees an end. The elbow route tries a few candidates between the two stubs (one bend either way, or two bends on the middle line or just outside both elements), and keeps the shortest that does not cut through either end element or turn back on itself, with a small cost for each bend. The gap is 24. An arrow whose attached element is missing (deleted, not yet freed) is not drawn until the freed arrow arrives.
+- `draw/arrow.js` works out an arrow's geometry (route, label frame and the box around both) for drawing, hit testing and the grid. The board keeps an index of which arrows are on each element, so an arrow gets its grid cell again when one of its elements changes. While an element is dragged or resized, or a label typed, its arrows are drawn from where it is shown.
 
 ### Tokens
 
@@ -352,7 +354,7 @@ Elements that arrive in a pull with `via: "pana"`, and that this browser had not
 | Sticky | S | Click places a sticky in the last used colour, centred on the pointer, and opens its editor. |
 | Text | T | Click for a growing box, drag for a fixed width (narrower than 40 counts as a click). A text box left empty is deleted when its editor closes. |
 | Rectangle, ellipse, diamond | R, O, D | Click for 200 by 200, or drag (Shift for a square). A new shape takes the last fill picked for a shape, blue at first. |
-| Arrow | A | Drag from an element; anchor dots show on the element under the pointer. Drop on a dot to attach, on empty board for a free end. Locked elements show no dots. |
+| Arrow | A | Drag from an element; anchor dots show on the element under the pointer. Drop on a dot to attach, on empty board for a free end. Locked elements show no dots. As built in step 5: an end within 12 screen pixels of an element attaches to it; within 16 of a dot it takes that dot's side, elsewhere it takes no side (the side facing the other end). A press inside an element starts from it the same way. A drag shorter than 8 screen pixels makes no arrow. The new arrow is selected and the tool goes back to Select. It takes the last style picked, straight at first. |
 | Section | F | Drag a frame. |
 | Table | button only | Popover with two NumberInputs (rows, columns), then click to place. |
 | Vote | button only | Opens the vote dialog when no round runs; while one runs, enters voting mode (below). |
@@ -366,13 +368,14 @@ Elements that arrive in a pull with `via: "pana"`, and that this browser had not
 - Drag the selection to move. An arrow key nudges it by 1 screen pixel, Shift plus an arrow by 10, worked out in board units at the current zoom.
 - **Dragging a section** moves the elements whose centre is inside its frame when the drag starts, plus free arrow ends inside it. Attached arrow ends follow their elements by themselves.
 - **Resize** handles depend on the type: stickies have one side handle, a circle on the middle of the right edge of a selected sticky, and a click on it switches between the two widths; shapes and sections resize freely (Shift keeps the proportions); text boxes change width; tables resize by their column lines; arrows show end handles instead.
+- **Arrows, as built in step 5.** A selected arrow is marked along its route, not with a box, and one selected arrow that is not locked shows a round handle on each end. Dragging a handle moves that end with the same rules as the arrow tool (dots, attach, free), and sends one `set` of both ends and the box on release. Dragging or nudging a selection moves an arrow's free ends only; attached ends stay on their elements. A box select takes an arrow when the box around its route is inside. Others' holds on an arrow are drawn along its route in their colour.
 - **On release**, one `store.apply` with a `set` of `x`, `y`, `w`, `h` for each element that changed. One undo step.
 - Other people's changes arriving never clear my selection. An element in my selection that someone deletes leaves it.
 - **My selection is my hold.** `sync.js` sends the selection's ids as `holding` with every request, so others see my border and the server refuses their changes to it (section 14).
 
 ### Delete
 
-- Delete or Backspace, or the menu. In the same call, every live arrow attached to a deleted element gets its end turned into a free point at its last position, so undo covers it (the server does the same for anything left attached).
+- Delete or Backspace, or the menu. In the same call, every live arrow attached to a deleted element gets its end turned into a free point at its last position, so undo covers it (the server does the same for anything left attached). As built in step 5, the `set`s go before the `delete`s, and a locked arrow or one someone else holds is left to the server, so the call is not refused.
 - Deleting a section deletes its frame only.
 - A Toast with "Undo". Until undo is built (step 8), the Toast says "Deleted." with no button.
 
@@ -496,8 +499,8 @@ Cmd or Ctrl plus D, or Alt-drag: a copy and paste in one step, offset by one gri
 Every control outside the canvas is a design system component, used with its documented markup. Which one goes where is in `pizarra-product.md`, section 5. Notes for the builder:
 
 - **Dialog on wide screens, BottomSheet on narrow ones**: below 600 px of board width.
-- **Options bar** for the selection: colour (nine tint swatches), show author (Switch), text size (SegmentedControl: Small, Medium, Large), arrow style (SegmentedControl), fill including "No fill" (a tenth swatch, after the nine). Shows only what applies to every selected element. One change for the whole selection, one undo step. As built in step 3: a small floating bar above the selection, in the board's DOM layer, made of design system parts (swatch buttons with Tooltips, Switch, and an IconButton with a Dropdown for "More"). It is always open while something is selected, as in the mockup, so it is not a Popover. It has no width control: the side handle is the only way to switch a sticky's width (decided 7 Dec 2026, issue #17). Over stickies it sits beyond the reach of the quick-add pluses, so it never covers the top or bottom plus.
-- **ContextMenu** on right-click, always with the same items in a Dropdown on a "More" IconButton next to the options popover: bring to front, send to back, lock or unlock, create section, duplicate, copy, delete.
+- **Options bar** for the selection: colour (nine tint swatches), show author (Switch), text size (SegmentedControl: Small, Medium, Large), arrow style (SegmentedControl: Straight, Elbow; step 5), fill including "No fill" (a tenth swatch, after the nine). Shows only what applies to every selected element. One change for the whole selection, one undo step. As built in step 3: a small floating bar above the selection, in the board's DOM layer, made of design system parts (swatch buttons with Tooltips, Switch, and an IconButton with a Dropdown for "More"). It is always open while something is selected, as in the mockup, so it is not a Popover. It has no width control: the side handle is the only way to switch a sticky's width (decided 7 Dec 2026, issue #17). Over stickies it sits beyond the reach of the quick-add pluses, so it never covers the top or bottom plus.
+- **ContextMenu** on right-click, always with the same items in a Dropdown on a "More" IconButton next to the options popover: bring to front, send to back, lock or unlock, create section, duplicate, copy, delete. When only arrows are selected, the menu starts with "Edit label" (one arrow only), "Straight" and "Elbow" (step 5).
 - **Board menu** (`ui/menu.js`, a Dropdown on the board's name at the top left): rename (owner and admin), export (everyone who can edit), members. Until PNG export is built (step 12), the export item is shown disabled as "Export as PNG (coming soon)".
 - **Board list cards**: name, last change, role Badge (Admin, Owner, Editor, Viewer), a Dropdown with rename, duplicate, delete (owner and admin only; duplicate also needs `is_manager`). Duplicate asks nothing: the copy is named "<name> (copy)" within 100 characters (a long name is cut, not the suffix), and a Toast says "Board duplicated". Delete asks with an AlertDialog ("Move “<name>” to Trash?", it says the board can be restored for 15 days), then a Toast "“<name>” moved to Trash" with Undo, which sends `restore_board`.
 - **Trash** (`ui/trash.js`): Dialog or BottomSheet with a List from `list_trash`: the board name, the days left under it ("12 days left", "1 day left", or "Goes for good soon" once it is due), and "Restore" on each row. A row that is due has no "Restore": the back end refuses it once its days are over. An EmptyState when Trash is empty. Restore sends `restore_board`, says so in a Toast, and reloads the board list behind the dialog.
@@ -598,7 +601,8 @@ tests/
   gui/sync.test.js        one request in flight, batching, back-off, refused, reload, splitting
   gui/history.test.js     every inverse, skipping fields others changed, refused steps removed
   gui/text.test.js        the text model, numbering, link rules, line breaking with a stub measure
-  gui/geometry.test.js    camera maths, grid index, hit testing, elbow routes, z keys, ids
+  gui/geometry.test.js    camera maths, grid index, hit testing, z keys, ids
+  gui/arrows.test.js      anchors, the side facing the other end, straight and elbow routes, the label's place, the arrow tool's ends, free ends on delete (step 5)
   gui/strings.test.js     en and es have the same keys and placeholders
   gui/limits.test.js      limits.js matches backend/core/limits.py
   gui/trash.test.js       card menu per role, when Trash shows, days left, board menu per role, Trash calls
@@ -625,11 +629,11 @@ Against `dev/server.py` while building, and on the host against the side-by-side
 
 ### What the tests read from the page
 
-The canvas is opaque to `agent-browser`, so the board sets a read-only `window.pizarraDebug` while it is open: `elements()`, `selection()`, `held()` (element id to holder's name), `presence()`, `camera()`, `role()`, `status()`, `version()`, `editing()`, `busy()` and `frames()` (how long each of the last 600 drawn frames took). It only returns copies and changes nothing, so it is safe in production. The board also sets a `pizarra:open` performance mark when the tools turn on. The flows press on elements by sending pointer events to `.board-overlay` at the element's place on screen, worked out from `camera()`.
+The canvas is opaque to `agent-browser`, so the board sets a read-only `window.pizarraDebug` while it is open: `elements()`, `selection()`, `held()` (element id to holder's name), `presence()`, `camera()`, `role()`, `status()`, `version()`, `editing()`, `busy()`, `route(id)` and `labelBox(id)` (an arrow's drawn route and label box, step 5) and `frames()` (how long each of the last 600 drawn frames took). It only returns copies and changes nothing, so it is safe in production. The board also sets a `pizarra:open` performance mark when the tools turn on. The flows press on elements by sending pointer events to `.board-overlay` at the element's place on screen, worked out from `camera()`.
 
 ### Speed script
 
-`tests/e2e/speed.mjs` seeds a board with 500 and one with 1,000 stickies through `scripts/run.sh` (`create_board`, then `sync` in parts under 100 KB), then opens them in `agent-browser` as the admin. Open time is the `pizarra:open` mark (from the start of the page load to tools on), three times at 500 elements. Frame times come from `frames()` during a scripted pan and zoom at 1,000 elements: zoom to about 0.35, pan, zoom to 1, pan, zoom out, one wheel event per frame. It reports the median and the 95th percentile, and the gaps between animation frames. Pass mark: open under 2 seconds at 500 elements, and 95% of frames under 16 ms at 1,000. With no arguments it starts `dev/server.py` on a fresh data folder; on the host, `--url` names the trick's address in a browser signed in as the admin and `--data` its data folder.
+`tests/e2e/speed.mjs` seeds a board with 500 and one with 1,000 elements through `scripts/run.sh` (`create_board`, then `sync` in parts under 100 KB), then opens them in `agent-browser` as the admin. One element in five is an arrow between neighbours (straight, elbow, elbow with a label, or with one free end); the rest are half stickies and half shapes and text boxes, some with bold, lists and links. Open time is the `pizarra:open` mark (from the start of the page load to tools on), three times at 500 elements. Frame times come from `frames()` during a scripted pan and zoom at 1,000 elements: zoom to about 0.35, pan, zoom to 1, pan, zoom out, one wheel event per frame. It reports the median and the 95th percentile, and the gaps between animation frames. Pass mark: open under 2 seconds at 500 elements, and 95% of frames under 16 ms at 1,000. With no arguments it starts `dev/server.py` on a fresh data folder; on the host, `--url` names the trick's address in a browser signed in as the admin and `--data` its data folder.
 
 ### Running them
 

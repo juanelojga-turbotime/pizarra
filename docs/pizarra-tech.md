@@ -126,7 +126,7 @@ Common fields: `id`, `type`, `x`, `y`, `w`, `h`, `z`, `locked`, `author`, `autho
 | `rect`, `ellipse`, `diamond` | `fill` (token name or `none`), `text` |
 | `text` | `text`, `size` (small, medium, large), `fixed_width` |
 | `table` | `row_ids`, `col_ids` (ordered lists of stable ids), `col_widths` (by column id), `cells` (a map from `"<row id>:<col id>"` to text) |
-| `arrow` | `from_id`, `to_id`, `from_anchor`, `to_anchor`, `from_point`, `to_point` (for a free end), `style` (straight, elbow), `label` |
+| `arrow` | `from_id`, `to_id`, `from_anchor`, `to_anchor` (a side, or null for the side facing the other end), `from_point`, `to_point` (for a free end), `style` (straight, elbow), `label` (a text). Its `x`, `y`, `w`, `h` are only the box around it when last written; it is drawn from its ends. |
 | `section` | `name`, `color` |
 
 - `text` is a string plus a list of marks: bold ranges, bullet lines, numbered lines, and links with their address. Each bullet or numbered line also has a `level` from 1 to 3. The browser works out the counting (1, a, i) from the level; it is not stored.

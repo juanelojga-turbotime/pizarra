@@ -70,3 +70,14 @@ export const NUDGE_PX = 1;          // arrow keys, screen pixels; Shift for NUDG
 export const NUDGE_BIG_PX = 10;
 export const MAX_SELECT = 1000;     // one selection holds at most this many
 export const GLOW_MS = 2000;        // the Pana glow fades over this long
+
+// Arrows (section 9, "Arrows"; step 5, proposed)
+export const ARROW_GAP = 24;        // an elbow route leaves its element this far before turning, board units
+export const ARROW_WIDTH = 2;       // the line, board units
+export const ARROW_HEAD = 12;       // the arrowhead's length, board units
+export const LABEL_FONT = 14;       // a label's text size, board units
+export const LABEL_PAD = 4;         // space around a label's text, board units
+export const ATTACH_PX = 12;        // an end dropped this close to an element attaches to it, screen pixels
+export const DOT_PX = 4;            // the radius of an anchor dot, screen pixels
+export const DOT_SNAP_PX = 16;      // an end let go this close to a dot takes its side, screen pixels
+export const ARROW_MIN_PX = 8;      // a shorter drag with the arrow tool makes no arrow, screen pixels

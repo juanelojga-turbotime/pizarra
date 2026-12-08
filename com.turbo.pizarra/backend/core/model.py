@@ -1,7 +1,7 @@
 """The element format and its checks (pizarra-backend.md, section 6).
 
-Step 3 knew the sticky; step 4 adds the shapes and the text box. Later steps
-add their types to TYPES. The
+Step 3 knew the sticky; step 4 adds the shapes and the text box; step 5 the
+arrow. Later steps add their types to TYPES. The
 server checks the merged element after every create and set, never only the
 fields sent, and refuses unknown fields so a typo is never stored.
 """
@@ -25,9 +25,14 @@ TYPES = {
     "ellipse": ("fill", "text"),
     "diamond": ("fill", "text"),
     "text": ("text", "size", "fixed_width"),
+    "arrow": ("from_id", "to_id", "from_anchor", "to_anchor", "from_point", "to_point",
+              "style", "label"),
 }
 SHAPES = ("rect", "ellipse", "diamond")
 TEXT_SIZES = ("small", "medium", "large")
+ANCHORS = ("top", "right", "bottom", "left")
+ARROW_STYLES = ("straight", "elbow")
+ENDS = ("from", "to")
 
 LINK_PREFIXES = ("http://", "https://", "mailto:")
 LISTS = ("bullet", "number")
@@ -99,6 +104,28 @@ def check_text(text, what="text"):
             raise _bad("Unknown mark.")
 
 
+def _check_end(el, end):
+    """One end of an arrow: attached to an element (with an anchor, or none and
+    the side facing the other end is used), or a free point."""
+    eid, anchor, point = el[end + "_id"], el[end + "_anchor"], el[end + "_point"]
+    if eid is not None:
+        if not is_element_id(eid):
+            raise _bad("%s_id is not an element id." % end)
+        if eid == el["id"]:
+            raise _bad("An arrow cannot attach to itself.")
+        if anchor is not None and anchor not in ANCHORS:
+            raise _bad("%s_anchor must be top, right, bottom, left or null." % end)
+        if point is not None:
+            raise _bad("An attached end has no %s_point." % end)
+        return
+    if anchor is not None:
+        raise _bad("A free end has no %s_anchor." % end)
+    if (not isinstance(point, list) or len(point) != 2 or any(isinstance(v, bool) for v in point)
+            or not all(isinstance(v, (int, float)) and math.isfinite(v) and abs(v) <= limits.MAX_POS
+                       for v in point)):
+        raise _bad("A free end needs %s_point [x, y] on the board." % end)
+
+
 def check(el):
     """Checks a whole element (columns, data and server-set fields together)."""
     if not isinstance(el, dict):
@@ -140,6 +167,14 @@ def check(el):
             raise _bad("size must be small, medium or large.")
         _bool(el, "fixed_width")
         check_text(el["text"])
+    elif kind == "arrow":
+        for end in ENDS:
+            _check_end(el, end)
+        if el["from_id"] is not None and el["from_id"] == el["to_id"]:
+            raise _bad("An arrow's two ends cannot attach to the same element.")
+        if el["style"] not in ARROW_STYLES:
+            raise _bad("style must be straight or elbow.")
+        check_text(el["label"], "label")
     if len(encode(el).encode("utf-8")) > limits.MAX_ELEMENT_BYTES:
         raise Fail("too_large", "The element would be larger than %d bytes." % limits.MAX_ELEMENT_BYTES)
 

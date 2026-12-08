@@ -35,6 +35,16 @@ def textbox(id_=None, **fields):
     return el
 
 
+def arrow(id_=None, **fields):
+    """A free arrow from (0, 0) to (100, 0) unless fields say otherwise."""
+    el = {"id": id_ or sid(), "type": "arrow", "x": 0, "y": 0, "w": 100, "h": 1,
+          "z": "a0", "locked": False, "from_id": None, "to_id": None,
+          "from_anchor": None, "to_anchor": None, "from_point": [0, 0], "to_point": [100, 0],
+          "style": "straight", "label": {"s": "", "marks": []}}
+    el.update(fields)
+    return el
+
+
 def create(el):
     return {"op": "create", "el": el}
 
