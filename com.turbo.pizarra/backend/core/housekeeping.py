@@ -67,6 +67,12 @@ def run(conn, budget):
     return out
 
 
+def _due(conn, board_id, cutoff):
+    """True while the board is still in Trash and deleted before the cutoff."""
+    row = conn.execute("SELECT deleted_at FROM boards WHERE id = ?", (board_id,)).fetchone()
+    return row is not None and row[0] is not None and row[0] < cutoff
+
+
 def _old_trash(conn, now, out, more):
     """Boards in Trash for more than TRASH_DAYS, deleted for good."""
     cutoff = int(now) - limits.TRASH_DAYS * 86400
@@ -75,10 +81,14 @@ def _old_trash(conn, now, out, more):
         (cutoff,))]
     for board_id in ids:
         # Elements in chunks first: a big board must not hold the lock for long.
+        # restore_board refuses a board past its days (app.py), so a board due
+        # here cannot come back half deleted. Each chunk still checks it is due.
         while True:
             if not more():
                 return False
             with db.Write(conn):
+                if not _due(conn, board_id, cutoff):
+                    break
                 gone = conn.execute(
                     "DELETE FROM elements WHERE rowid IN (SELECT rowid FROM elements "
                     "WHERE board_id = ? LIMIT ?)", (board_id, CHUNK)).rowcount
@@ -86,8 +96,7 @@ def _old_trash(conn, now, out, more):
                 break
         with db.Write(conn):
             # Checked again inside the lock: the owner may have restored it meanwhile.
-            row = conn.execute("SELECT deleted_at FROM boards WHERE id = ?", (board_id,)).fetchone()
-            if row is None or row[0] is None or row[0] >= cutoff:
+            if not _due(conn, board_id, cutoff):
                 continue
             rounds = [r[0] for r in conn.execute("SELECT id FROM vote_rounds WHERE board_id = ?", (board_id,))]
             for round_id in rounds:

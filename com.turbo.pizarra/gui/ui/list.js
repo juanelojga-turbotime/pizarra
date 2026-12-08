@@ -7,6 +7,7 @@
 import { h } from './dom.js';
 import { icon } from '../icons.js';
 import { ago } from '../format.js';
+import { MAX_NAME } from '../limits.js';
 
 export function renderListLoading(view, t) {
   view.replaceChildren(
@@ -38,6 +39,15 @@ export function cardMenuItems(t, board, { isAdmin, isManager }) {
   if (isAdmin || isManager) items.push({ label: t('list.duplicate'), value: 'duplicate' });
   items.push({ type: 'divider' }, { label: t('list.delete'), value: 'delete', destructive: true });
   return items;
+}
+
+// The duplicate's name, "<name> (copy)", within MAX_NAME characters. The
+// original name is cut, not the suffix, so the copy never looks like the
+// original. Counted in code points, as the back end counts.
+export function copyName(t, name) {
+  const room = MAX_NAME - [...t('list.copyName', { name: '' })].length;
+  const cut = [...name].slice(0, Math.max(0, room)).join('').trim();
+  return t('list.copyName', { name: cut }).trim();
 }
 
 // Trash shows for the admin, for managers (who own boards), and for anyone

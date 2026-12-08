@@ -5,14 +5,13 @@ import { makeApi } from './api.js';
 import { pickLanguage, makeT } from './i18n.js';
 import { startProbe } from './probe.js';
 import { boardSearch, pickStart } from './nav.js';
-import { renderList, renderListFailure, renderListLoading } from './ui/list.js';
+import { copyName, renderList, renderListFailure, renderListLoading } from './ui/list.js';
 import { openNewBoard, openRename } from './ui/newboard.js';
 import { openBoard } from './ui/board.js';
 import { askMyName } from './ui/name.js';
 import { openPeople } from './ui/people.js';
 import { openTrash } from './ui/trash.js';
 import { confirmAction } from './ui/confirm.js';
-import { MAX_NAME } from './limits.js';
 import { toast, toastError } from './ui/notices.js';
 
 // Every address parameter the GUI reads goes through here and is declared under
@@ -91,7 +90,7 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
   // Duplicate from the card menu: the copy is named "<name> (copy)" and can be
   // renamed like any board. Content only; the caller owns the copy.
   async function duplicateBoard(board) {
-    const name = [...t('list.copyName', { name: board.name })].slice(0, MAX_NAME).join('').trim();
+    const name = copyName(t, board.name);
     try {
       await api.duplicateBoard(board.id, name);
       toast(t('list.duplicated'));

@@ -20,13 +20,19 @@ export function boardMenuItems(t, role, { exportReady = false } = {}) {
   return items;
 }
 
+let lastMenu = null;
+
 // makeBoardMenu({t, name, role, onRename, onExport, onMembers}) -> the trigger button.
 export function makeBoardMenu({ t, name, role, onRename, onExport, onMembers }) {
   const trigger = h('button', { type: 'button', className: 'pana-button pana-button--ghost board-menu',
     'aria-label': t('menu.boardMenu', { name }) },
   h('span', { className: 'board-name' }, name), icon('arrow-down-01', 'pana-icon pana-icon--sm'));
   const actions = { rename: onRename, export: onExport, members: onMembers };
-  window.PanaMenu?.attach(trigger, boardMenuItems(t, role, { exportReady: !!onExport }),
+  // The design system adds the popup to <body>; only one board is open at a
+  // time, so a new menu drops the one before it (each rename makes a new one).
+  lastMenu?.remove();
+  const menu = window.PanaMenu?.attach(trigger, boardMenuItems(t, role, { exportReady: !!onExport }),
     (value) => actions[value]?.());
+  lastMenu = menu?.el || null;
   return trigger;
 }

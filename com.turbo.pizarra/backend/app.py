@@ -337,6 +337,11 @@ def restore_board(caller):
         role = board_role(conn, caller, board_id, allow_trash=True)
         need(role, "owner")
         with db.Write(conn):
+            # Past its days in Trash, housekeeping may already be deleting it:
+            # a restore now could bring back half a board.
+            deleted_at = conn.execute("SELECT deleted_at FROM boards WHERE id = ?", (board_id,)).fetchone()[0]
+            if deleted_at is not None and days_left(deleted_at, clock.now()) <= 0:
+                raise Fail("not_found", "This board's days in Trash are over.")
             conn.execute("UPDATE boards SET deleted_at = NULL WHERE id = ?", (board_id,))
             row = conn.execute("SELECT b.id, b.name, %s, b.element_count FROM boards b WHERE b.id = ?"
                                % UPDATED_AT, (board_id,)).fetchone()

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeT } from '../../gui/i18n.js';
 import { makeApi } from '../../gui/api.js';
-import { cardMenuItems, showsTrash } from '../../gui/ui/list.js';
+import { cardMenuItems, copyName, showsTrash } from '../../gui/ui/list.js';
 import { daysLeftText } from '../../gui/ui/trash.js';
 import { boardMenuItems } from '../../gui/ui/menu.js';
 
@@ -31,6 +31,16 @@ test('Trash shows for the admin, managers, and anyone with a board in Trash', ()
   assert.equal(showsTrash({ is_admin: false, is_manager: true, in_trash: 0 }), true);
   assert.equal(showsTrash({ is_admin: false, is_manager: false, in_trash: 1 }), true);
   assert.equal(showsTrash({ is_admin: false, is_manager: false, in_trash: 0 }), false);
+});
+
+test('a copy name keeps its suffix within MAX_NAME', () => {
+  assert.equal(copyName(t, 'Retro'), 'Retro (copy)');
+  const long = copyName(t, 'x'.repeat(100));
+  assert.equal([...long].length, 100);
+  assert.ok(long.endsWith(' (copy)'));
+  const es = copyName(makeT('es'), '😀'.repeat(100));
+  assert.equal([...es].length, 100);
+  assert.ok(es.endsWith(')'));
 });
 
 test('days left in both languages', () => {

@@ -3,6 +3,7 @@
 through scripts/run.sh."""
 import os
 import sqlite3
+import time
 
 from helpers import TrickCase
 from test_handlers import CircleServer
@@ -145,10 +146,11 @@ class MinimumRoleTest(BoardCase):
                     if name in ("remove_person", "set_person"):
                         self.person("zed@example.com", "Zed", False)
                     if name in ("delete_board", "restore_board"):
-                        # delete_board needs the board live, restore_board needs it in Trash.
+                        # delete_board needs the board live, restore_board needs it in
+                        # Trash, within its days (a board past them is refused).
                         with self.db() as conn:
                             conn.execute("UPDATE boards SET deleted_at = ? WHERE id = ?",
-                                         (None if name == "delete_board" else 1, self.board))
+                                         (None if name == "delete_board" else int(time.time()), self.board))
                     r = self.run_call(name, who)
                     if want is None:
                         self.assertTrue(r["ok"], r)

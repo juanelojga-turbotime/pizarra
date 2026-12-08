@@ -1,8 +1,10 @@
 """Duplicate, Trash and housekeeping (pizarra-backend.md, sections 10 and 14),
 through scripts/run.sh. Each role per call is in test_rules.MinimumRoleTest."""
 import os
+import sys
 import time
 
+from helpers import BACKEND
 from synchelp import SyncCase, create, delete, sticky
 from test_rules import ANA, BEN, EVE, MIA
 
@@ -105,6 +107,16 @@ class TrashTest(SyncCase):
         # Restoring a live board changes nothing.
         self.ok(self.ev("restore_board", {"board_id": self.board}, MIA))
 
+    def test_a_board_past_its_days_cannot_be_restored(self):
+        # Housekeeping may already be deleting it: a restore could bring back half a board.
+        self.ok(self.ev("delete_board", {"board_id": self.board}, MIA))
+        with self.db() as conn:
+            conn.execute("UPDATE boards SET deleted_at = ? WHERE id = ?",
+                         (int(time.time()) - 15 * DAY - 60, self.board))
+        for who in (MIA, {}):
+            self.assertEqual(self.ev("restore_board", {"board_id": self.board}, who)["error"], "not_found")
+        self.assertEqual(self.ok(self.call("list_trash", **MIA))["boards"][0]["days_left"], 0, "still in Trash")
+
     def test_the_trash_of_an_owner_holds_only_their_boards(self):
         other = self.ok(self.ev("create_board", {"name": "Admin's"}))["board"]["id"]
         self.ok(self.ev("delete_board", {"board_id": other}))
@@ -142,6 +154,38 @@ class HousekeepingTest(SyncCase):
         self.assertEqual([b["id"] for b in self.ok(self.call("list_trash"))["boards"]], [young])
         self.assertEqual(self.call("restore_board", "event", payload={"board_id": self.board}, **MIA)["error"],
                          "not_member")
+
+    def test_a_board_restored_during_a_purge_keeps_its_other_elements(self):
+        # Each chunk checks the board is still due, so a purge stops at once.
+        self.ok(self.sync([create(sticky()) for _ in range(3)]))
+        self.ok(self.ev("delete_board", {"board_id": self.board}, MIA))
+        self.age("UPDATE boards SET deleted_at = ? WHERE id = ?", int(time.time()) - 15 * DAY - 60, self.board)
+        sys.path.insert(0, BACKEND)
+        from core import db, housekeeping as hk
+        os.environ["TRICK_APP_SUPPORT"] = self.data
+        old_chunk, hk.CHUNK = hk.CHUNK, 1
+        calls = []
+
+        def more():  # the owner restores the board after the first chunk
+            calls.append(1)
+            if len(calls) == 2:
+                self.age("UPDATE boards SET deleted_at = NULL WHERE id = ?", self.board)
+            return True
+        try:
+            conn = db.connect()
+            try:
+                out = {"boards": 0}
+                self.assertTrue(hk._old_trash(conn, time.time(), out, more))
+            finally:
+                conn.close()
+        finally:
+            hk.CHUNK = old_chunk
+            del os.environ["TRICK_APP_SUPPORT"]
+        self.assertEqual(out["boards"], 0)
+        with self.db() as conn:
+            left = conn.execute("SELECT COUNT(*) FROM elements WHERE board_id = ?", (self.board,)).fetchone()[0]
+            self.assertIsNotNone(conn.execute("SELECT 1 FROM boards WHERE id = ?", (self.board,)).fetchone())
+        self.assertEqual(left, 2, "one chunk of one element went before the restore, no more")
 
     def test_old_tombstones_go_and_the_floor_rises(self):
         a, b, c = sticky(), sticky(), sticky()

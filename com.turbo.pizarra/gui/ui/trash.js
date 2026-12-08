@@ -44,9 +44,14 @@ export function openTrash({ t, api, onRestored }) {
   }
 
   function row(board) {
-    const button = h('button', { type: 'button', className: 'pana-button pana-button--secondary pana-button--sm',
-      'aria-label': t('trash.restoreName', { name: board.name }) }, t('trash.restore'));
-    button.addEventListener('click', () => restore(board, button));
+    // Once its days are over the back end refuses a restore (housekeeping may
+    // be deleting it), so no button is offered.
+    let button = null;
+    if (board.days_left > 0) {
+      button = h('button', { type: 'button', className: 'pana-button pana-button--secondary pana-button--sm',
+        'aria-label': t('trash.restoreName', { name: board.name }) }, t('trash.restore'));
+      button.addEventListener('click', () => restore(board, button));
+    }
     return h('li', { className: 'pana-list__item members-row' },
       h('span', { className: 'pana-list__start', 'aria-hidden': 'true' }, icon('grid-view', 'pana-icon pana-icon--secondary')),
       h('span', { className: 'pana-list__content' },
