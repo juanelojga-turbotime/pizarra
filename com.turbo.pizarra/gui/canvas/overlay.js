@@ -183,7 +183,7 @@ function tag(ctx, text, x, y, color, tokens) {
 //      resize: {el} | null (the element at its new size), create: box | null,
 //      editing: bool,
 //      box: {x, y, w, h} board | null, hover: id | null, showPlus: bool,
-//      unsaved: Set | null, glow: Map id -> start ms, now: ms, layout, authorLabel,
+//      unsaved: Set | null, glow: Map id -> {start ms, person}, now: ms, layout, authorLabel,
 //      nameTag(person) -> string, retryingLabel, arrowGeo(el) -> geometry | null,
 //      draft: an arrow being drawn | null, dots: {box, anchor} | null,
 //      table: the selected table's handles (draw/table.js, drawTableChrome) | null,
@@ -229,19 +229,21 @@ export function drawOverlay(ctx, cam, width, height, tokens, s) {
     tag(ctx, s.nameTag(person), b.x - g, b.y - g - 1, color, tokens);
   }
 
-  // The Pana glow.
-  for (const [id, start] of s.glow) {
+  // Who just changed what: a frame in the editor's colour and their name,
+  // as in FigJam; it holds, then fades in the last second.
+  for (const [id, g] of s.glow) {
     const el = s.store.get(id);
-    const t = (s.now - start) / GLOW_MS;
-    if (!el || t >= 1) continue;
-    const b = screenBox(cam, el, s);
+    const left = GLOW_MS - (s.now - g.start);
+    if (!el || left <= 0 || s.held.has(id)) continue;
+    const b = screenBox(cam, off(el), s);
+    const color = tokens.onTints[g.person.color] || tokens.accent;
     ctx.save();
-    ctx.globalAlpha = 1 - t;
-    ctx.shadowColor = tokens.accent;
-    ctx.shadowBlur = 18;
-    ctx.strokeStyle = tokens.accent;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(b.x - 3, b.y - 3, b.w + 6, b.h + 6);
+    ctx.globalAlpha = Math.min(1, left / 1000);
+    const geo = el.type === 'arrow' && s.arrowGeo ? s.arrowGeo(el) : null;
+    const gap = frameGap(el) + 1;
+    if (geo) strokeRoute(ctx, cam, geo.points, color, 3);
+    else { ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.strokeRect(b.x - gap, b.y - gap, b.w + 2 * gap, b.h + 2 * gap); }
+    tag(ctx, s.nameTag(g.person), b.x - gap, b.y - gap - 1, color, tokens);
     ctx.restore();
   }
 

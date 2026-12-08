@@ -52,7 +52,7 @@ import { makeStore } from '../store.js';
 import { makeHistory } from '../history.js';
 import { makeClipboard, copyItems, plainText, boundsOf, pasteChanges, pastedText } from '../clipboard.js';
 import { makeSync } from '../sync.js';
-import { heldByOthers } from '../presence.js';
+import { heldByOthers, tintOf } from '../presence.js';
 import { zAbove, zBelow, newId } from '../ids.js';
 import {
   MAX_SELECT, MAX_HOLDING, GLOW_MS, SHAPE_MIN, SECTION_MIN, HANDLE_PX, ATTACH_PX, DOT_SNAP_PX, LABEL_FONT,
@@ -1295,7 +1295,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     get selection() { return selection; },
     tool: () => toolbar.tool(), isSpace: () => hand.isSpace(), canEdit,
     showPlus: () => canEdit() && !editor,
-    setSelection, apply, edit, quickAdd, quickLink, setPlusHover, place, placeAt, showHeld, deleteSelection, resized,
+    setSelection, apply, edit, quickAdd, frontZ, quickLink, setPlusHover, place, placeAt, showHeld, deleteSelection, resized,
     hit, carried, rename: renameSection, toggleLock, say: (key) => toast(t(key)), duplicate: (dx, dy, ids) => duplicate([Math.round(dx), Math.round(dy)], ids),
     drawnBox: (el) => drawnBox(el, layout, tokens),
     near: nearArrow, reach: arrowReach, arrowGeo: (el) => arrowGeo(el), endAt, finishArrow, moved,
@@ -1643,11 +1643,25 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       showHeld(lost[0]);
     }
     const start = performance.now();
-    if (!reducedMotion()) {
-      for (const c of reply.changes || []) if (c.via === 'pana' && !c.deleted && c.updated_by !== reply.me) glow.set(c.id, start);
+    {
+      // Someone else's change, or my Pana's: frame it in their colour with
+      // their name, as FigJam does, until a while after their last change.
+      for (const c of reply.changes || []) {
+        if (c.deleted || (c.updated_by === reply.me && c.via !== 'pana')) continue;
+        glow.set(c.id, { start, person: editorOf(c, reply) });
+      }
       if (glow.size) animateGlow();
     }
     canvas.markOverlay();
+  }
+
+  // Who made change `c`: their presence when they are here, else the
+  // element's author when it is the same caller; the tint comes from the caller.
+  function editorOf(c, reply) {
+    const p = (reply.presence || []).find((x) => x.caller === c.updated_by);
+    const el = store.get(c.id);
+    const name = p ? p.name : (el && el.author === c.updated_by ? el.author_name : '');
+    return { caller: c.updated_by, name: name || '', color: p ? p.color : tintOf(c.updated_by || ''), via: c.via === 'pana' ? 'pana' : '' };
   }
 
   let glowFrame = 0;
@@ -1656,10 +1670,25 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     glowFrame = requestAnimationFrame(() => {
       glowFrame = 0;
       const now = performance.now();
-      for (const [id, s] of glow) if (now - s >= GLOW_MS) glow.delete(id);
+      for (const [id, g] of glow) if (now - g.start >= GLOW_MS) glow.delete(id);
       canvas.markOverlay();
       if (glow.size) animateGlow();
     });
+  }
+
+  // New z keys that bring `ids` above everything else, keeping their own
+  // order; empty when they already are on top.
+  function frontZ(ids) {
+    const cmp = (a, b) => (a.z < b.z ? -1 : a.z > b.z ? 1 : 0);
+    const els = [...ids].map((id) => store.get(id)).filter((el) => el && !el.locked).sort(cmp);
+    if (!els.length) return new Map();
+    const low = els[0].z;
+    const under = [...store.all()].some((x) => !ids.has(x.id) && x.z > low && x.type !== 'arrow');
+    if (!under) return new Map();
+    let top = store.zRange().top;
+    const out = new Map();
+    for (const el of els) { top = zAbove(top); out.set(el.id, top); }
+    return out;
   }
 
   function onRefused(refused) {

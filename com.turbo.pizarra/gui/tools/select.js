@@ -161,7 +161,8 @@ export function attachSelect(b) {
     const handle = onHandle(sx, sy);
     if (handle) { e.preventDefault(); b.setWidth(handle, !handle.wide); return; }
     const hit = b.hit(bx, by, HANDLE_PX / b.view.camera.zoom);
-    if (tool === 'sticky' && !hit) { e.preventDefault(); b.place(bx, by); return; }
+    // The sticky tool always adds, on top of whatever is under the pointer.
+    if (tool === 'sticky' && b.canEdit()) { e.preventDefault(); b.place(bx, by); return; }
     if (hit && b.held.has(hit.id)) { e.preventDefault(); b.showHeld(hit.id); return; }
     e.preventDefault();
     try { el.setPointerCapture(e.pointerId); } catch { /* a synthetic pointer */ }
@@ -322,8 +323,10 @@ export function attachSelect(b) {
     if (b.state.drag) {
       const { ids, ends, dx, dy } = b.state.drag;
       b.state.drag = null;
+      // What was dragged lands on top of what it was dropped on, and stays there.
+      const zs = (dx || dy) && !e.altKey && b.frontZ ? b.frontZ(ids) : new Map();
       const changes = [...ids].map((id) => b.store.get(id)).filter(Boolean)
-        .map((x) => ({ op: 'set', id: x.id, fields: b.moved(x, dx, dy, true, ends.get(x.id)) }))
+        .map((x) => ({ op: 'set', id: x.id, fields: { ...b.moved(x, dx, dy, true, ends.get(x.id)), ...(zs.has(x.id) ? { z: zs.get(x.id) } : {}) } }))
         .filter((c) => Object.keys(c.fields).length);
       // Alt-drag drags out a copy: the originals stay, the copy lands at the drop point.
       if ((dx || dy) && e.altKey && b.duplicate) b.duplicate(dx, dy, new Set(ids));
