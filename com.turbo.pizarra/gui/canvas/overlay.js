@@ -3,10 +3,11 @@
 // their colour and a name tag), the quick-add buttons, elements being dragged,
 // the "Not saved, retrying" mark, and the Pana glow. An arrow is marked along
 // its route, with a handle on each end; the arrow being drawn or re-ended and
-// the anchor dots of the element under the pointer are drawn here too.
-import { HANDLE_PX, GLOW_MS, QUICK_ADD_GAP, DOT_PX } from '../limits.js';
+// the anchor dots of the element under the pointer are drawn here too. A
+// selected locked element shows a small lock (step 6).
+import { HANDLE_PX, GLOW_MS, QUICK_ADD_GAP, DOT_PX, LOCK_PX } from '../limits.js';
 import { toScreen } from './camera.js';
-import { byZ, drawElement, drawnBox } from './scene.js';
+import { drawOrder, drawElement, drawnBox } from './scene.js';
 import { isShape } from './draw/frame.js';
 import { shapePath } from './draw/shape.js';
 import { ANCHORS, anchorPoint } from './route.js';
@@ -42,12 +43,12 @@ export function nearPluses(el, cam, sx, sy) {
 // The width handle of a selected sticky: the middle of its right edge.
 export const handlePoint = (el) => [el.x + el.w, el.y + el.h / 2];
 
-// The resize handles of a selected shape (corners and sides) or text box (the
-// two sides), in board units, on the box it is drawn in.
+// The resize handles of a selected shape or section (corners and sides) or
+// text box (the two sides), in board units, on the box it is drawn in.
 export function resizeHandles(el, box) {
   const { x, y, w, h } = box;
   if (el.type === 'text') return [{ key: 'w', x, y: y + h / 2 }, { key: 'e', x: x + w, y: y + h / 2 }];
-  if (!isShape(el)) return [];
+  if (!isShape(el) && el.type !== 'section') return [];
   return [
     { key: 'nw', x, y }, { key: 'n', x: x + w / 2, y }, { key: 'ne', x: x + w, y },
     { key: 'e', x: x + w, y: y + h / 2 }, { key: 'se', x: x + w, y: y + h },
@@ -88,6 +89,39 @@ function endHandle(ctx, cam, p, tokens) {
   ctx.restore();
 }
 
+// The design system's lock icon (square-lock-02), as canvas paths.
+let lockPaths = null;
+function lockIcon() {
+  if (!lockPaths) {
+    const svg = (typeof window !== 'undefined' && window.PanaIcons?.paths['square-lock-02']) || '';
+    lockPaths = [...svg.matchAll(/ d="([^"]+)"/g)].map((m) => new Path2D(m[1]));
+  }
+  return lockPaths;
+}
+
+// A small lock on the top-right corner of screen box b.
+function lockBadge(ctx, b, tokens) {
+  const r = LOCK_PX / 2 + 3;
+  const cx = b.x + b.w;
+  const cy = b.y;
+  ctx.save();
+  ctx.fillStyle = tokens.surface;
+  ctx.strokeStyle = tokens.accent;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.translate(cx - LOCK_PX / 2, cy - LOCK_PX / 2);
+  ctx.scale(LOCK_PX / 24, LOCK_PX / 24);
+  ctx.strokeStyle = tokens.text;
+  ctx.lineWidth = 1.8;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (const p of lockIcon()) ctx.stroke(p);
+  ctx.restore();
+}
+
 function tag(ctx, text, x, y, color, tokens) {
   ctx.font = `600 11px ${tokens.font}`;
   const w = ctx.measureText(text).width + 10;
@@ -120,7 +154,7 @@ export function drawOverlay(ctx, cam, width, height, tokens, s) {
   // Elements being dragged, drawn where they will land.
   if (s.drag) {
     // Arrows are not moved here: the scene draws them, following their ends.
-    const els = [...s.drag.ids].map((id) => s.store.get(id)).filter((el) => el && el.type !== 'arrow').sort(byZ);
+    const els = [...s.drag.ids].map((id) => s.store.get(id)).filter((el) => el && el.type !== 'arrow').sort(drawOrder);
     ctx.save();
     ctx.setTransform(ctx.getTransform().scale(z, z).translate(-cam.x + s.drag.dx, -cam.y + s.drag.dy));
     for (const el of els) drawElement(ctx, el, z, tokens, s.layout, { authorLabel: s.authorLabel });
@@ -175,6 +209,13 @@ export function drawOverlay(ctx, cam, width, height, tokens, s) {
     const b = screenBox(cam, off(el), s);
     ctx.strokeRect(b.x - 1, b.y - 1, b.w + 2, b.h + 2);
   }
+  // A lock on each selected locked element; on an arrow, at the end of its box.
+  for (const id of s.selection) {
+    const el = s.store.get(id);
+    if (el && el.locked) lockBadge(ctx, screenBox(cam, el, s), tokens);
+  }
+  ctx.strokeStyle = tokens.accent;
+  ctx.lineWidth = 2;
   if (s.selection.size === 1 && !s.drag && s.canEdit && !s.editing) {
     const el = s.store.get([...s.selection][0]);
     const geo = el && el.type === 'arrow' && !el.locked && s.arrowGeo ? s.arrowGeo(el) : null;

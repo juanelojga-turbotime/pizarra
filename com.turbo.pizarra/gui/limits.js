@@ -41,6 +41,9 @@ export const TEXT_SMALL = 16;
 export const TEXT_MEDIUM = 24;
 export const TEXT_LARGE = 40;
 export const LIST_INDENT = 24;
+export const SECTION_W = 600;
+export const SECTION_H = 400;
+export const SECTION_MIN = 100;
 
 // The browser only
 export const ZOOM_MIN = 0.1;
@@ -81,3 +84,10 @@ export const ATTACH_PX = 12;        // an end dropped this close to an element a
 export const DOT_PX = 4;            // the radius of an anchor dot, screen pixels
 export const DOT_SNAP_PX = 16;      // an end let go this close to a dot takes its side, screen pixels
 export const ARROW_MIN_PX = 8;      // a shorter drag with the arrow tool makes no arrow, screen pixels
+
+// Sections (section 9; step 6, proposed)
+export const SECTION_NAME_PX = 13;  // the name's text size, screen pixels at every zoom
+export const SECTION_NAME_GAP_PX = 4; // between the name and the frame, screen pixels
+export const SECTION_NAME_PAD_PX = 3; // around the name where a click reaches it, screen pixels
+export const SECTION_PAD = 40;      // "Create section" leaves this much room around the selection, board units
+export const LOCK_PX = 16;          // the lock badge on a selected locked element, screen pixels

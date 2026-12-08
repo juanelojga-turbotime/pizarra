@@ -5,6 +5,8 @@
 // boxes can be placed, written in (bold, lists, links), selected, moved, nudged,
 // resized, recoloured or filled, layered and deleted. Arrows join them, follow
 // their ends, carry a label, and keep a free end when an end's element goes.
+// Sections sit behind, carry what is inside their frame when they move, and
+// have a name and a colour; any element can be locked and unlocked (step 6).
 import { h, spinner } from './dom.js';
 import { icon } from '../icons.js';
 import { makeView } from '../canvas/view.js';
@@ -17,6 +19,7 @@ import { stickyHeight, stickyLines, stickyWidth } from '../canvas/draw/sticky.js
 import { shapeHeight, shapeInk } from '../canvas/draw/shape.js';
 import { laidOut } from '../canvas/draw/text.js';
 import { arrowGeometry } from '../canvas/draw/arrow.js';
+import { nameBox as sectionNameBox, nameFont, onBorder } from '../canvas/draw/section.js';
 import { distToRoute } from '../canvas/route.js';
 import {
   isShape, hasText, textFrame, textBoxSize, shapeNeed, resizeBox, linkHit, TEXT_SIZES, lineHeight,
@@ -27,6 +30,8 @@ import { stickyAt, neighbour } from '../tools/sticky.js';
 import { newShape, shapeBox } from '../tools/shape.js';
 import { newTextBox } from '../tools/text.js';
 import { endAt as arrowEndAt, endFields, boxFields, newArrow, movedArrow, freeEnds } from '../tools/arrow.js';
+import { newSection, sectionBox, sectionAround, contentsOf } from '../tools/section.js';
+import { openSectionName } from './sectionname.js';
 import { makeLayoutCache } from '../text/layout.js';
 import { textOf } from '../text/model.js';
 import { openEditor } from '../text/editor.js';
@@ -34,7 +39,9 @@ import { makeStore } from '../store.js';
 import { makeSync } from '../sync.js';
 import { heldByOthers } from '../presence.js';
 import { zAbove, zBelow, newId } from '../ids.js';
-import { MAX_SELECT, MAX_HOLDING, GLOW_MS, SHAPE_MIN, HANDLE_PX, ATTACH_PX, DOT_SNAP_PX, LABEL_FONT } from '../limits.js';
+import {
+  MAX_SELECT, MAX_HOLDING, GLOW_MS, SHAPE_MIN, SECTION_MIN, HANDLE_PX, ATTACH_PX, DOT_SNAP_PX, LABEL_FONT,
+} from '../limits.js';
 import { makeToolbar } from './toolbar.js';
 import { makeZoom, makeBackToContent } from './zoom.js';
 import { makeOptions, menuItems } from './options.js';
@@ -71,6 +78,9 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   let lastColor = 'yellow';
   let lastFill = 'blue';
   let lastStyle = 'straight';
+  let lastSection = 'blue';
+  let naming = null;            // the open name field of a section
+  const sections = new Set();   // ids of the live sections, for their names
   const cleanups = [];
   const state = { drag: null, box: null, hover: null, create: null, resize: null, arrow: null };
   // Which arrows are attached to each element, so they are placed again when it changes.
@@ -118,6 +128,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       drawScene(ctx, cam, w, hh, tokens, {
         visible: (rect) => [...grid.query(rect)].map((id) => live(store.get(id))).filter(Boolean),
         skip, editing: editor && editor.id, layout, authorLabel, arrowGeo: (el) => arrowGeo(el),
+        renaming: naming && naming.id, sectionPlaceholder: t('section.untitled'),
       });
     },
     drawOverlay: (ctx, cam, w, hh) => drawOverlay(ctx, cam, w, hh, tokens, {
@@ -152,6 +163,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     onFill: (f) => { lastFill = f; applySelected(() => ({ fill: f }), 'shape'); },
     onSize: (size) => applySelected((el) => ({ size, ...fitFields({ ...el, size }) }), 'text'),
     onStyle: (style) => { lastStyle = style; applySelected(() => ({ style }), 'arrow'); },
+    onSectionColor: (c) => { lastSection = c; applySelected(() => ({ color: c }), 'section'); },
     onMenu,
     boxOf: (el) => grid.boxes.get(el.id) || el,
   });
@@ -175,6 +187,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       }
       place.add(id);
       for (const a of attached.get(id) || []) place.add(a);
+      if (el && el.type === 'section') sections.add(id); else sections.delete(id);
       if (!el) { selection.delete(id); layout.forget(id); }
     }
     for (const id of place) {
@@ -185,6 +198,10 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     if (editor) {
       const el = store.get(editor.id);
       if (!el) closeEditor(false); else editor.update(el);
+    }
+    if (naming) {
+      const el = store.get(naming.id);
+      if (!el || el.locked) naming.close(false); else naming.update(el);
     }
     canvas.markScene();
     canvas.markOverlay();
@@ -210,7 +227,9 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   function arrowGeo(el, still = false) {
     let a = live(el);
     if (!still && state.arrow && !state.arrow.isNew && state.arrow.el.id === el.id) a = live(state.arrow.el);
-    else if (!still && state.drag && state.drag.ids.has(el.id)) a = { ...a, ...movedArrow(a, state.drag.dx, state.drag.dy, false) };
+    else if (!still && state.drag && state.drag.ids.has(el.id)) {
+      a = { ...a, ...movedArrow(a, state.drag.dx, state.drag.dy, false, state.drag.ends.get(el.id)) };
+    }
     return arrowGeometry(a, (id) => elementBox(id, still), layout, tokens, { editing: !!editor && editor.id === el.id });
   }
 
@@ -234,6 +253,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     const ids = grid.query({ x: bx - tol, y: by - tol, w: 2 * tol, h: 2 * tol });
     const els = [...ids].map((id) => store.get(id)).filter((el) => el && el.type !== 'arrow').sort(byZ).reverse();
     for (const el of els) {
+      // A section takes an arrow near its border only, so arrows can be drawn inside it.
+      if (el.type === 'section' && !onBorder(el, bx, by, tol)) continue;
       const b = elementBox(el.id, true);
       if (b && bx >= b.x - tol && bx <= b.x + b.w + tol && by >= b.y - tol && by <= b.y + b.h + tol) {
         return arrowEndAt(el, b, bx, by, otherId, DOT_SNAP_PX / canvas.camera.zoom);
@@ -278,9 +299,10 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     return [Math.round(p[0]), Math.round(p[1])];
   }
 
-  // The fields an element moved by (dx, dy) sends: an arrow moves its free ends.
-  function moved(el, dx, dy, round) {
-    if (el.type === 'arrow') return movedArrow(el, dx, dy, round);
+  // The fields an element moved by (dx, dy) sends: an arrow moves its free ends,
+  // or only the ends in `only` (those inside a moved section).
+  function moved(el, dx, dy, round, only = null) {
+    if (el.type === 'arrow') return movedArrow(el, dx, dy, round, only);
     return round ? { x: Math.round(el.x + dx), y: Math.round(el.y + dy) } : { x: el.x + dx, y: el.y + dy };
   }
 
@@ -318,6 +340,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   function createBox() {
     const c = state.create;
     if (!c) return null;
+    if (c.tool === 'section') return sectionBox(c.x0, c.y0, c.x1, c.y1);
     if (c.tool === 'text') return { x: Math.min(c.x0, c.x1), y: Math.min(c.y0, c.y1), w: Math.abs(c.x1 - c.x0), h: Math.abs(c.y1 - c.y0) };
     return { ...shapeBox(c.x0, c.y0, c.x1, c.y1, c.square), type: c.tool };
   }
@@ -346,6 +369,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       const next = { ...el, x: b.x, w: b.w, fixed_width: true };
       return { ...next, ...textBoxSize(next, laidOut(next, layout, tokens).laid) };
     }
+    if (el.type === 'section') return { ...el, ...resizeBox(box, key, dx, dy, SECTION_MIN, keep) };
     const b = resizeBox(box, key, dx, dy, SHAPE_MIN, keep);
     const next = { ...el, ...b };
     return { ...next, h: shapeHeight(next, layout, tokens) };
@@ -374,6 +398,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     selection = new Set(ids);
     if (changed) {
       if (editor && !selection.has(editor.id)) closeEditor(true);
+      if (naming && !selection.has(naming.id)) naming.close(true);
       canvas.markOverlay();
       refreshOptions();
       if (!live) sync?.presenceChanged();
@@ -381,7 +406,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   }
 
   function refreshOptions() {
-    const show = canEdit() && !editor && !state.drag && !state.box && !state.resize && !state.arrow && selection.size > 0;
+    const show = canEdit() && !editor && !naming && !state.drag && !state.box && !state.resize && !state.arrow && selection.size > 0;
     options.show(show ? [...selection].map((id) => store.get(id)).filter(Boolean) : []);
   }
 
@@ -389,6 +414,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     if (!canEdit()) return [];
     const ids = new Set(selection);
     if (editor) ids.add(editor.id);
+    if (naming) ids.add(naming.id);
     return [...ids].slice(0, MAX_HOLDING);
   }
 
@@ -470,15 +496,95 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       create(el);
       return;
     }
+    if (tool === 'section') {
+      const el = newSection(store, drag ? sectionBox(drag.x0, drag.y0, drag.x1, drag.y1) : sectionBox(bx, by, null, null), lastSection);
+      apply([{ op: 'create', el }]);
+      setSelection(new Set([el.id]));
+      renameSection(el.id);
+      return;
+    }
     const box = drag ? shapeBox(drag.x0, drag.y0, drag.x1, drag.y1, drag.square) : shapeBox(bx, by, null, null);
     create(newShape(store, tool, box, lastFill));
+  }
+
+  // ---- sections and the lock ----
+
+  // The box of a section's name, in board units at the current zoom.
+  function nameBoxOf(el) {
+    measureCtx.font = nameFont(tokens);
+    return sectionNameBox(el, canvas.camera.zoom, measureCtx.measureText(el.name || t('section.untitled')).width);
+  }
+  const sectionHits = { list: () => [...sections].map((id) => store.get(id)).filter(Boolean), nameBox: nameBoxOf };
+
+  // The top element at a board point, as everything that clicks sees it.
+  function hit(bx, by, tol) {
+    return hitTest(store, grid, bx, by, tol, nearArrow, arrowReach(), sectionHits);
+  }
+
+  // What a drag or nudge of the selection moves: the selected elements that are
+  // not locked and, for each selected section, what is inside its frame now
+  // (tools/section.js), unless it is locked or someone else holds it.
+  function carried(sel) {
+    const picked = [...sel].map((id) => store.get(id)).filter((el) => el && !el.locked);
+    const frames = picked.filter((el) => el.type === 'section');
+    const near = new Set();
+    for (const f of frames) for (const id of grid.query(f)) near.add(id);
+    const c = contentsOf(frames, [...near].map((id) => store.get(id)).filter(Boolean),
+      (el) => elementBox(el.id, true), (el) => el.locked || held.has(el.id));
+    for (const el of picked) { c.ids.add(el.id); c.ends.delete(el.id); }
+    return c;
+  }
+
+  // Open the name field of a section.
+  function renameSection(id) {
+    const el = store.get(id);
+    if (!el || el.type !== 'section' || !canEdit() || held.has(id) || el.locked) return;
+    closeEditor(true);
+    naming?.close(true);
+    setSelection(new Set([id]));
+    naming = openSectionName({
+      view: canvas, el, t, boxOf: nameBoxOf,
+      onDone: (name) => {
+        naming = null;
+        const cur = store.get(id);
+        if (name !== null && cur && !cur.locked) apply([{ op: 'set', id, fields: { name } }]);
+        canvas.markScene();
+        refreshOptions();
+        sync?.presenceChanged();
+        area.focus({ preventScroll: true });
+      },
+    });
+    canvas.markScene();
+    refreshOptions();
+    sync?.presenceChanged();
+  }
+
+  // "Create section": a frame around the selection, behind it, with its name field open.
+  function sectionFromSelection() {
+    const boxes = [...selection].map((id) => store.get(id)).filter((el) => el && el.type !== 'section')
+      .map((el) => grid.boxes.get(el.id)).filter(Boolean);
+    if (!boxes.length) return;
+    const el = newSection(store, sectionAround(boxes), lastSection);
+    apply([{ op: 'create', el }]);
+    setSelection(new Set([el.id]));
+    renameSection(el.id);
+  }
+
+  // Lock the selection, or unlock it when all of it is locked already.
+  function toggleLock() {
+    const els = [...selection].map((id) => store.get(id)).filter(Boolean);
+    if (!els.length) return;
+    const lock = !els.every((el) => el.locked);
+    closeEditor(true);
+    naming?.close(true);
+    apply(els.filter((el) => el.locked !== lock).map((el) => ({ op: 'set', id: el.id, fields: { locked: lock } })));
   }
 
   // ---- links ----
 
   // The link under a board point, if any (not in the text being edited).
   function linkAtPoint(bx, by) {
-    const el = hitTest(store, grid, bx, by, 0, nearArrow, arrowReach());
+    const el = hit(bx, by, 0);
     if (!el || (editor && editor.id === el.id)) return null;
     if (el.type === 'arrow') {
       const geo = arrowGeo(el);
@@ -561,6 +667,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   }
 
   function onMenu(value) {
+    if (value === 'lock' || value === 'unlock') { toggleLock(); return; }
+    if (value === 'section') { sectionFromSelection(); return; }
     const els = [...selection].map((id) => store.get(id)).filter((el) => el && !el.locked)
       .sort((a, b) => (a.z < b.z ? -1 : a.z > b.z ? 1 : 0));
     if (value === 'delete') { deleteSelection(); return; }
@@ -591,6 +699,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     tool: () => toolbar.tool(), isSpace: () => hand.isSpace(), canEdit,
     showPlus: () => canEdit() && !editor,
     setSelection, apply, edit, quickAdd, place, placeAt, showHeld, deleteSelection, resized,
+    hit, carried, rename: renameSection, toggleLock,
     drawnBox: (el) => drawnBox(el, layout, tokens),
     near: nearArrow, reach: arrowReach, arrowGeo: (el) => arrowGeo(el), endAt, finishArrow, moved,
     draftArrow: (from, to) => ({ ...newArrow(store, from, to, lastStyle), id: draftId }),
@@ -862,6 +971,9 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     editing: () => (editor ? editor.id : null),
     editorText: () => (editor ? editor.text() : null),
     drawnBox: (id) => { const el = store.get(id); return el ? drawnBox(el, layout, tokens) : null; },
+    // A section's name box, in board units at the current zoom; the open name field.
+    nameBox: (id) => { const el = store.get(id); return el && el.type === 'section' ? nameBoxOf(el) : null; },
+    naming: () => (naming ? naming.id : null),
     // An arrow's route and label box as drawn, in board units.
     route: (id) => { const el = store.get(id); const g = el && arrowGeo(el); return g ? g.points.map((p) => [...p]) : null; },
     labelBox: (id) => { const el = store.get(id); const g = el && arrowGeo(el); return g && g.label ? { ...g.label.box } : null; },
@@ -876,6 +988,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   return {
     destroy() {
       closeEditor(true);
+      naming?.close(true);
       sync?.flush(); // leaving with unsent changes: send them one last time
       alive = false;
       if (glowFrame) cancelAnimationFrame(glowFrame);

@@ -6,32 +6,49 @@
 // handle switches its two widths; a shape resizes from its corners and sides
 // (Shift keeps its proportions), a text box from its two sides. An arrow is hit
 // near its line or on its label; a selected arrow's two end handles drag its
-// ends, and the arrow tool's drag draws a new arrow (tools/arrow.js).
+// ends, and the arrow tool's drag draws a new arrow (tools/arrow.js). A section
+// is hit on its border or its name only; dragging or nudging it carries what
+// is inside its frame (tools/section.js), and a double-click renames it.
+// Ctrl/Cmd+Shift+L locks or unlocks the selection (step 6).
 import { HANDLE_PX, NUDGE_PX, NUDGE_BIG_PX, MAX_SELECT, ARROW_MIN_PX } from '../limits.js';
 import { toBoard, toScreen } from '../canvas/camera.js';
-import { byZ } from '../canvas/scene.js';
+import { byZ, drawOrder } from '../canvas/scene.js';
 import { plusPoints, handlePoint, nearPluses, PLUS_R, sides, resizeHandles } from '../canvas/overlay.js';
 import { isShape } from '../canvas/draw/frame.js';
+import { onBorder } from '../canvas/draw/section.js';
 import { endFields } from './arrow.js';
 
 // Tools that place an element with a click or a drag.
-const PLACERS = new Set(['text', 'rect', 'ellipse', 'diamond']);
+const PLACERS = new Set(['text', 'rect', 'ellipse', 'diamond', 'section']);
 
 const DRAG_PX = 3;
 
 const CURSORS = { n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize', ne: 'nesw-resize', sw: 'nesw-resize', nw: 'nwse-resize', se: 'nwse-resize' };
 
-// The top element at board point (bx, by). near(arrow, bx, by, tol) answers
-// whether the point is on an arrow; without it, arrows are never hit. `reach`
-// (board units) is how far from its line an arrow can be hit, so the grid is
-// searched that much wider: a level arrow's box is no taller than its line.
-export function hitTest(store, grid, bx, by, tol, near = null, reach = 0) {
-  const r = Math.max(tol, near ? reach : 0);
+// The top element at board point (bx, by), in drawing order, so anything on a
+// section wins over it. near(arrow, bx, by, tol) answers whether the point is
+// on an arrow; without it, arrows are never hit. `reach` (board units) is how
+// far from its line an arrow can be hit, so the grid is searched that much
+// wider: a level arrow's box is no taller than its line. A section is hit only
+// within max(tol, reach) of its border, or on its name: `sections` gives
+// { list() -> the live sections, nameBox(el) -> its name's box }, since the
+// name sits outside the frame the grid knows.
+export function hitTest(store, grid, bx, by, tol, near = null, reach = 0, sections = null) {
+  const r = Math.max(tol, reach);
   const ids = grid.query({ x: bx - r, y: by - r, w: 2 * r, h: 2 * r });
-  const els = [...ids].map((id) => store.get(id)).filter(Boolean).sort(byZ).reverse();
-  return els.find((el) => (el.type === 'arrow'
+  const els = [...ids].map((id) => store.get(id)).filter(Boolean).sort(drawOrder).reverse();
+  const hit = els.find((el) => (el.type === 'arrow'
     ? !!near && near(el, bx, by, tol)
-    : bx >= el.x - tol && bx <= el.x + el.w + tol && by >= el.y - tol && by <= el.y + el.h + tol)) || null;
+    : el.type === 'section' ? onBorder(el, bx, by, r)
+      : bx >= el.x - tol && bx <= el.x + el.w + tol && by >= el.y - tol && by <= el.y + el.h + tol)) || null;
+  if (hit && hit.type !== 'section') return hit;
+  if (!sections) return hit;
+  // A name above a section, or the hit border: the top section wins.
+  const named = [...sections.list()].filter((el) => {
+    const b = sections.nameBox(el);
+    return b && bx >= b.x && bx <= b.x + b.w && by >= b.y && by <= b.y + b.h;
+  });
+  return [...named, ...(hit ? [hit] : [])].sort(byZ).pop() || null;
 }
 
 export function attachSelect(b) {
@@ -68,7 +85,7 @@ export function attachSelect(b) {
   function resizeAt(sx, sy) {
     if (!b.canEdit() || b.selection.size !== 1) return null;
     const s = b.store.get([...b.selection][0]);
-    if (!s || s.locked || (!isShape(s) && s.type !== 'text')) return null;
+    if (!s || s.locked || (!isShape(s) && s.type !== 'text' && s.type !== 'section')) return null;
     for (const hd of resizeHandles(s, b.drawnBox(s))) {
       const [hx, hy] = toScreen(b.view.camera, hd.x, hd.y);
       if (Math.abs(hx - sx) <= HANDLE_PX + 2 && Math.abs(hy - sy) <= HANDLE_PX + 2) return { el: s, key: hd.key };
@@ -136,7 +153,7 @@ export function attachSelect(b) {
     if (plus) { e.preventDefault(); b.quickAdd(plus.el, plus.side); return; }
     const handle = onHandle(sx, sy);
     if (handle) { e.preventDefault(); b.setWidth(handle, !handle.wide); return; }
-    const hit = hitTest(b.store, b.grid, bx, by, HANDLE_PX / b.view.camera.zoom, b.near, b.reach());
+    const hit = b.hit(bx, by, HANDLE_PX / b.view.camera.zoom);
     if (tool === 'sticky' && !hit) { e.preventDefault(); b.place(bx, by); return; }
     if (hit && b.held.has(hit.id)) { e.preventDefault(); b.showHeld(hit.id); return; }
     e.preventDefault();
@@ -172,7 +189,7 @@ export function attachSelect(b) {
       let next = null;
       if (plusAt(sx, sy)) next = b.state.hover;
       else {
-        const hit = hitTest(b.store, b.grid, bx, by, 0, b.near, b.reach());
+        const hit = b.hit(bx, by, 0);
         const cur = b.state.hover && b.store.get(b.state.hover);
         if (hit) next = hit.id;
         else if (cur && cur.type === 'sticky' && nearPluses(cur, b.view.camera, sx, sy)) next = cur.id;
@@ -214,8 +231,10 @@ export function attachSelect(b) {
       return;
     }
     if (press.hit && b.canEdit() && !press.hit.locked) {
-      const ids = new Set([...b.selection].filter((id) => { const x = b.store.get(id); return x && !x.locked; }));
-      b.state.drag = { ids, dx: bx - press.bx, dy: by - press.by };
+      // What moves is fixed when the drag starts: a section takes what is
+      // inside its frame at that moment.
+      if (!press.carry) press.carry = b.carried(b.selection);
+      b.state.drag = { ...press.carry, dx: bx - press.bx, dy: by - press.by };
       b.markScene();
     } else if (!press.hit) {
       const box = { x: Math.min(bx, press.bx), y: Math.min(by, press.by), w: Math.abs(bx - press.bx), h: Math.abs(by - press.by) };
@@ -264,10 +283,10 @@ export function attachSelect(b) {
       return;
     }
     if (b.state.drag) {
-      const { ids, dx, dy } = b.state.drag;
+      const { ids, ends, dx, dy } = b.state.drag;
       b.state.drag = null;
       const changes = [...ids].map((id) => b.store.get(id)).filter(Boolean)
-        .map((x) => ({ op: 'set', id: x.id, fields: b.moved(x, dx, dy, true) }))
+        .map((x) => ({ op: 'set', id: x.id, fields: b.moved(x, dx, dy, true, ends.get(x.id)) }))
         .filter((c) => Object.keys(c.fields).length);
       if (changes.length && (dx || dy)) b.apply(changes);
       b.markScene();
@@ -297,15 +316,16 @@ export function attachSelect(b) {
     if (b.tool() !== 'select' || !b.canEdit()) return;
     const [sx, sy] = point(e);
     const [bx, by] = toBoard(b.view.camera, sx, sy);
-    const hit = hitTest(b.store, b.grid, bx, by, 0, b.near, b.reach());
-    if (hit && !b.held.has(hit.id) && !hit.locked) b.edit(hit.id);
+    const hit = b.hit(bx, by, 0);
+    if (!hit || b.held.has(hit.id) || hit.locked) return;
+    if (hit.type === 'section') b.rename(hit.id); else b.edit(hit.id);
   }
 
   function contextmenu(e) {
     e.preventDefault();
     const [sx, sy] = point(e);
     const [bx, by] = toBoard(b.view.camera, sx, sy);
-    const hit = hitTest(b.store, b.grid, bx, by, 0, b.near, b.reach());
+    const hit = b.hit(bx, by, 0);
     if (!hit || b.held.has(hit.id)) return;
     if (!b.selection.has(hit.id)) b.setSelection(new Set([hit.id]));
     b.contextMenu(e.clientX, e.clientY);
@@ -314,6 +334,10 @@ export function attachSelect(b) {
   // Keys on the board area. Answers true when it used the key.
   function key(e) {
     const mod = e.ctrlKey || e.metaKey;
+    if (mod && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'l') {
+      if (b.canEdit() && b.selection.size) b.toggleLock();
+      return true;
+    }
     if (mod && e.key.toLowerCase() === 'a' && !e.altKey) {
       const all = [...b.store.all()].filter((x) => !x.locked && !b.held.has(x.id)).sort(byZ).slice(0, MAX_SELECT + 1);
       b.setSelection(new Set(all.map((x) => x.id)));
@@ -323,12 +347,17 @@ export function attachSelect(b) {
     if (e.key === 'Escape' && b.selection.size) { b.setSelection(new Set()); return true; }
     if (!b.canEdit() || !b.selection.size) return false;
     if (e.key === 'Delete' || e.key === 'Backspace') { b.deleteSelection(); return true; }
-    if (e.key === 'Enter' && b.selection.size === 1) { b.edit([...b.selection][0]); return true; }
+    if (e.key === 'Enter' && b.selection.size === 1) {
+      const one = b.store.get([...b.selection][0]);
+      if (one && one.type === 'section') b.rename(one.id); else if (one) b.edit(one.id);
+      return true;
+    }
     const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (dir) {
       const step = (e.shiftKey ? NUDGE_BIG_PX : NUDGE_PX) / b.view.camera.zoom;
-      const changes = [...b.selection].map((id) => b.store.get(id)).filter((x) => x && !x.locked)
-        .map((x) => ({ op: 'set', id: x.id, fields: b.moved(x, dir[0] * step, dir[1] * step, false) }))
+      const { ids, ends } = b.carried(b.selection);
+      const changes = [...ids].map((id) => b.store.get(id)).filter(Boolean)
+        .map((x) => ({ op: 'set', id: x.id, fields: b.moved(x, dir[0] * step, dir[1] * step, false, ends.get(x.id)) }))
         .filter((c) => Object.keys(c.fields).length);
       if (changes.length) b.apply(changes);
       return true;

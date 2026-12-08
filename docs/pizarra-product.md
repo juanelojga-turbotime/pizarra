@@ -1107,6 +1107,7 @@ Juan did not decide these in the session. Each is a default that can be changed.
 
 - Zoom range is 10% to 400%.
 - Deleting a section deletes only its frame. Locking a section locks only its frame.
+- A section placed with a click is 600 by 400; a new section is blue until another colour is picked, and has no name until one is typed ("Section" shows faded). An arrow attaches to a section when let go near its border (step 6).
 - A shape grows in height when its text does not fit.
 - The table tool has a button but no key.
 - Duplicating a board does not copy its members.

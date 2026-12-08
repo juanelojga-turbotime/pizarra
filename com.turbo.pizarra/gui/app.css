@@ -170,3 +170,7 @@ body.screen-board #view { max-width: none; padding: 0; height: 100dvh; }
 .board-swatch--teal, .board-who__avatar--teal { --_tint: var(--pana-tint-teal); --_ink: var(--pana-tint-on-teal); }
 .board-swatch--yellow, .board-who__avatar--yellow { --_tint: var(--pana-tint-yellow); --_ink: var(--pana-tint-on-yellow); }
 .board-who__avatar { background: var(--_tint); color: var(--_ink); }
+/* Step 6: a section's name field, over the name above its frame. */
+.board-section-name {
+  position: absolute; left: 0; top: 0; width: 240px; pointer-events: auto; z-index: 2;
+}

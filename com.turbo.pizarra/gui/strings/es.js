@@ -258,6 +258,13 @@ export default {
   'style.straight': "Recta",
   'style.elbow': "En ángulo",
   'menu.label': "Editar etiqueta",
+  // Step 6: sections and lock
+  'tool.section': "Sección",
+  'section.untitled': "Sección",
+  'section.name': "Nombre de la sección",
+  'menu.lock': "Bloquear",
+  'menu.unlock': "Desbloquear",
+  'menu.section': "Crear sección",
   'format.label': "Formato",
   'format.bold': "Negrita (Ctrl+B)",
   'format.bullets': "Lista con viñetas",
