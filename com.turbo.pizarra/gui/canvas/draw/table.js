@@ -4,7 +4,7 @@
 // column and cell is) is shared by drawing, hit testing, the editor and the
 // tools; no DOM, so `node --test` runs it.
 import {
-  TABLE_FONT, TABLE_PAD, TABLE_ROW_H, FAR_ZOOM, STICKY_LINE, STRIP_PX, STRIP_GAP_PX, TABLE_PLUS_R, COL_EDGE_PX,
+  TABLE_FONT, TABLE_PAD, TABLE_ROW_H, FAR_ZOOM, STICKY_LINE, STRIP_PX, STRIP_GAP_PX, TABLE_PLUS_R, TABLE_PLUS_HIT_PX, COL_EDGE_PX,
 } from '../../limits.js';
 import { toScreen } from '../camera.js';
 import { fontsFor } from '../../text/layout.js';
@@ -142,13 +142,14 @@ const nearest = (edges, key, v) => edges.reduce((best, e) => (Math.abs(e[key] - 
 
 // The edge whose plus shows while the pointer is near the handles: {kind,
 // after}, or null. The plus of a row or column edge appears only there, so an
-// unseen plus can never be clicked.
+// unseen plus can never be clicked. The band runs from beyond the pluses down
+// to the table's edge, the gap under the handles included (issue #43).
 export function plusHover(ch, sx, sy) {
-  const r = TABLE_PLUS_R + 2;
-  if (sy >= ch.colPlusY - r && sy <= ch.top + STRIP_PX && sx >= ch.x0 - r && sx <= ch.x0 + ch.w + r) {
+  const r = TABLE_PLUS_R + TABLE_PLUS_HIT_PX;
+  if (sy >= ch.colPlusY - r && sy < ch.y0 && sx >= ch.x0 - r && sx <= ch.x0 + ch.w + r) {
     return { kind: 'col', after: nearest(ch.colEdges, 'x', sx).after };
   }
-  if (sx >= ch.rowPlusX - r && sx <= ch.left + STRIP_PX && sy >= ch.y0 - r && sy <= ch.y0 + ch.h + r) {
+  if (sx >= ch.rowPlusX - r && sx < ch.x0 && sy >= ch.y0 - r && sy <= ch.y0 + ch.h + r) {
     return { kind: 'row', after: nearest(ch.rowEdges, 'y', sy).after };
   }
   return null;
@@ -166,7 +167,7 @@ export function plusPoint(ch, hover) {
 export function chromeAt(ch, sx, sy, hover = plusHover(ch, sx, sy)) {
   if (hover) {
     const [px, py] = plusPoint(ch, hover);
-    if (Math.hypot(sx - px, sy - py) <= TABLE_PLUS_R + 2) return { type: 'plus', ...hover };
+    if (Math.hypot(sx - px, sy - py) <= TABLE_PLUS_R + TABLE_PLUS_HIT_PX) return { type: 'plus', ...hover };
   }
   if (sy >= ch.top && sy <= ch.y0 + ch.h) {
     for (const e of ch.colEdges.slice(1)) if (Math.abs(sx - e.x) <= COL_EDGE_PX) return { type: 'edge', col: e.after };
@@ -235,10 +236,12 @@ export function drawTableChrome(ctx, cam, tokens, ui) {
     ctx.fill();
     ctx.stroke();
     ctx.strokeStyle = tokens.text;
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    const arm = Math.round(TABLE_PLUS_R / 2);
     ctx.beginPath();
-    ctx.moveTo(px - 4, py); ctx.lineTo(px + 4, py);
-    ctx.moveTo(px, py - 4); ctx.lineTo(px, py + 4);
+    ctx.moveTo(px - arm, py); ctx.lineTo(px + arm, py);
+    ctx.moveTo(px, py - arm); ctx.lineTo(px, py + arm);
     ctx.stroke();
   }
   ctx.restore();

@@ -9,7 +9,7 @@ import {
 import { tableGeometry, tableSize, cellAt, rowNeed, tableChrome, chromeAt, plusHover } from '../../gui/canvas/draw/table.js';
 import { makeLayoutCache } from '../../gui/text/layout.js';
 import { makeStore } from '../../gui/store.js';
-import { TABLE_COL_W, TABLE_ROW_H, TABLE_PAD, MAX_TABLE_ROWS, STRIP_PX, STRIP_GAP_PX, TABLE_PLUS_R } from '../../gui/limits.js';
+import { TABLE_COL_W, TABLE_ROW_H, TABLE_PAD, MAX_TABLE_ROWS, STRIP_PX, STRIP_GAP_PX, TABLE_PLUS_R, TABLE_PLUS_HIT_PX } from '../../gui/limits.js';
 
 const text = (s) => ({ s, marks: [] });
 const table = (fields = {}) => ({
@@ -161,4 +161,19 @@ test('the handles beside a selected table: bars, column lines and the shown plus
   assert.equal(plusHover(ch, 600, 600), null);
   assert.equal(chromeAt(ch, 150, 150), null, 'a cell is not a handle');
   assert.ok(ch.colPlusY + TABLE_PLUS_R < ch.top + 1);
+});
+
+test('the table pluses are big enough to hit and show all the way down to the table (issue #43)', () => {
+  const g = tableGeometry(table(), layout, tokens);
+  const ch = tableChrome(g, { x: -100, y: -100, zoom: 1 });
+  assert.ok(TABLE_PLUS_R >= 11, 'as big as the quick-add pluses');
+  // In the gap between the handles and the table, the plus still shows.
+  assert.deepEqual(plusHover(ch, 100 + TABLE_COL_W + 3, ch.y0 - 1), { kind: 'col', after: 'c1' });
+  assert.deepEqual(plusHover(ch, ch.x0 - 1, 100 + 3), { kind: 'row', after: null });
+  // A click just outside the drawn circle still reaches it.
+  const near = TABLE_PLUS_R + TABLE_PLUS_HIT_PX - 1;
+  assert.deepEqual(chromeAt(ch, 100 + TABLE_COL_W + near, ch.colPlusY), { type: 'plus', kind: 'col', after: 'c1' });
+  assert.deepEqual(chromeAt(ch, ch.rowPlusX, 100 - near), { type: 'plus', kind: 'row', after: null });
+  // The table itself is not part of the band.
+  assert.equal(plusHover(ch, 150, ch.y0 + 1), null);
 });

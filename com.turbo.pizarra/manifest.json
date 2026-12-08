@@ -1,7 +1,7 @@
 {
   "id": "com.turbo.pizarra",
   "name": "Pizarra",
-  "version": "0.12.0",
+  "version": "0.12.5",
   "icon": "hugeicons:pen-tool-03",
   "links": {
     "board": "the id of a board, from list_boards; read on boot and looked up before use",

@@ -6,7 +6,7 @@
 // the anchor dots of the element under the pointer are drawn here too. A
 // selected locked element shows a small lock (step 6). My vote dots and a
 // round's results are drawn here too (draw/vote.js).
-import { HANDLE_PX, GLOW_MS, QUICK_ADD_GAP, DOT_PX, LOCK_PX } from '../limits.js';
+import { HANDLE_PX, GLOW_MS, QUICK_ADD_GAP, DOT_PX, LOCK_PX, TEXT_FRAME_PX } from '../limits.js';
 import { toScreen } from './camera.js';
 import { drawOrder, drawElement, drawnBox } from './scene.js';
 import { isShape } from './draw/frame.js';
@@ -57,6 +57,19 @@ export function resizeHandles(el, box) {
     { key: 'e', x: x + w, y: y + h / 2 }, { key: 'se', x: x + w, y: y + h },
     { key: 's', x: x + w / 2, y: y + h }, { key: 'sw', x, y: y + h }, { key: 'w', x, y: y + h / 2 },
   ];
+}
+
+// How far the selection frame stands off an element's box, in screen pixels:
+// a text box has no edge of its own, so its frame keeps clear of the text
+// (issue #43).
+export const frameGap = (el) => (el && el.type === 'text' ? TEXT_FRAME_PX : 1);
+
+// A resize handle in screen pixels. A text box's side handles sit on its
+// frame, out by frameGap.
+export function handleScreen(cam, el, hd) {
+  const [x, y] = toScreen(cam, hd.x, hd.y);
+  if (el.type !== 'text') return [x, y];
+  return [x + (hd.key === 'e' ? 1 : -1) * (frameGap(el) - 1), y];
 }
 
 function screenBox(cam, el, s) {
@@ -180,8 +193,9 @@ export function drawOverlay(ctx, cam, width, height, tokens, s) {
     if (geo) strokeRoute(ctx, cam, geo.points, color, 4);
     ctx.strokeStyle = color;
     ctx.lineWidth = 2;
-    if (!geo) ctx.strokeRect(b.x - 2, b.y - 2, b.w + 4, b.h + 4);
-    tag(ctx, s.nameTag(person), b.x - 2, b.y - 3, color, tokens);
+    const g = frameGap(el) + 1;
+    if (!geo) ctx.strokeRect(b.x - g, b.y - g, b.w + 2 * g, b.h + 2 * g);
+    tag(ctx, s.nameTag(person), b.x - g, b.y - g - 1, color, tokens);
   }
 
   // The Pana glow.
@@ -212,7 +226,8 @@ export function drawOverlay(ctx, cam, width, height, tokens, s) {
       continue;
     }
     const b = screenBox(cam, off(el), s);
-    ctx.strokeRect(b.x - 1, b.y - 1, b.w + 2, b.h + 2);
+    const g = frameGap(el);
+    ctx.strokeRect(b.x - g, b.y - g, b.w + 2 * g, b.h + 2 * g);
   }
   // A lock on each selected locked element; on an arrow, at the end of its box.
   for (const id of s.selection) {
@@ -241,7 +256,7 @@ export function drawOverlay(ctx, cam, width, height, tokens, s) {
       ctx.fillStyle = tokens.surface;
       ctx.lineWidth = 1.5;
       for (const hd of resizeHandles(shown, drawnBox(shown, s.layout, tokens))) {
-        const [hx, hy] = toScreen(cam, hd.x, hd.y);
+        const [hx, hy] = handleScreen(cam, shown, hd);
         ctx.fillRect(hx - HANDLE_PX / 2 - 1, hy - HANDLE_PX / 2 - 1, HANDLE_PX + 2, HANDLE_PX + 2);
         ctx.strokeRect(hx - HANDLE_PX / 2 - 1, hy - HANDLE_PX / 2 - 1, HANDLE_PX + 2, HANDLE_PX + 2);
       }

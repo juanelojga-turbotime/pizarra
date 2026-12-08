@@ -179,6 +179,15 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   });
   cleanups.push(() => canvas.destroy());
   cleanups.push(watchTheme(() => { tokens = readTokens(); layout.clear(); canvas.markScene(); canvas.markOverlay(); }));
+  // Text is measured in Inter, but the canvas may only fetch it on first use:
+  // until then the browser measures in the fallback font, which is narrower, so
+  // text ran past its box and its frame (issue #43). Lay out again once it loads.
+  if (document.fonts) {
+    const relayout = () => { layout.clear(); canvas.markScene(); canvas.markOverlay(); };
+    Promise.all([document.fonts.load(`16px ${tokens.font}`), document.fonts.load(`700 16px ${tokens.font}`)]).then(relayout, () => {});
+    document.fonts.addEventListener('loadingdone', relayout);
+    cleanups.push(() => document.fonts.removeEventListener('loadingdone', relayout));
+  }
 
   // The table tool's Popover (rows and columns), on its toolbar button.
   let picker = null;

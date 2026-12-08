@@ -6,6 +6,7 @@ import {
   STICKY_W, STICKY_WIDE_W, STICKY_MIN_H, STICKY_PAD, STICKY_FONT, STICKY_LINE, AUTHOR_FONT, FAR_ZOOM,
 } from '../../limits.js';
 import { laidOut, paintText, paintFarLines } from './text.js';
+import { stronger, STICKY_DARK_STRENGTH } from '../tokens.js';
 
 export const RADIUS = 6;
 export const LINE_H = STICKY_FONT * STICKY_LINE;
@@ -31,9 +32,16 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h);
 }
 
+// The colour a sticky's tint is drawn in, over the surface colour.
+export function stickyFill(color, tokens) {
+  const tint = tokens.tints[color] || tokens.tints.yellow;
+  return tokens.dark ? stronger(tint, STICKY_DARK_STRENGTH) : tint;
+}
+
 // ctx is already in board units (scaled by the camera).
 export function drawSticky(ctx, el, zoom, tokens, layout, { hideText = false, authorLabel } = {}) {
-  const fill = tokens.tints[el.color] || tokens.tints.yellow;
+  // In the dark theme the tint is drawn stronger (tokens.js, STICKY_DARK_STRENGTH).
+  const fill = stickyFill(el.color, tokens);
   const ink = tokens.onTints[el.color] || tokens.text;
   if (zoom < FAR_ZOOM) {
     ctx.fillStyle = tokens.surface;
