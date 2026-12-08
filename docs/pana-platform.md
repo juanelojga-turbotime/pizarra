@@ -2,7 +2,7 @@
 
 Everything we know about Pana that matters for building Pizarra. Read this before asking Pana anything. When Pana answers something new, add it here with the date.
 
-Last updated: 7 Dec 2026 (Pana-to-Pana access and the email join key, how the Circle works and its port, payload cap per field, Backstage repo per trick, build model, step 1 probe built).
+Last updated: 7 Dec 2026 (People and sharing in a trick's screen: no Dialog on a Dialog, no link to the share panel, no host name; Pana-to-Pana access and the email join key, how the Circle works and its port, payload cap per field, Backstage repo per trick, build model, step 1 probe built).
 
 How to read the confidence marks:
 
@@ -231,6 +231,15 @@ Setup asked about: the host's Pizarra gives board access by picking people by th
 - There is no @handle. The only display value is the Circle's `peer_name` (`get_circle`'s `name`), and it can be empty. A guest's call carries no name, only id and email. Show the name, with the email only as the fallback. (Confirmed from code) Whether the central service has a profile or handle call: Unverified.
 - Seen in the same chat: the host's Pizarra on Development auto-updated from 0.2.0 to 0.2.1 at 5:30pm, after PR #13. (Observed)
 
+### People and sharing in a trick's screen (asked 7 Dec 2026, 8:20pm)
+
+Setup asked about: Pizarra's admin People dialog opens "Add from Circle" as a second Dialog on top of it, and asks the admin to type their own name. Pana read the Design System guides (its copy inside Design Showcase), the platform code on the host and every shipped trick.
+
+- A Dialog on top of a Dialog is not a documented pattern. The Dialog guide says nothing about nesting and points other needs to AlertDialog, BottomSheet, Popover or CommandPalette. For a second step, swap the Dialog body and give it a Button back action, the way component details work in Design Showcase. A Popover also fits small forms: its guide names "a small share form". (Confirmed from the guides in Design Showcase) Whether Camila's live branch has a newer rule: Unverified.
+- A trick's screen cannot open or link to Pana's share panel. Pana tells a trick only its back navigation; there is no share message, link or URL. Sharing goes through Pana's chat or the frame's own share button. (Confirmed from the platform code on the host and the shipped tricks) The app's own code is not on the host, so an undocumented route could still exist: Unverified.
+- A share is pending, accepted or declined, and it goes to an email. (Confirmed from the share-handling code) What the share panel shows, whether it picks from the Circle and its exact words: Unverified; that interface lives in the app, not on the host. Pana offered to match the words from a screenshot.
+- A trick cannot learn the host's display name. The host's own calls carry only `TRICK_CALLER_ROLE=owner`; a guest's carry id, email and permission, no name. The host's Circle does not list the host, and the Pana profile name is not passed to tricks. So Pizarra keeps `admin_name`. (Confirmed from the caller code; that no profile lookup exists is inferred)
+
 ### Panas acting on tricks (asked 4 Dec 2026, 7:41pm)
 
 Pana read the server's trick handler runner, the guest login check and the share tool's host call code.
@@ -325,7 +334,8 @@ Ask Pana or test, then move the answer into the sections above.
 - Which keyboard shortcuts reach the iframe. Known: the SDK takes Cmd/Ctrl+K.
 - Paste from the clipboard: the `paste` event, since `clipboard-read` is not allowed.
 - Sound with Web Audio (`autoplay` is allowed).
-- Caller's name and avatar from the SDK.
+- Caller's name and avatar from the SDK. (7 Dec 2026, 8:20pm: no name reaches a trick, host or guest; section 3.)
+- What Pana's share panel shows (Circle picker, pending and accepted, its words). Needs a screenshot of the panel; Pana will match the words.
 - Whether polling `sync` holds with about 20 guests on a 2 vCPU host (project gate).
 - The fastest runtime on the host for a handler that must not start Python. Narrowed on 5 Dec 2026: every handler starts through `bash`, and the host has no compilers, so the choices are a prebuilt static Rust or Go binary behind the wrapper, or `node` (version unknown, and its start-up is not faster than Python's). Measure in the first test step.
 - ~~The exact trick SDK calls and the manifest format.~~ Answered on 5 Dec 2026 in "Build details" above. Still open: the event schema has no array or object type, so how to send a list of changes in one event. Pizarra's choice (5 Dec 2026): one `string` field holding JSON, checked by the handler (`pizarra-tech.md`, section 5).
@@ -364,6 +374,7 @@ Step 1 of `pizarra-plan.md` answers the caller, language, theme, paste, keys, `b
 
 ## Log
 
+- 7 Dec 2026, 8:20pm: Pana answered four questions on people and sharing in a trick's screen (section 3). No Dialog on a Dialog: swap the Dialog body with a back Button. A trick cannot open the share panel or learn the host's name.
 - 7 Dec 2026, evening: observed on the host that `get_circle` works from a handler, and that it leaves out Juan Ramírez (section 3). Pizarra 0.3.3 offers the Circle in the members panel.
 - 7 Dec 2026, 5:29pm: Pana answered four questions on Pana-to-Pana access (section 3). A Circle entry has no Pana user id and a share takes only an email, so the email is the only join key until a person's first call binds their `TRICK_CALLER_ID`.
 - 7 Dec 2026, 4:46pm: Pana answered five questions on the Circle (section 3). Connections are two-way and accepted by request, each Pana has its own Circle, and a handler reaches `get_circle` on `WEBHOOK_PORT` (8443), not `PORT`.
