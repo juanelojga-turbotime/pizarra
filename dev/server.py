@@ -193,6 +193,9 @@ class Handler(BaseHTTPRequestHandler):
         spec = manifest().get("queries" if kind == "query" else "events", {}).get(name)
         if spec is None:
             return self.send(404, b'{"error": "unknown call"}')
+        if (self.headers.get("X-Dev-As") or "").strip() == "nosession":
+            # As Pana answers a call with no session: the trick opened outside Pana.
+            return self.send(401, b'{"error": "no session"}')
         env = base_env()
         env.update(caller_env(self.headers.get("X-Dev-As")))
         if kind == "query":

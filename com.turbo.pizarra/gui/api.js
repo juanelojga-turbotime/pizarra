@@ -30,6 +30,9 @@ export function fromThrown(err) {
   const http = statusOf(err);
   const detail = String((err && err.message) || err || '').slice(0, 300);
   if (http === 410) return new ApiError('share_ended', detail, http);
+  // No Pana session: the SDK already fetched a fresh token and retried once, so
+  // the trick was opened outside Pana. Trying again cannot help.
+  if (http === 401) return new ApiError('no_session', detail, http);
   if (http === 413) return new ApiError('too_large', detail, http);
   if (http === 400 || http === 404) return new ApiError('bad_request', detail, http);
   if (http === 504) return new ApiError('offline', detail, http);
