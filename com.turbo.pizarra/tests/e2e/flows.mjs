@@ -46,6 +46,9 @@
 //      out of votes and get a hint on an arrow; neither sees the other's votes;
 //      Ben, a viewer joining late, gets all his votes and votes; after "End
 //      vote" all see the same totals, the top ones highlighted, and no names;
+//      then a 1-minute round counts down for Ana and Ben, turns to the warning
+//      style near the end (its end moved closer in the database) and ends by
+//      itself with the same results for both (step 14);
 //      Ana clears the results.
 //  20. the phone view (step 12; section 22, flow 7; issue #44): the admin's list
 //      offers no changes on a phone; Mia, an editor, opens the
@@ -825,7 +828,7 @@ try {
   await until(`!${q('dialog[open]')} && pizarraDebug.voting() && ${myVote}.left === 2`);
   // Mia enters voting mode with her next pull; the bar says who started it.
   await untilIn(ab2, `pizarraDebug.voting() && ${myVote}.left === 2 && ${q('.board-vote-bar')}`, 5000);
-  assert.match(evalIn(ab2, `${q('.board-vote-bar')}.textContent`), /Which first\?You have 2 of 2 votes left.*Started by Ana/);
+  assert.match(evalIn(ab2, `${q('.board-vote-bar')}.textContent`), /Which first\?[23]:\d\d left · You have 2 of 2 votes left.*Started by Ana/);
   assert.equal(evalIn(ab2, `!!${byText('.board-vote-bar button', 'End vote')}`), false, 'only the starter, the owner or the admin ends it');
   // The label stays "Vote" so the toolbar does not move (issue #42); a dot shows the running round.
   // Ana is already voting, so the button does not invite her to click to vote.
@@ -890,7 +893,24 @@ try {
   evalJs(`${byText('.board-vote-bar button', 'Clear results')}.click(), true`);
   await until(`${myVote} === null && !${q('.board-vote-bar')}`);
   await untilIn(ab2, `${myVote} === null && !${q('.board-vote-bar')}`, 5000);
-  console.log('ok flow 19: a round runs for Ana, Mia and Ben (a viewer, late), votes stay private, and the same totals show for all after the end');
+  // Step 14: a 1-minute round counts down and ends by itself.
+  click('.board-vote-button');
+  await until(q('dialog[open] .vote-form'));
+  fill('dialog[open] .vote-form input[type=text]', 'Quick one?');
+  assert.equal(evalJs(`document.querySelectorAll('dialog[open] .vote-form input[type=number]')[1].value`), '3', '3 minutes unless changed');
+  evalJs(`(() => { const i = document.querySelectorAll('dialog[open] .vote-form input[type=number]')[1]; i.value = '1'; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+  submit('dialog[open] .vote-form');
+  await until(`${myVote} && !${myVote}.ended && ${myVote}.ends_in !== null`);
+  await untilIn(ab2, `${myVote} && /^Quick one\\?[01]:\\d\\d left/.test(${q('.board-vote-bar')}.textContent)`, 5000);
+  assert.equal(evalIn(ab2, `!!${q('.board-vote-bar .pana-banner--info')}`), true);
+  // The round's end comes closer: 8 seconds from now.
+  execFileSync('python3', ['-c', `import sqlite3, time; c = sqlite3.connect(${JSON.stringify(path.join(data, 'pizarra.db'))}); c.execute("UPDATE vote_rounds SET ends_at = ? WHERE ended_at IS NULL", (int(time.time()) + 8,)); c.commit()`]);
+  await untilIn(ab2, `!!${q('.board-vote-bar .pana-banner--warning')}`, 8000);
+  await until(`${myVote} && ${myVote}.ended`, 15000);
+  await untilIn(ab2, `${myVote} && ${myVote}.ended && ${q('.board-vote-bar')}.textContent.includes('Nobody voted')`, 8000);
+  evalJs(`${byText('.board-vote-bar button', 'Clear results')}.click(), true`);
+  await until(`${myVote} === null && !${q('.board-vote-bar')}`);
+  console.log('ok flow 19: a round runs for Ana, Mia and Ben (a viewer, late), votes stay private, and the same totals show for all after the end; a 1-minute round ends by itself');
 
   // A link in the text box of flow 15, pressed on screen; answers what opened.
   const tapLink = (pointerType) => `(() => { window.__opened = []; HTMLAnchorElement.prototype.click = function () { window.__opened.push(this.href + ' ' + this.target); };

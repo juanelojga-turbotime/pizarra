@@ -5,7 +5,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { VOTABLE, tintOf, dotPoints, onDot, topIds } from '../../gui/canvas/draw/vote.js';
 import { makeApi } from '../../gui/api.js';
-import { VOTE_DOT_R, VOTE_DOT_GAP, VOTE_DOT_HIT } from '../../gui/limits.js';
+import { VOTE_DOT_R, VOTE_DOT_GAP, VOTE_DOT_HIT, VOTE_WARN_S, VOTE_MINUTES, MAX_VOTE_MINUTES } from '../../gui/limits.js';
+import { clockText, phaseOf, makeDeadline } from '../../gui/votetimer.js';
 
 test('my tint is the one the server gives my presence', () => {
   // Values from backend core/presence.py, color_of.
@@ -81,14 +82,60 @@ test('the vote calls send what the manifest declares, never as a Pana', async ()
   const sent = [];
   const trick = { sendEvent: async (name, input) => { sent.push([name, input]); return { ok: true, vote: null }; } };
   const api = makeApi(trick, { log: {} });
-  await api.startVote('B'.repeat(16), 'Which first?', 3);
+  await api.startVote('B'.repeat(16), 'Which first?', 3, 5);
   await api.vote('B'.repeat(16), 'e'.repeat(20), -1);
   await api.endVote('B'.repeat(16));
   await api.clearVoteResults('B'.repeat(16));
   assert.deepEqual(sent, [
-    ['start_vote', { board_id: 'B'.repeat(16), prompt: 'Which first?', votes_each: 3 }],
+    ['start_vote', { board_id: 'B'.repeat(16), prompt: 'Which first?', votes_each: 3, minutes: 5 }],
     ['vote', { board_id: 'B'.repeat(16), element_id: 'e'.repeat(20), delta: -1, via: '' }],
     ['end_vote', { board_id: 'B'.repeat(16) }],
     ['clear_vote_results', { board_id: 'B'.repeat(16) }],
   ]);
+});
+
+// Step 14: the voting timer.
+test('a round lasts 3 minutes unless changed, up to 60', () => {
+  assert.equal(VOTE_MINUTES, 3);
+  assert.equal(MAX_VOTE_MINUTES, 60);
+});
+
+test('the countdown reads minutes and seconds', () => {
+  assert.equal(clockText(180), '3:00');
+  assert.equal(clockText(161), '2:41');
+  assert.equal(clockText(6.2), '0:07', 'a part of a second still shows as a second');
+  assert.equal(clockText(3600), '60:00');
+  assert.equal(clockText(-3), '0:00');
+});
+
+test('the bar warns in the last seconds and says when time is up', () => {
+  assert.equal(phaseOf(VOTE_WARN_S + 1), 'running');
+  assert.equal(phaseOf(VOTE_WARN_S), 'warn');
+  assert.equal(phaseOf(0.5), 'warn');
+  assert.equal(phaseOf(0), 'up');
+});
+
+test('the deadline comes from ends_in and does not jump with each poll', () => {
+  let now = 1000000;
+  const d = makeDeadline({ now: () => now });
+  d.update('r1', null);
+  assert.equal(d.timed(), false);
+  assert.equal(d.left(), null);
+  d.update('r1', 180);
+  assert.equal(d.left(), 180);
+  now += 10000;
+  assert.equal(d.left(), 170);
+  // A poll rounds down a second: the deadline stays.
+  d.update('r1', 169);
+  assert.equal(d.left(), 170);
+  // A poll that disagrees by more than 2 s moves it (a slow tab, a sleeping laptop).
+  d.update('r1', 160);
+  assert.equal(d.left(), 160);
+  // A new round always takes its own deadline.
+  d.update('r2', 171);
+  assert.equal(d.left(), 171);
+  now += 200000;
+  assert.equal(d.left(), 0, 'never below zero');
+  d.clear();
+  assert.equal(d.left(), null);
 });

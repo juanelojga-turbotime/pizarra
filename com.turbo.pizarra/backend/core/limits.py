@@ -34,6 +34,8 @@ MAX_ZKEY = 64                # a z key, in characters
 MAX_PROMPT = 200             # a vote prompt, in characters
 VOTES_EACH = 3               # votes per person unless the starter picks another number
 MAX_VOTES_EACH = 20          # the most votes per person a round can give
+VOTE_MINUTES = 3             # a round's time limit unless the starter picks another (0: none)
+MAX_VOTE_MINUTES = 60        # the longest time limit a round can have, in minutes
 
 # Presence and the selection lock (section 9), in seconds
 HOLD_SECONDS = 5             # a hold is fresh while its person was seen this recently

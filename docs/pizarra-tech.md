@@ -346,7 +346,7 @@ Kept in mind now so the MVP does not block it. None of this is built in the MVP.
 | Phase 2 feature | What it will need |
 |---|---|
 | Cursors, presenting, follow, laser | Cursor and viewport points in presence, interpolation, a `presenter` field, faster polling while following. |
-| Timer, stamps, more voting | A timer stored as an end time, a `stamp` element type, voting with stamps and past rounds (the MVP keeps only the last round); perhaps a facilitator role. |
+| Timer, stamps, more voting | A shared timer stored as an end time, as the voting round's time limit already is (`vote_rounds.ends_at`, step 14, 8 Dec 2026), with pause and "add a minute"; a `stamp` element type, voting with stamps and past rounds (the MVP keeps only the last round); perhaps a facilitator role. |
 | Templates | The `templates` table kept from migration 001, built-in template files and the template calls. |
 | Hide and reveal sections | A `hidden` flag on sections and stored section membership, so hidden contents are left out of the response. |
 | Sections that remember contents, nested sections | A `section_id` on elements. |

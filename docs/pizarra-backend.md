@@ -58,7 +58,7 @@ Agreed with Juan on 5 Dec 2026.
 | 18 | Roles | Admin (the platform's `owner` caller), and per board one owner, editors and viewers. The owner is a column on the board, `owner_id` (a person id, migration 003; `owner_email` from migration 002 is kept in step); `members.role` stays `editor` or `viewer`. Added 7 Dec 2026. |
 | 21 | People and managers | The `people` table, added by migration 002, is the host's People list: one row per person, with a Pizarra person id (migration 003). A person is their Pana user (`TRICK_CALLER_ID`) once they have called; the email is only the hidden key that matches a row added from the Circle on its first call. Calls name people by person id, never by email (issue #14, 7 Dec 2026). `people.manager` marks who may create and own boards. Members are picked from it. The admin adds people from the host's Circle through `read_circle`. Added 7 Dec 2026. |
 | 19 | Selection lock | Whatever a person has selected is held for them through their presence file. It replaces the text lock. Added 7 Dec 2026. |
-| 20 | Voting | Two tables, `vote_rounds` and `votes`, and four events. Votes are stored with their voter, but no call ever returns who voted for what. Added 7 Dec 2026. |
+| 20 | Voting | Two tables, `vote_rounds` and `votes`, and four events. Votes are stored with their voter, but no call ever returns who voted for what. Added 7 Dec 2026. A round may have a time limit (`ends_at`, migration 004) and then ends by itself, with nothing written when the time runs out. Added 8 Dec 2026 (step 14). |
 
 ## 2. Platform limits that shape the back end
 
@@ -239,7 +239,8 @@ CREATE TABLE vote_rounds (
   started_by TEXT NOT NULL,         -- caller id, or 'admin'
   started_at INTEGER NOT NULL,
   ended_at   INTEGER,               -- null while the round runs
-  cleared    INTEGER NOT NULL DEFAULT 0  -- results removed from the board
+  cleared    INTEGER NOT NULL DEFAULT 0, -- results removed from the board
+  ends_at    INTEGER                -- migration 004: when the round ends by itself, epoch seconds; null: no time limit
 );
 CREATE UNIQUE INDEX one_open_round ON vote_rounds (board_id) WHERE ended_at IS NULL;
 
@@ -288,6 +289,7 @@ Migration 003 gives every `people` row a random id, then fills `members.person_i
   - Higher (the code was rolled back): carry on. Migrations are additive, so the older code can still read the data.
 - **Additive only.** New tables, new columns with a default, new indexes. A migration never drops a table or column and never rewrites board data. If a change ever needs more, it is a new table filled from the old one, and the pull request says that rolling back is unsafe.
 - **A copy before each migration.** Before applying a migration to an existing database, the runner copies it with SQLite's online backup API to `backups/pre-migration-<number>-<date>.db` in the data folder. The last 3 copies are kept. This is not a backup plan, only a way back from a bad migration (section 18).
+- **The migrations so far.** `001_init` (boards, members, elements), `002_roles_and_votes` (the People list, roles, voting), `003_person_ids` (person ids), `004_vote_timer` (`vote_rounds.ends_at`, 8 Dec 2026; a rollback to 0.12.x ignores it, and a timed round then runs until someone ends it).
 - `uninstall.sh` leaves the data folder alone unless asked. The builder scaffold's `uninstall.sh` deletes it; Pizarra's does not.
 
 ## 6. Element format
@@ -648,7 +650,7 @@ As built in step 11 (`core/readtext.py`, 8 Dec 2026): the answer is `board` (`id
 | `add_person` | `email`, `display_name` | admin only | Adds a person from the host's Circle to `people` (`source: circle`, no `caller_id`, a new person id). The email comes from `read_circle`; nobody types it. If the email is already listed, answers that person unchanged, so it is safe to repeat. "Add from Circle" sends one call per person picked. Answers `person`. |
 | `set_person` | `person_id`, `display_name`, `manager` (boolean) | admin only | Updates the name and manager mark of a person in `people` (`not_found` otherwise). An empty `display_name` keeps the stored name, so the Manager switch never names someone who has not typed their own. Taking `manager` away keeps the boards they own. Answers `person`. |
 | `remove_person` | `person_id` | admin only | Deletes the person's `members` rows and presence files, sets `owner_id` to null on the boards they owned (the admin owns them), and deletes the `people` row. It cannot stop the Pana share; if the person calls again, a new `visit` row is made. |
-| `start_vote` | `board_id`, `prompt`, `votes_each` (integer) | editor | Starts a round (section 10, "Voting"). |
+| `start_vote` | `board_id`, `prompt`, `votes_each` (integer), `minutes` (integer; 0 for no time limit) | editor | Starts a round (section 10, "Voting"). |
 | `end_vote` | `board_id` | the round's starter, the owner or the admin | Ends the running round. |
 | `vote` | `board_id`, `element_id`, `delta` (integer, 1 or -1), `via` | viewer | Adds or takes back one of the caller's votes. |
 | `clear_vote_results` | `board_id` | editor | Marks the last ended round `cleared`. |
@@ -661,10 +663,11 @@ As built in step 11 (`core/readtext.py`, 8 Dec 2026): the answer is `board` (`id
 
 ### Voting
 
-- **Starting.** `start_vote` is refused with `vote_running` if a round already runs on the board. Otherwise it deletes the board's older rounds and their votes, and inserts the new round. `votes_each` is 1 to 20; the GUI offers 3.
+- **Starting.** `start_vote` is refused with `vote_running` if a round already runs on the board. Otherwise it deletes the board's older rounds and their votes, and inserts the new round. `votes_each` is 1 to 20; the GUI offers 3. `minutes` is 0 (no time limit) or 1 to 60; the GUI offers 3. Every key of an event schema is required (section 2), so a caller that wants no limit sends 0.
+- **Time limit.** A round with `minutes` stores `ends_at = started_at + minutes * 60`. A round whose `ends_at` has passed counts as ended everywhere: `vote` and `end_vote` answer `no_vote`, `pull` and `sync` answer its totals, and a new round can start. Nothing is written when the time runs out, so `pull` stays read-only; `ended_at` stays null on such a round, which the next `start_vote` deletes anyway. The clock is `core/clock.py`.
 - **Voting.** `vote` needs a running round (`no_vote`) and a live element of type `sticky`, `rect`, `ellipse`, `diamond` or `text` (`not_votable`). Locked and held elements can get votes. `delta: 1` adds one if the caller has votes left (`no_votes_left`); `delta: -1` takes one back, and does nothing if the caller has none there. Any role may vote, viewers included. A call with `TRICK_PAYLOAD_VIA` of `pana` is refused as `role_refused` (see below).
 - **Ending.** `end_vote` is allowed to the round's `started_by`, the board's owner and the admin; anyone else gets `role_refused`.
-- **What `pull` and `sync` carry.** `vote` is null when the board has no round, or only a cleared one. While a round runs: `{"id", "prompt", "votes_each", "started_by_name", "can_end", "mine": {"<element id>": n}, "left": n}`, where `mine` and `left` are the caller's own. After it ends, until cleared: `{"id", "prompt", "ended": true, "totals": {"<element id>": n}}` over live elements only. No answer ever holds another person's votes or a voter's name.
+- **What `pull` and `sync` carry.** `vote` is null when the board has no round, or only a cleared one. While a round runs: `{"id", "prompt", "votes_each", "started_by_name", "can_end", "mine": {"<element id>": n}, "left": n, "ends_in": n}`, where `mine` and `left` are the caller's own, and `ends_in` is the whole seconds left (never below 0), or null when the round has no time limit. It is relative, so the host's clock and the browsers' clocks never have to agree. After it ends, until cleared: `{"id", "prompt", "ended": true, "totals": {"<element id>": n}}` over live elements only. No answer ever holds another person's votes or a voter's name.
 - **Every vote event** answers with the same `vote` object, so the voter's counter moves at once.
 - **Panas do not vote.** The handler cannot tell a Pana from its person (section 11). `vote` takes a `via` field like `sync` and refuses `pana`, and `SKILL.md` tells Panas never to call it. A Pana that does not label itself is not stopped; this is best effort, like the "<person>'s Pana" label.
 - **Board version.** Voting calls do not change elements and do not move the board version. The next `pull` of each person carries the new `vote` object.
@@ -768,6 +771,7 @@ All in `core/limits.py`, so they can be raised later in one place.
 | Encoded size of one input field (`changes`, `presence`, each as the server receives it) | 100 KB | `too_large` |
 | Ids in `holding` | 1,000 | `bad_input` |
 | Vote prompt | 200 characters | `too_large` |
+| A round's time limit | 0 (none) or 1 to 60 minutes; the GUI offers 3 | `bad_input` |
 | Encoded size of one element after a change | 90 KB, so it fits in one call | `too_large` |
 | Board and section names | 100 characters | `too_large` |
 | Display names | 60 characters | `too_large` |

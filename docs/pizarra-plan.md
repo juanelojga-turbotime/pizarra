@@ -325,6 +325,17 @@ Added on 7 Dec 2026, after the FigJam design review moved voting into the MVP (`
 - **Issue #45** (8 Dec 2026), six usability ideas from the UAT on the host; Juan accepted all six. One Escape in a sticky's editor also leaves the sticky tool. Duplicate and Copy are in the element's right-click and "More" menus, with their keys; a right-click on empty board offers Paste. "All boards" in the board menu goes back to the list (no back button: product section 5 stays). Dragging a locked element says "Locked. Unlock it to move it." Key caps are bigger and bold, so the hint's capital S no longer reads as "s", and the first tip shows S in a key cap too. A table's first row is drawn as a header (drawing only; the off switch goes to Phase 2). Product 6.1, 6.2, 6.5, 6.6, 6.7, 6.13, 7.8 and `pizarra-frontend.md`, sections 9, 10, 15 and 19, say so. Tests in `tests/gui/usability.test.js`.
 - **Merged:** not yet.
 
+### Step 14. Voting timer (0.13.0, S)
+
+Added on 8 Dec 2026: Juan asked for a time limit on voting rounds, 3 minutes by default and changeable, as in FigJam. Only the round's time limit moves into the MVP; the shared board timer stays in Phase 2 (`pizarra-product.md`, 7.6). It comes before step 13, so the pilot uses it. It opens a new minor version, so its pull request sets `version` to 0.13.0 by hand.
+
+- **Back end.** Migration `004_vote_timer.sql` adds `vote_rounds.ends_at` (null: no time limit). `start_vote` takes `minutes` (0 for none, or 1 to 60). `core/votes.py` counts a round whose `ends_at` has passed as ended, without writing, and answers `ends_in` in the `vote` object while a timed round runs. `read_board_text` says when a timed round ends. Limits `VOTE_MINUTES` and `MAX_VOTE_MINUTES` (`pizarra-backend.md`, sections 4, 5, 10 and 13).
+- **Front end.** The time limit and "No time limit" in the vote dialog; `votetimer.js` (the deadline from `ends_in`, `m:ss`, the warning phase); the countdown in the voting bar, warning style in the last 10 seconds, "Time is up" and a pull at zero (`pizarra-frontend.md`, section 10).
+- **Product features.** Voting time limit (6.14).
+- **Done when.** A 1-minute round counts down for two people on the dev server and on a `.beta` host, turns to the warning colour at the end and ends by itself with the same totals for both; "End vote" still ends a timed round early; a round with no time limit works as before. `tests/backend/test_votes.py` (`TimerTest`) covers the end by time, `no_vote` after it, `bad_input` minutes and a `pull` that writes nothing; `tests/backend/test_migrations.py` covers migration 004; `tests/gui/vote.test.js` covers the clock text, the warning and the deadline; flow 19 covers the round that ends by itself.
+- **Rollback.** Migration 004 only adds a column. 0.12.x ignores it, so a timed round then runs until someone ends it.
+- **Merged:** not yet.
+
 ### Step 13. Pilot and first Production release (1.0.0)
 
 - An internal team session on Juan's Pana, run from `release/next`, with at least three people and their Panas.
@@ -359,6 +370,7 @@ From `pizarra-product.md`, section 6. A feature added there needs a row here.
 | 6.12 | Keyboard and contrast | 12 |
 | 6.13 | Hint on an empty board; shortcuts panel; first-use tips | 12 |
 | 6.14 | Voting round; voting mode; results | 10 |
+| 6.14 | Voting time limit (countdown, ends by itself) | 14 |
 
 ## 7. Changes to make outside this repo
 

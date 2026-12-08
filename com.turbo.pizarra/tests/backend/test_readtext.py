@@ -83,7 +83,7 @@ class ReadTextTest(SyncCase):
 
     def test_a_running_vote_shows_its_prompt_only(self):
         self.ok(self.call("start_vote", "event", payload={
-            "board_id": self.board, "prompt": "What first?", "votes_each": 3}, **MIA))
+            "board_id": self.board, "prompt": "What first?", "votes_each": 3, "minutes": 0}, **MIA))
         self.ok(self.call("vote", "event", payload={
             "board_id": self.board, "element_id": self.a["id"], "delta": 1, "via": ""}, **ANA))
         for who in ({}, ANA, BEN):
@@ -91,10 +91,16 @@ class ReadTextTest(SyncCase):
             self.assertIn('A vote is running: "What first?"', t)
             self.assertNotIn("votes:", t)
             self.assertNotIn("Top:", t)
+            self.assertNotIn("ends by itself", t)
+
+    def test_a_timed_vote_says_when_it_ends(self):
+        self.ok(self.call("start_vote", "event", payload={
+            "board_id": self.board, "prompt": "What first?", "votes_each": 3, "minutes": 3}, **MIA))
+        self.assertIn("It ends by itself in about 3 min.", self.ok(self.read(BEN))["text"])
 
     def test_an_ended_vote_shows_totals_and_the_top_ones_without_voters(self):
         self.ok(self.call("start_vote", "event", payload={
-            "board_id": self.board, "prompt": "What first?", "votes_each": 3}, **MIA))
+            "board_id": self.board, "prompt": "What first?", "votes_each": 3, "minutes": 0}, **MIA))
         for who, el in ((ANA, self.a), (BEN, self.a), (BEN, self.c), (MIA, self.box)):
             self.ok(self.call("vote", "event", payload={
                 "board_id": self.board, "element_id": el["id"], "delta": 1, "via": ""}, **who))

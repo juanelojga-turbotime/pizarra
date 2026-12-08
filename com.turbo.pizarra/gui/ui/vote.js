@@ -5,25 +5,36 @@
 // call's answer. While a round runs it holds only my own votes (`mine`, `left`);
 // after it ends, only totals. Voting mode is a mode of the board, not a tool: a
 // click votes instead of selecting. Vote calls are events outside the store and
-// the history, so undo never touches votes.
+// the history, so undo never touches votes. A round may have a time limit: the
+// bar counts down from `ends_in` and the round ends by itself at zero (step 14).
 import { h } from './dom.js';
 import { icon } from '../icons.js';
 import { openPanel, textField } from './panel.js';
 import { toast, toastError } from './notices.js';
-import { MAX_PROMPT, VOTES_EACH, MAX_VOTES_EACH } from '../limits.js';
+import { MAX_PROMPT, VOTES_EACH, MAX_VOTES_EACH, VOTE_MINUTES, MAX_VOTE_MINUTES } from '../limits.js';
 import { VOTABLE, tintOf, topIds } from '../canvas/draw/vote.js';
+import { makeDeadline, clockText, phaseOf } from '../votetimer.js';
 
-// The dialog that starts a round: a prompt and the votes each person gets.
+// The dialog that starts a round: a prompt, the votes each person gets and the
+// time limit (3 minutes unless changed, or none).
 export function openVoteDialog({ t, api, boardId, onStarted }) {
   const prompt = textField({ label: t('vote.prompt'), value: '', maxLength: MAX_PROMPT, autofocus: true });
   prompt.input.placeholder = t('vote.promptHint');
   const each = textField({ label: t('vote.each'), value: String(VOTES_EACH), type: 'number' });
   Object.assign(each.input, { min: 1, max: MAX_VOTES_EACH, step: 1, inputMode: 'numeric' });
   const helper = h('p', { className: 'panel-text' }, t('vote.help', { max: MAX_VOTES_EACH }));
+  const minutes = textField({ label: t('vote.minutes'), value: String(VOTE_MINUTES), type: 'number' });
+  Object.assign(minutes.input, { min: 1, max: MAX_VOTE_MINUTES, step: 1, inputMode: 'numeric' });
+  const noLimit = h('input', { type: 'checkbox', role: 'switch', className: 'pana-switch pana-switch--sm' });
+  const noLimitRow = h('label', { className: 'pana-switch-field' }, noLimit,
+    h('span', { className: 'pana-switch-field__labels' },
+      h('span', { className: 'pana-switch-field__label' }, t('vote.noLimit'))));
+  const timeHelp = h('p', { className: 'panel-text' }, t('vote.minutesHelp', { max: MAX_VOTE_MINUTES }));
+  noLimit.addEventListener('change', () => { minutes.input.disabled = noLimit.checked; });
   const submit = h('button', { type: 'submit', className: 'pana-button pana-button--primary' }, t('vote.start'));
   const cancel = h('button', { type: 'button', className: 'pana-button pana-button--secondary' }, t('common.cancel'));
   const form = h('form', { className: 'panel-form vote-form', novalidate: true, id: `vote-form-${boardId}` },
-    prompt.field, each.field, helper);
+    prompt.field, each.field, helper, minutes.field, noLimitRow, timeHelp);
   const panel = openPanel({ title: t('vote.title'), body: form, footer: [cancel, submit], t });
   submit.setAttribute('form', form.id);
   cancel.addEventListener('click', () => panel.close());
@@ -33,9 +44,13 @@ export function openVoteDialog({ t, api, boardId, onStarted }) {
     const n = Number(each.input.value);
     if (!text) { prompt.input.focus(); return; }
     if (!Number.isInteger(n) || n < 1 || n > MAX_VOTES_EACH) { each.input.focus(); each.input.select(); return; }
+    const m = noLimit.checked ? 0 : Number(minutes.input.value);
+    if (!Number.isInteger(m) || m < 0 || m > MAX_VOTE_MINUTES || (!noLimit.checked && m < 1)) {
+      minutes.input.focus(); minutes.input.select(); return;
+    }
     submit.setAttribute('aria-busy', 'true');
     try {
-      const reply = await api.startVote(boardId, text, n);
+      const reply = await api.startVote(boardId, text, n, m);
       panel.close();
       onStarted(reply.vote);
     } catch (err) {
@@ -50,10 +65,12 @@ export function openVoteDialog({ t, api, boardId, onStarted }) {
 
 // The voting controller of one open board.
 //   canEdit() -> bool; onMode(on) when voting mode starts or stops;
-//   onChange() when the bar or the votes on the overlay must be drawn again.
+//   onChange() when the bar or the votes on the overlay must be drawn again;
+//   onTimeUp() each second while a timed round shows 0:00, to ask for a pull
+//   (the round has ended on the server; its totals come with that pull).
 // readOnly: the phone view, which shows the bar and the results but cannot vote
 // (pizarra-frontend.md, section 10).
-export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, readOnly = false }) {
+export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, onTimeUp = () => {}, readOnly = false }) {
   let vote = null;        // the last vote object, with my calls applied
   let me = '';
   let mode = false;
@@ -61,8 +78,28 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, readOnl
   let pending = 0;        // vote calls not answered yet: pulls do not overwrite their effect
   let queue = Promise.resolve();
   let top = new Set();
+  const deadline = makeDeadline();
+  let tick = null;        // the one-second interval of a timed round's countdown
 
   const running = () => !!vote && !vote.ended;
+  const timeLeft = () => (running() ? deadline.left() : null);
+
+  // The countdown redraws the bar each second while a timed round runs.
+  function syncTick() {
+    const want = running() && deadline.timed();
+    if (want && tick === null) {
+      tick = setInterval(() => {
+        if (timeLeft() === 0) onTimeUp();
+        onChange();
+      }, 1000);
+    } else if (!want && tick !== null) {
+      clearInterval(tick);
+      tick = null;
+    }
+  }
+
+  // The vote object without `ends_in`, which changes with every poll.
+  const settled = (v) => (v ? JSON.stringify({ ...v, ends_in: undefined }) : 'null');
 
   function setMode(on) {
     if (on === mode) return;
@@ -76,6 +113,8 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, readOnl
   function set(next) {
     vote = next || null;
     top = vote && vote.ended ? topIds(vote.totals) : new Set();
+    if (running()) deadline.update(vote.id, vote.ends_in); else deadline.clear();
+    syncTick();
     if (!running()) setMode(false);
     else if (vote.id !== left && !readOnly) setMode(true);
     onChange();
@@ -85,7 +124,11 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, readOnl
     if (reply.me) me = reply.me;
     if (pending) return; // my own vote calls answer with a fresher object
     const next = reply.vote || null;
-    if (JSON.stringify(next) === JSON.stringify(vote)) return;
+    if (settled(next) === settled(vote)) {
+      // Same round, same votes: only the deadline may need a nudge.
+      if (next && !next.ended) deadline.update(next.id, next.ends_in);
+      return;
+    }
     set(next);
   }
 
@@ -104,6 +147,7 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, readOnl
   // one after another; my counter moves at once and the answer then sets it.
   function cast(el, delta) {
     if (!running() || !mode) return;
+    if (timeLeft() === 0) { toast(t('vote.timeUp')); return; }
     if (!el || !VOTABLE.has(el.type)) { toast(t('error.not_votable')); return; }
     const have = (vote.mine && vote.mine[el.id]) || 0;
     if (delta > 0 && vote.left <= 0) { toast(t('error.no_votes_left')); return; }
@@ -195,15 +239,23 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, readOnl
       if (canEdit()) btn(t('vote.clear'), 'secondary', clear);
     }
     const starter = running() && vote.started_by_name ? t('vote.startedBy', { name: vote.started_by_name }) : null;
+    // A timed round: "2:41 left", then "Time is up" until the pull brings the results.
+    const left = timeLeft();
+    const phase = left === null ? null : phaseOf(left);
+    const clock = phase === null ? null
+      : h('span', { className: 'board-vote-bar__clock', 'aria-live': 'off' },
+        phase === 'up' ? t('vote.timeUp') : t('vote.timeLeft', { time: clockText(left) }));
+    const parts = [line, starter].filter(Boolean).join(' · ');
     // How to vote: one short line under the counter, only while I vote.
     const how = !readOnly && running() && mode
       ? h('div', { className: 'pana-banner__description board-vote-bar__how' }, t('vote.how')) : null;
+    const kind = phase === 'warn' || phase === 'up' ? 'warning' : 'info';
     return h('div', { className: 'pana-banner-frame board-vote-bar', role: 'status' },
-      h('div', { className: 'pana-banner pana-banner--info' },
+      h('div', { className: `pana-banner pana-banner--${kind}` },
         h('div', { className: 'pana-banner__icon-wrap' }, icon('checkmark-circle-02', 'pana-icon pana-banner__icon')),
         h('div', { className: 'pana-banner__content' },
           h('div', { className: 'pana-banner__title' }, vote.prompt),
-          h('div', { className: 'pana-banner__description' }, starter ? `${line} · ${starter}` : line),
+          h('div', { className: 'pana-banner__description' }, clock ? [clock, ' · ', parts] : parts),
           how),
         h('div', { className: 'pana-banner__end' }, actions)));
   }
@@ -218,6 +270,8 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, readOnl
     button: renderButton,
     mode: () => mode,
     busy: () => pending > 0,
+    timeLeft,
+    destroy: () => { if (tick !== null) clearInterval(tick); tick = null; },
     running,
     state: () => vote,
     // What the overlay draws: my dots while a round runs, totals after.

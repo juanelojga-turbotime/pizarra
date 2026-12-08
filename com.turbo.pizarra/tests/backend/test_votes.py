@@ -17,8 +17,9 @@ class VoteCase(SyncCase):
         self.a, self.b, self.c = sticky(), shape(), textbox()
         self.ok(self.sync([create(self.a), create(self.b), create(self.c)], who=MIA))
 
-    def start(self, who=ANA, prompt="Which ideas first?", each=3):
-        return self.ev("start_vote", {"board_id": self.board, "prompt": prompt, "votes_each": each}, who)
+    def start(self, who=ANA, prompt="Which ideas first?", each=3, minutes=0):
+        return self.ev("start_vote", {"board_id": self.board, "prompt": prompt, "votes_each": each,
+                                      "minutes": minutes}, who)
 
     def vote(self, el, who, delta=1, via=""):
         return self.ev("vote", {"board_id": self.board, "element_id": el, "delta": delta, "via": via}, who)
@@ -125,6 +126,64 @@ class RoundTest(VoteCase):
         self.ok(self.start(ANA))
         copy = self.ok(self.ev("duplicate_board", {"board_id": self.board, "name": "Copy"}, MIA))["board"]
         self.assertIsNone(self.ok(self.pull(0, who=MIA, board=copy["id"]))["vote"])
+
+
+class TimerTest(VoteCase):
+    """A round with a time limit ends by itself (step 14)."""
+
+    def run_out(self):
+        # The time runs out: move the round's end into the past.
+        with self.db() as conn:
+            conn.execute("UPDATE vote_rounds SET ends_at = ends_at - 1000")
+
+    def test_no_time_limit_by_zero(self):
+        r = self.ok(self.start(ANA))["vote"]
+        self.assertIsNone(r["ends_in"])
+        with self.db() as conn:
+            self.assertIsNone(conn.execute("SELECT ends_at FROM vote_rounds").fetchone()[0])
+
+    def test_a_timed_round_says_how_long_it_has(self):
+        r = self.ok(self.start(ANA, minutes=3))["vote"]
+        self.assertTrue(175 <= r["ends_in"] <= 180, r["ends_in"])
+        for who in (MIA, BEN, ADMIN):
+            self.assertTrue(175 <= self.state(who)["ends_in"] <= 180)
+
+    def test_minutes_are_checked(self):
+        for minutes in (-1, 61, 2.5, True, "3", None):
+            with self.subTest(minutes=minutes):
+                self.assertEqual(self.start(ANA, minutes=minutes).get("error"), "bad_input")
+        self.ok(self.start(ANA, minutes=60))
+
+    def test_the_round_ends_by_itself_and_shows_totals(self):
+        self.ok(self.start(ANA, minutes=1))
+        self.ok(self.vote(self.a["id"], BEN))
+        self.ok(self.vote(self.a["id"], MIA))
+        self.run_out()
+        for who in (ANA, BEN, ADMIN):
+            v = self.state(who)
+            self.assertEqual((v["ended"], v["totals"]), (True, {self.a["id"]: 2}))
+        self.assertEqual(self.vote(self.b["id"], BEN)["error"], "no_vote")
+        self.assertEqual(self.end(ANA)["error"], "no_vote")
+        self.ok(self.clear(ANA))
+        self.assertIsNone(self.state(BEN))
+
+    def test_pull_writes_nothing_when_time_runs_out(self):
+        self.ok(self.start(ANA, minutes=1))
+        self.run_out()
+        self.state(BEN)
+        with self.db() as conn:
+            self.assertIsNone(conn.execute("SELECT ended_at FROM vote_rounds").fetchone()[0])
+
+    def test_a_new_round_can_start_after_time_runs_out(self):
+        first = self.ok(self.start(ANA, minutes=1))["vote"]["id"]
+        self.run_out()
+        second = self.ok(self.start(MIA, minutes=2))["vote"]
+        self.assertNotEqual(second["id"], first)
+        self.assertFalse(second.get("ended"))
+
+    def test_a_timed_round_can_be_ended_early(self):
+        self.ok(self.start(ANA, minutes=5))
+        self.assertTrue(self.ok(self.end(MIA))["vote"]["ended"])
 
 
 class VotingTest(VoteCase):

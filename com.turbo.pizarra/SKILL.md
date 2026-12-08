@@ -1,6 +1,6 @@
 ---
 name: Pizarra
-description: Pizarra, a shared whiteboard trick meant to replace FigJam for the team. Release 0.12.0 lets a Pana work on boards from chat or a routine, as its person: read a board as text, add stickies, shapes, text, tables, sections and arrows that Pizarra lays out by itself, group stickies, draw flows, run votes, undo its last change, and set up retro and brainstorm boards. Boards have the People list, managers, owners, editors and viewers, locks, a selection lock, Trash and voting rounds, and everyone on a board sees changes live. Code lives in GitHub repo juanelojga-turbotime/pizarra (branch release/next). Use it when your person mentions Pizarra, the whiteboard, a board, a retro, a brainstorm, a flow on a board, its members or the People list.
+description: Pizarra, a shared whiteboard trick meant to replace FigJam for the team. Release 0.13.0 lets a Pana work on boards from chat or a routine, as its person: read a board as text, add stickies, shapes, text, tables, sections and arrows that Pizarra lays out by itself, group stickies, draw flows, run votes (with a time limit), undo its last change, and set up retro and brainstorm boards. Boards have the People list, managers, owners, editors and viewers, locks, a selection lock, Trash and voting rounds, and everyone on a board sees changes live. Code lives in GitHub repo juanelojga-turbotime/pizarra (branch release/next). Use it when your person mentions Pizarra, the whiteboard, a board, a retro, a brainstorm, a flow on a board, its members or the People list.
 ---
 
 # Pizarra
@@ -75,7 +75,7 @@ Every call answers one JSON object. A failure is `{"ok": false, "error": "<code>
 - `set_person` (`person_id`, `display_name`, `manager`; admin only): changes a listed person's name and manager mark. `manager` is a boolean. An empty `display_name` keeps their stored name. Answers `person`.
 - `remove_person` (`person_id`; admin only): takes the person off every board and out of the People list. Boards they owned go back to the admin.
 - `housekeeping` (no inputs; admin only): removes boards in Trash for more than 15 days, old deleted elements and old presence now. Answers what it removed and `done` (false when work was left for the next run). Pizarra also does this by itself at most once an hour.
-- `start_vote` (`board_id`, `prompt`, `votes_each` as an integer from 1 to 20, usually 3; editor): starts a voting round on the board. Answers `vote`.
+- `start_vote` (`board_id`, `prompt`, `votes_each` as an integer from 1 to 20, usually 3, `minutes` as an integer: the time limit, usually 3, from 1 to 60, or 0 for no time limit; editor): starts a voting round on the board. A round with a time limit ends by itself when the time is up. Answers `vote`.
 - `end_vote` (`board_id`; the person who started the round, the board's owner or the admin): ends the running round, so everyone sees the totals. Answers `vote`.
 - `clear_vote_results` (`board_id`; editor): removes the results of the last ended round from the board. Answers `vote`.
 - `vote` (`board_id`, `element_id`, `delta`, `via`): people vote with it from the board. **Never call it.** A call with `via` `"pana"` is refused.
@@ -157,7 +157,7 @@ When your person says "undo that", "take it back" or "deshaz eso", undo your las
 A board has at most one voting round. Everyone on the board, viewers included, gets `votes_each` votes and places them on stickies, shapes and text boxes. `vote` in `pull` and `sync` is:
 
 - null when there is no round, or its results were cleared;
-- while a round runs: `{"id", "prompt", "votes_each", "started_by_name", "can_end", "mine", "left"}`. `mine` and `left` are the caller's own; nobody sees other people's votes or totals;
+- while a round runs: `{"id", "prompt", "votes_each", "started_by_name", "can_end", "mine", "left", "ends_in"}`. `mine` and `left` are the caller's own; nobody sees other people's votes or totals; `ends_in` is the seconds left, or null when the round has no time limit;
 - after it ended: `{"id", "prompt", "ended": true, "totals": {"<element id>": n}}`, over live elements only.
 
 No answer ever says who voted for what. Start a round only when your person asks (`start_vote`), end it only when they ask (`end_vote`), and read the results with `read_board_text` once it has ended. Starting a new round removes the old results. Never call `vote`.

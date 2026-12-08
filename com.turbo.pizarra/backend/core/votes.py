@@ -4,6 +4,8 @@ A board keeps at most one round: the running one, or the last ended one with
 its results. Votes are stored with their voter (the caller id, or "admin") so
 votes left can be counted, but nothing here ever returns a voter: a running
 round answers the caller's own votes only, an ended round answers totals only.
+A round may have a time limit (ends_at): once it has passed, the round counts
+as ended everywhere, without anything being written, so pull stays read-only.
 Votes on deleted elements do not count, so a deleted element gives its votes
 back; sync also drops them while the round runs (forget), so an undo of the
 delete does not bring them back over the voter's number.
@@ -11,16 +13,14 @@ delete does not bring them back over the voter's number.
 hot.py imports this module for the `vote` object in pull and sync, so it
 imports only what hot.py may (section 3).
 """
-import time
-
-from core import db, limits
+from core import clock, db, limits
 from core.caller import admin_name, need
 from core.errors import Fail, check_text
 from core.inputs import is_element_id
 
 VOTABLE = frozenset(("sticky", "rect", "ellipse", "diamond", "text"))
 
-ROUND = ("SELECT id, prompt, votes_each, started_by, ended_at, cleared FROM vote_rounds "
+ROUND = ("SELECT id, prompt, votes_each, started_by, ended_at, cleared, ends_at FROM vote_rounds "
          "WHERE board_id = ? ORDER BY started_at DESC, id DESC LIMIT 1")
 # Votes of a round on live elements only.
 LIVE = ("FROM votes v JOIN elements e ON e.board_id = ? AND e.id = v.element_id AND e.deleted = 0 "
@@ -31,8 +31,10 @@ def _round(conn, board_id):
     row = conn.execute(ROUND, (board_id,)).fetchone()
     if row is None:
         return None
+    ends_at = row[6]
+    timed_out = ends_at is not None and clock.now() >= ends_at
     return {"id": row[0], "prompt": row[1], "votes_each": row[2], "started_by": row[3],
-            "ended": row[4] is not None, "cleared": bool(row[5])}
+            "ended": row[4] is not None or timed_out, "cleared": bool(row[5]), "ends_at": ends_at}
 
 
 def _running(conn, board_id):
@@ -75,7 +77,8 @@ def state(conn, board_id, caller, role):
     return {"id": r["id"], "prompt": r["prompt"], "votes_each": r["votes_each"],
             "started_by_name": _starter_name(conn, r["started_by"]),
             "can_end": can_end(r, caller, role), "mine": mine,
-            "left": max(0, r["votes_each"] - sum(mine.values()))}
+            "left": max(0, r["votes_each"] - sum(mine.values())),
+            "ends_in": None if r["ends_at"] is None else max(0, int(r["ends_at"] - clock.now()))}
 
 
 def forget(conn, board_id, element_ids):
@@ -99,20 +102,31 @@ def votes_each_of(value):
     return value
 
 
-def start(conn, board_id, caller, role, prompt, votes_each):
+def minutes_of(value):
+    """A round's time limit in whole minutes; 0 means no time limit."""
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= limits.MAX_VOTE_MINUTES:
+        raise Fail("bad_input", "minutes must be 0 (no time limit) or a whole number from 1 to %d."
+                   % limits.MAX_VOTE_MINUTES)
+    return value
+
+
+def start(conn, board_id, caller, role, prompt, votes_each, minutes):
     """Starts a round. Inside a write transaction. Older rounds and their votes go."""
     need(role, "editor")
     prompt = check_text(prompt, "prompt", limits.MAX_PROMPT)
     votes_each = votes_each_of(votes_each)
+    minutes = minutes_of(minutes)
     r = _round(conn, board_id)
     if r is not None and not r["ended"]:
         raise Fail("vote_running", "A vote is already running on this board.")
     conn.execute("DELETE FROM votes WHERE round_id IN (SELECT id FROM vote_rounds WHERE board_id = ?)",
                  (board_id,))
     conn.execute("DELETE FROM vote_rounds WHERE board_id = ?", (board_id,))
-    conn.execute("INSERT INTO vote_rounds (id, board_id, prompt, votes_each, started_by, started_at) "
-                 "VALUES (?, ?, ?, ?, ?, ?)",
-                 (db.new_id(), board_id, prompt, votes_each, caller["id"], int(time.time())))
+    now = int(clock.now())
+    conn.execute("INSERT INTO vote_rounds (id, board_id, prompt, votes_each, started_by, started_at, ends_at) "
+                 "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                 (db.new_id(), board_id, prompt, votes_each, caller["id"], now,
+                  now + minutes * 60 if minutes else None))
 
 
 def end(conn, board_id, caller, role):
@@ -120,7 +134,7 @@ def end(conn, board_id, caller, role):
     r = _running(conn, board_id)
     if not can_end(r, caller, role):
         raise Fail("role_refused", "Only the person who started the vote, the owner or the admin can end it.")
-    conn.execute("UPDATE vote_rounds SET ended_at = ? WHERE id = ?", (int(time.time()), r["id"]))
+    conn.execute("UPDATE vote_rounds SET ended_at = ? WHERE id = ?", (int(clock.now()), r["id"]))
 
 
 def cast(conn, board_id, caller, element_id, delta, via):

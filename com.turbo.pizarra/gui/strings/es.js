@@ -373,6 +373,11 @@ export default {
   'vote.results': "Resultados. Las ideas con más votos están resaltadas.",
   'vote.noVotes': "La votación terminó. Nadie votó.",
   'vote.clear': "Borrar resultados",
+  'vote.minutes': "Tiempo límite en minutos",
+  'vote.noLimit': "Sin tiempo límite",
+  'vote.minutesHelp': "De 1 a {max} minutos. La votación termina sola cuando se acaba el tiempo, y todos ven los resultados.",
+  'vote.timeLeft': "Quedan {time}",
+  'vote.timeUp': "Se acabó el tiempo",
 
   // Paso 12: el panel de atajos (ui/help.js)
   'help.title': "Atajos",
