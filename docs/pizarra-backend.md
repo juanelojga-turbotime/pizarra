@@ -91,7 +91,8 @@ From `pana-platform.md`, section 2.
       model.py               element checks, defaults, limits
       changes.py             apply one change: create, set, delete, table
       zkey.py                fractional z keys
-      place.py               grid placement for Pana creates
+      place.py               what the server fills in for Panas, refs, grid placement
+      readtext.py            read_board_text: the board as plain text
       presence.py            presence files and the selection lock
       votes.py               voting rounds, votes and results
       errors.py              error codes
@@ -388,6 +389,17 @@ To make Panas less error-prone, a create may leave out these fields, and the ser
 
 The browser always sends complete creates. The defaults are there for Panas, but anyone may use them.
 
+As built in step 11 (`core/place.py`, 8 Dec 2026), where it differs from or adds to the table:
+
+- Only fields that are **left out** are filled in. A field sent with a wrong value (a text that is a plain string, an unknown colour) is still refused, so a typo never becomes a default.
+- Also filled in: `text` (and an arrow's `label`) as empty text, a text box's `fixed_width` (false), a section's `name` (empty), an arrow's `from_id`, `to_id`, anchors and points (null, so each end still needs an id or a point), and a table's `col_widths` (`{}`).
+- A table may be given as `"rows": [["Name", "Owner"], ["Ship", "Ana"]]`, rows of plain strings. The server makes the row and column ids (20 characters), the non-empty cells and the size. A table with neither `rows` nor ids is an empty 3 by 3.
+- The string defaults (yellow stickies, blue shapes and sections, medium text, straight arrows) are those of the browser's tools; a test reads `gui/tools/*.js` to check them. They live in `core/place.py`, not `core/limits.py`, because `limits.py` holds numbers only.
+- Sizes: a sticky's `h` is a guess at what its text needs, using the browser's font size and line height (`STICKY_FONT`, `STICKY_LINE`, `AUTHOR_FONT` in `gui/limits.js`, checked by a test), at least 200. A text box's `w` and `h` are a guess from its longest line and its line count. A table is 160 per column and at least 36 per row. An arrow without a box gets the box between the centres of its ends.
+- `ref` and `in_section` go next to `op`; inside `el` they are accepted too. A ref is 1 to 40 characters; a ref used twice in one call is refused (`bad_input`). Refs are swapped for ids before anything is applied, so a later change may use a ref, and so may an earlier one.
+- A create with no `id` is **not** safe to repeat: each send makes a new element. A Pana that wants a safe retry sends its own id. `SKILL.md` says so.
+- The `sync` answer also has `created`, the ids this call created (or brought back), in order, so a Pana can undo its last change. Each `refused` entry also carries the English `detail`, and the `ref` of a create that had one.
+
 ### Grid placement
 
 A create without `x` and `y` is placed by the server, in the same transaction:
@@ -397,6 +409,17 @@ A create without `x` and `y` is placed by the server, in the same transaction:
 - **Without a section:** the grid starts to the right of the board's existing content, level with its top, with a wide gap. On an empty board it starts at 0, 0.
 - Creates that carry their own `x` and `y` are left where they are.
 - Placed elements of one call share one grid, in the order they were sent.
+
+As built in step 11 (`core/place.py`, 8 Dec 2026):
+
+- **Columns inside a section** are as many as fit in its width (padding 40, gap 40), not the square root, so a retro's side-by-side sections grow down and never into each other. A new section made in the same call with no `w` of its own is sized first for a square-root grid, before the board's free grid is laid out, so the two never overlap. If not even one column fits, the section grows to the right too.
+- **Below what is there.** The grid starts below the lowest element already inside the section (centre inside its frame), with the gap, so a second call fills the section further down and never covers what is in it.
+- **Growing** a section on the board is a `set` of its `w` and `h`, with the call's `via`, in the same call. A locked section, or one someone else holds, is not grown; the elements are still placed and may overflow it.
+- **Beside the content**, the wide gap is 200 and the columns the square root of the count. Rows are as tall as their tallest element, columns as wide as the widest.
+- **Moving into a section.** A `set` may carry `in_section` with no `x` and no `y` in its `fields` (`fields` may be empty). The server places the element in that section's grid as it does a create. This is how a Pana groups stickies by theme. A locked or held element is not placed; the `set` is refused as `locked` or `held`.
+- `x` without `y`, or `y` without `x`, is refused (`bad_input`). A section cannot go `in_section` (`bad_input`). `in_section` naming an element that is not a section is `bad_input`.
+- Arrows are never placed in a grid.
+- The numbers (gap 40, padding 40, the wide gap 200) are `GAP`, `PAD` and `FAR` in `core/place.py`, not `core/limits.py`: every number in `limits.py` must also be in `gui/limits.js`, and the browser never places anything.
 
 ### `set`
 
@@ -482,14 +505,17 @@ After a successful event, the platform tells every open copy of the trick that d
 7. Check the board limits (section 13) against the result. If the call would pass one, roll back and refuse the whole call (`limit_reached`).
 8. If anything changed, set `boards.version = version + 1` and update `element_count`. Commit.
 9. If the call has `via: "pana"`, write the Pana's hold (section 9) with the ids that changed.
-10. Read the elements changed since `since_version` (this includes the caller's own accepted changes, with their new version) and answer like `pull`, plus `refused` and `ids`.
+10. Read the elements changed since `since_version` (this includes the caller's own accepted changes, with their new version) and answer like `pull`, plus `refused`, `ids` and `created` (step 11).
 
 ```json
 {"ok": true, "version": 413, "role": "editor", "changes": [...], "presence": [...],
  "me": "...", "holding": {...}, "vote": null, "reload": false,
- "refused": [ {"id": "b2...", "code": "locked"} ],
- "ids": { "idea1": "Xk3...", "idea2": "p9Q..." }}
+ "refused": [ {"id": "b2...", "code": "locked", "detail": "This element is locked."} ],
+ "ids": { "idea1": "Xk3...", "idea2": "p9Q..." },
+ "created": ["Xk3...", "p9Q..."]}
 ```
+
+Before step 5, refs are swapped for ids, and what a Pana left out is filled in and placed (section 7), for the whole list at once, in the same transaction (`core/place.py`).
 
 ### Rules checked on each change
 
@@ -599,6 +625,8 @@ For a Pana that wants to read or summarise a board. Text only, no positions beyo
 - A running round adds one line with its prompt and nothing else. Results of an ended round add `(votes: n)` to each line that got votes, and a last line with the top elements. Who voted is never in it.
 - Each line carries the element's id in brackets, so the Pana can act on it.
 - If the text would pass about 1.5 MB, it is cut and `truncated: true` is set.
+
+As built in step 11 (`core/readtext.py`, 8 Dec 2026): the answer is `board` (`id`, `name`), `role`, `version` (the board version it was read at, one read transaction), `text` and `truncated`. The text starts with `Board: <name>`. Sections are `## Section "<name>" [<id>]` (an unnamed one reads "Section"), sorted top to bottom then left to right, with "(empty)" when nothing is in them; an element whose centre is in several sections counts for the smallest. Then `## Not in a section` (`## Elements` on a board with no sections), then `## Arrows`: arrows get their own group, because their box is not where they are drawn. Lines: `- [<id>] sticky: <text> (<author>)`, where the author is "<name>'s Pana" when a Pana made it; `- [<id>] rectangle: <text>` (also `ellipse`, `diamond`, `text`); a table is `- [<id>] table, 2 rows by 3 columns:` and one `  | a | b | c |` line per row; an arrow is `- [<id>] arrow: "<from>" → "<to>" (label: <label>)`, with `(free end)` for an end on no element. New lines inside a text show as ` / `. `(locked)` marks a locked element. A running round adds `A vote is running: "<prompt>". Its results show when it ends.`; an ended one adds `Results of the vote "<prompt>" (ended):` near the top, `(votes: n)` on lines that got votes, and a last `Top:` line with the elements among the three highest totals, ties included, as the GUI highlights them. Who voted is never in it. An empty board reads "The board is empty."
 
 ### Events
 
@@ -781,7 +809,8 @@ tests/
   backend/test_votes.py           unit: rounds, votes, hidden totals, votes back on delete, Pana refused
   backend/test_sync.py            unit: board versions, floor, reload, paging, presence
   backend/test_trash.py           unit: duplicate, delete, Trash and restore, days left, housekeeping and the floor
-  backend/test_place.py           unit: Pana defaults, refs, grid placement
+  backend/test_place.py           unit: Pana defaults, refs, grid placement, moves into a section, undo, SKILL.md's calls and examples
+  backend/test_readtext.py        unit: read_board_text, its order, roles and votes
   backend/test_migrations.py      unit: each migration from a fixture database of every earlier schema version
   backend/test_handlers.py        integration: every call through scripts/run.sh, as the server runs it
   backend/fixtures/               small databases of earlier schema versions

@@ -278,6 +278,16 @@ Added on 7 Dec 2026, after the FigJam design review moved voting into the MVP (`
 - **Skill doc.** `SKILL.md` complete: every call, the 100 KB rule, asking before deleting, remembering what it added so "undo that" works, starting, ending and reading a vote (never voting), the two board recipes (retro and brainstorm, in English and Spanish), the worked examples of `pizarra-product.md` section 6.9, and the weekly housekeeping routine.
 - **Product features.** Pana from chat.
 - **Done when.** On `.beta`, Juan's Pana makes a retro board with members, laid out as the retro recipe says, adds ideas as stickies in a named section, groups them by theme, draws a flow from a description, summarises the board, and undoes its last change in one step. The teammate's Pana does the same as an editor on Juan's board.
+- **Built** on 8 Dec 2026, at the same time as step 8 (undo and clipboard, front end) in another branch. It takes version 0.11.0 whether or not step 8 (0.10.0) is merged first, so versions never go backwards. Back end and `SKILL.md` only; no front-end change, no migration, so a rollback to 0.9.0 stays safe.
+- **How it was built, where it differs from or adds to the documents** (written back into them, 8 Dec 2026).
+  - `core/place.py` runs over a `sync` call's changes before any is applied: new ids and refs, the defaults, z above everything, grid placement, arrow boxes. `core/readtext.py` builds `read_board_text`. Details in `pizarra-backend.md`, sections 7 and 10.
+  - Only fields left out are filled in; a wrong value is still refused. Text, labels, section names and arrow ends also have defaults, and a table can be given as `rows` of plain strings.
+  - Inside a section, the grid has as many columns as fit the section's width, starts below what is already inside, and grows the section down. A new section without a size is sized to fit first. A locked or held section is not grown.
+  - A `set` with `in_section` and no `x` or `y` moves an element into a section's grid. This is how a Pana groups stickies.
+  - `sync` also answers `created` (for undo) and a `detail` on each refusal. A create without an id is not safe to repeat; `SKILL.md` says so.
+  - `read_board_text` lists arrows in their own group at the end, and also answers `version`.
+  - `SKILL.md`: rules, every call, what can be left out, placement, undo, voting, the retro and brainstorm recipes (English and Spanish), the worked examples of `pizarra-product.md`, section 6.9, and the admin's weekly housekeeping routine. A test checks it names every call in the manifest and that its JSON example is accepted.
+  - Tests: `tests/backend/test_place.py` and `tests/backend/test_readtext.py`, plus a row in `test_rules.MinimumRoleTest`. Four checks that a create with a field left out is refused now leave out a field the server cannot fill.
 - **Merged:** not yet.
 
 ### Step 12. Export, phone and finishing (0.12.0, M)

@@ -531,7 +531,7 @@ The MVP has no templates. Built-in templates, your own templates and inserting a
 - **Rules.**
   - **Pana acts as you.** It has your role on that board and nothing more. If you are a viewer, it can only read and summarise. It creates boards only if you are a manager, and adds only people from the People list. It is not a member of the board.
   - **Pana asks before deleting.** It tells you in chat what it would delete and waits for your yes.
-  - **Pana does not need to place things itself.** It can say which section new items go in, or leave it out; Pizarra lays them out in a neat grid inside that section, growing it if needed, or beside the board's content.
+  - **Pana does not need to place things itself.** It can say which section new items go in, or leave it out; Pizarra lays them out in a neat grid inside that section, below what is already there, growing it if needed, or beside the board's content. It can move existing items into a section the same way, which is how it groups stickies.
   - **Changes land all at once.** What Pana adds appears in one step. Everyone sees it about one second later, with a soft glow on the new items that fades after about 2 seconds. To take it back, ask your Pana to undo its last change: it remembers what it added and removes it in one step, without asking again.
   - **Its changes are labelled.** "Who is here" and the author name show "<person>'s Pana" (best effort: a Pana that does not label its changes shows as its person, with the same rights).
   - **It answers in chat** with a short summary of what it did and a card that opens the board at the right place.

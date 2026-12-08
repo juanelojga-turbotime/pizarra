@@ -62,7 +62,12 @@ class SyncCase(BoardCase):
         payload = {"board_id": board or self.board, "since_version": since,
                    "changes": raw if raw is not None else json.dumps(changes, ensure_ascii=False),
                    "presence": presence if isinstance(presence, str) else json.dumps(presence)}
-        return self.call("sync", "event", payload=payload, **(who or {}))
+        r = self.call("sync", "event", payload=payload, **(who or {}))
+        if isinstance(r.get("refused"), list):
+            # Each refusal carries an English `detail` for Panas (step 11). Most
+            # tests compare ids and codes only, so it is kept apart for them.
+            r["details"] = [e.pop("detail", None) for e in r["refused"]]
+        return r
 
     def pull(self, since=0, who=None, presence="", board=None):
         return self.call("pull", params={

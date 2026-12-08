@@ -73,6 +73,7 @@ class BoardCase(TrickCase):
         calls = {
             "list_boards": lambda: self.call("list_boards", **who),
             "get_board": lambda: self.call("get_board", params={"board_id": b, "cursor": ""}, **who),
+            "read_board_text": lambda: self.call("read_board_text", params={"board_id": b}, **who),
             "pull": lambda: self.call("pull", params={"board_id": b, "since_version": "0",
                                                       "presence": ""}, **who),
             "sync": lambda: ev("sync", {"board_id": b, "since_version": 0, "changes": "[]",
@@ -114,6 +115,7 @@ class MinimumRoleTest(BoardCase):
         "list_boards":    (None, None, None, None, None),
         "set_my_name":    (None, None, None, None, None),
         "get_board":      (None, None, None, None, "not_member"),
+        "read_board_text": (None, None, None, None, "not_member"),
         "pull":           (None, None, None, None, "not_member"),
         "sync":           (None, None, None, "role_refused", "not_member"),
         "list_members":   (None, None, None, None, "not_member"),

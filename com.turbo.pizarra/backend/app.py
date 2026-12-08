@@ -17,12 +17,12 @@ import traceback
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from core import clock, db, housekeeping as hk, limits, presence, votes  # noqa: E402
+from core import clock, db, housekeeping as hk, limits, presence, readtext, votes  # noqa: E402
 from core.caller import (admin_name, admin_only, board_role, is_admin, me, need,  # noqa: E402
                          need_manager, norm_email, read_caller)
 from core.errors import Fail, check_text, internal  # noqa: E402
 from core.inputs import board_id_of, is_element_id, param, payload, person_id_of  # noqa: E402
-from core.model import element_out  # noqa: E402
+from core.model import element_out, join  # noqa: E402
 
 TRICK_DIR = os.path.dirname(HERE)
 SLOW_SECONDS = 1.0
@@ -222,6 +222,27 @@ def get_board(caller):
             conn.execute("COMMIT")
     return {"board": {"id": board_id, "name": name}, "role": role, "as_of": as_of,
             "elements": elements, "next_cursor": next_cursor}
+
+
+def read_board_text(caller):
+    """The board as plain text, for a Pana (core/readtext.py). `version` is the
+    board version it was read at, to send as since_version in a later sync."""
+    board_id = board_id_of(param("board_id"))
+    with db.Opened() as conn:
+        role = board_role(conn, caller, board_id)
+        conn.execute("BEGIN")
+        try:
+            name, version = conn.execute(
+                "SELECT name, version FROM boards WHERE id = ?", (board_id,)).fetchone()
+            elements = [join(*row) for row in conn.execute(
+                "SELECT id, type, z, data FROM elements WHERE board_id = ? AND deleted = 0",
+                (board_id,))]
+            vote = votes.state(conn, board_id, caller, role)
+        finally:
+            conn.execute("COMMIT")
+    text, truncated = readtext.board_text(name, elements, vote)
+    return {"board": {"id": board_id, "name": name}, "role": role, "version": version,
+            "text": text, "truncated": truncated}
 
 
 MEMBERS = ("SELECT p.id, p.display_name, m.role, p.manager, p.caller_id IS NOT NULL "
@@ -746,6 +767,7 @@ CALLS = {
     "probe_echo": (probe_echo, "event"),
     "list_boards": (list_boards, "query"),
     "get_board": (get_board, "query"),
+    "read_board_text": (read_board_text, "query"),
     "list_members": (list_members, "query"),
     "list_people": (list_people, "query"),
     "read_circle": (read_circle, "query"),

@@ -1,7 +1,7 @@
 {
   "id": "com.turbo.pizarra",
   "name": "Pizarra",
-  "version": "0.9.0",
+  "version": "0.11.0",
   "icon": "hugeicons:pen-tool-03",
   "links": {
     "board": "the id of a board, from list_boards; read on boot and looked up before use",
@@ -181,6 +181,13 @@
       "params": {
         "board_id": "string",
         "cursor": "string"
+      },
+      "handler": "scripts/run.sh",
+      "returns": "object"
+    },
+    "read_board_text": {
+      "params": {
+        "board_id": "string"
       },
       "handler": "scripts/run.sh",
       "returns": "object"

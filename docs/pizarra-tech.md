@@ -159,7 +159,7 @@ If nothing changed and the caller sends no changes, return "no change" straight 
 - **Last write wins per field, as a backstop.** A change carries only the fields it changes, and the server merges them into the stored element. It decides only the rare case the selection lock does not catch.
 - **Tables.** Cells are merged per cell; rows and columns are added, deleted and moved by list operations on the server. Both stay because they are safe to repeat, though only one person works on a table at a time.
 - **Safe to repeat.** Every change gives the same result if it arrives twice, so a retry needs no batch id.
-- **Panas may leave fields out.** A Pana's create may leave out id, z, size and position; the server fills them in and places new elements in a grid, inside a named section or beside the content. The change format is in `pizarra-backend.md`, section 7.
+- **Panas may leave fields out.** A Pana's create may leave out id, z, size and position; the server fills them in and places new elements in a grid, inside a named section or beside the content. A `set` can move an existing element into a section's grid the same way. The change format is in `pizarra-backend.md`, section 7.
 - **Viewers** send presence through `pull` only. Any element change from a viewer is refused.
 - **Locks.** A change to an element whose `locked` is true is refused, unless the change only sets `locked` to false. Editors, the owner and the admin may lock and unlock. A locked element can still be selected, and still get votes.
 - **The `via` field.** A change may carry `via: "pana"`. It is stored and shown, never trusted for rights: rights always come from the caller's role.
