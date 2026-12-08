@@ -8,7 +8,8 @@
 // Sections sit behind, carry what is inside their frame when they move, and
 // have a name and a colour; any element can be locked and unlocked (step 6).
 // Tables hold text cells, gain and lose rows and columns, and resize by their
-// column lines.
+// column lines. A voting round puts everyone in voting mode, where a click
+// votes (ui/vote.js).
 import { h, spinner } from './dom.js';
 import { icon } from '../icons.js';
 import { makeView } from '../canvas/view.js';
@@ -16,7 +17,7 @@ import { drawScene, drawnBox, byZ } from '../canvas/scene.js';
 import { drawOverlay } from '../canvas/overlay.js';
 import { readTokens, watchTheme } from '../canvas/tokens.js';
 import { SpatialGrid } from '../canvas/grid.js';
-import { fit, stepZoom, zoomAt, viewRect, toBoard } from '../canvas/camera.js';
+import { fit, stepZoom, zoomAt, viewRect, toBoard, toScreen } from '../canvas/camera.js';
 import { stickyHeight, stickyLines, stickyWidth } from '../canvas/draw/sticky.js';
 import { shapeHeight, shapeInk } from '../canvas/draw/shape.js';
 import { laidOut } from '../canvas/draw/text.js';
@@ -57,6 +58,8 @@ import { openMembers } from './members.js';
 import { makeBoardMenu } from './menu.js';
 import { openRename } from './newboard.js';
 import { banner, toast, toastError } from './notices.js';
+import { makeVoting } from './vote.js';
+import { onDot } from '../canvas/draw/vote.js';
 
 // Errors that close the board and go back to the list.
 export const LEAVE_CODES = new Set(['not_member', 'board_in_trash', 'identity_mismatch', 'not_found']);
@@ -149,6 +152,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       arrowGeo: (el) => arrowGeo(el), draft: state.arrow && state.arrow.isNew ? state.arrow.el : null, dots: dots(),
       unsaved: status === 'ok' ? null : store.unsavedIds(), retryingLabel: t('sync.retrying'),
       glow, now: performance.now(), layout, authorLabel, nameTag, table: tableUi(),
+      votes: voting.draw(), voteBox: (id) => voteBox(id),
     }),
   });
   cleanups.push(() => canvas.destroy());
@@ -167,7 +171,71 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   const hand = attachHand(canvas, area, { tool: () => toolbar.tool() });
   cleanups.push(() => hand.destroy());
 
+  // ---- voting (pizarra-frontend.md, section 10, "Voting mode") ----
+
+  // In voting mode the hand tool is on, so a drag on empty board still pans,
+  // and a click on an element votes. My selection is cleared: I hold nothing.
+  const voting = makeVoting({
+    t, api, boardId, canEdit,
+    onMode: (on) => {
+      if (on) {
+        closeEditor(true);
+        setSelection(new Set());
+        toolbar.setTool('hand');
+      } else if (toolbar.tool() === 'hand' && canEdit()) {
+        toolbar.setTool('select');
+      }
+      hand.update();
+      canvas.overlay.style.cursor = '';
+      area.classList.toggle('board-area--voting', on);
+    },
+    onChange: () => { renderVoting(); canvas.markOverlay(); },
+  });
+
+  // An element's box on screen, for its dots and its total.
+  function voteBox(id) {
+    const b = elementBox(id);
+    if (!b) return null;
+    const [x, y] = toScreen(canvas.camera, b.x, b.y);
+    return { x, y, w: b.w * canvas.camera.zoom, h: b.h * canvas.camera.zoom };
+  }
+
+  // What a click at screen point (sx, sy) does in voting mode: on one of my
+  // dots it takes that vote back; on an element it adds one. Answers false when
+  // it hit nothing, so the press pans.
+  function voteAt(sx, sy) {
+    const v = voting.state();
+    for (const [id, n] of Object.entries((v && v.mine) || {})) {
+      const box = voteBox(id);
+      if (box && onDot(box, n, sx, sy)) return { el: store.get(id), delta: -1 };
+    }
+    const [bx, by] = toBoard(canvas.camera, sx, sy);
+    const el = hitTest(store, grid, bx, by, 0, nearArrow, arrowReach());
+    return el ? { el, delta: 1 } : null;
+  }
+
+  let votePress = null;
+  area.addEventListener('pointerdown', (e) => {
+    votePress = null;
+    if (!voting.mode() || e.button !== 0 || e.target !== canvas.overlay || hand.isSpace()) return;
+    const r = canvas.overlay.getBoundingClientRect();
+    const hit = voteAt(e.clientX - r.left, e.clientY - r.top);
+    if (!hit) return;
+    e.preventDefault();
+    e.stopPropagation();
+    area.focus({ preventScroll: true });
+    votePress = { id: e.pointerId, x: e.clientX, y: e.clientY, hit };
+  }, true);
+  area.addEventListener('pointerup', (e) => {
+    const p = votePress;
+    votePress = null;
+    if (!p || e.pointerId !== p.id) return;
+    e.stopPropagation();
+    if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < 4) voting.cast(p.hit.el, p.hit.delta);
+  }, true);
+
   function onTool(tool) {
+    if (tool !== 'hand' && voting.mode()) voting.leave();
     hand.update();
     canvas.overlay.style.cursor = tool === 'select' || tool === 'hand' ? '' : 'crosshair';
     if (tool !== 'select' && tool !== 'sticky') setSelection(new Set());
@@ -431,7 +499,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   }
 
   function setSelection(next, live = false) {
-    let ids = [...next].filter((id) => store.has(id) && !held.has(id));
+    // In voting mode I select and hold nothing (a right-click or Ctrl+A included).
+    let ids = voting.mode() ? [] : [...next].filter((id) => store.has(id) && !held.has(id));
     if (!live && ids.length > MAX_SELECT) {
       ids = ids.slice(0, MAX_SELECT);
       toast(t('select.capped', { n: MAX_SELECT }));
@@ -739,6 +808,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   area.addEventListener('pointerdown', (e) => {
     linkPress = null;
     if (e.button !== 0 || e.target !== canvas.overlay || hand.isSpace()) return;
+    if (voting.mode()) return; // a click votes; the voting listener above has it
     if (canEdit() && !(e.ctrlKey || e.metaKey)) return;
     const href = linkAtPoint(...boardPoint(e));
     if (!href) return;
@@ -754,7 +824,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   }, true);
 
   area.addEventListener('pointermove', (e) => {
-    if (e.target !== canvas.overlay || e.buttons) { area.classList.remove('board-area--link'); return; }
+    if (e.target !== canvas.overlay || e.buttons || voting.mode()) { area.classList.remove('board-area--link'); return; }
     const href = linkAtPoint(...boardPoint(e));
     area.classList.toggle('board-area--link', !!href && (!canEdit() || e.ctrlKey || e.metaKey));
     if (href !== tipHref) {
@@ -846,7 +916,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       const w = stickyWidth(wide);
       apply([{ op: 'set', id: el.id, fields: { wide, w, h: heightFor({ ...el, w }) } }]);
     },
-    contextMenu: (x, y) => window.PanaContextMenu?.open(area,
+    contextMenu: (x, y) => !voting.mode() && window.PanaContextMenu?.open(area,
       menuItems(t, [...selection].map((id) => store.get(id)).filter(Boolean)), onMenu, x, y),
     markScene: () => { canvas.markScene(); refreshOptions(); },
     markOverlay: () => canvas.markOverlay(),
@@ -865,7 +935,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     onFit: () => fitAll(true),
   });
   const back = makeBackToContent({ t, onClick: () => fitAll(true) });
-  bottom.append(back.el, h('div', { className: 'board-bottom__row' }, h('span'), toolbar.el, zoom.el));
+  const tools = h('div', { className: 'board-tools' }, toolbar.el, voting.button());
+  bottom.append(back.el, h('div', { className: 'board-bottom__row' }, h('span'), tools, zoom.el));
 
   canvas.onCamera((cam, byUser) => {
     if (byUser) touched = true;
@@ -892,6 +963,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     const tb = makeToolbar({ t, role: role || 'viewer', onTool, decorate });
     toolbar.el.replaceWith(tb.el);
     toolbar = tb;
+    if (voting.mode()) toolbar.setTool('hand');
+    voting.button();
   }
 
   // pizarra-frontend.md, section 15: the board menu (ui/menu.js); who is here;
@@ -907,8 +980,15 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   function renderNotices() {
     const list = [];
     if (status === 'offline') list.push(banner(t('error.offline'), 'warning'));
-    if (role === 'viewer') list.push(banner(t('board.viewOnly')));
+    if (role === 'viewer' && !voting.state()) list.push(banner(t('board.viewOnly')));
+    const bar = voting.bar();
+    if (bar) list.push(bar);
     notices.replaceChildren(...list);
+  }
+
+  function renderVoting() {
+    voting.button();
+    renderNotices();
   }
 
   function rename() {
@@ -946,6 +1026,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     lastReply = reply;
     if (reply.role) setRole(reply.role);
     who.update(reply.presence || []);
+    voting.fromReply(reply);
     held = heldByOthers(reply);
     // Someone held first: drop it from my selection, and from the editor.
     const lost = [...selection].filter((id) => held.has(id));
@@ -1129,6 +1210,11 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     linkAt: (bx, by) => linkAtPoint(bx, by),
     busy: () => store.busy(),
     frames: () => canvas.frameTimes(),
+    // Only what this browser has: my own votes while a round runs, totals after.
+    vote: () => (voting.state() ? JSON.parse(JSON.stringify(voting.state())) : null),
+    voting: () => voting.mode(),
+    voteBusy: () => voting.busy(),
+    voteBox: (id) => voteBox(id),
   };
   cleanups.push(() => { delete window.pizarraDebug; });
 

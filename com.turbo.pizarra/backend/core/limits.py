@@ -30,6 +30,11 @@ MAX_SIZE = 100000            # an element's w and h, in board units
 MAX_POS = 10000000           # an element's x and y, plus or minus, in board units
 MAX_ZKEY = 64                # a z key, in characters
 
+# Voting (section 10, "Voting")
+MAX_PROMPT = 200             # a vote prompt, in characters
+VOTES_EACH = 3               # votes per person unless the starter picks another number
+MAX_VOTES_EACH = 20          # the most votes per person a round can give
+
 # Presence and the selection lock (section 9), in seconds
 HOLD_SECONDS = 5             # a hold is fresh while its person was seen this recently
 PRESENCE_SECONDS = 10        # people seen this recently are returned

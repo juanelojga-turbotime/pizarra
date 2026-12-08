@@ -24,7 +24,7 @@ Every call answers one JSON object. A failure is `{"ok": false, "error": "<code>
 
 - `list_boards` (no inputs, anyone): `boards`, each with `id`, `name`, `role` (`admin`, `owner`, `editor` or `viewer`), `updated_at` (Unix seconds), `element_count`; newest first. All boards for the admin, only their own boards for a guest. Also `is_admin`, `is_manager`, `admin_name`, `my_name` (null until the guest has given a name) and `in_trash` (how many of the caller's boards are in Trash).
 - `get_board` (`board_id`, `cursor`; viewer): one page of the board's elements. Send an empty `cursor` first, then the `next_cursor` of each answer until it is null. Answers `board` (`id`, `name`), `role`, `as_of` (the board version these pages are from), `elements`, `next_cursor`.
-- `pull` (`board_id`, `since_version`, `presence`; viewer): what changed since a board version. Answers `version`, `role`, `changes` (whole elements changed since then, each with `version` and `deleted`), `presence` (the others who are here), `me`, `holding`, `vote` (null for now) and `reload`. When `reload` is true, read the board again with `get_board`. Send `since_version` `"0"` and an empty `presence` to read everything on a small board.
+- `pull` (`board_id`, `since_version`, `presence`; viewer): what changed since a board version. Answers `version`, `role`, `changes` (whole elements changed since then, each with `version` and `deleted`), `presence` (the others who are here), `me`, `holding`, `vote` (see "Voting" below) and `reload`. When `reload` is true, read the board again with `get_board`. Send `since_version` `"0"` and an empty `presence` to read everything on a small board.
 - `list_members` (`board_id`; viewer): `members`, the admin row first (`admin: true`), then the owner (`owner: true`), then the rest by name. Each has `id` (the person id; null for the admin row), `display_name`, `role`, `manager`, `joined`. No email. Also `me`: the caller's person id, or `"admin"`.
 - `list_people` (no inputs; managers, and owners of a live board): `people`, each with `id`, `display_name`, `joined`. The admin also gets `email`, `manager`, `source` (`visit` or `circle`) and `seen_at`.
 - `read_circle` (no inputs; admin only): the admin's Circle from the Panas trick, as `people` with `display_name`, `email`, and `listed` (already in the People list). Fails with `circle_unavailable` when the Circle cannot be read.
@@ -49,6 +49,10 @@ Every call answers one JSON object. A failure is `{"ok": false, "error": "<code>
 - `set_person` (`person_id`, `display_name`, `manager`; admin only): changes a listed person's name and manager mark. `manager` is a boolean. An empty `display_name` keeps their stored name. Answers `person`.
 - `remove_person` (`person_id`; admin only): takes the person off every board and out of the People list. Boards they owned go back to the admin.
 - `probe_echo` (`text`; anyone): answers the length of `text` and stores nothing.
+- `start_vote` (`board_id`, `prompt`, `votes_each` as an integer from 1 to 20, usually 3; editor): starts a voting round on the board. Answers `vote`.
+- `end_vote` (`board_id`; the person who started the round, the board's owner or the admin): ends the running round, so everyone sees the totals. Answers `vote`.
+- `clear_vote_results` (`board_id`; editor): removes the results of the last ended round from the board. Answers `vote`.
+- `vote` (`board_id`, `element_id`, `delta`, `via`): people vote with it from the board. **Never call it.** A vote is a person's opinion; a call with `via` `"pana"` is refused.
 - `sync` (`board_id`, `since_version` as an integer, `changes`, `presence`; editor): changes to the board's elements. `changes` is a JSON list in a string, `presence` a JSON object in a string (empty string for none). Answers as `pull`, plus `refused` (each refused change's `id` and `code`) and `ids`. A call that changes something moves the board version by one. Changes are accepted or refused one by one.
 
 ## Changing a board
@@ -74,7 +78,17 @@ Add `"via": "pana"` to every change you make, and send `presence` as `{"holding"
 
 **The selection lock.** An element someone has selected is theirs while their board is open. A `set` or `delete` of it is refused as `held`. Do not retry it at once: tell Juan who has it, or try again later. A locked element (`locked: true`) refuses every change but `{"locked": false}` alone, with `locked`; anyone who can edit may lock or unlock. Do not unlock an element unless Juan asks: someone locked it on purpose.
 
-Names are trimmed and must not be empty: a board name has at most 100 characters, a display name at most 60. A board has at most 100 members; the People list at most 1,000 people.
+## Voting
+
+A board has at most one voting round. Everyone on the board, viewers included, gets `votes_each` votes and places them on stickies, shapes and text boxes. `vote` in `pull` and `sync` is:
+
+- null when there is no round, or its results were cleared;
+- while a round runs: `{"id", "prompt", "votes_each", "started_by_name", "can_end", "mine", "left"}`. `mine` and `left` are the caller's own votes; nobody's answer holds other people's votes or any totals;
+- after it ended: `{"id", "prompt", "ended": true, "totals": {"<element id>": n}}`, over live elements only.
+
+No answer ever says who voted for what. You may start or end a round when Juan asks and his role allows, and read the results once a round has ended, for example to put the elements with the most votes in a section. Starting a new round removes the old results. Voting does not change the board version.
+
+Names are trimmed and must not be empty: a board name has at most 100 characters, a display name at most 60, a vote prompt at most 200. A board has at most 100 members; the People list at most 1,000 people.
 
 ## Error codes
 
@@ -91,15 +105,17 @@ Names are trimmed and must not be empty: a board name has at most 100 characters
 - `not_found`: the board, member, person or element does not exist.
 - `locked`: the element is locked.
 - `held`: someone else has this element selected right now.
+- `vote_running`: a round is already running on this board.
+- `no_vote`: no round is running on this board.
+- `no_votes_left`, `not_votable`: answers to a person's vote (no votes left; an arrow, section or table, or a deleted element).
 - `bad_input`, `too_large`, `limit_reached`: the input is wrong, too long, or over a limit.
 - `internal`: something failed in Pizarra. Tell Juan.
-
-Later releases add `vote_running`, `no_vote`, `no_votes_left` and `not_votable`; no call answers them yet.
 
 ## Rules for any Pana using Pizarra
 
 - Keep every input field under about 100 KB. Each field travels in its own environment variable, and Linux refuses one over 128 KiB.
 - Ask Juan before anything outward-facing. Adding or removing a member or a person, a manager mark or a new owner changes who can see or run a board, so do it only when Juan asks, naming the person and the role. Find the person's id with `list_people`.
 - Deleting a board moves it to Trash and closes it for everyone on it. Do it only when Juan asks, naming the board; it can be restored for 15 days.
+- Start or end a voting round only when Juan asks. Never vote.
 - Reading calls (`list_boards`, `list_trash`, `get_board`, `pull`, `list_members`, `list_people`, `overview`) are safe when Juan asks how Pizarra or a board is doing.
 - Change a board's content only when Juan asks, and tell him what you changed. Read the board first (`get_board`) so new stickies do not cover old ones.

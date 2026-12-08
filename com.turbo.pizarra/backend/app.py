@@ -17,7 +17,7 @@ import traceback
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from core import clock, db, housekeeping as hk, limits, presence  # noqa: E402
+from core import clock, db, housekeeping as hk, limits, presence, votes  # noqa: E402
 from core.caller import (admin_name, admin_only, board_role, is_admin, me, need,  # noqa: E402
                          need_manager, norm_email, read_caller)
 from core.errors import Fail, check_text, internal  # noqa: E402
@@ -706,6 +706,39 @@ def read_circle(caller):
     return {"people": [{"display_name": circle_name(n, e), "email": e, "listed": e in listed} for n, e in circle]}
 
 
+# ---- voting (pizarra-backend.md, section 10, "Voting") ----
+
+def vote_call(caller, act):
+    """Runs one voting act in a write transaction on a live board the caller is
+    on, and answers the caller's `vote` object, so their counter moves at once.
+    Voting never touches elements, so the board version stays."""
+    board_id = board_id_of(payload("board_id"))
+    with db.Opened() as conn:
+        role = board_role(conn, caller, board_id)
+        with db.Write(conn):
+            act(conn, board_id, role)
+            vote = votes.state(conn, board_id, caller, role)
+    return {"vote": vote}
+
+
+def start_vote(caller):
+    prompt, votes_each = payload("prompt"), payload("votes_each")
+    return vote_call(caller, lambda conn, b, role: votes.start(conn, b, caller, role, prompt, votes_each))
+
+
+def end_vote(caller):
+    return vote_call(caller, lambda conn, b, role: votes.end(conn, b, caller, role))
+
+
+def vote(caller):
+    element_id, delta, via = payload("element_id"), payload("delta"), payload("via")
+    return vote_call(caller, lambda conn, b, role: votes.cast(conn, b, caller, element_id, delta, via))
+
+
+def clear_vote_results(caller):
+    return vote_call(caller, lambda conn, b, role: votes.clear(conn, b, role))
+
+
 # name -> (function, "query" or "event")
 CALLS = {
     "overview": (overview, "query"),
@@ -732,6 +765,10 @@ CALLS = {
     "add_circle_member": (add_circle_member, "event"),
     "set_person": (set_person, "event"),
     "remove_person": (remove_person, "event"),
+    "start_vote": (start_vote, "event"),
+    "end_vote": (end_vote, "event"),
+    "vote": (vote, "event"),
+    "clear_vote_results": (clear_vote_results, "event"),
 }
 
 # Calls that do not find the caller in the People list first: the probe must

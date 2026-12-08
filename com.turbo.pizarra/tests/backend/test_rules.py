@@ -100,6 +100,10 @@ class BoardCase(TrickCase):
             "restore_board": lambda: ev("restore_board", {"board_id": b}),
             "list_trash": lambda: self.call("list_trash", **who),
             "housekeeping": lambda: ev("housekeeping", {}),
+            "start_vote": lambda: ev("start_vote", {"board_id": b, "prompt": "Which first?", "votes_each": 3}),
+            "end_vote": lambda: ev("end_vote", {"board_id": b}),
+            "vote": lambda: ev("vote", {"board_id": b, "element_id": "st" + "0" * 18, "delta": 1, "via": ""}),
+            "clear_vote_results": lambda: ev("clear_vote_results", {"board_id": b}),
         }
         return calls[name]()
 
@@ -134,6 +138,12 @@ class MinimumRoleTest(BoardCase):
         "restore_board":  (None, None, "role_refused", "role_refused", "not_member"),
         "list_trash":     (None, None, None, None, None),
         "housekeeping":   (None, "admin_only", "admin_only", "admin_only", "admin_only"),
+        "start_vote":     (None, None, None, "role_refused", "not_member"),
+        "clear_vote_results": (None, None, None, "role_refused", "not_member"),
+        # Allowed to every member; with no round running they then get no_vote.
+        # Who may end a round, and voting itself, are in test_votes.
+        "end_vote":       ("no_vote", "no_vote", "no_vote", "no_vote", "not_member"),
+        "vote":           ("no_vote", "no_vote", "no_vote", "no_vote", "not_member"),
     }
 
     def test_every_row_of_the_role_table(self):
@@ -151,6 +161,12 @@ class MinimumRoleTest(BoardCase):
                         with self.db() as conn:
                             conn.execute("UPDATE boards SET deleted_at = ? WHERE id = ?",
                                          (None if name == "delete_board" else int(time.time()), self.board))
+                    if name in ("start_vote", "end_vote", "vote", "clear_vote_results"):
+                        # The board back out of Trash (restore_board's row put it
+                        # there), and no round, so start_vote can start one each time.
+                        with self.db() as conn:
+                            conn.execute("UPDATE boards SET deleted_at = NULL")
+                            conn.execute("DELETE FROM vote_rounds")
                     r = self.run_call(name, who)
                     if want is None:
                         self.assertTrue(r["ok"], r)

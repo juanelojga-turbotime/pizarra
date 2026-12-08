@@ -41,6 +41,12 @@
 //      same spot: both rows stay. Mia widens a column by its line and deletes
 //      a column by its handle; Ana sees both. Ana fills cells until the table
 //      would pass 90 KB: the host refuses it and she sees why.
+//  19. voting (step 10; section 22, flow 9): Ana starts a round of 2 votes each;
+//      Ana and Mia enter voting mode and vote, take a vote back by its dot, run
+//      out of votes and get a hint on an arrow; neither sees the other's votes;
+//      Ben, a viewer joining late, gets all his votes and votes; after "End
+//      vote" all see the same totals, the top ones highlighted, and no names;
+//      Ana clears the results.
 //   node tests/e2e/flows.mjs
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -781,6 +787,93 @@ try {
   await toastSeen('This table is too big to save');
   await until(`(${cellText(1, 1)} || '').length === 9000 && !(${cellText(2, 0)}) && !pizarraDebug.busy()`);
   console.log('ok flow 18: a table from the Popover, cells and Tab, rows added at the same spot by two people, a column widened and deleted, and too big refused');
+  // 19. Voting (step 10), with Ana (ab, the owner) and Mia (ab2) on the board.
+  ab2('open', `${base}?as=mia@example.com&board=${boardId}`);
+  await untilIn(ab2, boardReady);
+  evalJs(key('Escape'));
+  evalJs(`pizarraDebug.zoomTo(1), pizarraDebug.lookAt(-2600, 9400), true`);
+  evalIn(ab2, `pizarraDebug.zoomTo(1), pizarraDebug.lookAt(-2600, 9400), true`);
+  for (const [text, at] of [['Vote A', [-2900, 9300]], ['Vote B', [-2400, 9300]]]) {
+    evalJs(`${q('button[aria-label="Sticky note"]')}.click(), true`);
+    evalJs(pressAt(...at));
+    await until(q('.board-editor'));
+    typeIn(text);
+    await closeEditor();
+  }
+  await untilIn(ab2, `${stickyWith('Vote A')} && ${stickyWith('Vote B')}`, 5000);
+  const myVote = 'pizarraDebug.vote()';
+  // Ana starts a round: 2 votes each.
+  assert.equal(evalJs(`${q('.board-vote-button')}.textContent.trim()`), 'Vote');
+  click('.board-vote-button');
+  await until(q('dialog[open] .vote-form'));
+  fill('dialog[open] .vote-form input[type=text]', 'Which first?');
+  fill('dialog[open] .vote-form input[type=number]', '2');
+  submit('dialog[open] .vote-form');
+  await until(`!${q('dialog[open]')} && pizarraDebug.voting() && ${myVote}.left === 2`);
+  // Mia enters voting mode with her next pull; the bar says who started it.
+  await untilIn(ab2, `pizarraDebug.voting() && ${myVote}.left === 2 && ${q('.board-vote-bar')}`, 5000);
+  assert.match(evalIn(ab2, `${q('.board-vote-bar')}.textContent`), /Which first\?You have 2 of 2 votes left.*Started by Ana/);
+  assert.equal(evalIn(ab2, `!!${byText('.board-vote-bar button', 'End vote')}`), false, 'only the starter, the owner or the admin ends it');
+  assert.equal(evalJs(`${q('.board-vote-button')}.textContent.trim()`), 'A vote is running');
+  const voteA = `(${stickyWith('Vote A')}).id`;
+  const voteB = `(${stickyWith('Vote B')}).id`;
+  const mine = (run) => JSON.parse(evalIn(run, `JSON.stringify((() => { const v = ${myVote}, a = ${voteA}, b = ${voteB}; return [v.mine[a] || 0, v.mine[b] || 0, v.left, 'totals' in v]; })())`));
+  // Ana: two on A, then none left; one back by clicking its dot; one on B.
+  evalJs(pressOn(stickyWith('Vote A')));
+  await until(`${myVote}.left === 1 && !pizarraDebug.voteBusy()`);
+  evalJs(pressOn(stickyWith('Vote A')));
+  await until(`${myVote}.left === 0 && !pizarraDebug.voteBusy()`);
+  evalJs(pressOn(stickyWith('Vote B')));
+  await toastSeen('No votes left.');
+  assert.deepEqual(mine(ab), [2, 0, 0, false]);
+  assert.equal(evalJs('pizarraDebug.selection().length'), 0, 'a click in voting mode does not select');
+  const pressDot = (idJs) => `(() => { const b = pizarraDebug.voteBox(${idJs}); const o = document.querySelector('.board-overlay'); const r = o.getBoundingClientRect();
+    const x = r.left + b.x + b.w - 9, y = r.top + b.y + 9;
+    for (const type of ['pointerdown', 'pointerup']) o.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: x, clientY: y, pointerId: 1, button: 0, buttons: type === 'pointerdown' ? 1 : 0, isPrimary: true }));
+    return true; })()`;
+  evalJs(pressDot(voteA));
+  await until(`${myVote}.left === 1 && !pizarraDebug.voteBusy()`);
+  evalJs(pressOn(stickyWith('Vote B')));
+  await until(`${myVote}.left === 0 && !pizarraDebug.voteBusy()`);
+  await sleep(300);
+  assert.deepEqual(mine(ab), [1, 1, 0, false]);
+  // Mia: one on B. An arrow cannot get votes.
+  evalIn(ab2, pressOn(stickyWith('Vote B')));
+  await untilIn(ab2, `${myVote}.left === 1 && !pizarraDebug.voteBusy()`);
+  evalIn(ab2, `(() => { const r = pizarraDebug.route((${theArrow}).id); const m = [(r[0][0] + r[1][0]) / 2, (r[0][1] + r[1][1]) / 2];
+    return ${pressAt('m[0]', 'm[1]')}; })()`);
+  await untilIn(ab2, `[...document.querySelectorAll('.pana-toast')].some(t => t.textContent.includes("You can't vote on this."))`);
+  // Neither sees the other's votes, and nobody sees totals while it runs.
+  await sleep(1500);
+  assert.deepEqual(mine(ab2), [0, 1, 1, false]);
+  assert.deepEqual(mine(ab), [1, 1, 0, false]);
+  // Ben, a viewer, opens the board late: voting mode with all his votes. Two on A.
+  ab2('open', `${base}?as=ben@example.com&board=${boardId}`);
+  await untilIn(ab2, `${boardReady} && pizarraDebug.role() === 'viewer' && pizarraDebug.voting() && ${myVote}.left === 2`);
+  evalIn(ab2, `pizarraDebug.zoomTo(1), pizarraDebug.lookAt(-2600, 9400), true`);
+  evalIn(ab2, pressOn(stickyWith('Vote A')));
+  await untilIn(ab2, `${myVote}.left === 1 && !pizarraDebug.voteBusy()`);
+  evalIn(ab2, pressOn(stickyWith('Vote A')));
+  await untilIn(ab2, `${myVote}.left === 0 && !pizarraDebug.voteBusy()`);
+  assert.deepEqual(mine(ab2), [2, 0, 0, false]);
+  // Ana ends it: everyone sees the same totals, A highest. No names anywhere.
+  evalJs(`${byText('.board-vote-bar button', 'End vote')}.click(), true`);
+  const totals = (run) => evalIn(run, `JSON.stringify((() => { const v = ${myVote}; return v && v.ended ? [v.totals[${voteA}], v.totals[${voteB}]] : null; })())`);
+  await until(`${myVote} && ${myVote}.ended`);
+  await untilIn(ab2, `${myVote} && ${myVote}.ended && !pizarraDebug.voting()`, 5000);
+  assert.equal(totals(ab), '[3,2]');
+  assert.equal(totals(ab2), '[3,2]');
+  for (const run of [ab, ab2]) {
+    const seen = evalIn(run, `JSON.stringify(${myVote}) + ${q('.board-vote-bar')}.textContent`);
+    for (const name of ['Ana', 'Mia', 'Ben', 'user_', '@']) assert.ok(!seen.includes(name), `${name} in ${seen}`);
+  }
+  assert.match(evalIn(ab2, `${q('.board-vote-bar')}.textContent`), /^Which first\?Results/);
+  assert.equal(evalIn(ab2, `!!${byText('.board-vote-bar button', 'Clear results')}`), false, 'a viewer cannot clear');
+  assert.equal(evalJs(`!!${byText('.board-vote-bar button', 'Clear results')}`), true);
+  evalJs(`${byText('.board-vote-bar button', 'Clear results')}.click(), true`);
+  await until(`${myVote} === null && !${q('.board-vote-bar')}`);
+  await untilIn(ab2, `${myVote} === null && !${q('.board-vote-bar')}`, 5000);
+  console.log('ok flow 19: a round runs for Ana, Mia and Ben (a viewer, late), votes stay private, and the same totals show for all after the end');
   console.log('flows: all passed');
 } finally {
   try { ab('close'); } catch { /* already closed */ }

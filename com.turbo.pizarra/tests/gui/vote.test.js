@@ -1,0 +1,66 @@
+// Step 10: voting on the overlay (pizarra-frontend.md, section 10, "Voting mode"):
+// my tint, where my dots sit and which one is hit, the highlighted results, and
+// the vote calls.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { VOTABLE, tintOf, dotPoints, onDot, topIds } from '../../gui/canvas/draw/vote.js';
+import { makeApi } from '../../gui/api.js';
+import { VOTE_DOT_R, VOTE_DOT_GAP } from '../../gui/limits.js';
+
+test('my tint is the one the server gives my presence', () => {
+  // Values from backend core/presence.py, color_of.
+  const expected = { admin: 'purple', user_ana: 'blue', user_mia: 'yellow', 'ñandú-1': 'green', u_0123456789abcdef: 'pink' };
+  for (const [id, tint] of Object.entries(expected)) assert.equal(tintOf(id), tint, id);
+});
+
+test('stickies, shapes and text boxes can get votes; arrows, sections and tables cannot', () => {
+  for (const type of ['sticky', 'rect', 'ellipse', 'diamond', 'text']) assert.ok(VOTABLE.has(type), type);
+  for (const type of ['arrow', 'section', 'table']) assert.ok(!VOTABLE.has(type), type);
+});
+
+test('dots start at the top-right corner and wrap on a narrow element', () => {
+  const step = 2 * VOTE_DOT_R + VOTE_DOT_GAP;
+  const inset = VOTE_DOT_GAP + VOTE_DOT_R;
+  const wide = dotPoints({ x: 0, y: 0, w: 200, h: 200 }, 3);
+  assert.deepEqual(wide, [0, 1, 2].map((i) => ({ x: 200 - inset - i * step, y: inset })));
+  const narrow = dotPoints({ x: 10, y: 20, w: 2 * step + VOTE_DOT_GAP, h: 100 }, 5);
+  assert.deepEqual(narrow.map((p) => p.y), [0, 0, 1, 1, 2].map((r) => 20 + inset + r * step));
+  assert.equal(dotPoints({ x: 0, y: 0, w: 1, h: 1 }, 2).length, 1, 'one dot at least, never past the box');
+  // Five dots on a box with room for two rows of two: four are drawn, inside it.
+  const small = dotPoints({ x: 0, y: 0, w: 2 * step + VOTE_DOT_GAP, h: 2 * step + VOTE_DOT_GAP }, 5);
+  assert.equal(small.length, 4);
+  assert.ok(small.every((p) => p.y + VOTE_DOT_R <= 2 * step + VOTE_DOT_GAP));
+});
+
+test('a click on a dot is found, a click beside the dots is not', () => {
+  const box = { x: 100, y: 100, w: 200, h: 200 };
+  const [p] = dotPoints(box, 1);
+  assert.ok(onDot(box, 1, p.x, p.y));
+  assert.ok(onDot(box, 1, p.x + VOTE_DOT_R, p.y));
+  assert.ok(!onDot(box, 1, 150, 200));
+  assert.ok(!onDot(box, 0, p.x, p.y));
+});
+
+test('the three highest totals are highlighted, ties included', () => {
+  assert.deepEqual([...topIds({ a: 5, b: 4, c: 4, d: 2 })].sort(), ['a', 'b', 'c']);
+  assert.deepEqual([...topIds({ a: 5, b: 3, c: 3, d: 3, e: 1 })].sort(), ['a', 'b', 'c', 'd']);
+  assert.deepEqual([...topIds({ a: 1 })], ['a']);
+  assert.deepEqual([...topIds({})], []);
+  assert.deepEqual([...topIds(null)], []);
+});
+
+test('the vote calls send what the manifest declares, never as a Pana', async () => {
+  const sent = [];
+  const trick = { sendEvent: async (name, input) => { sent.push([name, input]); return { ok: true, vote: null }; } };
+  const api = makeApi(trick, { log: {} });
+  await api.startVote('B'.repeat(16), 'Which first?', 3);
+  await api.vote('B'.repeat(16), 'e'.repeat(20), -1);
+  await api.endVote('B'.repeat(16));
+  await api.clearVoteResults('B'.repeat(16));
+  assert.deepEqual(sent, [
+    ['start_vote', { board_id: 'B'.repeat(16), prompt: 'Which first?', votes_each: 3 }],
+    ['vote', { board_id: 'B'.repeat(16), element_id: 'e'.repeat(20), delta: -1, via: '' }],
+    ['end_vote', { board_id: 'B'.repeat(16) }],
+    ['clear_vote_results', { board_id: 'B'.repeat(16) }],
+  ]);
+});

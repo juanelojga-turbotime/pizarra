@@ -341,4 +341,22 @@ export default {
   'table.maxCols': "A table has at most 20 columns.",
   'table.lastRow': "A table needs at least one row.",
   'table.lastCol': "A table needs at least one column.",
+
+  // Voting (step 10)
+  'vote.button': "Vote",
+  'vote.running': "A vote is running",
+  'vote.title': "Start a vote",
+  'vote.prompt': "Question",
+  'vote.promptHint': "Which ideas first?",
+  'vote.each': "Votes per person",
+  'vote.help': "Everyone on the board, viewers too, gets this many votes, from 1 to {max}. Nobody sees other people's votes until you end the vote, and nobody ever sees who voted for what.",
+  'vote.start': "Start",
+  'vote.left': "You have {left} of {each} votes left. Click a sticky, shape or text box to vote; click one of your dots to take it back.",
+  'vote.noneLeft': "No votes left. Click one of your dots to take a vote back.",
+  'vote.startedBy': "Started by {name}",
+  'vote.leave': "Leave vote",
+  'vote.end': "End vote",
+  'vote.results': "Results. The ideas with the most votes are highlighted.",
+  'vote.noVotes': "The vote has ended. Nobody voted.",
+  'vote.clear': "Clear results",
 };

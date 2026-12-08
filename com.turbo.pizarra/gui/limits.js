@@ -22,6 +22,9 @@ export const MAX_HREF = 2000;
 export const MAX_SIZE = 100000;
 export const MAX_POS = 10000000;
 export const MAX_ZKEY = 64;
+export const MAX_PROMPT = 200;
+export const VOTES_EACH = 3;
+export const MAX_VOTES_EACH = 20;
 export const HOLD_SECONDS = 5;
 export const PRESENCE_SECONDS = 10;
 export const NOTE_SECONDS = 5;
@@ -103,3 +106,7 @@ export const STRIP_PX = 12;         // the row and column handles beside a selec
 export const STRIP_GAP_PX = 4;      // between the table and its handles, screen pixels
 export const TABLE_PLUS_R = 8;      // the radius of a row or column plus, screen pixels
 export const COL_EDGE_PX = 5;       // a column line can be dragged this close to it, screen pixels
+// Voting (section 10, "Voting mode"; step 10, proposed)
+export const VOTE_DOT_R = 5;        // the radius of one of my vote dots, screen pixels
+export const VOTE_DOT_GAP = 4;      // space between two dots and from the element's edge, screen pixels
+export const VOTE_TOP = 3;          // the elements with the highest totals that are highlighted, ties included
