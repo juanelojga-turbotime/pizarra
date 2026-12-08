@@ -80,17 +80,24 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, onTimeU
   let top = new Set();
   const deadline = makeDeadline();
   let tick = null;        // the one-second interval of a timed round's countdown
+  let clockEl = null;     // the bar's clock, updated in place by the tick
+  let shownPhase = null;  // the countdown phase the bar was last built for
 
   const running = () => !!vote && !vote.ended;
   const timeLeft = () => (running() ? deadline.left() : null);
+  const phaseNow = () => { const s = timeLeft(); return s === null ? null : phaseOf(s); };
 
-  // The countdown redraws the bar each second while a timed round runs.
+  // The countdown each second while a timed round runs. Only the clock's text
+  // changes in place, so the bar's buttons keep focus and clicks; the bar is
+  // built again only when the phase changes (warning colour, "Time is up").
   function syncTick() {
     const want = running() && deadline.timed();
     if (want && tick === null) {
       tick = setInterval(() => {
-        if (timeLeft() === 0) onTimeUp();
-        onChange();
+        const phase = phaseNow();
+        if (phase === 'up') onTimeUp();
+        if (phase !== shownPhase || !clockEl || !clockEl.isConnected) onChange();
+        else if (phase !== 'up') clockEl.textContent = t('vote.timeLeft', { time: clockText(timeLeft()) });
       }, 1000);
     } else if (!want && tick !== null) {
       clearInterval(tick);
@@ -174,6 +181,9 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, onTimeU
     try {
       set((await api.endVote(boardId)).vote);
     } catch (err) {
+      // The round has already ended (its time ran out, or someone else ended
+      // it): the next pull brings the results, so this is no error.
+      if (err && err.code === 'no_vote') { onTimeUp(); return; }
       toastError(t, err);
     }
   }
@@ -233,18 +243,21 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, onTimeU
     } else if (running()) {
       line = vote.left > 0 ? t('vote.left', { left: vote.left, each: vote.votes_each }) : t('vote.noneLeft');
       if (mode) btn(t('vote.leave'), 'secondary', leave); else btn(t('vote.button'), 'secondary', enter);
-      if (vote.can_end) btn(t('vote.end'), 'primary', end);
+      // At 0:00 the round has ended on the server; the pull brings the results.
+      if (vote.can_end && phaseNow() !== 'up') btn(t('vote.end'), 'primary', end);
     } else {
       line = Object.keys(vote.totals || {}).length ? t('vote.results') : t('vote.noVotes');
       if (canEdit()) btn(t('vote.clear'), 'secondary', clear);
     }
     const starter = running() && vote.started_by_name ? t('vote.startedBy', { name: vote.started_by_name }) : null;
     // A timed round: "2:41 left", then "Time is up" until the pull brings the results.
-    const left = timeLeft();
-    const phase = left === null ? null : phaseOf(left);
+    const secs = timeLeft();
+    const phase = secs === null ? null : phaseOf(secs);
+    shownPhase = phase;
     const clock = phase === null ? null
       : h('span', { className: 'board-vote-bar__clock', 'aria-live': 'off' },
-        phase === 'up' ? t('vote.timeUp') : t('vote.timeLeft', { time: clockText(left) }));
+        phase === 'up' ? t('vote.timeUp') : t('vote.timeLeft', { time: clockText(secs) }));
+    clockEl = clock;
     const parts = [line, starter].filter(Boolean).join(' · ');
     // How to vote: one short line under the counter, only while I vote.
     const how = !readOnly && running() && mode
