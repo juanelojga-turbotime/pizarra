@@ -40,6 +40,7 @@ import { makeZoom, makeBackToContent } from './zoom.js';
 import { makeOptions, menuItems } from './options.js';
 import { makeWho } from './who.js';
 import { openMembers } from './members.js';
+import { makeBoardMenu } from './menu.js';
 import { openRename } from './newboard.js';
 import { banner, toast, toastError } from './notices.js';
 
@@ -645,16 +646,10 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     toolbar = tb;
   }
 
-  // pizarra-frontend.md, section 15: the board menu (rename for the owner and
-  // the admin, members for everyone); who is here; "View only" for viewers.
+  // pizarra-frontend.md, section 15: the board menu (ui/menu.js); who is here;
+  // "View only" for viewers.
   function renderChrome() {
-    const items = [];
-    if (role === 'owner' || role === 'admin') items.push({ label: t('board.rename'), value: 'rename' });
-    items.push({ label: t('board.members'), value: 'members' });
-    const trigger = h('button', { type: 'button', className: 'pana-button pana-button--ghost board-menu' },
-      h('span', { className: 'board-name' }, board.name), icon('arrow-down-01', 'pana-icon pana-icon--sm'));
-    window.PanaMenu?.attach(trigger, items, (value) => (value === 'rename' ? rename() : members()));
-    title.replaceChildren(trigger);
+    title.replaceChildren(makeBoardMenu({ t, name: board.name, role, onRename: rename, onMembers: members }));
     const membersButton = h('button', { type: 'button', className: 'pana-button pana-button--secondary', onClick: members },
       icon('user-group', 'pana-icon pana-icon--sm'), t('board.members'));
     topEnd.replaceChildren(who.el, membersButton);

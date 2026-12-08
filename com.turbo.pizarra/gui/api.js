@@ -82,6 +82,12 @@ export function makeApi(trick, { setTimer = setTimeout, clearTimer = clearTimeou
     readCircle: () => call('query', 'read_circle', {}),
     createBoard: (name) => call('event', 'create_board', { name }),
     renameBoard: (boardId, name) => call('event', 'rename_board', { board_id: boardId, name }),
+    duplicateBoard: (boardId, name) => call('event', 'duplicate_board', { board_id: boardId, name }),
+    deleteBoard: (boardId) => call('event', 'delete_board', { board_id: boardId }),
+    restoreBoard: (boardId) => call('event', 'restore_board', { board_id: boardId }),
+    listTrash: () => call('query', 'list_trash', {}),
+    // Admin only; the weekly routine on the host's Pana calls it, the screen never does.
+    housekeeping: () => call('event', 'housekeeping', {}),
     setAdminName: (displayName) => call('event', 'set_admin_name', { display_name: displayName }),
     setMyName: (displayName) => call('event', 'set_my_name', { display_name: displayName }),
     // People are named by their Pizarra person id. The email travels only in

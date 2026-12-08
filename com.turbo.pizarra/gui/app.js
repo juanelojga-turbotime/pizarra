@@ -5,11 +5,13 @@ import { makeApi } from './api.js';
 import { pickLanguage, makeT } from './i18n.js';
 import { startProbe } from './probe.js';
 import { boardSearch, pickStart } from './nav.js';
-import { renderList, renderListFailure, renderListLoading } from './ui/list.js';
+import { copyName, renderList, renderListFailure, renderListLoading } from './ui/list.js';
 import { openNewBoard, openRename } from './ui/newboard.js';
 import { openBoard } from './ui/board.js';
 import { askMyName } from './ui/name.js';
 import { openPeople } from './ui/people.js';
+import { openTrash } from './ui/trash.js';
+import { confirmAction } from './ui/confirm.js';
 import { toast, toastError } from './ui/notices.js';
 
 // Every address parameter the GUI reads goes through here and is declared under
@@ -76,10 +78,48 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
         showBoard(board.id);
       } }),
       onRename: (board) => openRename({ t, api, board, onRenamed: () => showList() }),
+      onDuplicate: (board) => duplicateBoard(board),
+      onDelete: (board) => deleteBoard(board),
+      onTrash: () => openTrash({ t, api, onRestored: () => showList() }),
       onPeople: () => openPeople({ t, api, adminName: data.admin_name, onChanged: () => showList() }),
     });
     view.focus({ preventScroll: true });
     askNameOnce(data);
+  }
+
+  // Duplicate from the card menu: the copy is named "<name> (copy)" and can be
+  // renamed like any board. Content only; the caller owns the copy.
+  async function duplicateBoard(board) {
+    const name = copyName(t, board.name);
+    try {
+      await api.duplicateBoard(board.id, name);
+      toast(t('list.duplicated'));
+    } catch (err) {
+      toastError(t, err);
+    }
+    showList();
+  }
+
+  // Delete from the card menu, after an AlertDialog. The board goes to Trash;
+  // the Toast's Undo restores it at once.
+  async function deleteBoard(board) {
+    const yes = await confirmAction({ t, title: t('list.deleteTitle', { name: board.name }),
+      text: t('list.deleteText'), confirmLabel: t('list.deleteConfirm'), destructive: true });
+    if (!yes) return;
+    try {
+      await api.deleteBoard(board.id);
+      toast(t('list.deleted', { name: board.name }), { action: t('common.undo'), onAction: async () => {
+        try {
+          await api.restoreBoard(board.id);
+        } catch (err) {
+          toastError(t, err);
+        }
+        showList();
+      } });
+    } catch (err) {
+      toastError(t, err);
+    }
+    showList();
   }
 
   // A guest's first visit: the People list has no name for them yet, so ask

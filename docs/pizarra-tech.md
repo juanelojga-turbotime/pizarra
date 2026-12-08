@@ -103,7 +103,7 @@ votes(round_id, voter, element_id, count)
 - `boards.version` is a counter. Each `sync` call that changes something takes the next number, shared by all its changes.
 - There are no templates in the MVP. The `templates` table from migration 001 stays, unused, because migrations never drop tables.
 - The exact tables, settings and migrations are in `pizarra-backend.md`, sections 4 and 5.
-- `boards.deleted_at` is set when a board goes to Trash. A board in Trash is refused by every call except `restore_board` and `list_trash`. Boards whose `deleted_at` is older than 15 days are deleted for good, rows and all, the next time any handler runs (or by a daily routine).
+- `boards.deleted_at` is set when a board goes to Trash. A board in Trash is refused by every call except `restore_board` and `list_trash`. Boards whose `deleted_at` is older than 15 days are deleted for good, rows and all, by housekeeping: inside a normal call at most once an hour, or by the weekly routine (`pizarra-backend.md`, section 14). Once a board is past its 15 days, `restore_board` refuses it, so a board being deleted cannot come back half deleted.
 - **`people` is the People list** (migration 002). Each row is one person whose Pana can use the host's Pizarra, with a Pizarra **person id** (`id`, migration 003). A person is their Pana user: `caller_id` (`TRICK_CALLER_ID`) is filled on their first call, and from then on the person is found by it alone. The email is only a hidden key for that first call: a Circle entry and a Pana share carry an email and no Pana user id (`pana-platform.md`, section 3), so a row the admin added from the Circle is matched by email once, then bound. A guest's first call adds their row if there is none (`source: visit`). The admin adds rows from the host's Circle (`source: circle`). `manager` is 1 for the people the admin allowed to create and own boards. Decided by Juan, 7 Dec 2026 (issue #14).
 - `members` points at people by `person_id`, and a person must be in `people` before they can be added to a board. Every call between the screen and the handlers names a person by person id; only `add_person` carries an email, taken from the Circle. Owners pick people by name; nobody types an email, and only the admin's People list shows one. `members.email` and `boards.owner_email` are kept in step with the person ids so the release before can still read the data; `members.caller_id` and `members.display_name` are no longer used. The columns stay because migrations only add.
 - **The admin** is on every board but is not stored as a row in `members`. Any call with `TRICK_CALLER_ROLE=owner` is the admin (the platform's `owner` is the person who runs the host's Pana, not a board's owner). The admin can do everything on every board and cannot be removed. The admin's calls carry no id or email, so the admin's display name is kept in the one-row `host` table, typed once, and the admin's caller id in presence and `updated_by` is the fixed value `admin`.
@@ -234,7 +234,8 @@ The full rights table is in `pizarra-product.md`, section 3. Roles rank viewer <
 | `create_board`, `list_people` | manager (`list_people` also the owner of a live board) |
 | `sync` element changes, `start_vote`, `clear_vote_results` | editor |
 | `end_vote` | the round's starter, or owner |
-| `set_member`, `add_circle_member`, `remove_member`, `set_owner`, `rename_board`, `delete_board`, `restore_board`, `list_trash` | owner |
+| `set_member`, `add_circle_member`, `remove_member`, `set_owner`, `rename_board`, `delete_board`, `restore_board` | owner |
+| `list_trash` | anyone; it lists only the boards the caller owns (all, for the admin) |
 | `duplicate_board` | owner, and a manager |
 | `add_person`, `set_person`, `remove_person`, `read_circle`, `set_admin_name`, `overview`, `housekeeping` | admin only |
 
@@ -250,13 +251,13 @@ The full rights table is in `pizarra-product.md`, section 3. Roles rank viewer <
 |---|---|---|
 | `pull` (query) | board_id, since_version, presence | changes, version, role, presence, me, holding, vote, reload |
 | `sync` (event) | board_id, since_version, changes, presence | as `pull`, plus refused and ids |
-| `list_boards` | none | boards the caller belongs to, with role |
+| `list_boards` | none | boards the caller belongs to, with role; how many of the caller's boards are in Trash |
 | `get_board` | board_id, cursor | a page of elements, plus the caller's role; repeated until done so each reply stays under about 1.5 MB |
 | `create_board` | name | board; the caller owns it; manager or admin |
 | `rename_board` | board_id, name | ok |
 | `duplicate_board` | board_id, name | new board; content only; the caller owns it |
-| `delete_board` | board_id | ok; the board goes to Trash |
-| `restore_board` | board_id | ok |
+| `delete_board` | board_id | the board, with days left; it goes to Trash |
+| `restore_board` | board_id | the board, back in the list |
 | `list_trash` | none | boards in Trash that the caller owns (all, for the admin), with days left |
 | `set_member` | board_id, person_id, role | ok; the person must be in `people` |
 | `add_circle_member` | board_id, circle_key, role | ok; adds the Circle person to `people` if needed, then to the board |
@@ -276,7 +277,7 @@ The full rights table is in `pizarra-product.md`, section 3. Roles rank viewer <
 | `remove_person` | person_id | ok; takes the person off every board, their boards go to the admin; admin only |
 | `read_circle` (query) | none | the host's Circle (name, email), marking who is already in `people`; admin only |
 | `overview` (query) | none | schema version and counts, for Backstage's health check; admin only |
-| `housekeeping` | none | ok; admin only, called by a weekly routine |
+| `housekeeping` | none | what it removed; admin only, called by a weekly routine |
 
 - Every call except `pull` and the read-only queries is an event; `list_boards`, `get_board`, `read_board_text`, `list_members`, `list_people`, `read_circle`, `list_trash` and `overview` are queries. `list_boards` also writes a little: it adds a guest to `people` on their first visit.
 - `read_circle` calls the Circle trick's `get_circle` query on the host, over HTTP on the same machine (`pana-platform.md`, section 3). It is not documented for tricks, so a failure answers `circle_unavailable` and the People list still fills on first visits.

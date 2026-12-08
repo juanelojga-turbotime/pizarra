@@ -1,10 +1,13 @@
 // The board list, Pizarra's home screen (pizarra-frontend.md, section 15;
 // mockup Main.dc.html). One 624 px column, a Card per board, an EmptyState when
 // there are none, a Skeleton while loading. "New board" for managers and the
-// admin; "People" for the admin. Duplicate, delete and Trash come in step 9.
+// admin; "People" for the admin; "Trash" for owners and the admin. Each card's
+// Dropdown has rename, duplicate and delete for the owner and the admin;
+// duplicate also needs the manager mark, because it creates a board.
 import { h } from './dom.js';
 import { icon } from '../icons.js';
 import { ago } from '../format.js';
+import { MAX_NAME } from '../limits.js';
 
 export function renderListLoading(view, t) {
   view.replaceChildren(
@@ -29,14 +32,48 @@ export function renderListFailure(view, t, err, onRetry) {
 
 export const ROLE_BADGE = { admin: ' pana-badge--purple', owner: ' pana-badge--green', editor: ' pana-badge--blue', viewer: '' };
 
-export function renderList({ view, t, lang, data, onOpen, onNew, onRename, onPeople }) {
+// The card menu's items for one board. No DOM: tests import it.
+export function cardMenuItems(t, board, { isAdmin, isManager }) {
+  if (board.role !== 'owner' && board.role !== 'admin') return [];
+  const items = [{ label: t('board.rename'), value: 'rename' }];
+  if (isAdmin || isManager) items.push({ label: t('list.duplicate'), value: 'duplicate' });
+  items.push({ type: 'divider' }, { label: t('list.delete'), value: 'delete', destructive: true });
+  return items;
+}
+
+// The duplicate's name, "<name> (copy)", within MAX_NAME characters. The
+// original name is cut, not the suffix, so the copy never looks like the
+// original. Counted in code points, as the back end counts.
+export function copyName(t, name) {
+  const room = MAX_NAME - [...t('list.copyName', { name: '' })].length;
+  const cut = [...name].slice(0, Math.max(0, room)).join('').trim();
+  return t('list.copyName', { name: cut }).trim();
+}
+
+// Trash shows for the admin, for managers (who own boards), and for anyone
+// with a board of theirs in Trash (an owner who lost the manager mark).
+export function showsTrash(data) {
+  return !!(data.is_admin || data.is_manager || data.in_trash > 0);
+}
+
+// The card menus of the last render: the design system adds their popups to
+// <body>, so each render drops the ones before it.
+let cardMenus = [];
+
+export function renderList({ view, t, lang, data, onOpen, onNew, onRename, onDuplicate, onDelete, onTrash, onPeople }) {
+  for (const el of cardMenus) el.remove();
+  cardMenus = [];
   const { boards, is_admin: isAdmin, is_manager: isManager, admin_name: adminName } = data;
   const canCreate = isAdmin || isManager;
+  const trashButton = showsTrash(data) && onTrash
+    ? h('button', { type: 'button', className: 'pana-button pana-button--secondary', onClick: onTrash },
+      icon('delete-02', 'pana-icon pana-icon--sm'), t('list.trash')) : null;
   const header = h('header', { className: 'list-header' },
     h('div', { className: 'list-heading' },
       h('h1', { className: 'list-title' }, t('list.title')),
       boards.length ? h('p', { className: 'list-count' }, t(boards.length === 1 ? 'list.countOne' : 'list.count', { n: boards.length })) : null),
     h('div', { className: 'list-actions' },
+      trashButton,
       isAdmin ? h('button', { type: 'button', className: 'pana-button pana-button--secondary', onClick: onPeople },
         icon('user-group', 'pana-icon pana-icon--sm'), t('list.people')) : null,
       canCreate ? h('button', { type: 'button', className: 'pana-button pana-button--primary', onClick: onNew },
@@ -60,13 +97,14 @@ export function renderList({ view, t, lang, data, onOpen, onNew, onRename, onPeo
       onClick: (e) => { e.preventDefault(); onOpen(board); } });
     const roleBadge = h('span', { className: `pana-badge${ROLE_BADGE[board.role] || ''}` }, t(`role.${board.role}`));
     let more = null;
-    if (board.role === 'owner' || board.role === 'admin') {
+    const items = cardMenuItems(t, board, { isAdmin, isManager });
+    if (items.length) {
       more = h('button', { type: 'button', className: 'pana-button pana-button--ghost pana-icon-button list-more',
         'aria-label': t('list.moreFor', { name: board.name }) }, icon('more-horizontal', 'pana-icon pana-icon--sm'));
       more.addEventListener('click', (e) => e.stopPropagation());
-      window.PanaMenu?.attach(more, [{ label: t('board.rename'), value: 'rename' }], (value) => {
-        if (value === 'rename') onRename(board);
-      }, { align: 'end' });
+      const actions = { rename: onRename, duplicate: onDuplicate, delete: onDelete };
+      const menu = window.PanaMenu?.attach(more, items, (value) => actions[value]?.(board), { align: 'end' });
+      if (menu?.el) cardMenus.push(menu.el);
     }
     return h('div', { className: 'pana-card pana-card--clickable pana-card--low list-card' },
       target,

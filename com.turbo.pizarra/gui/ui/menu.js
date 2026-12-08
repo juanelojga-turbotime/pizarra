@@ -1,0 +1,38 @@
+// The board menu (pizarra-frontend.md, section 15): a Dropdown on the board's
+// name, at the top left of the board. Rename for the owner and the admin;
+// export for everyone who can edit; members for everyone. Duplicate and delete
+// live on the board list card, not here.
+//
+// PNG export comes in step 12 (ui/export.js). Until then its item is shown
+// disabled with "coming soon", so the menu already has its final shape.
+import { h } from './dom.js';
+import { icon } from '../icons.js';
+
+// The items for a role. No DOM: tests import it.
+export function boardMenuItems(t, role, { exportReady = false } = {}) {
+  const items = [];
+  if (role === 'owner' || role === 'admin') items.push({ label: t('board.rename'), value: 'rename' });
+  if (role && role !== 'viewer') {
+    items.push(exportReady ? { label: t('menu.export'), value: 'export' }
+      : { label: t('menu.exportSoon'), value: 'export', disabled: true });
+  }
+  items.push({ label: t('board.members'), value: 'members' });
+  return items;
+}
+
+let lastMenu = null;
+
+// makeBoardMenu({t, name, role, onRename, onExport, onMembers}) -> the trigger button.
+export function makeBoardMenu({ t, name, role, onRename, onExport, onMembers }) {
+  const trigger = h('button', { type: 'button', className: 'pana-button pana-button--ghost board-menu',
+    'aria-label': t('menu.boardMenu', { name }) },
+  h('span', { className: 'board-name' }, name), icon('arrow-down-01', 'pana-icon pana-icon--sm'));
+  const actions = { rename: onRename, export: onExport, members: onMembers };
+  // The design system adds the popup to <body>; only one board is open at a
+  // time, so a new menu drops the one before it (each rename makes a new one).
+  lastMenu?.remove();
+  const menu = window.PanaMenu?.attach(trigger, boardMenuItems(t, role, { exportReady: !!onExport }),
+    (value) => actions[value]?.());
+  lastMenu = menu?.el || null;
+  return trigger;
+}

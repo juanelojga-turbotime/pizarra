@@ -35,6 +35,11 @@ HOLD_SECONDS = 5             # a hold is fresh while its person was seen this re
 PRESENCE_SECONDS = 10        # people seen this recently are returned
 NOTE_SECONDS = 5             # a Pana's note is kept this long after it was sent
 
+# Housekeeping (section 14)
+TRASH_DAYS = 15              # days a board stays in Trash before it is deleted for good
+TOMBSTONE_SECONDS = 86400    # a deleted element's tombstone is kept this long
+PRESENCE_FILE_SECONDS = 3600 # a presence file not written for this long is removed
+
 # Defaults (section 7). The GUI has the same numbers; a test checks they match.
 STICKY_W = 200               # a square sticky's width, in board units
 STICKY_WIDE_W = 400          # a wide sticky's width

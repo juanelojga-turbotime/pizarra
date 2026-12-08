@@ -569,13 +569,13 @@ Inputs that are lists or objects travel as one `string` field holding JSON. Quer
 | Query | Params | Who | Returns |
 |---|---|---|---|
 | `pull` | `board_id`, `since_version`, `presence` | viewer | Section 8. |
-| `list_boards` | none | anyone | `boards`: the boards the caller belongs to, not in Trash: `id`, `name`, `role` (`admin`, `owner`, `editor` or `viewer`), `updated_at` (the newest element change, else the board's `created_at`), `element_count`. All boards for the admin. On a guest's first visit it adds their `people` row, or binds the Circle row with their email, in a short write transaction (section 11). Also `is_admin`, `is_manager`, `admin_name` (the admin's display name, or null), and `my_name` (the caller's `people.display_name`, or null when empty, so the GUI asks for it). |
+| `list_boards` | none | anyone | `boards`: the boards the caller belongs to, not in Trash: `id`, `name`, `role` (`admin`, `owner`, `editor` or `viewer`), `updated_at` (the newest element change, else the board's `created_at`), `element_count`. All boards for the admin. On a guest's first visit it adds their `people` row, or binds the Circle row with their email, in a short write transaction (section 11). Also `is_admin`, `is_manager`, `admin_name` (the admin's display name, or null), and `my_name` (the caller's `people.display_name`, or null when empty, so the GUI asks for it). Also `in_trash`: how many boards in Trash the caller owns (all of them, for the admin), so the GUI knows when to show "Trash" to an owner who is no longer a manager. |
 | `get_board` | `board_id`, `cursor` | viewer | A page of live elements (below). |
 | `read_board_text` | `board_id` | viewer | The board as plain text, for Panas (below). |
 | `list_members` | `board_id` | viewer | `members`: the admin row first (`admin: true`, display name, cannot be removed), then the owner (`owner: true`), then the other members by display name: `id` (the person id), `display_name`, `role`, `manager`, `joined` (whether their `people.caller_id` is bound), all from `people`. No email. The admin row has `id` null. Also `me`: the caller's person id, or `"admin"` for the admin. |
 | `list_people` | none | manager, or the owner of a live board | `people`: every row by display name: `id`, `display_name`, `joined`. Only the admin also gets `email`, `manager`, `source` and `seen_at`. Managers use it as the picker in the members panel; an owner who lost the manager mark still needs it to run their boards. Also `circle`: the host's Circle people whose email is not in `people`, each `key` (the first 16 hex characters of the SHA-256 of the lowercased email) and `display_name`, plus `email` for the admin only; and `circle_ok`. Circle names lose control characters, and an email listed twice comes once. An empty Circle name stays empty for everyone but the admin, who sees the part of the email before the `@` instead; `add_circle_member` stores it empty, so the person is asked their name on the first visit. The Circle is read with a 2 s timeout; if it fails, `circle` is empty and `circle_ok` is false, and the call still succeeds. |
 | `read_circle` | none | admin only | The host's Circle: `people`, a list of `display_name` and `email`, each with `listed` (already in `people`). It calls `GET /tricks/com.pana.panas/_api/queries/get_circle` on the host over the loopback, with a 5 s timeout. The address is `http://127.0.0.1:<WEBHOOK_PORT>`: every handler inherits `WEBHOOK_PORT` from the server, and 8443, the platform's default, is the fallback (`pana-platform.md`, section 3, 7 Dec 2026). `PIZARRA_CIRCLE_URL` overrides the whole address in tests and the dev server. Not documented for tricks; any failure answers `circle_unavailable`. |
-| `list_trash` | none | owner | Boards in Trash that the caller owns (all, for the admin), with `days_left`. |
+| `list_trash` | none | anyone (the list is filtered) | `boards`: the boards in Trash that the caller owns (all, for the admin), newest deletion first: `id`, `name`, `element_count`, `deleted_at`, and `days_left`, the days before housekeeping deletes it for good, rounded up (15 just after the delete, 1 on its last day, 0 once it is due). Someone who owns nothing in Trash gets an empty list. |
 | `overview` | none | admin only | `schema_version`, board count, element count, database size. Cheap; for Backstage's health check. |
 
 #### `get_board` paging
@@ -604,9 +604,9 @@ For a Pana that wants to read or summarise a board. Text only, no positions beyo
 | `sync` | `board_id`, `since_version` (integer), `changes`, `presence` | editor | Section 8. |
 | `create_board` | `name` | manager | New empty board, owned by the caller. A manager gets an `editor` row and becomes `owner_id`. The admin's board has `owner_id` null. Others get `not_manager`. Answers `board` (`id`, `name`, `role`, `updated_at`, `element_count`). |
 | `rename_board` | `board_id`, `name` | owner | |
-| `duplicate_board` | `board_id`, `name` | owner, and a manager | New board with the live elements, same ids, board version 1. No members are copied. The caller owns the copy. |
-| `delete_board` | `board_id` | owner | Sets `deleted_at`. The board goes to Trash. |
-| `restore_board` | `board_id` | owner | Clears `deleted_at`. |
+| `duplicate_board` | `board_id`, `name` | owner, and a manager | New board with the live elements, same ids, each at version 1, and board version 1 (0 when the board is empty). Each element keeps its author (`updated_by`, `via`). No members, tombstones or vote rounds are copied. The caller owns the copy, as `create_board` makes it. Answers `board` like `create_board`. A board in Trash cannot be duplicated (`board_in_trash`). |
+| `delete_board` | `board_id` | owner | Sets `deleted_at`. The board goes to Trash; everyone on it gets `board_in_trash` on their next call. Answers `board` (`id`, `deleted_at`, `days_left`). A board already in Trash is refused (`board_in_trash`). |
+| `restore_board` | `board_id` | owner | Clears `deleted_at`; members and content come back as they were. Answers `board` as a `list_boards` row. Restoring a live board changes nothing. A board past its 15 days (`days_left` 0) is refused with `not_found`: housekeeping may already be deleting it, and a restore could bring back half a board. |
 | `set_member` | `board_id`, `person_id`, `role` | owner | Adds or updates a member as `editor` or `viewer`. The person id must be in `people` (`not_in_people`); the GUI sends the id of the person picked. The owner's own row cannot be changed here. |
 | `add_circle_member` | `board_id`, `circle_key`, `role` | owner | Adds a person from the host's Circle to the board in one step. Reads `get_circle` again and finds the entry whose key matches (`not_in_circle` otherwise, `circle_unavailable` if it cannot be read); adds them to `people` as `add_person` does (`source: circle`, safe to repeat, the People limit applies), then adds or updates the member as `set_member` does. The key, not the email, travels from the screen, so a manager never sees an email. Answers `member`. |
 | `remove_member` | `board_id`, `person_id` | owner | Deletes the row and the person's presence file. Refuses the owner (`owner_fixed`). |
@@ -620,7 +620,7 @@ For a Pana that wants to read or summarise a board. Text only, no positions beyo
 | `end_vote` | `board_id` | the round's starter, the owner or the admin | Ends the running round. |
 | `vote` | `board_id`, `element_id`, `delta` (integer, 1 or -1), `via` | viewer | Adds or takes back one of the caller's votes. |
 | `clear_vote_results` | `board_id` | editor | Marks the last ended round `cleared`. |
-| `housekeeping` | none | admin only | Runs housekeeping now (section 14). Called by the weekly routine. |
+| `housekeeping` | none | admin only | Runs housekeeping now (section 14), with a budget of 20 seconds. Called by the weekly routine. Answers what it removed: `boards`, `tombstones`, `presence_files`, `backups`, and `done` (false when work was left for the next run). |
 
 - Every event answers `{"ok": true, ...}` with what it changed, or an error.
 - Board names and prompts are trimmed and must not be empty.
@@ -680,7 +680,8 @@ The roles rank viewer < editor < owner < admin. Each call needs at least:
 | `duplicate_board` | owner of the board, and a manager |
 | `sync`, `start_vote`, `clear_vote_results` | editor of the board |
 | `end_vote` | the round's starter, or owner of the board |
-| `set_member`, `add_circle_member`, `remove_member`, `set_owner`, `rename_board`, `delete_board`, `restore_board`, `list_trash` | owner of the board |
+| `set_member`, `add_circle_member`, `remove_member`, `set_owner`, `rename_board`, `delete_board`, `restore_board` | owner of the board |
+| `list_trash` | anyone (it lists only the boards the caller owns, or all for the admin) |
 | `add_person`, `set_person`, `remove_person`, `read_circle`, `set_admin_name`, `overview`, `housekeeping` | admin only |
 
 - Anyone who can reach the trick is someone the admin shared Pizarra with in Pana: the platform refuses everyone else before the handler runs. A trick cannot start or revoke a share, so Pizarra never tries.
@@ -749,14 +750,16 @@ The product targets are 500 elements to open in under 2 seconds and 1,000 to sta
 
 1. Removes boards whose `deleted_at` is more than 15 days old: elements, members, vote rounds and votes, the board row and its presence folder.
 2. Removes tombstones more than 24 hours old and raises each board's `floor_version` (section 8).
-3. Removes presence files not written for an hour, and presence folders of boards that no longer exist.
+3. Removes presence files not written for an hour (by the file's modification time), and presence folders of boards that no longer exist.
 4. Keeps the last 3 pre-migration copies and removes older ones.
 
 ### When it runs
 
 - **Inside normal calls.** Any call handled by `app.py` reads `meta.last_housekeeping`. If it is more than an hour old, the call claims the run by setting it to now in a short `BEGIN IMMEDIATE` transaction (only one caller wins), answers its own request first in memory, then cleans with a budget of about 2 seconds, then prints its answer. Work left over waits for the next run. `pull` and `sync` never do housekeeping.
 - **A weekly routine** on the host's Pana calls the `housekeeping` event, so a Pizarra nobody opens still cleans up. Each run wakes the Pana and costs a little in tokens, which is why it is weekly. The skill doc tells the admin's Pana how to set it up.
-- Removing a big board is done in chunks of rows, so one run never holds the write lock for long.
+- Removing a big board, or many tombstones, is done in chunks of 2,000 rows, each in its own short write transaction, so one run never holds the write lock for long. A board restored while its rows are being removed is checked again inside the last transaction and kept.
+- A failure inside housekeeping is logged and never fails the call that ran it.
+- The numbers (15 days, 24 hours, one hour) are `TRASH_DAYS`, `TOMBSTONE_SECONDS` and `PRESENCE_FILE_SECONDS` in `core/limits.py`. The code is `core/housekeeping.py`; `hot.py` does not import it.
 
 ## 15. Tests
 
@@ -771,6 +774,7 @@ tests/
   backend/test_rules.py           unit: roles, handover, locks, selection lock, limits, identity binding
   backend/test_votes.py           unit: rounds, votes, hidden totals, votes back on delete, Pana refused
   backend/test_sync.py            unit: board versions, floor, reload, paging, presence
+  backend/test_trash.py           unit: duplicate, delete, Trash and restore, days left, housekeeping and the floor
   backend/test_place.py           unit: Pana defaults, refs, grid placement
   backend/test_migrations.py      unit: each migration from a fixture database of every earlier schema version
   backend/test_handlers.py        integration: every call through scripts/run.sh, as the server runs it

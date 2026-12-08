@@ -478,7 +478,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 #### Trash
 
 - **What it is.** Where deleted boards wait for 15 days before they are gone for good.
-- **How you use it.** Delete a board from its menu and confirm. To bring it back, open "Trash" in the board list and click "Restore".
+- **How you use it.** Delete a board from its menu and confirm. Right after, a message offers "Undo". To bring it back later, open "Trash" in the board list and click "Restore". Trash shows how many days each board has left. Once they are over, the board can no longer be restored.
 - **Rules.** The owner of a board or the admin can delete it and restore it. A board in Trash cannot be opened. After 15 days it is deleted for good, with no way back.
 - **Who.** Owner.
 - **Different from FigJam.** FigJam keeps deleted files for 30 days. Pizarra keeps them for 15.

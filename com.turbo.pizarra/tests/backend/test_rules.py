@@ -3,6 +3,7 @@
 through scripts/run.sh."""
 import os
 import sqlite3
+import time
 
 from helpers import TrickCase
 from test_handlers import CircleServer
@@ -94,6 +95,11 @@ class BoardCase(TrickCase):
             "set_person": lambda: ev("set_person", {"person_id": self.pid("zed@example.com"), "display_name": "Zed",
                                                     "manager": False}),
             "remove_person": lambda: ev("remove_person", {"person_id": self.pid("zed@example.com")}),
+            "duplicate_board": lambda: ev("duplicate_board", {"board_id": b, "name": "Copy"}),
+            "delete_board": lambda: ev("delete_board", {"board_id": b}),
+            "restore_board": lambda: ev("restore_board", {"board_id": b}),
+            "list_trash": lambda: self.call("list_trash", **who),
+            "housekeeping": lambda: ev("housekeeping", {}),
         }
         return calls[name]()
 
@@ -123,6 +129,11 @@ class MinimumRoleTest(BoardCase):
         "overview":       (None, "admin_only", "admin_only", "admin_only", "admin_only"),
         # No Circle address in tests, so the admin gets circle_unavailable.
         "read_circle":    ("circle_unavailable", "admin_only", "admin_only", "admin_only", "admin_only"),
+        "duplicate_board": (None, None, "role_refused", "role_refused", "not_member"),
+        "delete_board":   (None, None, "role_refused", "role_refused", "not_member"),
+        "restore_board":  (None, None, "role_refused", "role_refused", "not_member"),
+        "list_trash":     (None, None, None, None, None),
+        "housekeeping":   (None, "admin_only", "admin_only", "admin_only", "admin_only"),
     }
 
     def test_every_row_of_the_role_table(self):
@@ -134,6 +145,12 @@ class MinimumRoleTest(BoardCase):
                         self.add("ben@example.com", "viewer")  # put Ben back each time
                     if name in ("remove_person", "set_person"):
                         self.person("zed@example.com", "Zed", False)
+                    if name in ("delete_board", "restore_board"):
+                        # delete_board needs the board live, restore_board needs it in
+                        # Trash, within its days (a board past them is refused).
+                        with self.db() as conn:
+                            conn.execute("UPDATE boards SET deleted_at = ? WHERE id = ?",
+                                         (None if name == "delete_board" else int(time.time()), self.board))
                     r = self.run_call(name, who)
                     if want is None:
                         self.assertTrue(r["ok"], r)
@@ -348,7 +365,7 @@ class ListBoardsTest(BoardCase):
             conn.execute("UPDATE boards SET created_at = 100 WHERE id = ?", (self.board,))
             conn.execute("UPDATE boards SET created_at = 200 WHERE id = ?", (newer,))
         r = self.ok(self.call("list_boards"))
-        self.assertEqual(set(r), {"ok", "boards", "is_admin", "is_manager", "admin_name", "my_name"})
+        self.assertEqual(set(r), {"ok", "boards", "is_admin", "is_manager", "admin_name", "my_name", "in_trash"})
         boards = r["boards"]
         self.assertEqual([b["id"] for b in boards], [newer, self.board])
         self.assertEqual(set(boards[0]), {"id", "name", "role", "updated_at", "element_count"})

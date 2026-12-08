@@ -1,7 +1,7 @@
 {
   "id": "com.turbo.pizarra",
   "name": "Pizarra",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "icon": "hugeicons:pen-tool-03",
   "links": {
     "board": "the id of a board, from list_boards; read on boot and looked up before use",
@@ -33,6 +33,25 @@
       "schema": {
         "board_id": "string",
         "name": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "duplicate_board": {
+      "schema": {
+        "board_id": "string",
+        "name": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "delete_board": {
+      "schema": {
+        "board_id": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "restore_board": {
+      "schema": {
+        "board_id": "string"
       },
       "handler": "scripts/run.sh"
     },
@@ -98,6 +117,10 @@
         "person_id": "string"
       },
       "handler": "scripts/run.sh"
+    },
+    "housekeeping": {
+      "schema": {},
+      "handler": "scripts/run.sh"
     }
   },
   "queries": {
@@ -146,6 +169,11 @@
       "returns": "object"
     },
     "read_circle": {
+      "params": {},
+      "handler": "scripts/run.sh",
+      "returns": "object"
+    },
+    "list_trash": {
       "params": {},
       "handler": "scripts/run.sh",
       "returns": "object"
