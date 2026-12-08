@@ -433,7 +433,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   }
 
   function setSelection(next, live = false) {
-    let ids = [...next].filter((id) => store.has(id) && !held.has(id));
+    // In voting mode I select and hold nothing (a right-click or Ctrl+A included).
+    let ids = voting.mode() ? [] : [...next].filter((id) => store.has(id) && !held.has(id));
     if (!live && ids.length > MAX_SELECT) {
       ids = ids.slice(0, MAX_SELECT);
       toast(t('select.capped', { n: MAX_SELECT }));
@@ -583,6 +584,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   area.addEventListener('pointerdown', (e) => {
     linkPress = null;
     if (e.button !== 0 || e.target !== canvas.overlay || hand.isSpace()) return;
+    if (voting.mode()) return; // a click votes; the voting listener above has it
     if (canEdit() && !(e.ctrlKey || e.metaKey)) return;
     const href = linkAtPoint(...boardPoint(e));
     if (!href) return;
@@ -598,7 +600,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   }, true);
 
   area.addEventListener('pointermove', (e) => {
-    if (e.target !== canvas.overlay || e.buttons) { area.classList.remove('board-area--link'); return; }
+    if (e.target !== canvas.overlay || e.buttons || voting.mode()) { area.classList.remove('board-area--link'); return; }
     const href = linkAtPoint(...boardPoint(e));
     area.classList.toggle('board-area--link', !!href && (!canEdit() || e.ctrlKey || e.metaKey));
     if (href !== tipHref) {
@@ -666,7 +668,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       const w = stickyWidth(wide);
       apply([{ op: 'set', id: el.id, fields: { wide, w, h: heightFor({ ...el, w }) } }]);
     },
-    contextMenu: (x, y) => window.PanaContextMenu?.open(area,
+    contextMenu: (x, y) => !voting.mode() && window.PanaContextMenu?.open(area,
       menuItems(t, [...selection].map((id) => store.get(id)).filter(Boolean)), onMenu, x, y),
     markScene: () => { canvas.markScene(); refreshOptions(); },
     markOverlay: () => canvas.markOverlay(),

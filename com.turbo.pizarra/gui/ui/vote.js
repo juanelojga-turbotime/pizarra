@@ -156,7 +156,7 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange }) {
     button.hidden = !show;
     button.replaceChildren(icon('checkmark-circle-02', 'pana-icon pana-icon--sm'),
       running() ? t('vote.running') : t('vote.button'));
-    button.setAttribute('aria-pressed', String(mode));
+    button.classList.toggle('board-vote-button--on', mode);
     return button;
   }
 

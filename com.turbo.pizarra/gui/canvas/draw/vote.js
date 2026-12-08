@@ -19,13 +19,16 @@ export function tintOf(callerId) {
 }
 
 // Where `n` dots sit on an element's screen box: from its top-right corner
-// leftwards, then on more rows when the box is too narrow. Screen pixels.
+// leftwards, then on more rows when the box is too narrow. Only as many rows
+// as fit in the box (at least one dot), so dots never cover a neighbour and
+// steal its clicks. Screen pixels.
 export function dotPoints(box, n) {
   const step = 2 * VOTE_DOT_R + VOTE_DOT_GAP;
   const inset = VOTE_DOT_GAP + VOTE_DOT_R;
   const perRow = Math.max(1, Math.floor((box.w - VOTE_DOT_GAP) / step));
+  const rows = Math.max(1, Math.floor((box.h - VOTE_DOT_GAP) / step));
   const out = [];
-  for (let i = 0; i < n; i += 1) {
+  for (let i = 0; i < Math.min(n, perRow * rows); i += 1) {
     const row = Math.floor(i / perRow);
     const col = i % perRow;
     out.push({ x: box.x + box.w - inset - col * step, y: box.y + inset + row * step });

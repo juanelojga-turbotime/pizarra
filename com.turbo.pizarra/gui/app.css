@@ -173,5 +173,5 @@ body.screen-board #view { max-width: none; padding: 0; height: 100dvh; }
 
 /* Voting (step 10): the Vote button sits next to the toolbar; the bar is a Banner in .board-notices. */
 .board-tools { display: flex; align-items: center; gap: var(--pana-space-2); justify-self: center; }
-.board-vote-button[aria-pressed="true"] { border-color: var(--pana-color-accent); }
+.board-vote-button--on { border-color: var(--pana-color-accent); }
 .board-vote-bar .pana-banner__description { overflow-wrap: anywhere; }

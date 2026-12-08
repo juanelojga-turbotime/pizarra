@@ -23,9 +23,13 @@ test('dots start at the top-right corner and wrap on a narrow element', () => {
   const inset = VOTE_DOT_GAP + VOTE_DOT_R;
   const wide = dotPoints({ x: 0, y: 0, w: 200, h: 200 }, 3);
   assert.deepEqual(wide, [0, 1, 2].map((i) => ({ x: 200 - inset - i * step, y: inset })));
-  const narrow = dotPoints({ x: 10, y: 20, w: 2 * step + VOTE_DOT_GAP, h: 40 }, 5);
+  const narrow = dotPoints({ x: 10, y: 20, w: 2 * step + VOTE_DOT_GAP, h: 100 }, 5);
   assert.deepEqual(narrow.map((p) => p.y), [0, 0, 1, 1, 2].map((r) => 20 + inset + r * step));
-  assert.equal(dotPoints({ x: 0, y: 0, w: 1, h: 1 }, 2).length, 2, 'one per row at least');
+  assert.equal(dotPoints({ x: 0, y: 0, w: 1, h: 1 }, 2).length, 1, 'one dot at least, never past the box');
+  // Five dots on a box with room for two rows of two: four are drawn, inside it.
+  const small = dotPoints({ x: 0, y: 0, w: 2 * step + VOTE_DOT_GAP, h: 2 * step + VOTE_DOT_GAP }, 5);
+  assert.equal(small.length, 4);
+  assert.ok(small.every((p) => p.y + VOTE_DOT_R <= 2 * step + VOTE_DOT_GAP));
 });
 
 test('a click on a dot is found, a click beside the dots is not', () => {
