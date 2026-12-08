@@ -38,6 +38,8 @@ def _short(el):
 
 def _author(el):
     name = el.get("author_name") or ""
+    if el.get("author_via") == "pana" and el.get("author_pana"):
+        return el["author_pana"]
     if not name:
         return ""
     return "%s's Pana" % name if el.get("author_via") == "pana" else name

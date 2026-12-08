@@ -14,7 +14,7 @@ from core.inputs import is_element_id
 
 TINTS = ("blue", "cyan", "green", "orange", "pink", "purple", "red", "teal", "yellow")
 COMMON = ("id", "type", "x", "y", "w", "h", "z", "locked")
-SERVER_SET = ("author", "author_name", "author_via")
+SERVER_SET = ("author", "author_name", "author_via", "author_pana")
 # Fields stored as columns, not in `data`.
 COLUMNS = ("id", "type", "z")
 IMMUTABLE = ("id", "type") + SERVER_SET

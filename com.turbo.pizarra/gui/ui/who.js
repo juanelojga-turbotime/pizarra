@@ -15,14 +15,14 @@ export function makeWho({ t }) {
     destroy: () => popups.clear(),
     update(people) {
       const list = [...people].sort((a, b) => (a.name || '').localeCompare(b.name || '') || a.caller.localeCompare(b.caller));
-      const next = JSON.stringify(list.map((p) => [p.caller, p.name, p.color, p.via, p.note]));
+      const next = JSON.stringify(list.map((p) => [p.caller, p.name, p.pana_name, p.color, p.via, p.note]));
       if (next === key) return;
       key = next;
       popups.clear();
       root.hidden = list.length === 0;
       const shown = list.slice(0, MAX_SHOWN).map((p) => {
         const name = p.name || t('who.someone');
-        const label = p.via === 'pana' ? t('who.pana', { name }) : name;
+        const label = p.via === 'pana' ? p.pana_name || t('who.pana', { name }) : name;
         const full = p.via === 'pana' && p.note ? `${label}: ${p.note}` : label;
         const a = h('span', { className: `pana-avatar board-who__avatar board-who__avatar--${p.color}`, role: 'img', 'aria-label': full, tabindex: '0' },
           h('span', { className: 'pana-avatar__initials' }, (name.trim()[0] || '?').toUpperCase()));

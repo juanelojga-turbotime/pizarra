@@ -107,7 +107,7 @@ def sync(caller):
         need(role, "editor")
         name = name_of(conn, caller)
         # The caller's file first: their own hold must count in the lock.
-        presence.write(board_id, caller["id"], name, given, pana_name=pananame.own(caller))
+        mine = presence.write(board_id, caller["id"], name, given, pana_name=pananame.own(caller))
         holders = presence.holders(presence.read_all(board_id))
         refused = []
         with db.Write(conn):
@@ -115,7 +115,8 @@ def sync(caller):
             if row is None:
                 raise Fail("not_found", "There is no such board.")
             version, floor = row
-            board = changes.Board(conn, board_id, version, caller["id"], name, holders)
+            board = changes.Board(conn, board_id, version, caller["id"], name, holders,
+                                  pana_name=(mine or {}).get("pana_name", "") or "")
             # What a Pana left out is filled in, and refs swapped for ids (section 7).
             ready = place.prepare(conn, board_id, items, holders, caller["id"])
             for change in ready.items:

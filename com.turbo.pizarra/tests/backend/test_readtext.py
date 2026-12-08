@@ -3,6 +3,7 @@ text for a Pana, grouped by section in reading order, every line with its id,
 votes hidden while a round runs and totals once it has ended, and the cut at
 about 1.5 MB."""
 import os
+import unittest
 import sys
 
 from helpers import BACKEND
@@ -160,3 +161,10 @@ class BoardTextTest(SyncCase):
         self.assertEqual(readtext.top_ones({"a": 5, "b": 3, "c": 3, "d": 2, "e": 1, "f": 0}),
                          ["a", "b", "c", "d"])
         self.assertEqual(readtext.top_ones({"a": 0}), [])
+
+
+class PanaAuthorNameTest(unittest.TestCase):
+    def test_a_pana_card_reads_with_its_own_name(self):
+        from core import readtext
+        self.assertEqual(readtext._author({"author_name": "Juan", "author_via": "pana", "author_pana": "Spock"}), "Spock")
+        self.assertEqual(readtext._author({"author_name": "Juan", "author_via": "pana", "author_pana": ""}), "Juan's Pana")

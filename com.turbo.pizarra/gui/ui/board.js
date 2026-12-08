@@ -132,7 +132,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   // Text layout, measured with the canvas's own font.
   const measureCtx = document.createElement('canvas').getContext('2d');
   const layout = makeLayoutCache((font) => (s) => { measureCtx.font = font; return measureCtx.measureText(s).width; });
-  const authorLabel = (el) => (el.author_via === 'pana' ? t('who.pana', { name: el.author_name || t('who.someone') }) : el.author_name);
+  const authorLabel = (el) => (el.author_via === 'pana' ? el.author_pana || t('who.pana', { name: el.author_name || t('who.someone') }) : el.author_name);
   const nameTag = (p) => (p.via === 'pana' ? p.pana_name || t('who.pana', { name: p.name || t('who.someone') }) : (p.name || t('who.someone')));
 
   const title = h('div', { className: 'board-title' });
