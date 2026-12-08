@@ -38,7 +38,8 @@
     "popover",
     "segmentedcontrol",
     "contextmenu",
-    "avatargroup"
+    "avatargroup",
+    "numberinput"
   ],
   "sha256": {
     "fonts/LICENSES.md": "30d261ab9943380f3487adf9786f5794f33b72a3ff549d9776d34b7b42c15c7d",
@@ -46,7 +47,7 @@
     "fonts/inter-latin.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
     "fonts/jetbrainsmono-latin-ext.woff2": "505dfba8ecbe77e82765f36d317ed7ef4ac42719dc5f4ae68d1c483fd22d0d14",
     "fonts/jetbrainsmono-latin.woff2": "14425ba9c695763c1547f48a206b7aa60350a33ae23de09f0407877f3fcd89eb",
-    "pana.css": "1683c742ac3a425aeaa9a6786b7ab3a0c50e6ff37a1119ed7c5a8a9f53cb8ef2",
-    "pana.js": "e67d29c1f88da3a9b9cc5a9d181dfaddbdd17d0bd738e57bae1eae99315e3e15"
+    "pana.css": "1d1e1011ea4bedab86e329ece3f329595bebc3353db32dbe48fa8e5f998a19e6",
+    "pana.js": "4188d41c932d2179148b3915541258b4ee1cae214bc9891b6d4965fa2371b353"
   }
 }

@@ -258,6 +258,13 @@ export default {
   'style.straight': "Recta",
   'style.elbow': "En ángulo",
   'menu.label': "Editar etiqueta",
+  // Step 6: sections and lock
+  'tool.section': "Sección",
+  'section.untitled': "Sección",
+  'section.name': "Nombre de la sección",
+  'menu.lock': "Bloquear",
+  'menu.unlock': "Desbloquear",
+  'menu.section': "Crear sección",
   'format.label': "Formato",
   'format.bold': "Negrita (Ctrl+B)",
   'format.bullets': "Lista con viñetas",
@@ -322,6 +329,18 @@ export default {
   'menu.boardMenu': "{name}, menú de la pizarra",
   'menu.export': "Exportar como PNG",
   'menu.exportSoon': "Exportar como PNG (próximamente)",
+  // Step 7: tables
+  'tool.table': "Tabla",
+  'editor.cell': "Celda de la tabla",
+  'table.picker': "Nueva tabla",
+  'table.rows': "Filas",
+  'table.cols': "Columnas",
+  'table.hint': "Luego haz clic en el tablero para colocarla.",
+  'table.tooLarge': "Esta tabla es demasiado grande para guardarla. Acorta algunas celdas o quita filas.",
+  'table.maxRows': "Una tabla tiene como máximo 50 filas.",
+  'table.maxCols': "Una tabla tiene como máximo 20 columnas.",
+  'table.lastRow': "Una tabla necesita al menos una fila.",
+  'table.lastCol': "Una tabla necesita al menos una columna.",
 
   // Votación (paso 10)
   'vote.button': "Votar",

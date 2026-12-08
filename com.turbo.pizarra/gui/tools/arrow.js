@@ -12,8 +12,9 @@ import { MAX_POS, MAX_SIZE } from '../limits.js';
 // A free end stays on the board the server accepts.
 const onBoard = (v) => Math.max(-MAX_POS, Math.min(MAX_POS, v));
 
-// Arrows attach to every element but another arrow (tables and sections too,
-// once they exist).
+// Arrows attach to every element but another arrow and a locked one (tables
+// too, once they exist). A section takes an arrow only near its border
+// (ui/board.js, endAt), so arrows can still be drawn inside it.
 export const attachable = (el) => !!el && el.type !== 'arrow' && !el.locked;
 
 // The end an arrow gets at board point (bx, by): attached to `target` (the
@@ -53,11 +54,13 @@ export function newArrow(store, from, to, style = 'straight') {
 }
 
 // An arrow moved by (dx, dy): its free ends move, its attached ends stay on
-// their elements.
-export function movedArrow(el, dx, dy, round = true) {
+// their elements. `only` (a Set of ends) limits it to those ends: a moved
+// section carries the free ends inside its frame only (step 6).
+export function movedArrow(el, dx, dy, round = true, only = null) {
   const r = round ? Math.round : (v) => v;
   const out = {};
   for (const end of ['from', 'to']) {
+    if (only && !only.has(end)) continue;
     const p = el[`${end}_point`];
     if (!el[`${end}_id`] && Array.isArray(p)) out[`${end}_point`] = [onBoard(r(p[0] + dx)), onBoard(r(p[1] + dy))];
   }

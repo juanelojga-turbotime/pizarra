@@ -84,8 +84,10 @@ def _apply(board, change):
         _set(board, change, via)
     elif op == "delete":
         _delete(board, change, via)
+    elif op == "table":
+        _table(board, change, via)
     else:
-        raise Fail("bad_input", "op must be create, set or delete.")
+        raise Fail("bad_input", "op must be create, set, delete or table.")
 
 
 def _create(board, change, via):
@@ -127,10 +129,91 @@ def _set(board, change, via):
         raise Fail("bad_input", "%s cannot be changed." % fixed[0])
     merged = dict(stored)
     merged.update(fields)
+    if stored["type"] == "table" and "cells" in fields:
+        merged["cells"] = merge_cells(stored, fields["cells"], merged)
     if merged == stored:
         return  # a retry
     model.check(merged)
     _check_targets(board, merged, stored)
+    _write(board, merged, False, via, insert=False)
+
+
+def merge_cells(stored, given, merged):
+    """`cells` in a set is merged per cell: each key replaces that cell, and a
+    cell set to null or to empty text is cleared. A cell of a row or column
+    that is gone (someone deleted it first) is dropped: the delete wins."""
+    if not isinstance(given, dict):
+        raise Fail("bad_input", "cells must be a map from \"row:col\" to text.")
+    rows, cols = merged.get("row_ids"), merged.get("col_ids")
+    out = dict(stored.get("cells") or {})
+    for key, text in given.items():
+        row, _, col = key.partition(":")
+        if isinstance(rows, list) and isinstance(cols, list) and (row not in rows or col not in cols):
+            continue
+        if text is None or (isinstance(text, dict) and text.get("s") == "" and not text.get("marks")):
+            out.pop(key, None)
+        else:
+            out[key] = text
+    return out
+
+
+ACTIONS = {"insert_row": ("row_ids", "insert"), "insert_col": ("col_ids", "insert"),
+           "delete_row": ("row_ids", "delete"), "delete_col": ("col_ids", "delete"),
+           "move_row": ("row_ids", "move"), "move_col": ("col_ids", "move")}
+
+
+def table_action(el, action, target, after):
+    """A table with one row or column inserted, deleted or moved (section 7,
+    `table`). Every action is safe to repeat; an `after` that is gone puts the
+    row or column at the end."""
+    key, kind = ACTIONS[action]
+    ids = list(el[key])
+    out = dict(el)
+    if kind == "insert":
+        if target in el["row_ids"] or target in el["col_ids"]:
+            return out  # a retry
+        ids.insert(ids.index(after) + 1 if after in ids else (0 if after is None else len(ids)), target)
+    elif kind == "delete":
+        if target not in ids:
+            return out  # a retry
+        if len(ids) == 1:
+            raise Fail("bad_input", "A table needs at least one row and one column.")
+        ids.remove(target)
+        side = 0 if key == "row_ids" else 1
+        out["cells"] = {k: v for k, v in el["cells"].items() if k.split(":")[side] != target}
+        if key == "col_ids":
+            out["col_widths"] = {k: v for k, v in el["col_widths"].items() if k != target}
+    else:
+        if target not in ids or target == after:
+            return out
+        ids.remove(target)
+        ids.insert(ids.index(after) + 1 if after in ids else (0 if after is None else len(ids)), target)
+    out[key] = ids
+    return out
+
+
+def _table(board, change, via):
+    eid, action = change.get("id"), change.get("action")
+    target, after = change.get("target"), change.get("after")
+    if action not in ACTIONS:
+        raise Fail("bad_input", "action must be one of: %s." % ", ".join(sorted(ACTIONS)))
+    if not is_element_id(target):
+        raise Fail("bad_input", "target is not an id.")
+    if after is not None and not is_element_id(after):
+        raise Fail("bad_input", "after must be an id or null.")
+    stored, deleted = _load(board, eid)
+    if stored is None or deleted:
+        raise Fail("not_found", "There is no such element.")
+    if stored["type"] != "table":
+        raise Fail("bad_input", "This element is not a table.")
+    if stored.get("locked"):
+        raise Fail("locked", "This element is locked.")
+    if _held(board, eid):
+        raise Fail("held", "Someone else has this element selected.")
+    merged = table_action(stored, action, target, after)
+    if merged == stored:
+        return  # a retry
+    model.check(merged)
     _write(board, merged, False, via, insert=False)
 
 

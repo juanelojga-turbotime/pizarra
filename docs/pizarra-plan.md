@@ -201,20 +201,39 @@ The heart of Pizarra: people work on one board together.
   - The speed script now makes one element in five an arrow between neighbours (straight, elbow, elbow with a label, one free end). On Juan's computer a 500-element board with 100 arrows opens in about 140 ms and every frame at 1,000 elements with 200 arrows drew in under 16 ms (p95 3.4 ms).
 - **Merged:** not yet.
 
-### Step 6. Sections and lock (0.6.0, M)
+### Step 6. Sections and lock (0.7.0, M)
 
 - **Front end.** `draw/section.js`, `tools/section.js`; moving a section moves what is inside its frame; the lock option.
 - **Back end.** The section type; the `locked` rule in `sync`.
 - **Product features.** Section, section colour, lock and unlock.
 - **Done when.** Moving a section moves its contents for everyone. A locked element refuses changes from everyone except unlocking, and flow 5 (refused change) passes.
+- **Version.** 0.7.0, not 0.6.0: step 9 took 0.6.0 first, and steps 7 and 10 are built at the same time (8 Dec 2026). The version never goes backwards.
+- **Started before the gates (8 Dec 2026).** As for steps 4 and 5: the host checks and the two gates still run on `.beta`.
+- **How it was built, where it differs from or adds to the documents** (written back into them, 8 Dec 2026).
+  - The `locked` rule was already in `core/changes.py` from step 3. This step adds the section type (`name`, `color`) and its checks: the name is a plain string of at most 100 characters, counted as board names are, with no control characters (so one line), and it may be empty. No migration.
+  - An element's centre decides what moves with a section: the drawn box's centre, worked out when the drag or nudge starts. The browser sends one `set` for the section and one for each element inside, in one call, so everyone gets the move at once. Locked elements and elements someone else holds stay where they are. Another section is never part of the contents, since sections do not sit inside each other in the MVP. Free arrow ends inside the frame move; an arrow's ends outside it stay. Nudging a section with the arrow keys carries its contents too.
+  - A section is hit on its border (6 screen pixels either side) or on its name. The name is drawn at 13 screen pixels at every zoom, cut with "…" at the frame's width. A section with no name shows "Section", faded, and stores an empty name, so no language is stored.
+  - The section tool's drag draws the frame; a click places one 600 by 400 (at least 100 a side). The new section takes the last colour picked for a section, blue at first, and its name field opens. "Create section" in the menu frames the selection with 40 of room around it. The name field is a small design system TextInput over the name: a double-click on the name or border, or Enter, opens it; Enter or leaving it keeps the name; Escape puts the old one back. An arrow attaches to a section only when let go near its border, so arrows can still be drawn inside it; the server accepts arrows on sections.
+  - Lock and unlock: Ctrl or Cmd plus Shift plus L, or "Lock" in the menu. If the whole selection is locked, it unlocks, and the menu then holds only "Unlock"; a selection with any locked element shows no options but "More". A click still selects a locked element, so it can be unlocked; box select and select all skip it. A selected locked element shows the design system's lock icon on its top-right corner, and has no handles.
+  - Proposed sizes in `core/limits.py` and `gui/limits.js` (`SECTION_W`, `SECTION_H`, `SECTION_MIN`), and in `gui/limits.js` only: the name's size, gap and padding, the 40 of room, the 16-pixel lock. The section tool's icon (frame) is copied into `gui/icons.js` from `@hugeicons/core-free-icons` 4.4.0, as the earlier ones were.
+  - Tests are in `tests/backend/test_sections.py` and `tests/gui/sections.test.js`. The browser flows add flow 17: a section drawn around two stickies and named, dragged by its name with what is inside for both people; flow 5 of `pizarra-frontend.md` (Mia, offline, nudges a sticky that Ana then locks; back online, her move is refused and undone with a Toast); unlocking and moving it; a locked section that does not move; all after a reload.
 - **Merged:** not yet.
 
-### Step 7. Tables (0.7.0, M)
+### Step 7. Tables (0.8.0, M)
 
 - **Back end.** The `table` change (insert, delete and move rows and columns) and cell changes, last write wins per cell; the table size limit.
 - **Front end.** `draw/table.js`, `tools/table.js`, cell editing with the text editor.
 - **Product features.** Basic table.
 - **Done when.** Two people add rows at the same spot and both rows survive. Typing in two different cells at once loses nothing. A table that would pass 90 KB is refused with a clear message.
+- **Version.** Built as `0.8.0`, not `0.7.0`: steps 6 (sections, `0.7.0`) and 10 (voting, `0.9.0`) were built at the same time (8 Dec 2026), each with its own minor version.
+- **How it was built, where it differs from or adds to the documents** (written back into them, 8 Dec 2026).
+  - No migration: a table is one element in `elements.data`. The server checks the table fields (`core/model.py`), merges `cells` per cell and applies the `table` change (`core/changes.py`). A cell of a row someone deleted is dropped, not refused; the last row or column cannot be deleted.
+  - The selection lock still holds the whole table, so in the browser one person works on a table at a time. "Two people at the same spot" and "two cells at once" are proved where they can happen: two calls from the same board version (a lapsed hold, a Pana, an offline queue) in `tests/backend/test_tables.py`, and the same rules in the store in `tests/gui/tables.test.js`. Flow 17 shows the two people one after the other in the browser.
+  - The interaction (`tools/table.js`, `attachTable`): handles above the columns and beside the rows of a selected table; a plus on the nearest edge while the pointer is near them; a column line to drag; a click on a cell of the selected table, or a double-click on any table, opens the editor; Tab past the last cell adds a row. The product document's "column headers" are these handles.
+  - `canvas/draw/table.js` gives the rows, columns, cell frames and handles. The layout cache keeps each cell as `<table id>|<row id>:<col id>`.
+  - Proposed sizes: a new table 3 by 3, columns 160 (at least 40), rows at least 36, cell padding 8, cell text 14; handles 12 screen pixels, 4 from the table; pluses 8 in radius; a column line within 5. In `core/limits.py` and `gui/limits.js`.
+  - The table tool's icon is the design system's own `table`. The NumberInput component is added to `dev/vendor_design.py` (step 10 needs it too).
+  - A refused table shows "This table is too big to save. Shorten some cells or remove rows." The browser flows add flow 18 (tables, two people, too big).
 - **Merged:** not yet.
 
 ### Step 8. Undo and clipboard (0.8.0, M)
@@ -249,7 +268,7 @@ Added on 7 Dec 2026, after the FigJam design review moved voting into the MVP (`
   - `clear_vote_results` with nothing to clear answers `ok` and changes nothing. A round's starter is named by their display name, else the part of their email before the `@`.
   - Front end: `ui/vote.js` (dialog, bar, voting mode, the calls) and `canvas/draw/vote.js` (dots, totals, the top ones, my tint, no DOM). The Vote button sits next to the toolbar. Voting mode turns the hand tool on, so a drag on empty board still pans; picking a tool or Escape leaves it. A click on an arrow shows a Toast, as the errors table says, not a Tooltip. "The top ones" are the elements among the three highest totals, ties included. Details in `pizarra-frontend.md`, section 10, "Voting mode".
   - Proposed sizes: vote prompt 200 characters (already in backend section 13), 3 votes each by default, 1 to 20; dots of radius 5 with a gap of 4 screen pixels. In `core/limits.py` and `gui/limits.js`.
-  - Tests: `tests/backend/test_votes.py` (26 tests), four new rows in `test_rules.MinimumRoleTest`, `tests/gui/vote.test.js`, and flow 17 in `tests/e2e/flows.mjs` (frontend flow 9: Ana starts a round, Ana and Mia vote, a vote taken back by its dot, no votes left, the hint on an arrow, Ben as a late viewer, the same totals for all with no names, results cleared). The flows also needed a fix from step 9: flow 1 now finds the People button by its text, because Trash comes first.
+  - Tests: `tests/backend/test_votes.py` (26 tests), four new rows in `test_rules.MinimumRoleTest`, `tests/gui/vote.test.js`, and flow 19 in `tests/e2e/flows.mjs` (frontend flow 9: Ana starts a round, Ana and Mia vote, a vote taken back by its dot, no votes left, the hint on an arrow, Ben as a late viewer, the same totals for all with no names, results cleared). The flows also needed a fix from step 9: flow 1 now finds the People button by its text, because Trash comes first.
   - The Vote icon (checkmark circle) is the design system's own; no icon was copied.
 - **Merged:** not yet.
 

@@ -412,8 +412,8 @@ The board looks clean and flat. It does not imitate hand drawing.
 #### Basic table
 
 - **What it is.** Rows and columns of text cells, for lists, comparisons and plans.
-- **How you use it.** Pick the table tool, choose the number of rows and columns, and click the board. Click a cell and type. Tab moves to the next cell. Hover a row or column edge and click the plus to add one; select a row or column and press Delete to remove it. Drag the line between two column headers to resize a column.
-- **Rules.** Each cell holds text with the same formatting as a sticky. A row grows in height to fit its tallest cell. The whole table moves, copies and deletes as one element. Selecting the table or anything in it, typing in a cell included, holds the whole table: one person works on a table at a time (see 6.7).
+- **How you use it.** Pick the table tool, choose the number of rows and columns, and click the board. Click a cell of the selected table (or double-click any table) and type. Tab moves to the next cell; Tab in the last cell adds a row. A selected table shows a handle above each column and beside each row. Hover near the handles and click the plus on a row or column edge to add one there; click a handle to select that row or column and press Delete to remove it. Drag the line between two columns, in the table or between their handles, to resize a column.
+- **Rules.** Each cell holds text with the same formatting as a sticky. A row grows in height to fit its tallest cell. A table has at least one row and one column, and at most 50 rows and 20 columns. A table too big to save in one call (about 90 KB of text) is refused, and the person sees why. The whole table moves, copies and deletes as one element. Selecting the table or anything in it, typing in a cell included, holds the whole table: one person works on a table at a time (see 6.7).
 - **Who.** Editor.
 - **Different from FigJam.** No cell colour, no merged cells, no paste from a spreadsheet and no CSV in the MVP. They come in Phase 2.
 
@@ -1107,6 +1107,7 @@ Juan did not decide these in the session. Each is a default that can be changed.
 
 - Zoom range is 10% to 400%.
 - Deleting a section deletes only its frame. Locking a section locks only its frame.
+- A section placed with a click is 600 by 400; a new section is blue until another colour is picked, and has no name until one is typed ("Section" shows faded). An arrow attaches to a section when let go near its border (step 6).
 - A shape grows in height when its text does not fit.
 - The table tool has a button but no key.
 - Duplicating a board does not copy its members.

@@ -44,6 +44,15 @@ export const TEXT_SMALL = 16;
 export const TEXT_MEDIUM = 24;
 export const TEXT_LARGE = 40;
 export const LIST_INDENT = 24;
+export const SECTION_W = 600;
+export const SECTION_H = 400;
+export const SECTION_MIN = 100;
+export const TABLE_ROWS = 3;
+export const TABLE_COLS = 3;
+export const TABLE_COL_W = 160;
+export const TABLE_COL_MIN = 40;
+export const TABLE_ROW_H = 36;
+export const TABLE_PAD = 8;
 
 // The browser only
 export const ZOOM_MIN = 0.1;
@@ -85,6 +94,18 @@ export const DOT_PX = 4;            // the radius of an anchor dot, screen pixel
 export const DOT_SNAP_PX = 16;      // an end let go this close to a dot takes its side, screen pixels
 export const ARROW_MIN_PX = 8;      // a shorter drag with the arrow tool makes no arrow, screen pixels
 
+// Sections (section 9; step 6, proposed)
+export const SECTION_NAME_PX = 13;  // the name's text size, screen pixels at every zoom
+export const SECTION_NAME_GAP_PX = 4; // between the name and the frame, screen pixels
+export const SECTION_NAME_PAD_PX = 3; // around the name where a click reaches it, screen pixels
+export const SECTION_PAD = 40;      // "Create section" leaves this much room around the selection, board units
+export const LOCK_PX = 16;          // the lock badge on a selected locked element, screen pixels
+// Tables (section 9, "Tables"; step 7, proposed)
+export const TABLE_FONT = 14;       // cell text size, board units
+export const STRIP_PX = 12;         // the row and column handles beside a selected table, screen pixels
+export const STRIP_GAP_PX = 4;      // between the table and its handles, screen pixels
+export const TABLE_PLUS_R = 8;      // the radius of a row or column plus, screen pixels
+export const COL_EDGE_PX = 5;       // a column line can be dragged this close to it, screen pixels
 // Voting (section 10, "Voting mode"; step 10, proposed)
 export const VOTE_DOT_R = 5;        // the radius of one of my vote dots, screen pixels
 export const VOTE_DOT_GAP = 4;      // space between two dots and from the element's edge, screen pixels

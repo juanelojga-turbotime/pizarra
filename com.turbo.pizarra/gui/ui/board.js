@@ -5,7 +5,11 @@
 // boxes can be placed, written in (bold, lists, links), selected, moved, nudged,
 // resized, recoloured or filled, layered and deleted. Arrows join them, follow
 // their ends, carry a label, and keep a free end when an end's element goes.
-// A voting round puts everyone in voting mode, where a click votes (ui/vote.js).
+// Sections sit behind, carry what is inside their frame when they move, and
+// have a name and a colour; any element can be locked and unlocked (step 6).
+// Tables hold text cells, gain and lose rows and columns, and resize by their
+// column lines. A voting round puts everyone in voting mode, where a click
+// votes (ui/vote.js).
 import { h, spinner } from './dom.js';
 import { icon } from '../icons.js';
 import { makeView } from '../canvas/view.js';
@@ -18,6 +22,10 @@ import { stickyHeight, stickyLines, stickyWidth } from '../canvas/draw/sticky.js
 import { shapeHeight, shapeInk } from '../canvas/draw/shape.js';
 import { laidOut } from '../canvas/draw/text.js';
 import { arrowGeometry } from '../canvas/draw/arrow.js';
+import { nameBox as sectionNameBox, nameFont, onBorder } from '../canvas/draw/section.js';
+import {
+  tableGeometry, tableSize, cellAt, cellFrame, tableChrome, chromeAt, plusHover,
+} from '../canvas/draw/table.js';
 import { distToRoute } from '../canvas/route.js';
 import {
   isShape, hasText, textFrame, textBoxSize, shapeNeed, resizeBox, linkHit, TEXT_SIZES, lineHeight,
@@ -28,14 +36,20 @@ import { stickyAt, neighbour } from '../tools/sticky.js';
 import { newShape, shapeBox } from '../tools/shape.js';
 import { newTextBox } from '../tools/text.js';
 import { endAt as arrowEndAt, endFields, boxFields, newArrow, movedArrow, freeEnds } from '../tools/arrow.js';
+import { newSection, sectionBox, sectionAround, contentsOf } from '../tools/section.js';
+import { openSectionName } from './sectionname.js';
+import { newTable, attachTablePicker, attachTable, mergeCells, firstCell, nextCell, insertChange, tableAction, cellKey } from '../tools/table.js';
 import { makeLayoutCache } from '../text/layout.js';
-import { textOf } from '../text/model.js';
+import { textOf, plain } from '../text/model.js';
 import { openEditor } from '../text/editor.js';
 import { makeStore } from '../store.js';
 import { makeSync } from '../sync.js';
 import { heldByOthers } from '../presence.js';
 import { zAbove, zBelow, newId } from '../ids.js';
-import { MAX_SELECT, MAX_HOLDING, GLOW_MS, SHAPE_MIN, HANDLE_PX, ATTACH_PX, DOT_SNAP_PX, LABEL_FONT } from '../limits.js';
+import {
+  MAX_SELECT, MAX_HOLDING, GLOW_MS, SHAPE_MIN, SECTION_MIN, HANDLE_PX, ATTACH_PX, DOT_SNAP_PX, LABEL_FONT,
+  STRIP_PX, STRIP_GAP_PX, TABLE_PLUS_R,
+} from '../limits.js';
 import { makeToolbar } from './toolbar.js';
 import { makeZoom, makeBackToContent } from './zoom.js';
 import { makeOptions, menuItems } from './options.js';
@@ -74,8 +88,14 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   let lastColor = 'yellow';
   let lastFill = 'blue';
   let lastStyle = 'straight';
+  let lastSection = 'blue';
+  let naming = null;            // the open name field of a section
+  const sections = new Set();   // ids of the live sections, for their names
   const cleanups = [];
-  const state = { drag: null, box: null, hover: null, create: null, resize: null, arrow: null };
+  const state = { drag: null, box: null, hover: null, create: null, resize: null, arrow: null,
+    table: { part: null, hover: null } };
+  // The key of the table cell the editor is open on, if it is on one.
+  let cellEdit = null;
   // Which arrows are attached to each element, so they are placed again when it changes.
   const attached = new Map();  // element id -> Set of arrow ids
   const ends = new Map();      // arrow id -> [element ids]
@@ -106,6 +126,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   // shape or a text box as you type, before the text is sent.
   const live = (el) => {
     if (!el || !editor || el.id !== editor.id) return el;
+    if (el.type === 'table') return cellEdit ? { ...el, cells: mergeCells(el, { [cellEdit]: editor.text() }) } : el;
     return el.type === 'arrow' ? { ...el, label: editor.text() } : { ...el, text: editor.text() };
   };
   const liveStore = { get: (id) => live(store.get(id)) };
@@ -120,7 +141,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       if (state.resize) skip.add(state.resize.el.id);
       drawScene(ctx, cam, w, hh, tokens, {
         visible: (rect) => [...grid.query(rect)].map((id) => live(store.get(id))).filter(Boolean),
-        skip, editing: editor && editor.id, layout, authorLabel, arrowGeo: (el) => arrowGeo(el),
+        skip, editing: editor && editor.id, editCell: cellEdit, layout, authorLabel, arrowGeo: (el) => arrowGeo(el),
+        renaming: naming && naming.id, sectionPlaceholder: t('section.untitled'),
       });
     },
     drawOverlay: (ctx, cam, w, hh) => drawOverlay(ctx, cam, w, hh, tokens, {
@@ -129,14 +151,22 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       showPlus: canEdit() && !editor && toolbar.tool() !== 'arrow', canEdit: canEdit(),
       arrowGeo: (el) => arrowGeo(el), draft: state.arrow && state.arrow.isNew ? state.arrow.el : null, dots: dots(),
       unsaved: status === 'ok' ? null : store.unsavedIds(), retryingLabel: t('sync.retrying'),
-      glow, now: performance.now(), layout, authorLabel, nameTag,
+      glow, now: performance.now(), layout, authorLabel, nameTag, table: tableUi(),
       votes: voting.draw(), voteBox: (id) => voteBox(id),
     }),
   });
   cleanups.push(() => canvas.destroy());
   cleanups.push(watchTheme(() => { tokens = readTokens(); layout.clear(); canvas.markScene(); canvas.markOverlay(); }));
 
-  let toolbar = makeToolbar({ t, role: 'viewer', onTool });
+  // The table tool's Popover (rows and columns), on its toolbar button.
+  let picker = null;
+  const decorate = (id, button) => {
+    if (id !== 'table') return;
+    picker?.remove();
+    picker = attachTablePicker(button, t);
+  };
+  cleanups.push(() => picker?.remove());
+  let toolbar = makeToolbar({ t, role: 'viewer', onTool, decorate });
   toolbar.setDisabled(true);
   const hand = attachHand(canvas, area, { tool: () => toolbar.tool() });
   cleanups.push(() => hand.destroy());
@@ -220,6 +250,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     onFill: (f) => { lastFill = f; applySelected(() => ({ fill: f }), 'shape'); },
     onSize: (size) => applySelected((el) => ({ size, ...fitFields({ ...el, size }) }), 'text'),
     onStyle: (style) => { lastStyle = style; applySelected(() => ({ style }), 'arrow'); },
+    onSectionColor: (c) => { lastSection = c; applySelected(() => ({ color: c }), 'section'); },
     onMenu,
     boxOf: (el) => grid.boxes.get(el.id) || el,
   });
@@ -243,6 +274,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       }
       place.add(id);
       for (const a of attached.get(id) || []) place.add(a);
+      if (el && el.type === 'section') sections.add(id); else sections.delete(id);
       if (!el) { selection.delete(id); layout.forget(id); }
     }
     for (const id of place) {
@@ -253,6 +285,10 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     if (editor) {
       const el = store.get(editor.id);
       if (!el) closeEditor(false); else editor.update(el);
+    }
+    if (naming) {
+      const el = store.get(naming.id);
+      if (!el || el.locked) naming.close(false); else naming.update(el);
     }
     canvas.markScene();
     canvas.markOverlay();
@@ -278,7 +314,9 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   function arrowGeo(el, still = false) {
     let a = live(el);
     if (!still && state.arrow && !state.arrow.isNew && state.arrow.el.id === el.id) a = live(state.arrow.el);
-    else if (!still && state.drag && state.drag.ids.has(el.id)) a = { ...a, ...movedArrow(a, state.drag.dx, state.drag.dy, false) };
+    else if (!still && state.drag && state.drag.ids.has(el.id)) {
+      a = { ...a, ...movedArrow(a, state.drag.dx, state.drag.dy, false, state.drag.ends.get(el.id)) };
+    }
     return arrowGeometry(a, (id) => elementBox(id, still), layout, tokens, { editing: !!editor && editor.id === el.id });
   }
 
@@ -302,6 +340,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     const ids = grid.query({ x: bx - tol, y: by - tol, w: 2 * tol, h: 2 * tol });
     const els = [...ids].map((id) => store.get(id)).filter((el) => el && el.type !== 'arrow').sort(byZ).reverse();
     for (const el of els) {
+      // A section takes an arrow near its border only, so arrows can be drawn inside it.
+      if (el.type === 'section' && !onBorder(el, bx, by, tol)) continue;
       const b = elementBox(el.id, true);
       if (b && bx >= b.x - tol && bx <= b.x + b.w + tol && by >= b.y - tol && by <= b.y + b.h + tol) {
         return arrowEndAt(el, b, bx, by, otherId, DOT_SNAP_PX / canvas.camera.zoom);
@@ -346,9 +386,10 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     return [Math.round(p[0]), Math.round(p[1])];
   }
 
-  // The fields an element moved by (dx, dy) sends: an arrow moves its free ends.
-  function moved(el, dx, dy, round) {
-    if (el.type === 'arrow') return movedArrow(el, dx, dy, round);
+  // The fields an element moved by (dx, dy) sends: an arrow moves its free ends,
+  // or only the ends in `only` (those inside a moved section).
+  function moved(el, dx, dy, round, only = null) {
+    if (el.type === 'arrow') return movedArrow(el, dx, dy, round, only);
     return round ? { x: Math.round(el.x + dx), y: Math.round(el.y + dy) } : { x: el.x + dx, y: el.y + dy };
   }
 
@@ -372,7 +413,29 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     if (el.type === 'sticky') return { h: heightFor(el) };
     if (isShape(el)) return { h: shapeHeight(el, layout, tokens) };
     if (el.type === 'text') return textBoxSize(el, laidOut(el, layout, tokens).laid);
+    if (el.type === 'table') return tableSize(el, layout, tokens);
     return {};
+  }
+
+  // ---- tables ----
+
+  // The handles of the one selected table, for the overlay.
+  function tableUi() {
+    if (selection.size !== 1) return null;
+    const el = live(store.get([...selection][0]));
+    if (!el || el.type !== 'table') return null;
+    const shown = state.resize && state.resize.el.id === el.id ? state.resize.el : el;
+    return {
+      geo: tableGeometry(shown, layout, tokens), part: state.table.part, hover: state.table.hover,
+      editCell: editor && editor.id === el.id ? cellEdit : null,
+      handles: canEdit() && !el.locked && toolbar.tool() === 'select',
+    };
+  }
+
+  // The text frame of a table cell, as the table is shown now.
+  function cellFrameOf(el, key) {
+    const cell = tableGeometry(live(el), layout, tokens).cell(key);
+    return cell ? cell.frame : cellFrame(el.x, el.y, el.w, el.h, tokens.font);
   }
 
   // The fields of fitFields that differ from the element's.
@@ -386,6 +449,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   function createBox() {
     const c = state.create;
     if (!c) return null;
+    if (c.tool === 'section') return sectionBox(c.x0, c.y0, c.x1, c.y1);
     if (c.tool === 'text') return { x: Math.min(c.x0, c.x1), y: Math.min(c.y0, c.y1), w: Math.abs(c.x1 - c.x0), h: Math.abs(c.y1 - c.y0) };
     return { ...shapeBox(c.x0, c.y0, c.x1, c.y1, c.square), type: c.tool };
   }
@@ -393,6 +457,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   // Where an element's text goes while its editor is open, given the height
   // the text takes there.
   function frameFor(el, textH) {
+    if (el.type === 'table') return cellFrameOf(store.get(el.id) || el, cellEdit);
     if (el.type === 'arrow') return labelFrame(el.id) || textFrame({ ...el, type: 'text', size: 'small', fixed_width: false }, tokens.font);
     if (isShape(el)) return textFrame(el, tokens.font, Math.max(el.h, shapeNeed(el.type, textH)));
     return textFrame(el, tokens.font);
@@ -414,6 +479,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       const next = { ...el, x: b.x, w: b.w, fixed_width: true };
       return { ...next, ...textBoxSize(next, laidOut(next, layout, tokens).laid) };
     }
+    if (el.type === 'section') return { ...el, ...resizeBox(box, key, dx, dy, SECTION_MIN, keep) };
     const b = resizeBox(box, key, dx, dy, SHAPE_MIN, keep);
     const next = { ...el, ...b };
     return { ...next, h: shapeHeight(next, layout, tokens) };
@@ -442,7 +508,10 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     const changed = ids.length !== selection.size || ids.some((id) => !selection.has(id));
     selection = new Set(ids);
     if (changed) {
+      state.table.part = null;
+      state.table.hover = null;
       if (editor && !selection.has(editor.id)) closeEditor(true);
+      if (naming && !selection.has(naming.id)) naming.close(true);
       canvas.markOverlay();
       refreshOptions();
       if (!live) sync?.presenceChanged();
@@ -450,7 +519,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   }
 
   function refreshOptions() {
-    const show = canEdit() && !editor && !state.drag && !state.box && !state.resize && !state.arrow && selection.size > 0;
+    const show = canEdit() && !editor && !naming && !state.drag && !state.box && !state.resize && !state.arrow && selection.size > 0;
     options.show(show ? [...selection].map((id) => store.get(id)).filter(Boolean) : []);
   }
 
@@ -458,6 +527,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     if (!canEdit()) return [];
     const ids = new Set(selection);
     if (editor) ids.add(editor.id);
+    if (naming) ids.add(naming.id);
     return [...ids].slice(0, MAX_HOLDING);
   }
 
@@ -465,6 +535,12 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
 
   function edit(id) {
     const el = store.get(id);
+    if (el && el.type === 'table') {
+      const part = state.table.part;
+      const key = part ? (part.kind === 'row' ? cellKey(part.id, el.col_ids[0]) : cellKey(el.row_ids[0], part.id)) : firstCell(el);
+      editCell(id, key);
+      return;
+    }
     if (!el || !(hasText(el) || el.type === 'arrow') || !canEdit() || held.has(id) || el.locked) return;
     if (editor) closeEditor(true);
     setSelection(new Set([id]));
@@ -509,6 +585,66 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     if (editor) editor.close(save);
   }
 
+  // Opens the editor on one cell of a table. Tab goes to the next cell (past
+  // the last one it adds a row), Shift plus Tab to the one before. Holding the
+  // table is what the selection does; the editor covers only the cell.
+  function editCell(id, key) {
+    const el = store.get(id);
+    if (!el || el.type !== 'table' || !canEdit() || held.has(id) || el.locked) return;
+    if (!tableGeometry(el, layout, tokens).cell(key)) return;
+    if (editor) closeEditor(true);
+    setSelection(new Set([id]));
+    state.table.part = null;
+    cellEdit = key;
+    editor = openEditor({
+      view: canvas, el: { ...el, text: el.cells[key] || plain('') }, t, label: t('editor.cell'), frameFor, inkFor,
+      tabIndents: false,
+      boxFor: () => {
+        // Above the table's column handles and their pluses, over the cell's column.
+        const g = tableGeometry(live(store.get(id) || el), layout, tokens);
+        const cell = g.cell(key);
+        if (!cell) return { x: el.x, y: el.y, w: el.w, h: el.h };
+        const top = g.y - (STRIP_GAP_PX + STRIP_PX + 2 * TABLE_PLUS_R) / canvas.camera.zoom;
+        return { x: cell.col.x, y: top, w: cell.col.w, h: cell.row.y + cell.row.h - top };
+      },
+      onInput: () => { canvas.markScene(); canvas.markOverlay(); },
+      onText: (text) => {
+        const cur = store.get(id);
+        if (!cur) return;
+        const value = textOf(text) === '' && !text.marks.length ? null : text;
+        const next = { ...cur, cells: mergeCells(cur, { [key]: value }) };
+        apply([{ op: 'set', id, fields: { cells: { [key]: value }, ...changedFit(next) } }]);
+      },
+      onClose: () => {
+        editor = null;
+        cellEdit = null;
+        canvas.markScene();
+        canvas.markOverlay();
+        refreshOptions();
+        sync?.presenceChanged();
+        area.focus({ preventScroll: true });
+      },
+      onTab: (back) => {
+        const cur = store.get(id);
+        if (!cur) return;
+        let next = nextCell(cur, key, back);
+        if (!next && !back) {
+          // Past the last cell: a new row, and its first cell.
+          const change = insertChange(cur, 'row', cur.row_ids[cur.row_ids.length - 1]);
+          const grown = tableAction(cur, change);
+          if (grown === cur) return;
+          apply([change, { op: 'set', id, fields: tableSize(grown, layout, tokens) }]);
+          next = cellKey(change.target, cur.col_ids[0]);
+        }
+        if (next) editCell(id, next);
+      },
+    });
+    canvas.markScene();
+    canvas.markOverlay();
+    refreshOptions();
+    sync?.presenceChanged();
+  }
+
   function create(el) {
     apply([{ op: 'create', el }]);
     setSelection(new Set([el.id]));
@@ -531,6 +667,14 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     if (!canEdit()) return;
     toolbar.setTool('select');
     onTool('select');
+    if (tool === 'table') {
+      picker?.close();
+      const el = newTable(store, bx, by, picker ? picker.rows() : undefined, picker ? picker.cols() : undefined);
+      apply([{ op: 'create', el }]);
+      setSelection(new Set([el.id]));
+      editCell(el.id, firstCell(el));
+      return;
+    }
     if (tool === 'text') {
       const lh = lineHeight(TEXT_SIZES.medium);
       const el = drag
@@ -539,15 +683,95 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       create(el);
       return;
     }
+    if (tool === 'section') {
+      const el = newSection(store, drag ? sectionBox(drag.x0, drag.y0, drag.x1, drag.y1) : sectionBox(bx, by, null, null), lastSection);
+      apply([{ op: 'create', el }]);
+      setSelection(new Set([el.id]));
+      renameSection(el.id);
+      return;
+    }
     const box = drag ? shapeBox(drag.x0, drag.y0, drag.x1, drag.y1, drag.square) : shapeBox(bx, by, null, null);
     create(newShape(store, tool, box, lastFill));
+  }
+
+  // ---- sections and the lock ----
+
+  // The box of a section's name, in board units at the current zoom.
+  function nameBoxOf(el) {
+    measureCtx.font = nameFont(tokens);
+    return sectionNameBox(el, canvas.camera.zoom, measureCtx.measureText(el.name || t('section.untitled')).width);
+  }
+  const sectionHits = { list: () => [...sections].map((id) => store.get(id)).filter(Boolean), nameBox: nameBoxOf };
+
+  // The top element at a board point, as everything that clicks sees it.
+  function hit(bx, by, tol) {
+    return hitTest(store, grid, bx, by, tol, nearArrow, arrowReach(), sectionHits);
+  }
+
+  // What a drag or nudge of the selection moves: the selected elements that are
+  // not locked and, for each selected section, what is inside its frame now
+  // (tools/section.js), unless it is locked or someone else holds it.
+  function carried(sel) {
+    const picked = [...sel].map((id) => store.get(id)).filter((el) => el && !el.locked);
+    const frames = picked.filter((el) => el.type === 'section');
+    const near = new Set();
+    for (const f of frames) for (const id of grid.query(f)) near.add(id);
+    const c = contentsOf(frames, [...near].map((id) => store.get(id)).filter(Boolean),
+      (el) => elementBox(el.id, true), (el) => el.locked || held.has(el.id));
+    for (const el of picked) { c.ids.add(el.id); c.ends.delete(el.id); }
+    return c;
+  }
+
+  // Open the name field of a section.
+  function renameSection(id) {
+    const el = store.get(id);
+    if (!el || el.type !== 'section' || !canEdit() || held.has(id) || el.locked) return;
+    closeEditor(true);
+    naming?.close(true);
+    setSelection(new Set([id]));
+    naming = openSectionName({
+      view: canvas, el, t, boxOf: nameBoxOf,
+      onDone: (name) => {
+        naming = null;
+        const cur = store.get(id);
+        if (name !== null && cur && !cur.locked) apply([{ op: 'set', id, fields: { name } }]);
+        canvas.markScene();
+        refreshOptions();
+        sync?.presenceChanged();
+        area.focus({ preventScroll: true });
+      },
+    });
+    canvas.markScene();
+    refreshOptions();
+    sync?.presenceChanged();
+  }
+
+  // "Create section": a frame around the selection, behind it, with its name field open.
+  function sectionFromSelection() {
+    const boxes = [...selection].map((id) => store.get(id)).filter((el) => el && el.type !== 'section')
+      .map((el) => grid.boxes.get(el.id)).filter(Boolean);
+    if (!boxes.length) return;
+    const el = newSection(store, sectionAround(boxes), lastSection);
+    apply([{ op: 'create', el }]);
+    setSelection(new Set([el.id]));
+    renameSection(el.id);
+  }
+
+  // Lock the selection, or unlock it when all of it is locked already.
+  function toggleLock() {
+    const els = [...selection].map((id) => store.get(id)).filter(Boolean);
+    if (!els.length) return;
+    const lock = !els.every((el) => el.locked);
+    closeEditor(true);
+    naming?.close(true);
+    apply(els.filter((el) => el.locked !== lock).map((el) => ({ op: 'set', id: el.id, fields: { locked: lock } })));
   }
 
   // ---- links ----
 
   // The link under a board point, if any (not in the text being edited).
   function linkAtPoint(bx, by) {
-    const el = hitTest(store, grid, bx, by, 0, nearArrow, arrowReach());
+    const el = hit(bx, by, 0);
     if (!el || (editor && editor.id === el.id)) return null;
     if (el.type === 'arrow') {
       const geo = arrowGeo(el);
@@ -631,6 +855,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   }
 
   function onMenu(value) {
+    if (value === 'lock' || value === 'unlock') { toggleLock(); return; }
+    if (value === 'section') { sectionFromSelection(); return; }
     const els = [...selection].map((id) => store.get(id)).filter((el) => el && !el.locked)
       .sort((a, b) => (a.z < b.z ? -1 : a.z > b.z ? 1 : 0));
     if (value === 'delete') { deleteSelection(); return; }
@@ -653,6 +879,27 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     toast(t('error.held', { name: p ? nameTag(p) : t('who.someone') }));
   }
 
+  // Tables first: their handles and cells take the pointer before select.js.
+  const tables = attachTable({
+    view: canvas, area, store, state, canEdit, tool: () => toolbar.tool(), isSpace: () => hand.isSpace(),
+    selection: () => selection, held: { has: (id) => held.has(id) },
+    geo: (el) => tableGeometry(live(el), layout, tokens),
+    chrome: (el, sx, sy, hover) => chromeAt(tableChrome(tableGeometry(live(el), layout, tokens), canvas.camera), sx, sy, hover),
+    plusHover: (el, sx, sy) => plusHover(tableChrome(tableGeometry(live(el), layout, tokens), canvas.camera), sx, sy),
+    cellAt, editCell, editing: (id, key) => !!editor && editor.id === id && cellEdit === key,
+    apply, sized: (el) => tableSize(el, layout, tokens),
+    resizing: (el) => {
+      const was = state.resize ? state.resize.el : null;
+      state.resize = el ? { el } : null;
+      canvas.markScene();
+      canvas.markOverlay();
+      return was;
+    },
+    markOverlay: () => canvas.markOverlay(),
+    toast: (key) => toast(t(key)),
+  });
+  cleanups.push(() => tables.destroy());
+
   // The arrow being drawn keeps one id from press to release; a new one after.
   let draftId = newId();
   const select = attachSelect({
@@ -661,6 +908,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     tool: () => toolbar.tool(), isSpace: () => hand.isSpace(), canEdit,
     showPlus: () => canEdit() && !editor,
     setSelection, apply, edit, quickAdd, place, placeAt, showHeld, deleteSelection, resized,
+    hit, carried, rename: renameSection, toggleLock,
     drawnBox: (el) => drawnBox(el, layout, tokens),
     near: nearArrow, reach: arrowReach, arrowGeo: (el) => arrowGeo(el), endAt, finishArrow, moved,
     draftArrow: (from, to) => ({ ...newArrow(store, from, to, lastStyle), id: draftId }),
@@ -699,7 +947,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
 
   area.addEventListener('keydown', (e) => {
     if (e.target !== area) return;
-    if (select.key(e)) { e.preventDefault(); return; }
+    if (tables.key(e) || select.key(e)) { e.preventDefault(); return; }
     if (e.shiftKey && e.code === 'Digit1' && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
       fitAll(true);
@@ -712,7 +960,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   });
 
   function renderToolbar() {
-    const tb = makeToolbar({ t, role: role || 'viewer', onTool });
+    const tb = makeToolbar({ t, role: role || 'viewer', onTool, decorate });
     toolbar.el.replaceWith(tb.el);
     toolbar = tb;
     if (voting.mode()) toolbar.setTool('hand');
@@ -812,6 +1060,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     for (const r of refused) counts[r.code] = (counts[r.code] || 0) + 1;
     const code = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0];
     const first = refused.find((r) => r.code === code);
+    if (code === 'too_large' && first && store.get(first.id)?.type === 'table') { toast(t('table.tooLarge')); return; }
     const p = first && held.get(first.id);
     toastError(t, { code }, { name: p ? nameTag(p) : t('who.someone') });
   }
@@ -943,6 +1192,18 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     editing: () => (editor ? editor.id : null),
     editorText: () => (editor ? editor.text() : null),
     drawnBox: (id) => { const el = store.get(id); return el ? drawnBox(el, layout, tokens) : null; },
+    // A section's name box, in board units at the current zoom; the open name field.
+    nameBox: (id) => { const el = store.get(id); return el && el.type === 'section' ? nameBoxOf(el) : null; },
+    naming: () => (naming ? naming.id : null),
+    // A table's rows and columns as drawn, in board units.
+    tableGeo: (id) => {
+      const el = store.get(id);
+      if (!el || el.type !== 'table') return null;
+      const g = tableGeometry(live(el), layout, tokens);
+      return { x: g.x, y: g.y, w: g.w, h: g.h, cols: g.cols.map((c) => ({ ...c })), rows: g.rows.map((r) => ({ ...r })) };
+    },
+    tablePart: () => state.table.part,
+    editCell: () => cellEdit,
     // An arrow's route and label box as drawn, in board units.
     route: (id) => { const el = store.get(id); const g = el && arrowGeo(el); return g ? g.points.map((p) => [...p]) : null; },
     labelBox: (id) => { const el = store.get(id); const g = el && arrowGeo(el); return g && g.label ? { ...g.label.box } : null; },
@@ -962,6 +1223,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   return {
     destroy() {
       closeEditor(true);
+      naming?.close(true);
       sync?.flush(); // leaving with unsent changes: send them one last time
       alive = false;
       if (glowFrame) cancelAnimationFrame(glowFrame);

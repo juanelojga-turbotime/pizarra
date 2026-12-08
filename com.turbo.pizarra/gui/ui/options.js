@@ -2,8 +2,10 @@
 // menu (pizarra-frontend.md, section 15; mockup Board.dc.html). For stickies:
 // the nine colour swatches and Show author; for shapes: the nine swatches and
 // "No fill"; for text boxes: Small, Medium and Large; for arrows: Straight and
-// Elbow (and, in "More", Edit label for one arrow); for all: "More" with Bring
-// to front, Send to back and Delete. A sticky's width switches only with its side handle
+// Elbow (and, in "More", Edit label for one arrow); for sections: the nine
+// swatches; for all: "More" with Bring to front, Send to back, Lock or Unlock,
+// Create section and Delete. A selection with a locked element shows "More"
+// only, and when all of it is locked, "More" holds Unlock alone (step 6). A sticky's width switches only with its side handle
 // (select.js). It shows only what applies to every selected element, and each
 // choice sends one change for the whole selection. Over stickies it keeps clear
 // of the quick-add pluses, so the top and bottom plus stay clickable.
@@ -15,21 +17,28 @@ import { boundsOf } from '../canvas/camera.js';
 import { plusReach } from '../canvas/overlay.js';
 import { isShape } from '../canvas/draw/frame.js';
 
-// `els` are the selected elements: arrows add their own entries first.
+// `els` are the selected elements: arrows add their own entries first. When
+// all of them are locked, only Unlock is left. "Create section" shows when no
+// section is selected: sections do not sit inside each other in the MVP.
 export function menuItems(t, els = []) {
+  if (els.length > 0 && els.every((e) => e.locked)) return [{ label: t('menu.unlock'), value: 'unlock' }];
   const arrows = els.length > 0 && els.every((e) => e.type === 'arrow');
+  const noSection = els.length > 0 && !els.some((e) => e.type === 'section');
   return [
     ...(arrows && els.length === 1 ? [{ label: t('menu.label'), value: 'label' }] : []),
     ...(arrows ? [{ label: t('style.straight'), value: 'straight' }, { label: t('style.elbow'), value: 'elbow' }, { type: 'divider' }] : []),
     { label: t('menu.front'), value: 'front' },
     { label: t('menu.back'), value: 'back' },
     { type: 'divider' },
+    { label: t('menu.lock'), value: 'lock' },
+    ...(noSection ? [{ label: t('menu.section'), value: 'section' }] : []),
+    { type: 'divider' },
     { label: t('menu.delete'), value: 'delete', destructive: true },
   ];
 }
 
 // boxOf(el) answers the box an element is drawn in (an arrow's is its route's).
-export function makeOptions({ t, view, onColor, onAuthor, onFill, onSize, onStyle, onMenu, boxOf = (e) => e }) {
+export function makeOptions({ t, view, onColor, onAuthor, onFill, onSize, onStyle, onSectionColor, onMenu, boxOf = (e) => e }) {
   const root = h('div', { className: 'board-options', role: 'toolbar', 'aria-label': t('options.label') });
   root.hidden = true;
   view.domLayer.append(root);
@@ -60,7 +69,9 @@ export function makeOptions({ t, view, onColor, onAuthor, onFill, onSize, onStyl
     popups.clear();
     const same = (key) => (els.length && els.every((e) => e[key] === els[0][key]) ? els[0][key] : null);
     const parts = [];
-    if (els.every((e) => e.type === 'sticky')) {
+    if (els.some((e) => e.locked)) {
+      // Nothing to change on a locked element but unlocking it, in "More".
+    } else if (els.every((e) => e.type === 'sticky')) {
       parts.push(swatchGroup(t('options.color'), same('color'), onColor));
       const id = domId('author');
       const sw = h('input', { type: 'checkbox', role: 'switch', className: 'pana-switch pana-switch--sm', id,
@@ -76,6 +87,8 @@ export function makeOptions({ t, view, onColor, onAuthor, onFill, onSize, onStyl
       parts.push(segmented(t('options.size'), ['small', 'medium', 'large'], same('size'), 'size', onSize));
     } else if (els.every((e) => e.type === 'arrow')) {
       parts.push(segmented(t('options.style'), ['straight', 'elbow'], same('style'), 'style', onStyle));
+    } else if (els.every((e) => e.type === 'section')) {
+      parts.push(swatchGroup(t('options.color'), same('color'), onSectionColor));
     }
     const more = h('button', { type: 'button', className: 'pana-button pana-button--ghost pana-icon-button',
       'aria-label': t('options.more') }, icon('more-horizontal', 'pana-icon'));
@@ -92,7 +105,10 @@ export function makeOptions({ t, view, onColor, onAuthor, onFill, onSize, onStyl
     const [x, y] = toScreen(cam, b.x + b.w / 2, b.y);
     const w = root.offsetWidth;
     const left = Math.max(8, Math.min(view.width - w - 8, x - w / 2));
-    const gap = els.every((e) => e.type === 'sticky') ? Math.max(14, plusReach(cam.zoom) + 4) : 14;
+    // Over stickies it keeps clear of the quick-add pluses; over a table, of
+    // its column handles and their pluses.
+    const gap = els.every((e) => e.type === 'sticky') ? Math.max(14, plusReach(cam.zoom) + 4)
+      : els.length === 1 && els[0].type === 'table' ? 44 : 14;
     const top = y - root.offsetHeight - gap < 56 ? toScreen(cam, 0, b.y + b.h)[1] + gap : y - root.offsetHeight - gap;
     root.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
   }
@@ -102,7 +118,7 @@ export function makeOptions({ t, view, onColor, onAuthor, onFill, onSize, onStyl
     // Show the bar for these elements, or hide it with an empty list.
     show(next) {
       // Re-render only when what the bar shows changes, not on every move.
-      const nextKey = JSON.stringify(next.map((e) => [e.id, e.type, e.color, e.wide, e.show_author, e.fill, e.size, e.style]));
+      const nextKey = JSON.stringify(next.map((e) => [e.id, e.type, e.color, e.wide, e.show_author, e.fill, e.size, e.style, e.locked]));
       els = next;
       root.hidden = !next.length;
       if (nextKey !== key && next.length) {

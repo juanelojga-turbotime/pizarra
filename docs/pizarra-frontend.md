@@ -191,7 +191,7 @@ Each error code maps to one string key (section 20). A handler's English `detail
 - **What is drawn** is the server copy with the pending changes applied on top. It is worked out per element, only for elements that changed, and handed to the grid index and the renderer.
 - **Applying server news.** An element from the server replaces the server copy if its board version is higher. My pending changes for it stay on top, so a slow reply never undoes what I just did.
 - **Confirming.** When a `sync` reply comes back, the changes it carried are removed from pending: accepted ones are now in the server copy, refused ones are dropped (section 7).
-- **Merging in the queue.** Before sending, two queued `set`s of the same element merge, later fields winning. A `set` after a `create` of the same element folds into the create. A `delete` after a `create` that was never sent cancels both. Cells merge per cell, as on the server.
+- **Merging in the queue.** Before sending, two queued `set`s of the same element merge, later fields winning. A `set` after a `create` of the same element folds into the create. A `delete` after a `create` that was never sent cancels both. Cells merge per cell, as on the server. As built in step 7, the store applies a `table` change and a `cells` set to its own copy with the server's rules (`tools/table.js`), so a new row or cell shows at once, and someone else's cell arriving never hides one of mine that is not sent yet. Two queued `set`s of different cells are not merged, so a cell refused as `too_large` never takes another cell's text with it.
 - **Ids.** New element, row and column ids are 20 random characters of `A-Za-z0-9_-` from `crypto.getRandomValues` (`ids.js`).
 - **Creates are complete.** The browser always sends every field of a create, with its defaults from `limits.js`. It never relies on the server's defaults for Panas.
 - **z keys.** `ids.js` makes fractional keys between two neighbours, above the top or below the bottom. "Bring to front" takes a key above the highest on the board, "Send to back" one below the lowest.
@@ -311,11 +311,11 @@ Below 30% zoom:
 | `sticky` | Tint fill, small corner radius, soft shadow from Elevation. Text in Inter at the sticky size, dark ("on" tint token) in both themes. Author name small in the bottom corner when `show_author`. Height from the text layout. |
 | `rect`, `ellipse`, `diamond` | Tint fill or none, outline from the fill's "on" colour (or the strong border token for "none"). Text centred, at the sticky size, in the part of the shape that holds text: all of a rectangle, the square inside an ellipse (w/√2), the square inside a diamond (w/2), less the padding. If the text does not fit, the shape is drawn taller (product 6.3), and that height is sent with the text. |
 | `text` | Text only, in one of three sizes (16, 24, 40 board units). Without `fixed_width` the box grows sideways; its stored `w` and `h` follow the text. |
-| `table` | Grid lines from the border token. Column widths from `col_widths`, row heights from the tallest cell. |
+| `table` | Grid lines from the border token. Column widths from `col_widths`, row heights from the tallest cell. As built in step 7: a surface-coloured box with a strong-border outline; cell text is 14 board units with 8 of padding, in the text token (soft lines at far zoom). `canvas/draw/table.js` gives the rows, columns and cell frames to drawing, hit testing, the editor and the tools. |
 | `arrow` | Line from the secondary text token with an arrowhead at the `to` end. Label half way along on a small surface-coloured box. As built in step 5: the line is 2 board units wide, the arrowhead 12 long, the label 14 high with 4 of padding (`limits.js`); the border-strong token of the first design was too faint on the dark theme. |
-| `section` | Tint fill at low strength, name above the top-left corner. |
+| `section` | Tint fill at low strength, name above the top-left corner. As built in step 6: the tint at 18% with a border in its "on" colour at 50%; the name in the primary text token at 13 screen pixels at every zoom, cut with "…" at the frame's width; with no name, "Section" in the secondary text token. |
 
-- Locked elements show a small lock icon when selected (overlay).
+- Locked elements show a small lock icon when selected (overlay). As built in step 6: the design system's `square-lock-02`, 16 screen pixels, on a round badge at the top-right corner of the box.
 - The stored `w` and `h` are kept in step with what is drawn (section 11), but drawing always uses the measured layout, so two people's last writes never make a sticky look wrong.
 
 ### Arrows
@@ -344,7 +344,7 @@ Elements that arrive in a pull with `via: "pana"`, and that this browser had not
 - **Pan**: Space plus drag, the hand tool, two-finger trackpad scroll, mouse wheel (Shift for sideways).
 - **Zoom**: Ctrl or Cmd plus wheel, trackpad pinch (arrives as Ctrl plus wheel), the zoom control.
 - **Links**: a viewer's click on a link opens it; for an editor a click selects, and Ctrl or Cmd plus click opens it (product 6.3). It opens through a real `<a target="_blank" rel="noopener noreferrer">`, the way other tricks open links. Hovering a link shows a Tooltip with its address, and the pointer cursor when a click would open it. `canvas/draw/frame.js` finds the link under the pointer from the same layout the canvas draws.
-- **Hit testing**: from the grid index, top z first, with a tolerance of 6 screen pixels for arrows and handles. A section is hit only on its name or its border, so clicks inside it reach the board (and box select works inside it).
+- **Hit testing**: from the grid index, top z first, with a tolerance of 6 screen pixels for arrows and handles. A section is hit only on its name or its border, so clicks inside it reach the board (and box select works inside it). As built in step 6: in drawing order, so anything on a section wins over it; the border reaches 6 screen pixels either side of the frame's edge; the name sits outside the frame the grid knows, so the board checks the names of its live sections apart.
 
 ### Tools
 
@@ -356,8 +356,8 @@ Elements that arrive in a pull with `via: "pana"`, and that this browser had not
 | Text | T | Click for a growing box, drag for a fixed width (narrower than 40 counts as a click). A text box left empty is deleted when its editor closes. |
 | Rectangle, ellipse, diamond | R, O, D | Click for 200 by 200, or drag (Shift for a square). A new shape takes the last fill picked for a shape, blue at first. |
 | Arrow | A | Drag from an element; anchor dots show on the element under the pointer. Drop on a dot to attach, on empty board for a free end. Locked elements show no dots. As built in step 5: an end within 12 screen pixels of an element attaches to it; within 16 of a dot it takes that dot's side, elsewhere it takes no side (the side facing the other end). A press inside an element starts from it the same way. A drag shorter than 8 screen pixels makes no arrow. The new arrow is selected and the tool goes back to Select. It takes the last style picked, straight at first. |
-| Section | F | Drag a frame. |
-| Table | button only | Popover with two NumberInputs (rows, columns), then click to place. |
+| Section | F | Drag a frame. As built in step 6: a click places one 600 by 400 centred on the pointer, a drag at least 100 a side. It takes the last colour picked for a section, blue at first; its name field opens, and the tool goes back to Select. |
+| Table | button only | Popover with two NumberInputs (rows, columns), then click to place. As built in step 7: 3 by 3 at first; the table is centred on the click, selected, and the editor opens on its first cell. The NumberInput component was added to the vendored design system for this. |
 | Vote | button only | Opens the vote dialog when no round runs; while one runs, enters voting mode (below). |
 
 - Escape returns to Select. After placing one element the tool returns to Select, except the sticky tool, which stays for quick writing.
@@ -367,7 +367,8 @@ Elements that arrive in a pull with `via: "pana"`, and that this browser had not
 ### Selecting, moving, resizing
 
 - Drag the selection to move. An arrow key nudges it by 1 screen pixel, Shift plus an arrow by 10, worked out in board units at the current zoom.
-- **Dragging a section** moves the elements whose centre is inside its frame when the drag starts, plus free arrow ends inside it. Attached arrow ends follow their elements by themselves.
+- **Dragging a section** moves the elements whose centre is inside its frame when the drag starts, plus free arrow ends inside it. Attached arrow ends follow their elements by themselves. As built in step 6 (`tools/section.js`, `contentsOf`): the centre of the drawn box; never another section; not a locked element or one someone else holds; an arrow's free ends outside the frame stay. Nudging a section carries its contents too. A locked section does not move. The name field (`ui/sectionname.js`) is a small design system TextInput over the name, opened by a double-click on the name or border, by Enter, and on a new section; Enter or leaving it keeps the name, Escape puts the old one back.
+- **Lock and unlock, as built in step 6.** Ctrl or Cmd plus Shift plus L, or "Lock" in the menu, locks the selection; when all of it is locked already, it unlocks. A click still selects a locked element. With any locked element selected, the options bar shows only "More", and when all are locked, the menu holds only "Unlock". An arrow attaches to a section only when let go near its border.
 - **Resize** handles depend on the type: stickies have one side handle, a circle on the middle of the right edge of a selected sticky, and a click on it switches between the two widths; shapes and sections resize freely (Shift keeps the proportions); text boxes change width; tables resize by their column lines; arrows show end handles instead.
 - **Arrows, as built in step 5.** A selected arrow is marked along its route, not with a box, and one selected arrow that is not locked shows a round handle on each end. Dragging a handle moves that end with the same rules as the arrow tool (dots, attach, free), and sends one `set` of both ends and the box on release. Dragging or nudging a selection moves an arrow's free ends only; attached ends stay on their elements. A box select takes an arrow when the box around its route is inside. Others' holds on an arrow are drawn along its route in their colour.
 - **On release**, one `store.apply` with a `set` of `x`, `y`, `w`, `h` for each element that changed. One undo step.
@@ -413,6 +414,8 @@ Elements that arrive in a pull with `via: "pana"`, and that this browser had not
 
 - Double-click (or Enter on a selected element) opens `text/editor.js`: a `contenteditable` `div` placed over the element in the DOM layer. It uses the same font family, size, line height and padding as the canvas, scaled by the zoom with a CSS transform. The canvas skips drawing that element's text while it is open.
 - For a table cell, the editor covers the cell. Tab moves to the next cell, Shift plus Tab to the previous one.
+- **Tables, as built in step 7.** A click on a cell of the table that is already selected (alone) opens the editor there; a double-click on any table opens the cell under it; Enter opens the first cell (or the first cell of the selected row or column). Tab in the last cell adds a row and goes to its first cell. The editor takes an `onTab` option, so list lines in a cell are indented with the bar only. The formatting bar sits above the table's column handles, over the cell's column. While typing, the canvas draws the table with the editor's text, so the row grows at once; the text goes as a `set` of that one cell (null when empty) with the table's `w` and `h`. The overlay marks the cell being edited.
+- **The handles of a selected table** (`tools/table.js`, `attachTable`, which takes the pointer on the overlay before `tools/select.js`): a bar above each column and beside each row, 12 screen pixels wide and 4 from the table. A click on a bar selects that row or column (marked on the overlay); Delete removes it (never the last one), Escape lets it go. Near the bars, the plus of the nearest row or column edge shows, 8 pixels in radius, outside the bars; a click adds a row or column there (a `table` insert and a `set` of the new size, in one call). Only the plus that shows can be clicked. Dragging a column line, within 5 screen pixels, in the bars or in the table, resizes that column (at least 40); the new width is drawn on the overlay and sent on release as one `set` of `col_widths`, `w` and `h`. Proposed sizes in `gui/limits.js`.
 - Click-away, Escape, or a tool change closes it.
 - The element must be in my selection, so I already hold it (section 14). Opening the editor on a table cell holds the whole table.
 
@@ -616,6 +619,7 @@ tests/
   gui/strings.test.js     en and es have the same keys and placeholders
   gui/limits.test.js      limits.js matches backend/core/limits.py
   gui/trash.test.js       card menu per role, when Trash shows, days left, board menu per role, Trash calls
+  gui/sections.test.js    the section tool's frame, the name's box, hit testing on border and name, drawing order, what moves with a section, the lock menu (step 6)
   e2e/flows.mjs           the flows below, with agent-browser
   e2e/speed.mjs           the speed script
 ```
@@ -634,7 +638,7 @@ Against `dev/server.py` while building, and on the host against the side-by-side
 6. Offline: block the host's calls; the Banner shows, changes wait, and are sent when calls are allowed again.
 7. Phone view at a touch-only viewport: no tools, pinch zoom works, the Banner shows.
 8. Viewer: no tools, links open, can vote.
-9. Voting: one session starts a round; both vote; neither sees the other's dots; after "End vote" both see the same totals; a third session that joins late gets all its votes. Built in step 10 as flow 17 of `tests/e2e/flows.mjs`, which also takes a vote back by its dot, runs out of votes, gets the hint on an arrow, has a viewer join late and vote, and clears the results.
+9. Voting: one session starts a round; both vote; neither sees the other's dots; after "End vote" both see the same totals; a third session that joins late gets all its votes. Built in step 10 as flow 19 of `tests/e2e/flows.mjs`, which also takes a vote back by its dot, runs out of votes, gets the hint on an arrow, has a viewer join late and vote, and clears the results.
 10. Roles: a guest opens Pizarra once, types their name and appears in the admin's People list; a guest who is not a manager sees no "New board"; the admin marks them as a manager; they create a board and own it, add a person picked from the People list, hand the board to another manager; the old owner can no longer remove members.
 
 ### What the tests read from the page

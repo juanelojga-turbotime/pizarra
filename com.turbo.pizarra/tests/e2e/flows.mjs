@@ -29,7 +29,19 @@
 //      and in both sessions the arrow stays on both; elbow style; a label by
 //      double-click, edited again with Enter; deleting the ellipse leaves a
 //      free end where the arrow ended, for both and after a reload.
-//  17. voting (step 10; section 22, flow 9): Ana starts a round of 2 votes each;
+//  17. sections and lock (step 6): Ana draws a section around two stickies and
+//      names it; Mia sees it; Ana drags it by its name and both stickies inside
+//      move for both, the one outside stays. Refused change (section 22, flow
+//      5): Mia, offline, nudges a sticky; Ana locks it; when Mia is back her move
+//      is refused, undone on her screen, with a Toast. Mia cannot drag it, unlocks
+//      it and moves it. A locked section does not move. All of it after a reload.
+//  18. tables (step 7): Ana places a 2 by 3 table from the table tool's
+//      Popover and types in two cells, Tab between them; Mia sees both. Mia
+//      adds a row after the first with its plus, then Ana adds one at the
+//      same spot: both rows stay. Mia widens a column by its line and deletes
+//      a column by its handle; Ana sees both. Ana fills cells until the table
+//      would pass 90 KB: the host refuses it and she sees why.
+//  19. voting (step 10; section 22, flow 9): Ana starts a round of 2 votes each;
 //      Ana and Mia enter voting mode and vote, take a vote back by its dot, run
 //      out of votes and get a hint on an arrow; neither sees the other's votes;
 //      Ben, a viewer joining late, gets all his votes and votes; after "End
@@ -97,9 +109,9 @@ const byText = (sel, text) => `[...document.querySelectorAll(${JSON.stringify(se
 // Type into an input the way a person does: set the value and fire input.
 const fill = (sel, value) => evalJs(`(() => { const i = ${q(sel)}; i.value = ${JSON.stringify(value)}; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
 const submit = (sel) => evalJs(`(${q(sel)}).requestSubmit(), true`);
-const toastSeen = (text) => until(`[...document.querySelectorAll('.pana-toast')].some(t => t.textContent.includes(${JSON.stringify(text)}))`);
-// The admin's "People" button: "Trash" (step 9) can come first in the list actions.
+// The People button of the list (step 9 put Trash, also secondary, before it).
 const peopleButton = `[...document.querySelectorAll('.list-actions button')].find(b => b.textContent.trim() === 'People')`;
+const toastSeen = (text) => until(`[...document.querySelectorAll('.pana-toast')].some(t => t.textContent.includes(${JSON.stringify(text)}))`);
 const cardRole = `[...document.querySelectorAll('.list-card')].map(c => c.querySelector('.list-card__title').textContent + '|' + c.querySelector('.pana-badge').textContent).join(',')`;
 
 let server;
@@ -614,13 +626,174 @@ try {
   await until(boardReady);
   await until(`${freed} && pizarraDebug.route((${theArrow}).id) && ${theArrow}.label.s === 'yes'`);
   console.log('ok flow 16: an arrow follows both ends for both people, turns elbow, takes a label, and keeps a free end when its element goes');
-  // 17. Voting (step 10), with Ana (ab, the owner) and Mia (ab2) on the board.
+  // 17. Sections and lock (step 6), with Ana (ab) and Mia (ab2) on the same board.
+  evalJs(key('Escape'));
+  evalIn(ab2, key('Escape'));
+  evalJs(`pizarraDebug.zoomTo(1), pizarraDebug.lookAt(-2400, 7600), true`);
+  evalIn(ab2, `pizarraDebug.zoomTo(1), pizarraDebug.lookAt(-2400, 7600), true`);
+  for (const [text, at] of [['In A', [-2800, 7500]], ['In B', [-2500, 7550]], ['Out', [-1900, 7500]]]) {
+    evalJs(`${q('button[aria-label="Sticky note"]')}.click(), true`);
+    evalJs(pressAt(...at));
+    await until(q('.board-editor'));
+    typeIn(text);
+    await closeEditor();
+    evalJs(key('Escape'));
+  }
+  const theSection = `pizarraDebug.elements().find(e => e.type === 'section')`;
+  evalJs(`${q('button[aria-label="Section"]')}.click(), true`);
+  evalJs(drag(-3000, 7300, -2300, 7750));
+  await until(`${theSection} && pizarraDebug.naming() === (${theSection}).id && ${q('.board-section-name input')}`);
+  evalJs(`(() => { const i = ${q('.board-section-name input')}; i.value = 'Plan'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return true; })()`);
+  await until(`${theSection}.name === 'Plan' && !pizarraDebug.naming() && !pizarraDebug.busy()`);
+  assert.deepEqual(JSON.parse(evalJs(`JSON.stringify((() => { const s = ${theSection}; return [s.x, s.y, s.w, s.h, s.color]; })())`)),
+    [-3000, 7300, 700, 450, 'blue']);
+  await untilIn(ab2, `${theSection} && ${theSection}.name === 'Plan'`, 5000);
+  // Ana drags the section by its name: what is inside its frame goes with it.
+  const where = (text) => `[${stickyWith(text)}.x, ${stickyWith(text)}.y]`;
+  const before = JSON.parse(evalJs(`JSON.stringify([${where('In A')}, ${where('In B')}, ${where('Out')}])`));
+  evalJs(key('Escape'));
+  evalJs(`(() => { const b = pizarraDebug.nameBox((${theSection}).id); return ${drag('b.x + 20', 'b.y + b.h / 2', 'b.x + 120', 'b.y + b.h / 2 + 150')}; })()`);
+  const movedAll = `(() => { const s = ${theSection}; const p = [${where('In A')}, ${where('In B')}, ${where('Out')}];
+    return s.x === -2900 && s.y === 7450 && JSON.stringify(p) === ${JSON.stringify(JSON.stringify([
+    [before[0][0] + 100, before[0][1] + 150], [before[1][0] + 100, before[1][1] + 150], before[2]]))}; })()`;
+  await until(`${movedAll} && !pizarraDebug.busy()`);
+  await untilIn(ab2, movedAll, 5000);
+  // Refused change (pizarra-frontend.md, section 22, flow 5). Mia is offline
+  // and nudges "In A"; meanwhile Ana locks it. When Mia is back, the server
+  // refuses her move: it is undone on her screen and a Toast says why.
+  const syncUrl2 = '**/_api/events/sync*';
+  const pullUrl2 = '**/_api/queries/pull*';
+  ab2('network', 'route', syncUrl2, '--abort');
+  ab2('network', 'route', pullUrl2, '--abort');
+  evalIn(ab2, pressOn(stickyWith('In A')));
+  await untilIn(ab2, `pizarraDebug.selection().length === 1`);
+  const lockedX = evalJs(`${stickyWith('In A')}.x`);
+  evalIn(ab2, key('ArrowRight', { shiftKey: true }));
+  await untilIn(ab2, `${stickyWith('In A')}.x > ${lockedX} && pizarraDebug.busy()`);
+  await until(`Object.keys(pizarraDebug.held()).length === 0`, 8000);
+  evalJs(pressOn(stickyWith('In A')));
+  await until(`pizarraDebug.selection().length === 1`);
+  evalJs(key('L', { ctrlKey: true, shiftKey: true }));
+  await until(`${stickyWith('In A')}.locked === true && !pizarraDebug.busy()`);
+  evalJs(key('Escape'));
+  await until(`pizarraDebug.selection().length === 0`);
+  ab2('network', 'unroute', syncUrl2);
+  ab2('network', 'unroute', pullUrl2);
+  await untilIn(ab2, `[...document.querySelectorAll('.pana-toast')].some(t => t.textContent.includes('This element is locked.'))`, 15000);
+  await untilIn(ab2, `!pizarraDebug.busy() && ${stickyWith('In A')}.locked === true && ${stickyWith('In A')}.x === ${lockedX}`, 5000);
+  assert.equal(evalJs(`${stickyWith('In A')}.x`), lockedX, 'the refused move never reached Ana');
+  // Mia cannot drag it now; she unlocks it (Ctrl+Shift+L) and then it moves.
+  evalIn(ab2, `(() => { const a = ${stickyWith('In A')}; return ${drag('a.x + 100', 'a.y + 100', 'a.x + 300', 'a.y + 100')}; })()`);
+  await sleep(500);
+  assert.equal(evalIn(ab2, `${stickyWith('In A')}.x === ${lockedX} && !pizarraDebug.busy()`), true, 'a locked sticky does not move');
+  evalIn(ab2, `pizarraDebug.selection().length === 1 || (${pressOn(stickyWith('In A'))})`);
+  await untilIn(ab2, `pizarraDebug.selection().length === 1`);
+  evalIn(ab2, key('L', { ctrlKey: true, shiftKey: true }));
+  await untilIn(ab2, `${stickyWith('In A')}.locked === false && !pizarraDebug.busy()`);
+  evalIn(ab2, key('ArrowDown', { shiftKey: true }));
+  await untilIn(ab2, `${stickyWith('In A')}.y > ${before[0][1] + 150} && !pizarraDebug.busy()`);
+  await until(`${stickyWith('In A')}.locked === false && ${stickyWith('In A')}.y > ${before[0][1] + 150}`, 5000);
+  evalIn(ab2, key('Escape'));
+  // A locked section does not move, for Mia either.
+  await until(`Object.keys(pizarraDebug.held()).length === 0`, 8000);
+  evalJs(`(() => { const s = ${theSection}; return ${pressAt('s.x + 1', 's.y + 200')}; })()`);
+  await until(`pizarraDebug.selection()[0] === (${theSection}).id`);
+  evalJs(key('L', { ctrlKey: true, shiftKey: true }));
+  await until(`${theSection}.locked === true && !pizarraDebug.busy()`);
+  evalJs(key('Escape'));
+  await untilIn(ab2, `${theSection}.locked === true && Object.keys(pizarraDebug.held()).length === 0`, 8000);
+  evalIn(ab2, `(() => { const b = pizarraDebug.nameBox((${theSection}).id); return ${drag('b.x + 20', 'b.y + b.h / 2', 'b.x + 220', 'b.y + b.h / 2')}; })()`);
+  await sleep(500);
+  assert.equal(evalIn(ab2, `${theSection}.x === -2900 && !pizarraDebug.busy()`), true, 'a locked section does not move');
+  ab('open', `${base}?as=ana@example.com&board=${boardId}`);
+  await until(boardReady);
+  await until(`${theSection}.name === 'Plan' && ${theSection}.locked === true && ${theSection}.x === -2900 && ${stickyWith('Out')}.x === ${before[2][0]}`);
+  console.log('ok flow 17: a section moves what is inside it for both, a locked element refuses a move from someone else, and unlocking frees it');
+  // 18. Tables (step 7), with Ana (ab) and Mia (ab2) on the same board.
+  evalJs(key('Escape'));
+  evalIn(ab2, key('Escape'));
+  evalIn(ab2, `pizarraDebug.zoomTo(1), pizarraDebug.lookAt(-2600, 6400), true`);
+  evalJs(`pizarraDebug.zoomTo(1), pizarraDebug.lookAt(-2600, 6400), true`);
+  evalJs(`${q('button[aria-label="Table"]')}.click(), true`);
+  await until(`${q('.board-table-picker')}.matches(':popover-open')`);
+  evalJs(`(() => { const [r, c] = document.querySelectorAll('.board-table-picker input'); r.value = '2'; c.value = '3'; return true; })()`);
+  evalJs(pressAt(-2600, 6400));
+  const theTable = `pizarraDebug.elements().find(e => e.type === 'table')`;
+  const cellOf = (r, c) => `(${theTable}).row_ids[${r}] + ':' + (${theTable}).col_ids[${c}]`;
+  const cellText = (r, c) => `(((${theTable}).cells[${cellOf(r, c)}]) || {}).s`;
+  await until(`${theTable} && pizarraDebug.editCell() === ${cellOf(0, 0)} && ${q('.board-editor')}`);
+  assert.deepEqual(JSON.parse(evalJs(`JSON.stringify([(${theTable}).row_ids.length, (${theTable}).col_ids.length])`)), [2, 3]);
+  assert.equal(evalJs(`${q('.board-editor')}.getAttribute('aria-label')`), 'Table cell');
+  typeIn('Item');
+  editorKey('Tab');
+  await until(`pizarraDebug.editCell() === ${cellOf(0, 1)} && ${q('.board-editor')}`);
+  typeIn('Owner');
+  await closeEditor();
+  await until(`${cellText(0, 0)} === 'Item' && ${cellText(0, 1)} === 'Owner' && !pizarraDebug.busy()`);
+  await untilIn(ab2, `${cellText(0, 0)} === 'Item' && ${cellText(0, 1)} === 'Owner'`, 5000);
+  // Ana lets go; Mia selects the table and adds a row after the first with its plus.
+  evalJs(key('Escape'));
+  await untilIn(ab2, `!pizarraDebug.held()[(${theTable}).id]`, 5000);
+  evalIn(ab2, pressOn(theTable));
+  await untilIn(ab2, `pizarraDebug.selection()[0] === (${theTable}).id`);
+  // The row plus shows only while the pointer is near the row handles.
+  const rowPlus = (r) => `(() => { const g = pizarraDebug.tableGeo((${theTable}).id); const { o, toClient } = ${overlayAt};
+    const [x0] = toClient(g.x, g.y); const [, y] = toClient(g.x, g.rows[${r}].y + g.rows[${r}].h); const x = x0 - 26;
+    ${ptr('pointermove', 'x', 'y')}; ${ptr('pointerdown', 'x', 'y')}; ${ptr('pointerup', 'x', 'y')}; return true; })()`;
+  const firstRow = evalJs(`(${theTable}).row_ids[0]`);
+  evalIn(ab2, rowPlus(0));
+  await untilIn(ab2, `(${theTable}).row_ids.length === 3 && !pizarraDebug.busy()`);
+  const miaRow = evalIn(ab2, `(${theTable}).row_ids[1]`);
+  evalIn(ab2, key('Escape'));
+  await until(`(${theTable}).row_ids.length === 3 && !pizarraDebug.held()[(${theTable}).id]`, 5000);
+  evalJs(pressOn(theTable));
+  await until(`pizarraDebug.selection()[0] === (${theTable}).id`);
+  evalJs(rowPlus(0));
+  await until(`(${theTable}).row_ids.length === 4 && !pizarraDebug.busy()`);
+  const order = (run) => JSON.parse(evalIn(run, `JSON.stringify((${theTable}).row_ids)`));
+  const anaRows = order(ab);
+  assert.equal(anaRows[0], firstRow);
+  assert.equal(anaRows[2], miaRow, "Mia's row stays");
+  assert.ok(![firstRow, miaRow].includes(anaRows[1]), "Ana's row goes right after the first, before Mia's");
+  await untilIn(ab2, `JSON.stringify((${theTable}).row_ids) === ${JSON.stringify(JSON.stringify(anaRows))}`, 5000);
+  // Mia widens the first column by its line, and deletes the last column by its handle.
+  evalJs(key('Escape'));
+  await untilIn(ab2, `!pizarraDebug.held()[(${theTable}).id]`, 5000);
+  evalIn(ab2, pressOn(theTable));
+  await untilIn(ab2, `pizarraDebug.selection()[0] === (${theTable}).id`);
+  evalIn(ab2, `(() => { const g = pizarraDebug.tableGeo((${theTable}).id); const x = g.x + g.cols[0].w, y = g.y + 20;
+    return ${drag('x', 'y', 'x + 60', 'y')}; })()`);
+  const firstCol = evalJs(`(${theTable}).col_ids[0]`);
+  await untilIn(ab2, `(${theTable}).col_widths[${JSON.stringify(firstCol)}] === 220 && !pizarraDebug.busy()`);
+  evalIn(ab2, `(() => { const g = pizarraDebug.tableGeo((${theTable}).id); const c = g.cols[2]; const { o, toClient } = ${overlayAt};
+    const [x, y] = toClient(c.x + c.w / 2, g.y); const yy = y - 10; ${ptr('pointerdown', 'x', 'yy')}; ${ptr('pointerup', 'x', 'yy')}; return true; })()`);
+  await untilIn(ab2, `pizarraDebug.tablePart() && pizarraDebug.tablePart().kind === 'col'`);
+  evalIn(ab2, key('Delete'));
+  await untilIn(ab2, `(${theTable}).col_ids.length === 2 && !pizarraDebug.busy()`);
+  await until(`(${theTable}).col_ids.length === 2 && (${theTable}).col_widths[${JSON.stringify(firstCol)}] === 220
+    && (${theTable}).w === 220 + 160 && ${cellText(0, 0)} === 'Item'`, 5000);
+  // Too big: Ana fills cells with 9,000 two-byte letters each; the fifth would pass 90 KB.
+  evalIn(ab2, key('Escape'));
+  await until(`!pizarraDebug.held()[(${theTable}).id]`, 5000);
+  evalJs(pressOn(theTable));
+  await until(`pizarraDebug.selection()[0] === (${theTable}).id`);
+  evalJs(key('Enter'));
+  for (let i = 0; i < 5; i++) {
+    await until(`${q('.board-editor')} && pizarraDebug.editCell() === ${cellOf(Math.floor(i / 2), i % 2)}`);
+    evalJs(`(document.querySelector('.board-editor').focus(), document.execCommand('selectAll'), document.execCommand('insertText', false, 'é'.repeat(9000)), true)`);
+    if (i < 4) editorKey('Tab');
+  }
+  await closeEditor();
+  await toastSeen('This table is too big to save');
+  await until(`(${cellText(1, 1)} || '').length === 9000 && !(${cellText(2, 0)}) && !pizarraDebug.busy()`);
+  console.log('ok flow 18: a table from the Popover, cells and Tab, rows added at the same spot by two people, a column widened and deleted, and too big refused');
+  // 19. Voting (step 10), with Ana (ab, the owner) and Mia (ab2) on the board.
   ab2('open', `${base}?as=mia@example.com&board=${boardId}`);
   await untilIn(ab2, boardReady);
   evalJs(key('Escape'));
-  evalJs(`pizarraDebug.zoomTo(1), pizarraDebug.lookAt(-2600, 6400), true`);
-  evalIn(ab2, `pizarraDebug.zoomTo(1), pizarraDebug.lookAt(-2600, 6400), true`);
-  for (const [text, at] of [['Vote A', [-2900, 6300]], ['Vote B', [-2400, 6300]]]) {
+  evalJs(`pizarraDebug.zoomTo(1), pizarraDebug.lookAt(-2600, 9400), true`);
+  evalIn(ab2, `pizarraDebug.zoomTo(1), pizarraDebug.lookAt(-2600, 9400), true`);
+  for (const [text, at] of [['Vote A', [-2900, 9300]], ['Vote B', [-2400, 9300]]]) {
     evalJs(`${q('button[aria-label="Sticky note"]')}.click(), true`);
     evalJs(pressAt(...at));
     await until(q('.board-editor'));
@@ -677,7 +850,7 @@ try {
   // Ben, a viewer, opens the board late: voting mode with all his votes. Two on A.
   ab2('open', `${base}?as=ben@example.com&board=${boardId}`);
   await untilIn(ab2, `${boardReady} && pizarraDebug.role() === 'viewer' && pizarraDebug.voting() && ${myVote}.left === 2`);
-  evalIn(ab2, `pizarraDebug.zoomTo(1), pizarraDebug.lookAt(-2600, 6400), true`);
+  evalIn(ab2, `pizarraDebug.zoomTo(1), pizarraDebug.lookAt(-2600, 9400), true`);
   evalIn(ab2, pressOn(stickyWith('Vote A')));
   await untilIn(ab2, `${myVote}.left === 1 && !pizarraDebug.voteBusy()`);
   evalIn(ab2, pressOn(stickyWith('Vote A')));
@@ -700,7 +873,7 @@ try {
   evalJs(`${byText('.board-vote-bar button', 'Clear results')}.click(), true`);
   await until(`${myVote} === null && !${q('.board-vote-bar')}`);
   await untilIn(ab2, `${myVote} === null && !${q('.board-vote-bar')}`, 5000);
-  console.log('ok flow 17: a round runs for Ana, Mia and Ben (a viewer, late), votes stay private, and the same totals show for all after the end');
+  console.log('ok flow 19: a round runs for Ana, Mia and Ben (a viewer, late), votes stay private, and the same totals show for all after the end');
   console.log('flows: all passed');
 } finally {
   try { ab('close'); } catch { /* already closed */ }

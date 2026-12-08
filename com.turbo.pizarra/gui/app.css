@@ -170,6 +170,17 @@ body.screen-board #view { max-width: none; padding: 0; height: 100dvh; }
 .board-swatch--teal, .board-who__avatar--teal { --_tint: var(--pana-tint-teal); --_ink: var(--pana-tint-on-teal); }
 .board-swatch--yellow, .board-who__avatar--yellow { --_tint: var(--pana-tint-yellow); --_ink: var(--pana-tint-on-yellow); }
 .board-who__avatar { background: var(--_tint); color: var(--_ink); }
+/* Step 6: a section's name field, over the name above its frame. */
+.board-section-name {
+  position: absolute; left: 0; top: 0; width: 240px; pointer-events: auto; z-index: 2;
+}
+
+/* Step 7: the table tool's Popover (rows and columns). */
+.board-table-picker { width: 220px; }
+.board-table-picker__fields { display: grid; grid-template-columns: 1fr 1fr; gap: var(--pana-space-2); }
+.board-table-picker__hint { margin: var(--pana-space-2) 0 0; color: var(--pana-color-text-secondary); font-size: var(--pana-font-size-secondary); }
+/* The visually hidden close button sits at the top, so it adds no scrolling. */
+.board-table-picker .pana-popover__close:not(:focus) { top: 0; left: 0; }
 
 /* Voting (step 10): the Vote button sits next to the toolbar; the bar is a Banner in .board-notices. */
 .board-tools { display: flex; align-items: center; gap: var(--pana-space-2); justify-self: center; }

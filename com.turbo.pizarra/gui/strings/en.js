@@ -258,6 +258,13 @@ export default {
   'style.straight': "Straight",
   'style.elbow': "Elbow",
   'menu.label': "Edit label",
+  // Step 6: sections and lock
+  'tool.section': "Section",
+  'section.untitled': "Section",
+  'section.name': "Section name",
+  'menu.lock': "Lock",
+  'menu.unlock': "Unlock",
+  'menu.section': "Create section",
   'format.label': "Formatting",
   'format.bold': "Bold (Ctrl+B)",
   'format.bullets': "Bulleted list",
@@ -322,6 +329,18 @@ export default {
   'menu.boardMenu': "{name}, board menu",
   'menu.export': "Export as PNG",
   'menu.exportSoon': "Export as PNG (coming soon)",
+  // Step 7: tables
+  'tool.table': "Table",
+  'editor.cell': "Table cell",
+  'table.picker': "New table",
+  'table.rows': "Rows",
+  'table.cols': "Columns",
+  'table.hint': "Then click the board to place it.",
+  'table.tooLarge': "This table is too big to save. Shorten some cells or remove rows.",
+  'table.maxRows': "A table has at most 50 rows.",
+  'table.maxCols': "A table has at most 20 columns.",
+  'table.lastRow': "A table needs at least one row.",
+  'table.lastCol': "A table needs at least one column.",
 
   // Voting (step 10)
   'vote.button': "Vote",
