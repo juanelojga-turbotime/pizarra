@@ -78,10 +78,42 @@ export function openEditor({
     return getCaret(div) || { start: text.s.length, end: text.s.length };
   }
 
-  function show(next, start, end = start) {
+  // The editor's own undo history. Every input re-draws the editor's DOM, which
+  // clears the browser's undo, so Ctrl/Cmd+Z and redo are handled here: one
+  // step per command or paste, and one step for typing that comes in a burst.
+  const UNDO_MAX = 200;
+  const TYPE_BURST_MS = 1000;
+  const steps = [{ text, start: text.s.length, end: text.s.length, kind: 'open', time: 0 }];
+  let pos = 0; // the step on screen
+
+  function record(start, end, kind) {
+    const top = steps[pos];
+    if (sameText(top.text, text)) { top.start = start; top.end = end; return; }
+    steps.length = pos + 1; // a new change drops what could be redone
+    const now = Date.now();
+    if (kind === 'type' && top.kind === 'type' && now - top.time < TYPE_BURST_MS) {
+      Object.assign(top, { text, start, end, time: now });
+      return;
+    }
+    steps.push({ text, start, end, kind, time: now });
+    if (steps.length > UNDO_MAX) steps.shift();
+    pos = steps.length - 1;
+  }
+
+  function travel(by) {
+    const i = pos + by;
+    if (i < 0 || i >= steps.length) return;
+    pos = i;
+    const st = steps[i];
+    st.kind = 'jump'; // typing after an undo starts a new step
+    show(st.text, st.start, st.end, null);
+  }
+
+  function show(next, start, end = start, kind = 'edit') {
     text = normalize(next);
     renderText(div, text);
     setCaret(div, text.s, start, end);
+    if (kind) record(start, end, kind);
     changed();
   }
 
@@ -197,7 +229,7 @@ export function openEditor({
     if (composing) return;
     const c = caret();
     const next = readText(div);
-    show(next, Math.min(c.start, next.s.length), Math.min(c.end, next.s.length));
+    show(next, Math.min(c.start, next.s.length), Math.min(c.end, next.s.length), 'type');
   }
 
   function keydown(e) {
@@ -210,6 +242,8 @@ export function openEditor({
       if (onQuickAdd) { e.preventDefault(); close(); onQuickAdd(); }
       return;
     }
+    if (mod && !e.altKey && k === 'z') { e.preventDefault(); travel(e.shiftKey ? 1 : -1); return; }
+    if (mod && !e.altKey && k === 'y') { e.preventDefault(); travel(1); return; }
     if (mod && !e.altKey && k === 'b') { e.preventDefault(); command('bold'); return; }
     if (mod && !e.altKey && (k === 'i' || k === 'u')) { e.preventDefault(); return; } // no italic or underline in the MVP
     if (mod && !e.altKey && k === 'k') return; // the SDK's
@@ -220,7 +254,8 @@ export function openEditor({
       show(r.text, r.caret);
       return;
     }
-    if (e.key === 'Tab' && tabIndents) {
+    // Tab indents list lines only; on plain lines it moves focus as usual.
+    if (e.key === 'Tab' && tabIndents && linesIn(text, c.start, c.end).some((l) => listOf(text, l))) {
       e.preventDefault();
       command(e.shiftKey ? 'outdent' : 'indent', c);
       return;
@@ -259,6 +294,13 @@ export function openEditor({
   }
 
   div.addEventListener('input', input);
+  // Undo and redo from the browser's own menu go through the history too.
+  div.addEventListener('beforeinput', (e) => {
+    if (e.inputType === 'historyUndo' || e.inputType === 'historyRedo') {
+      e.preventDefault();
+      travel(e.inputType === 'historyUndo' ? -1 : 1);
+    }
+  });
   div.addEventListener('keydown', keydown);
   div.addEventListener('keyup', (e) => e.stopPropagation());
   div.addEventListener('paste', paste);

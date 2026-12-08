@@ -122,14 +122,23 @@ export function makeLayoutCache(measureFor) {
       cache.set(`p:${id}`, { s, width, font, lines });
       return lines;
     },
+    // Two layouts are kept per element, newest first: while it is edited or
+    // resized, the live and the stored version are both asked for each frame.
     layout(id, text, width, fonts) {
-      const hit = cache.get(id);
-      if (hit && hit.width === width && hit.font === fonts.regular && (hit.text === text || hit.key === keyOf(text))) {
-        hit.text = text;
+      const list = cache.get(id) || [];
+      const same = (e) => e.width === width && e.font === fonts.regular;
+      let hit = list.find((e) => same(e) && e.text === text);
+      if (!hit) {
+        const key = keyOf(text);
+        hit = list.find((e) => same(e) && e.key === key);
+        if (hit) hit.text = text;
+      }
+      if (hit) {
+        if (list[0] !== hit) cache.set(id, [hit, ...list.filter((e) => e !== hit)]);
         return hit.result;
       }
       const result = layoutText(text, width, fonts, measureFor);
-      cache.set(id, { text, key: keyOf(text), width, font: fonts.regular, result });
+      cache.set(id, [{ text, key: keyOf(text), width, font: fonts.regular, result }, ...list].slice(0, 2));
       return result;
     },
     forget(id) { cache.delete(id); cache.delete(`p:${id}`); },

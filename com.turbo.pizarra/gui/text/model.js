@@ -13,8 +13,16 @@ export function textOf(text) {
   return text && typeof text.s === 'string' ? text.s : '';
 }
 
+// s cut to MAX_TEXT UTF-16 units, never between the two halves of an emoji:
+// half an emoji is not valid text and the server refuses it.
+export function cutText(s) {
+  if (s.length <= MAX_TEXT) return s;
+  const c = s.charCodeAt(MAX_TEXT - 1);
+  return s.slice(0, c >= 0xd800 && c <= 0xdbff ? MAX_TEXT - 1 : MAX_TEXT);
+}
+
 export function plain(s) {
-  return { s: String(s ?? '').slice(0, MAX_TEXT), marks: [] };
+  return { s: cutText(String(s ?? '')), marks: [] };
 }
 
 export function validHref(href) {
@@ -68,7 +76,7 @@ export function normalize(text) {
     const [x, y] = clamp(l.link);
     if (x >= y || !validHref(l.href)) continue;
     ls = cutRanges(ls, x, y);
-    ls.push({ link: [x, y], href: l.href });
+    ls.push({ link: [x, y], href: String(l.href).trim() }); // the server takes no spaces around it
   }
   ls.sort((p, q) => p.link[0] - q.link[0]);
   const lineCount = lineStarts(s).length;
@@ -106,7 +114,7 @@ export function replaceRange(text, start, end, insert) {
   const a = Math.max(0, Math.min(start, s.length));
   const b = Math.max(a, Math.min(end, s.length));
   const ins = String(insert ?? '');
-  const next = (s.slice(0, a) + ins + s.slice(b)).slice(0, MAX_TEXT);
+  const next = cutText(s.slice(0, a) + ins + s.slice(b));
   const delta = ins.length - (b - a);
   const mapStart = (p) => (p < a ? p : p >= b ? p + delta : a + ins.length);
   const mapEnd = (p) => (p <= a ? p : p >= b ? p + delta : a);

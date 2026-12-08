@@ -64,7 +64,14 @@ def check_text(text, what="text"):
     s, marks = text["s"], text["marks"]
     if not isinstance(s, str):
         raise _bad("%s.s must be a string." % what)
-    if len(s) > limits.MAX_TEXT:
+    # The length and mark offsets count UTF-16 code units, as the browser's
+    # strings do, so an emoji counts 2 (pizarra-backend.md, section 6). Half an
+    # emoji (a lone surrogate) is not text and is refused, never stored.
+    try:
+        units = len(s.encode("utf-16-le")) // 2
+    except UnicodeEncodeError:
+        raise _bad("%s.s holds half a character." % what) from None
+    if units > limits.MAX_TEXT:
         raise Fail("too_large", "%s is longer than %d characters." % (what, limits.MAX_TEXT))
     if not isinstance(marks, list):
         raise _bad("%s.marks must be a list." % what)
@@ -76,7 +83,7 @@ def check_text(text, what="text"):
         if keys == {"bold"} or keys == {"link", "href"}:
             span = mark.get("bold", mark.get("link"))
             if (not isinstance(span, list) or len(span) != 2 or not all(_int(v) for v in span)
-                    or not 0 <= span[0] < span[1] <= len(s)):
+                    or not 0 <= span[0] < span[1] <= units):
                 raise _bad("A mark's range is not inside the text.")
             if "href" in mark:
                 href = mark["href"]

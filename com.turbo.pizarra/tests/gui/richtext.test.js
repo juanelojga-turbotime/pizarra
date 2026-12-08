@@ -4,8 +4,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   normalize, replaceRange, toggleBold, isBold, setLink, removeLink, linkAt, toggleList, indent,
-  splitLine, insertText, listLabels, marker, toHref, validHref, linesIn,
+  splitLine, insertText, listLabels, marker, toHref, validHref, linesIn, cutText, plain,
 } from '../../gui/text/model.js';
+import { MAX_TEXT } from '../../gui/limits.js';
 import { layoutText, fontsFor, breakOffsets } from '../../gui/text/layout.js';
 
 const T = (s, marks = []) => ({ s, marks });
@@ -66,6 +67,18 @@ test('links: only http, https and mailto; set, find and remove', () => {
   assert.equal(linkAt(t, 7), null);
   assert.deepEqual(setLink(T('x'), 0, 1, 'javascript:x').marks, []);
   assert.deepEqual(removeLink(t, 10, 12).marks, [{ link: [8, 10], href: 'https://docs.example' }]);
+  // A pasted address with spaces around it is kept without them: the server refuses them.
+  assert.deepEqual(normalize(T('Pana', [{ link: [0, 4], href: '\n https://pana.example ' }])).marks,
+    [{ link: [0, 4], href: 'https://pana.example' }]);
+});
+
+test('the length limit never cuts an emoji in half', () => {
+  const s = `${'a'.repeat(MAX_TEXT - 1)}\u{1F600}`; // the emoji's two halves straddle the limit
+  assert.equal(cutText(s), 'a'.repeat(MAX_TEXT - 1));
+  assert.equal(plain(s).s.length, MAX_TEXT - 1);
+  const r = replaceRange(T('a'.repeat(MAX_TEXT - 1)), MAX_TEXT - 1, MAX_TEXT - 1, '\u{1F600}');
+  assert.equal(r.s, 'a'.repeat(MAX_TEXT - 1));
+  assert.equal(cutText('ok\u{1F600}'), 'ok\u{1F600}');
 });
 
 test('list buttons, indent and outdent', () => {

@@ -359,14 +359,25 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     return toBoard(canvas.camera, e.clientX - r.left, e.clientY - r.top);
   }
 
-  // A viewer's click opens a link; an editor's Ctrl or Cmd plus click does.
+  // A viewer's click opens a link; an editor's Ctrl or Cmd plus click does. A
+  // viewer's press goes on to the hand tool, so a drag that starts on a link
+  // still pans; the link opens on release only if the pointer did not move.
+  let linkPress = null;
   area.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || e.target !== canvas.overlay) return;
+    linkPress = null;
+    if (e.button !== 0 || e.target !== canvas.overlay || hand.isSpace()) return;
+    if (canEdit() && !(e.ctrlKey || e.metaKey)) return;
     const href = linkAtPoint(...boardPoint(e));
-    if (!href || (canEdit() && !(e.ctrlKey || e.metaKey))) return;
+    if (!href) return;
+    if (!canEdit()) { linkPress = { id: e.pointerId, href, x: e.clientX, y: e.clientY }; return; }
     e.preventDefault();
     e.stopPropagation();
     openLink(href);
+  }, true);
+  area.addEventListener('pointerup', (e) => {
+    const p = linkPress;
+    linkPress = null;
+    if (p && e.pointerId === p.id && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 3) openLink(p.href);
   }, true);
 
   area.addEventListener('pointermove', (e) => {

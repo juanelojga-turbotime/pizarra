@@ -4,8 +4,7 @@
 // the other way and keeps only bold, links and list lines: everything else the
 // browser or a paste brings in is dropped. Text is always set as text, never as
 // HTML.
-import { normalize, listLabels, lineStarts, lineAt, validHref, plain } from './model.js';
-import { MAX_TEXT } from '../limits.js';
+import { normalize, listLabels, lineStarts, lineAt, validHref, plain, cutText } from './model.js';
 
 const BLOCKS = new Set(['DIV', 'P', 'LI', 'UL', 'OL', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE', 'PRE', 'TR', 'TABLE', 'SECTION', 'ARTICLE', 'HEADER', 'FOOTER']);
 const SKIP = new Set(['SCRIPT', 'STYLE', 'TEMPLATE', 'HEAD', 'TITLE', 'META', 'NOSCRIPT', 'SVG']);
@@ -120,7 +119,7 @@ export function readNode(root, { html = false } = {}) {
       const next = { ...fmt };
       if (isBoldEl(child)) next.bold = true;
       else if (child.style && child.style.fontWeight) next.bold = false;
-      if (tag === 'A' && validHref(child.getAttribute('href'))) next.href = child.getAttribute('href');
+      if (tag === 'A' && validHref(child.getAttribute('href'))) next.href = child.getAttribute('href').trim();
       if (tag === 'UL' || tag === 'OL') {
         lists.push(tag);
         walk(child, next);
@@ -161,7 +160,7 @@ export function readNode(root, { html = false } = {}) {
     }
     if (line.attrs) marks.push({ line: i, ...line.attrs });
   });
-  return normalize({ s: s.slice(0, MAX_TEXT), marks });
+  return normalize({ s: cutText(s), marks });
 }
 
 export const readText = (div) => readNode(div);

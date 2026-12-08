@@ -189,6 +189,23 @@ class ShapesAndTextTest(SyncCase):
                 r = self.ok(self.sync([create(el)]))
                 self.assertEqual([x["code"] for x in r["refused"]], ["bad_input"])
 
+    def test_mark_offsets_count_utf16_units(self):
+        # "😀 hi": the emoji is 2 units, so "hi" is [3, 5] in the browser.
+        ok = shape(text={"s": "\U0001F600 hi", "marks": [{"bold": [3, 5]}]})
+        bad = shape(text={"s": "\U0001F600 hi", "marks": [{"bold": [3, 6]}]})
+        r = self.ok(self.sync([create(ok), create(bad)]))
+        self.assertEqual([x["id"] for x in r["refused"]], [bad["id"]])
+
+    def test_length_counts_utf16_units_and_half_an_emoji_is_refused(self):
+        fits = shape(text={"s": "\U0001F600" * 5000, "marks": []})
+        too_long = shape(text={"s": "\U0001F600" * 5001, "marks": []})
+        half = shape(text={"s": "a\ud83d", "marks": []})
+        r = self.ok(self.sync([create(fits), create(too_long)]))
+        self.assertEqual(r["refused"], [{"id": too_long["id"], "code": "too_large"}])
+        # A browser's JSON.stringify sends half an emoji escaped, as "\ud83d".
+        r = self.ok(self.sync(None, raw=json.dumps([create(half)]), since=1))
+        self.assertEqual(r["refused"], [{"id": half["id"], "code": "bad_input"}])
+
     def test_set_fill_size_and_rich_text(self):
         s, t = shape(), textbox()
         self.ok(self.sync([create(s), create(t)]))

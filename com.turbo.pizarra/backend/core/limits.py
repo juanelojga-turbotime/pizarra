@@ -14,7 +14,7 @@ MAX_DISPLAY_NAME = 60        # display names, in characters
 MAX_EMAIL = 254              # an email address, in characters
 
 # Content
-MAX_TEXT = 10000             # each text, label and table cell, in characters
+MAX_TEXT = 10000             # each text, label and table cell, in UTF-16 units
 MAX_TABLE_ROWS = 50
 MAX_TABLE_COLS = 20
 
