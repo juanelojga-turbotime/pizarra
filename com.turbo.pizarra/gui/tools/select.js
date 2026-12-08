@@ -217,8 +217,13 @@ export function attachSelect(b) {
     }
     if (press.plus) {
       const { el: src, side } = press.plus;
+      // A small wobble while clicking is still a click: keep the preview
+      // where it is until the pointer is really dragging away.
+      if (!press.far && Math.hypot(sx - press.sx, sy - press.sy) < ARROW_MIN_PX) return;
+      press.far = true;
       const to = b.endAt(bx, by, src.id);
-      b.setPlusHover(null);
+      // The preview follows the pointer (or gives way to the element it would join).
+      b.state.plus = { id: src.id, side, at: [bx, by] };
       b.state.arrow = { el: b.draftArrow({ id: src.id, anchor: side }, to.id ? to : { point: [bx, by] }), hover: to.id || null, anchor: to.anchor || null, isNew: true, fromPlus: true };
       b.markOverlay();
       return;
@@ -284,7 +289,7 @@ export function attachSelect(b) {
       b.state.arrow = null;
       const [sx, sy] = point(e);
       const { el: src, side } = p.plus;
-      if (!p.moved || Math.hypot(sx - p.sx, sy - p.sy) < ARROW_MIN_PX) b.quickAdd(src, side);
+      if (!p.far) b.quickAdd(src, side);
       else if (a && a.hover) b.quickLink(src, side, a.hover);
       else b.quickAdd(src, side, toBoard(b.view.camera, sx, sy));
       b.markScene();
@@ -338,6 +343,7 @@ export function attachSelect(b) {
     b.state.create = null;
     b.state.resize = null;
     b.state.arrow = null;
+    b.setPlusHover(null);
     b.markScene();
     b.markOverlay();
   }

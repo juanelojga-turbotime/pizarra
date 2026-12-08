@@ -19,7 +19,7 @@ import { h, spinner } from './dom.js';
 import { icon } from '../icons.js';
 import { makeView } from '../canvas/view.js';
 import { drawScene, drawnBox, byZ, drawElement } from '../canvas/scene.js';
-import { drawOverlay } from '../canvas/overlay.js';
+import { drawOverlay, SELECTION_BLUE } from '../canvas/overlay.js';
 import { makeClearance } from './clear.js';
 import { readTokens, watchTheme } from '../canvas/tokens.js';
 import { SpatialGrid } from '../canvas/grid.js';
@@ -173,7 +173,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       store: liveStore, selection, held, drag: state.drag, box: state.box, hover: state.hover,
       resize: state.resize, create: createBox(), editing: !!editor,
       showPlus: canEdit() && !editor && toolbar.tool() !== 'arrow', canEdit: canEdit(),
-      arrowGeo: (el) => arrowGeo(el), draft: state.arrow && state.arrow.isNew ? state.arrow.el : null, dots: dots(),
+      arrowGeo: (el) => arrowGeo(el), draft: state.arrow && state.arrow.isNew && !(state.arrow.fromPlus && !state.arrow.hover) ? state.arrow.el : null, dots: dots(),
       unsaved: status === 'ok' ? null : store.unsavedIds(), retryingLabel: t('sync.retrying'),
       glow, now: performance.now(), layout, authorLabel, nameTag, table: tableUi(),
       votes: voting.draw(), voteBox: (id) => voteBox(id),
@@ -754,10 +754,12 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   }
   // The see-through sticky and arrow a click on the hovered plus would add.
   function drawPlusGhost(ctx, cam) {
-    if (!state.plus || state.arrow || !canEdit() || editor) return;
+    if (!state.plus || !canEdit() || editor) return;
+    // Dragging from the plus onto an element: the draft arrow shows the link.
+    if (state.arrow && (!state.arrow.fromPlus || state.arrow.hover)) return;
     const el = store.get(state.plus.id);
     if (!el) return;
-    const n = plusSticky(el, state.plus.side);
+    const n = plusSticky(el, state.plus.side, state.plus.at || null);
     const ea = elementBox(el.id, true) || el;
     const anchor = (b, side) => ({ right: [b.x + b.w, b.y + b.h / 2], left: [b.x, b.y + b.h / 2],
       top: [b.x + b.w / 2, b.y], bottom: [b.x + b.w / 2, b.y + b.h] }[side]);
@@ -784,7 +786,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     const b = elementBox(state.arrow.hover, true);
     if (!b) return;
     ctx.save();
-    ctx.strokeStyle = tokens.accent; ctx.lineWidth = 2;
+    ctx.strokeStyle = SELECTION_BLUE; ctx.lineWidth = 2;
     const [x, y] = toScreen(cam, b.x, b.y);
     ctx.strokeRect(x - 3, y - 3, b.w * cam.zoom + 6, b.h * cam.zoom + 6);
     ctx.restore();

@@ -17,6 +17,10 @@ import { drawVotes } from './draw/vote.js';
 
 const SIDES = ['right', 'bottom', 'left', 'top'];
 
+// FigJam's selection colour and the radius of a connection dot, screen pixels.
+export const SELECTION_BLUE = '#0D99FF';
+const SELECTION_DOT_R = 3.5;
+
 // Where the quick-add plus of each side sits, in board units.
 export function plusPoints(el, zoom) {
   const off = QUICK_ADD_GAP / 2 + 6 / zoom;
@@ -93,7 +97,7 @@ export function handlePoints(cam, s, off = (el) => el) {
   const box = s.tokens ? drawnBox(shown, s.layout, s.tokens) : shown;
   return resizeHandles(shown, box).map((hd) => {
     const [x, y] = handleScreen(cam, shown, hd);
-    return { kind: 'resize', x, y, at: [hd.x, hd.y] };
+    return { kind: 'resize', key: hd.key, x, y, at: [hd.x, hd.y] };
   });
 }
 
@@ -241,43 +245,78 @@ export function drawOverlay(ctx, cam, width, height, tokens, s) {
     ctx.restore();
   }
 
-  // My selection.
-  ctx.strokeStyle = tokens.accent;
-  ctx.lineWidth = 2;
+  // My selection, as FigJam draws it: a thin blue frame, white squares with
+  // a blue edge on the corners and small blue dots on the side middles (the
+  // connection points). Several selected: a frame on each and one box round
+  // them all with its corner squares.
+  const sel = SELECTION_BLUE;
+  const boxes = [];
   for (const id of s.selection) {
     const el = s.store.get(id);
     if (!el) continue;
     if (el.type === 'arrow') {
       const geo = s.arrowGeo ? s.arrowGeo(el) : null;
-      if (geo) strokeRoute(ctx, cam, geo.points, tokens.accent, 3);
+      if (geo) strokeRoute(ctx, cam, geo.points, sel, 2);
+      if (geo) boxes.push(screenBox(cam, el, s));
       continue;
     }
     const b = screenBox(cam, off(el), s);
     const g = frameGap(el);
-    ctx.strokeRect(b.x - g, b.y - g, b.w + 2 * g, b.h + 2 * g);
+    const fb = { x: b.x - g, y: b.y - g, w: b.w + 2 * g, h: b.h + 2 * g };
+    boxes.push(fb);
+    ctx.strokeStyle = sel;
+    ctx.lineWidth = s.selection.size > 1 ? 1 : 2;
+    ctx.strokeRect(fb.x, fb.y, fb.w, fb.h);
   }
   // A lock on each selected locked element; on an arrow, at the end of its box.
   for (const id of s.selection) {
     const el = s.store.get(id);
     if (el && el.locked) lockBadge(ctx, screenBox(cam, el, s), tokens);
   }
-  ctx.strokeStyle = tokens.accent;
-  ctx.lineWidth = 2;
   const handles = handlePoints(cam, s, off);
-  for (const hd of handles) {
-    if (hd.kind === 'end') { endHandle(ctx, cam, hd.at, tokens); continue; }
-    ctx.fillStyle = tokens.surface;
-    if (hd.kind === 'side') {
-      ctx.beginPath();
-      ctx.arc(hd.x, hd.y, HANDLE_PX, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    } else {
-      ctx.lineWidth = 1.5;
-      ctx.fillRect(hd.x - HANDLE_PX / 2 - 1, hd.y - HANDLE_PX / 2 - 1, HANDLE_PX + 2, HANDLE_PX + 2);
-      ctx.strokeRect(hd.x - HANDLE_PX / 2 - 1, hd.y - HANDLE_PX / 2 - 1, HANDLE_PX + 2, HANDLE_PX + 2);
+  const only = s.selection.size === 1 ? s.store.get([...s.selection][0]) : null;
+  const square = (x, y) => {
+    const h = HANDLE_PX + 2;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.strokeStyle = sel;
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(x - h / 2, y - h / 2, h, h);
+    ctx.strokeRect(x - h / 2, y - h / 2, h, h);
+  };
+  const dot = (x, y) => {
+    ctx.fillStyle = sel;
+    ctx.beginPath();
+    ctx.arc(x, y, SELECTION_DOT_R, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  const corners = (b) => [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]];
+  if (!s.drag && !s.editing && boxes.length) {
+    if (only && only.type !== 'arrow') {
+      const b = boxes[0];
+      // Resize handles stand where they are drawn; the rest are only marks.
+      const keyed = new Map(handles.filter((hd) => hd.kind === 'resize').map((hd) => [hd.key, hd]));
+      const cornerKeys = ['nw', 'ne', 'se', 'sw'];
+      corners(b).forEach(([x, y], i) => { const hd = keyed.get(cornerKeys[i]); if (hd) square(hd.x, hd.y); else if (only.type !== 'text') square(x, y); });
+      const mids = { n: [b.x + b.w / 2, b.y], e: [b.x + b.w, b.y + b.h / 2], s: [b.x + b.w / 2, b.y + b.h], w: [b.x, b.y + b.h / 2] };
+      for (const k of ['n', 'e', 's', 'w']) {
+        const hd = keyed.get(k);
+        if (hd) dot(hd.x, hd.y);
+        else if (only.type !== 'text') dot(...mids[k]);
+      }
+    } else if (boxes.length > 1) {
+      const x0 = Math.min(...boxes.map((b) => b.x)); const y0 = Math.min(...boxes.map((b) => b.y));
+      const x1 = Math.max(...boxes.map((b) => b.x + b.w)); const y1 = Math.max(...boxes.map((b) => b.y + b.h));
+      const gb = { x: x0 - 4, y: y0 - 4, w: x1 - x0 + 8, h: y1 - y0 + 8 };
+      ctx.strokeStyle = sel;
       ctx.lineWidth = 2;
+      ctx.strokeRect(gb.x, gb.y, gb.w, gb.h);
+      for (const [x, y] of corners(gb)) square(x, y);
     }
+  }
+  for (const hd of handles) {
+    if (hd.kind === 'end') { endHandle(ctx, cam, hd.at, { ...tokens, surface: '#FFFFFF', accent: sel }); continue; }
+    // A sticky's width handle is the blue dot on its right side.
+    if (hd.kind === 'side') dot(hd.x, hd.y);
   }
 
   // The row and column handles of the one selected table, and the cell being edited.
