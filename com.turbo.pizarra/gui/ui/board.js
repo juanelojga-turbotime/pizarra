@@ -11,7 +11,10 @@
 // column lines. A voting round puts everyone in voting mode, where a click
 // votes (ui/vote.js). Undo and redo cover every change made here (history.js);
 // copy, paste and duplicate go through the in-memory clipboard app.js holds
-// (clipboard.js).
+// (clipboard.js). Step 12: PNG export (png.js, ui/export.js), the shortcuts
+// panel (ui/help.js), first-use tips (ui/tips.js), the hint on an empty board,
+// the hidden list (ui/mirror.js), and the read-only phone view (`phone`:
+// no tools, no selection, no editor; pinch to zoom, a tap opens a link).
 import { h, spinner } from './dom.js';
 import { icon } from '../icons.js';
 import { makeView } from '../canvas/view.js';
@@ -63,7 +66,13 @@ import { makeBoardMenu } from './menu.js';
 import { openRename } from './newboard.js';
 import { banner, toast, toastError } from './notices.js';
 import { makeVoting } from './vote.js';
-import { onDot } from '../canvas/draw/vote.js';
+import { onDot, topIds } from '../canvas/draw/vote.js';
+import { openHelp } from './help.js';
+import { showTips } from './tips.js';
+import { makeMirror, mirrorName } from './mirror.js';
+import { openExport } from './export.js';
+import { renderPng, download, fileName } from '../png.js';
+import { centreInside } from '../canvas/draw/section.js';
 
 // Errors that close the board and go back to the list.
 export const LEAVE_CODES = new Set(['not_member', 'board_in_trash', 'identity_mismatch', 'not_found']);
@@ -77,7 +86,7 @@ export function boxOf(el) {
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, onLeave, onRenamed, clipboard = makeClipboard() }) {
+export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, onLeave, onRenamed, clipboard = makeClipboard(), phone = false }) {
   let alive = true;
   let tokens = readTokens();
   const grid = new SpatialGrid();
@@ -114,7 +123,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   });
   let editSession = 0;          // each opened editor's changes join one step
 
-  const canEdit = () => role === 'editor' || role === 'owner' || role === 'admin';
+  // On a phone nobody edits, whatever their role (pizarra-frontend.md, section 16).
+  const canEdit = () => !phone && (role === 'editor' || role === 'owner' || role === 'admin');
 
   // Text layout, measured with the canvas's own font.
   const measureCtx = document.createElement('canvas').getContext('2d');
@@ -128,7 +138,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   const area = h('div', { className: 'board-area', tabindex: '0', 'aria-label': t('board.canvas') });
   const loading = h('div', { className: 'board-loading' }, spinner(t('common.loading')));
   const bottom = h('div', { className: 'board-bottom' });
-  const root = h('div', { className: 'board' },
+  const root = h('div', { className: phone ? 'board board--phone' : 'board' },
     h('div', { className: 'board-top' }, title, topEnd),
     notices, area, loading, bottom);
   view.replaceChildren(root);
@@ -164,6 +174,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       unsaved: status === 'ok' ? null : store.unsavedIds(), retryingLabel: t('sync.retrying'),
       glow, now: performance.now(), layout, authorLabel, nameTag, table: tableUi(),
       votes: voting.draw(), voteBox: (id) => voteBox(id),
+      focus: focusId ? focusBox(focusId) : null,
     }),
   });
   cleanups.push(() => canvas.destroy());
@@ -187,7 +198,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   // In voting mode the hand tool is on, so a drag on empty board still pans,
   // and a click on an element votes. My selection is cleared: I hold nothing.
   const voting = makeVoting({
-    t, api, boardId, canEdit,
+    t, api, boardId, canEdit, readOnly: phone,
     onMode: (on) => {
       if (on) {
         closeEditor(true);
@@ -202,6 +213,14 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     },
     onChange: () => { renderVoting(); canvas.markOverlay(); },
   });
+
+  // The box the focus ring goes round, in board units: an element's drawn box,
+  // or an arrow's route box.
+  function focusBox(id) {
+    const el = store.get(id);
+    if (!el) return null;
+    return el.type === 'arrow' ? arrowGeo(el)?.box || null : elementBox(id);
+  }
 
   // An element's box on screen, for its dots and its total.
   function voteBox(id) {
@@ -305,6 +324,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     canvas.markOverlay();
     refreshOptions();
     renderUndo();
+    mirror.update();
+    renderEmpty();
   });
 
   // ---- arrows ----
@@ -824,12 +845,17 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   let linkPress = null;
   area.addEventListener('pointerdown', (e) => {
     linkPress = null;
+    // A second finger (a pinch) never opens a link.
+    if (e.pointerType === 'touch' && !e.isPrimary) return;
     if (e.button !== 0 || e.target !== canvas.overlay || hand.isSpace()) return;
     if (voting.mode()) return; // a click votes; the voting listener above has it
     if (canEdit() && !(e.ctrlKey || e.metaKey)) return;
     const href = linkAtPoint(...boardPoint(e));
     if (!href) return;
-    if (!canEdit()) { linkPress = { id: e.pointerId, href, x: e.clientX, y: e.clientY }; return; }
+    if (!canEdit()) {
+      linkPress = { id: e.pointerId, href, x: e.clientX, y: e.clientY, slop: e.pointerType === 'touch' ? 10 : 3 };
+      return;
+    }
     e.preventDefault();
     e.stopPropagation();
     openLink(href);
@@ -837,7 +863,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   area.addEventListener('pointerup', (e) => {
     const p = linkPress;
     linkPress = null;
-    if (p && e.pointerId === p.id && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 3) openLink(p.href);
+    if (p && e.pointerId === p.id && Math.hypot(e.clientX - p.x, e.clientY - p.y) < p.slop) openLink(p.href);
   }, true);
 
   area.addEventListener('pointermove', (e) => {
@@ -1126,6 +1152,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     onIn: () => zoomTo(stepZoom(canvas.camera.zoom, 1)),
     onReset: () => zoomTo(1),
     onFit: () => fitAll(true),
+    onHelp: phone ? null : () => help(),
+    phone,
   });
   const back = makeBackToContent({ t, onClick: () => fitAll(true) });
   // Undo and redo are also in the toolbar (product 6.1), for those who can edit.
@@ -1144,13 +1172,155 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     undoButton.disabled = !history.canUndo();
     redoButton.disabled = !history.canRedo();
   }
-  const tools = h('div', { className: 'board-tools' }, undoGroup, toolbar.el, voting.button());
-  bottom.append(back.el, h('div', { className: 'board-bottom__row' }, h('span'), tools, zoom.el));
+  const tools = phone
+    ? h('p', { className: 'board-phone-hint' }, t('phone.hint'))
+    : h('div', { className: 'board-tools' }, undoGroup, toolbar.el, voting.button());
+
+  // ---- the hidden list (pizarra-frontend.md, section 18) ----
+
+  let focusId = null; // the element whose list item has the keyboard focus
+  const inView = () => [...grid.query(viewRect(canvas.camera, canvas.width, canvas.height))]
+    .map((id) => store.get(id)).filter(Boolean);
+  // The section an element sits in: the top one whose frame holds its centre.
+  function sectionOf(el) {
+    const b = el.type === 'arrow' ? null : elementBox(el.id, true);
+    if (!b) return null;
+    let best = null;
+    for (const id of sections) {
+      const sec = store.get(id);
+      if (sec && sec.id !== el.id && centreInside(sec, b) && (!best || sec.z > best.z)) best = sec;
+    }
+    return best;
+  }
+  const mirror = makeMirror({
+    t,
+    list: inView,
+    name: (el) => mirrorName(t, el, { author: (x) => authorLabel(x) || '', sectionOf, get: (id) => store.get(id) }),
+    onFocus: (id) => {
+      focusId = id;
+      if (canEdit() && !voting.mode()) setSelection(new Set([id]));
+      canvas.markOverlay();
+    },
+    onBlur: () => { focusId = null; canvas.markOverlay(); },
+    onEdit: (id) => {
+      const el = store.get(id);
+      if (!el || !canEdit()) return;
+      if (el.type === 'section') renameSection(id); else edit(id);
+    },
+    onDelete: (id) => {
+      if (!canEdit()) return;
+      setSelection(new Set([id]));
+      deleteSelection();
+      area.focus({ preventScroll: true });
+    },
+  });
+  cleanups.push(() => mirror.destroy());
+  bottom.append(back.el, h('div', { className: 'board-bottom__row' }, h('span'), tools, phone ? null : mirror.el, zoom.el));
+  if (phone) root.append(mirror.el);
+
+  // ---- the hint on an empty board (pizarra-frontend.md, section 19) ----
+
+  const emptyHint = h('div', { className: 'board-empty', role: 'status', hidden: true });
+  canvas.domLayer.append(emptyHint);
+  let loaded = false;
+  function renderEmpty() {
+    const show = loaded && store.size === 0;
+    if (show === !emptyHint.hidden && emptyHint.dataset.role === String(canEdit())) return;
+    emptyHint.hidden = !show;
+    emptyHint.dataset.role = String(canEdit());
+    if (!show) return;
+    const key = (k) => h('kbd', {}, k);
+    const body = canEdit()
+      ? [t('empty.press'), ' ', key('S'), ' ', t('empty.forSticky'), ' ', t('empty.hold'), ' ', key(t('empty.space')), ' ',
+        t('empty.toMove'), ' ', t('empty.askPana')]
+      : [phone ? t('empty.phone') : t('empty.viewer')];
+    emptyHint.replaceChildren(h('div', { className: 'pana-empty-state' },
+      h('div', { className: 'pana-empty-state__icon', 'aria-hidden': 'true' },
+        icon('sticky-note', 'pana-icon pana-icon--lg pana-icon--secondary')),
+      h('div', { className: 'pana-empty-state__text' },
+        h('h2', { className: 'pana-empty-state__title' }, t('empty.title')),
+        h('p', { className: 'pana-empty-state__description' }, body))));
+  }
+
+  // ---- PNG export (pizarra-frontend.md, section 17) ----
+
+  let lastExport = null;
+  let exportPanel = null; // the open export dialog, closed with the board
+  // `ids` and, for each section among them, what is inside its frame.
+  function withContents(ids) {
+    const picked = [...ids].map((id) => store.get(id)).filter(Boolean);
+    const frames = picked.filter((el) => el.type === 'section');
+    const out = new Set(picked.map((el) => el.id));
+    if (frames.length) {
+      const near = new Set();
+      for (const f of frames) for (const id of grid.query(f)) near.add(id);
+      const c = contentsOf(frames, [...near].map((id) => store.get(id)).filter(Boolean),
+        (el) => elementBox(el.id, true), () => false);
+      for (const id of c.ids) out.add(id);
+    }
+    return [...out].map((id) => store.get(id)).filter(Boolean);
+  }
+  function exportBoard() {
+    if (!canEdit()) return;
+    closeEditor(true);
+    naming?.close(true);
+    const secs = [...sections].map((id) => store.get(id)).filter(Boolean).sort((a, b) => (a.y - b.y) || (a.x - b.x))
+      .map((el) => ({ id: el.id, name: el.name }));
+    exportPanel?.close();
+    const panel = openExport({
+      t, selected: selection.size, sections: secs,
+      onExport: async ({ what, sectionId, scale }) => {
+        if (!alive) return;
+        const els = what === 'selection' ? withContents(selection)
+          : what === 'section' ? withContents(new Set([sectionId])) : [...store.all()];
+        const v = voting.state();
+        const votes = v && v.ended && v.totals ? { totals: v.totals, top: topIds(v.totals) } : null;
+        try {
+          // The browser may refuse a canvas this large (renderPng throws).
+          const out = renderPng(els.map((el) => live(el)), {
+            tokens, layout, authorLabel, scale, placeholder: '', votes,
+            arrowGeo: (el) => arrowGeo(el, true), drawnBox: (el) => drawnBox(el, layout, tokens),
+          });
+          if (!out) { toast(t('export.nothing')); return; }
+          const name = fileName(board.name);
+          const blob = await download(out.canvas, name);
+          lastExport = { name, width: out.width, height: out.height, shrunk: out.shrunk, bytes: blob.size, count: els.length };
+          if (out.shrunk) toast(t('export.shrunk'));
+        } catch {
+          toast(t('export.failed'));
+        }
+      },
+    });
+    exportPanel = panel;
+    panel.el.addEventListener('close', () => { if (exportPanel === panel) exportPanel = null; });
+  }
+
+  // ---- the shortcuts panel and the tips (pizarra-frontend.md, section 19) ----
+
+  let helpPanel = null;
+  function help() {
+    if (phone || helpPanel) return;
+    helpPanel = openHelp({ t, role: role || 'viewer' });
+    const was = helpPanel;
+    was.el.addEventListener('close', () => { if (helpPanel === was) helpPanel = null; });
+  }
+  let tips = null;
+  cleanups.push(() => tips?.close());
+  function startTips() {
+    if (phone || tips) return;
+    tips = showTips({
+      t, role: role || 'viewer',
+      anchor: (id) => (id === 'sticky' ? toolbar.el.querySelector('[value="sticky"]')
+        : id === 'move' ? toolbar.el.querySelector('[value="hand"]')
+          : id === 'pana' ? title.firstElementChild : null),
+    });
+  }
 
   canvas.onCamera((cam, byUser) => {
     if (byUser) touched = true;
     zoom.update(cam.zoom);
     back.show(grid.size > 0 && grid.query(viewRect(cam, canvas.width, canvas.height)).size === 0);
+    mirror.update();
     onCamera?.(cam);
   });
 
@@ -1164,13 +1334,15 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === '?') { e.preventDefault(); help(); return; }
     if (e.key === 'Escape') { toolbar.setTool(canEdit() ? 'select' : 'hand'); onTool(toolbar.tool()); return; }
     const tool = e.key.length === 1 ? toolbar.keyFor(e.key) : null;
     if (tool) { e.preventDefault(); toolbar.setTool(tool); onTool(tool); }
   });
 
   function renderToolbar() {
-    const tb = makeToolbar({ t, role: role || 'viewer', onTool, decorate });
+    // A phone has no tools but the hand, whatever the role.
+    const tb = makeToolbar({ t, role: phone ? 'viewer' : role || 'viewer', onTool, decorate });
     toolbar.el.replaceWith(tb.el);
     toolbar = tb;
     if (voting.mode()) toolbar.setTool('hand');
@@ -1180,7 +1352,17 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   // pizarra-frontend.md, section 15: the board menu (ui/menu.js); who is here;
   // "View only" for viewers.
   function renderChrome() {
-    title.replaceChildren(makeBoardMenu({ t, name: board.name, role, onRename: rename, onMembers: members }));
+    mirror.setLabel(board.name);
+    if (phone) {
+      // The phone view (mockup Phone.dc.html): the name and "View only", who is here.
+      title.replaceChildren(h('h1', { className: 'board-name board-name--phone' }, board.name),
+        h('span', { className: 'pana-badge' }, t('phone.viewOnly')));
+      topEnd.replaceChildren(who.el);
+      renderNotices();
+      return;
+    }
+    title.replaceChildren(makeBoardMenu({ t, name: board.name, role, onRename: rename, onMembers: members,
+      onExport: canEdit() ? exportBoard : null }));
     const membersButton = h('button', { type: 'button', className: 'pana-button pana-button--secondary', onClick: members },
       icon('user-group', 'pana-icon pana-icon--sm'), t('board.members'));
     topEnd.replaceChildren(who.el, membersButton);
@@ -1190,7 +1372,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   function renderNotices() {
     const list = [];
     if (status === 'offline') list.push(banner(t('error.offline'), 'warning'));
-    if (role === 'viewer' && !voting.state()) list.push(banner(t('board.viewOnly')));
+    if (phone) list.push(banner(t('phone.text'), 'info', t('phone.title')));
+    else if (role === 'viewer' && !voting.state()) list.push(banner(t('board.viewOnly')));
     const bar = voting.bar();
     if (bar) list.push(bar);
     notices.replaceChildren(...list);
@@ -1228,6 +1411,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     toolbar.setDisabled(false);
     renderChrome();
     renderUndo();
+    renderEmpty();
     canvas.markOverlay();
   }
 
@@ -1362,7 +1546,11 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     toolbar.setDisabled(false);
     performance.mark('pizarra:open'); // open to tools on; the speed script reads it
     area.focus({ preventScroll: true });
+    loaded = true;
+    renderEmpty();
+    mirror.update();
     startSync(first.as_of);
+    startTips();
   }
 
   // reload: true. Load the pages again in the background; what is unsent stays
@@ -1428,6 +1616,9 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     voting: () => voting.mode(),
     voteBusy: () => voting.busy(),
     voteBox: (id) => voteBox(id),
+    phone: () => phone,
+    lastExport: () => (lastExport ? { ...lastExport } : null),
+    focused: () => focusId,
   };
   cleanups.push(() => { delete window.pizarraDebug; });
 
@@ -1435,6 +1626,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
 
   return {
     destroy() {
+      helpPanel?.close();
+      exportPanel?.close();
       closeEditor(true);
       naming?.close(true);
       sync?.flush(); // leaving with unsent changes: send them one last time

@@ -1,6 +1,6 @@
 ---
 name: Pizarra
-description: Pizarra, a shared whiteboard trick meant to replace FigJam for the team. Release 0.11.1 lets a Pana work on boards from chat or a routine, as its person: read a board as text, add stickies, shapes, text, tables, sections and arrows that Pizarra lays out by itself, group stickies, draw flows, run votes, undo its last change, and set up retro and brainstorm boards. Boards have the People list, managers, owners, editors and viewers, locks, a selection lock, Trash and voting rounds, and everyone on a board sees changes live. Code lives in GitHub repo juanelojga-turbotime/pizarra (branch release/next). Use it when your person mentions Pizarra, the whiteboard, a board, a retro, a brainstorm, a flow on a board, its members or the People list.
+description: Pizarra, a shared whiteboard trick meant to replace FigJam for the team. Release 0.12.0 lets a Pana work on boards from chat or a routine, as its person: read a board as text, add stickies, shapes, text, tables, sections and arrows that Pizarra lays out by itself, group stickies, draw flows, run votes, undo its last change, and set up retro and brainstorm boards. Boards have the People list, managers, owners, editors and viewers, locks, a selection lock, Trash and voting rounds, and everyone on a board sees changes live. Code lives in GitHub repo juanelojga-turbotime/pizarra (branch release/next). Use it when your person mentions Pizarra, the whiteboard, a board, a retro, a brainstorm, a flow on a board, its members or the People list.
 ---
 
 # Pizarra
@@ -10,6 +10,8 @@ Pizarra is a shared whiteboard. Boards hold sticky notes, shapes (rectangle, ell
 You, a Pana, can do on a board everything your person can do there, from chat or from a routine. There are no AI buttons inside the board: you are Pizarra's AI. This doc says how. Read "Rules for every Pana" before you change anything.
 
 The probe of 0.1.1 is still there, at `?probe=1`.
+
+What people do in the board itself, so you can point them to it: **Export as PNG** is in the menu on the board's name (the whole board, the selection or one section, at 1x or 2x; for everyone who can edit). The **"?"** button next to the zoom, or the "?" key, lists the shortcuts. On a **phone** a board is view only: people can look, pan, pinch to zoom and open links, and must use a computer to change it or to vote; `?phone=1` shows that view on a computer. You cannot export a PNG for your person: send them to the board.
 
 ## People and roles
 

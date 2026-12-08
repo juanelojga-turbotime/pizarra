@@ -37,7 +37,7 @@ A trick is a small app that lives on one Pana.
 - Runs in an iframe inside Pana's panel and talks to the back end through the trick SDK. (Stated)
 - Pana already draws a back arrow and the trick's title above the iframe. (Stated)
 - On desktop the panel is about half the screen. (Stated)
-- No phone or desktop flag. Detect with `pointer: coarse`, `hover: none` and the panel width. iOS uses WebKit, Android uses Chromium WebView. (Stated)
+- No phone or desktop flag. Detect with `pointer: coarse`, `hover: none` and the panel width. iOS uses WebKit, Android uses Chromium WebView. (Stated) Pizarra uses the two media features only, whatever the width (Juan, 8 Dec 2026, step 12).
 - Language: tricks follow Pana's language setting (English and Spanish). (Stated) The design system's rules say something else: English by default, optional tables in `gui/i18n/` picked from `navigator.languages`, no language picker and no stored language. (Stated, design system docs, 5 Dec 2026.) The design system's `docs/design.md` at v0.1.0 says the same and dates the rule: every trick follows the browser language the same way, with no language setting, picker or stored language (Trick Team check-in, 17 Nov 2026). (Stated, read 7 Dec 2026.) This is the newer statement, so Pizarra follows `navigator.languages`. The step 1 probe confirms it live; see section 7.
 
 ### What the iframe can do

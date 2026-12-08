@@ -142,6 +142,7 @@ gui/
 
 - Phone view when `(pointer: coarse) and (hover: none)` matches. Anything with a mouse or trackpad gets the full editor, whatever the width.
 - Checked at boot and again when that media query changes (a tablet gets a trackpad). Switching closes any open editor and keeps the camera.
+- As built in step 12 (`phone.js`): `?phone=1` forces the phone view on any device, so it can be checked on a computer; it is declared in the manifest's `links`. On a change of device `app.js` opens the board again in the other view, with the camera it had.
 
 ### Screens
 
@@ -388,6 +389,7 @@ Elements that arrive in a pull with `via: "pana"`, and that this browser had not
 - One table, `ui/help.js`, lists every shortcut with its key, its action and the role it needs. It is both what binds the keys and what the shortcuts panel shows, so the two never disagree.
 - Never bound: Cmd or Ctrl plus K (the SDK's).
 - Lock and unlock: Ctrl or Cmd plus Shift plus L. Duplicate: Ctrl or Cmd plus D. Undo: Ctrl or Cmd plus Z. Redo: Ctrl or Cmd plus Shift plus Z, or Ctrl plus Y. Copy and paste: Ctrl or Cmd plus C and V. Fit: Shift plus 1. Shortcuts panel: "?".
+- As built in step 12: the table (`SHORTCUTS` in `ui/help.js`) gives the toolbar its tool letters and fills the panel. The other keys stay bound where steps 3 to 8 put them (`ui/board.js`, `tools/select.js`, `tools/table.js`); a test (`tests/gui/finishing.test.js`) checks that each of them is a row of the table.
 
 ### Voting mode
 
@@ -527,7 +529,7 @@ Every control outside the canvas is a design system component, used with its doc
 - **Dialog on wide screens, BottomSheet on narrow ones**: below 600 px of board width.
 - **Options bar** for the selection: colour (nine tint swatches), show author (Switch), text size (SegmentedControl: Small, Medium, Large), arrow style (SegmentedControl: Straight, Elbow; step 5), fill including "No fill" (a tenth swatch, after the nine). Shows only what applies to every selected element. One change for the whole selection, one undo step. As built in step 3: a small floating bar above the selection, in the board's DOM layer, made of design system parts (swatch buttons with Tooltips, Switch, and an IconButton with a Dropdown for "More"). It is always open while something is selected, as in the mockup, so it is not a Popover. It has no width control: the side handle is the only way to switch a sticky's width (decided 7 Dec 2026, issue #17). Over stickies it sits beyond the reach of the quick-add pluses, so it never covers the top or bottom plus.
 - **ContextMenu** on right-click, always with the same items in a Dropdown on a "More" IconButton next to the options popover: bring to front, send to back, lock or unlock, create section, duplicate, copy, delete. When only arrows are selected, the menu starts with "Edit label" (one arrow only), "Straight" and "Elbow" (step 5).
-- **Board menu** (`ui/menu.js`, a Dropdown on the board's name at the top left): rename (owner and admin), export (everyone who can edit), members. Until PNG export is built (step 12), the export item is shown disabled as "Export as PNG (coming soon)".
+- **Board menu** (`ui/menu.js`, a Dropdown on the board's name at the top left): rename (owner and admin), export (everyone who can edit), members. Until step 12 the export item was shown disabled as "Export as PNG (coming soon)"; since step 12 it opens the Export dialog. The mockups' separate "Export" button in the board's header is not built: Export lives in this menu only (Juan, 8 Dec 2026).
 - **Board list cards**: name, last change, role Badge (Admin, Owner, Editor, Viewer), a Dropdown with rename, duplicate, delete (owner and admin only; duplicate also needs `is_manager`). Duplicate asks nothing: the copy is named "<name> (copy)" within 100 characters (a long name is cut, not the suffix), and a Toast says "Board duplicated". Delete asks with an AlertDialog ("Move “<name>” to Trash?", it says the board can be restored for 15 days), then a Toast "“<name>” moved to Trash" with Undo, which sends `restore_board`.
 - **Trash** (`ui/trash.js`): Dialog or BottomSheet with a List from `list_trash`: the board name, the days left under it ("12 days left", "1 day left", or "Goes for good soon" once it is due), and "Restore" on each row. A row that is due has no "Restore": the back end refuses it once its days are over. An EmptyState when Trash is empty. Restore sends `restore_board`, says so in a Toast, and reloads the board list behind the dialog.
 - **Your name** (first visit): Dialog with one TextInput, "What should others call you?", and "Continue", which sends `set_my_name`. It cannot be skipped, because names come only from the People list. A person added from the Circle already has a name and never sees it.
@@ -546,6 +548,7 @@ Every control outside the canvas is a design system component, used with its doc
 - A Banner: "Best on a computer".
 - It still polls, so it shows live changes, other people's selection borders and vote results. Presence is sent with an empty `holding`, so the person shows in "who is here".
 - No first-use tips, no shortcuts panel.
+- As built in step 12 (mockup Phone.dc.html): the top shows the board's name, a "View only" Badge and who is here; no board menu and no Members button. The Banner has the title "Best on a computer." and the line "On a phone you can look at the board, not change it." The bottom shows "Pinch to zoom · drag to move" and a zoom control with the percentage and Fit only. The role is kept, but nothing that changes the board is offered: the toolbar is the viewer's (the hand tool), so a tap pans or opens a link. The vote bar and the results show; while a round runs, the bar says "A vote is running. Open this board on a computer to vote." and offers no buttons. Two fingers pinch in `tools/hand.js` (`pinch` in `canvas/camera.js`).
 
 ## 17. PNG export
 
@@ -554,6 +557,7 @@ Every control outside the canvas is a design system component, used with its doc
 - If the picture would pass the browser's canvas limit (16,384 px a side, or 268 million pixels in total, whichever comes first), it is scaled down to fit and a Toast says so.
 - Downloaded as `<board name>.png` through a link with `download`.
 - The Export item is shown to everyone who can edit (a rule of the interface, not a security boundary).
+- As built in step 12: the margin is 32 board units (`EXPORT_MARGIN`), with room above a section for its name, drawn at zoom 1 so it scales with the picture. No grid, no selection, no holds, no Pana glow, no far-zoom drawing. An unnamed section shows no placeholder. The results of an ended voting round are drawn (count pills, the top ones framed); my dots of a running round are not. "The selection" also takes what is inside a selected section, as a copy does; "One section" takes the section and what is inside it. The file name drops the characters a file cannot have (`/ \ ? % * : | " < >`) and is "Pizarra.png" when nothing is left. The dialog says when nothing is selected or the board has no sections, and those choices are then off. Toasts: "The picture was too big, so Pizarra made it smaller to fit." and "There is nothing to export yet." The RadioList component was added to the vendored design system for this dialog.
 
 ## 18. Languages, themes and access for everyone
 
@@ -563,7 +567,8 @@ Every control outside the canvas is a design system component, used with its doc
 - **The hidden list** (`ui/mirror.js`): a visually hidden region, labelled with the board name, holding a list of the elements in view, at most 300, ordered top to bottom then left to right. Each item is a button whose name is the type, the text, the author and the section it sits in. Updated at most 3 times a second, and only when what is in view changed.
   - Tab from the toolbar reaches the list. Focusing an item selects the element on the canvas and draws a focus ring around it. Enter opens its editor (for editors). Delete deletes it.
   - Pana's screen read sees this list too, so a Pana looking at the screen can read the board's text.
-- **Contrast.** Sticky text uses each tint's "on" token, checked in both themes by the design system.
+- **Contrast.** Sticky text uses each tint's "on" token, checked in both themes by the design system. As built in step 12, `tests/gui/contrast.test.js` checks it too, at WCAG AA (4.5:1), with the values of `gui/design/pana.css`: sticky text on its tint over the surface, shape text on its tint over the board, and text on the board, in both themes. All pass; the lowest is 5.41:1 (blue, dark theme). A failure would be a design-system issue: Pizarra does not change its colours.
+- **As built in step 12, the hidden list** sits after the toolbar and the Vote button in the bottom row, so Tab reaches it from the toolbar. Its items read like "Sticky: Fast reviews, by Marta, in section Went well", "Rectangle, locked", "Arrow from … to nothing, label …", "Table, 2 rows by 3 columns". The focus ring is drawn on the overlay with the focus-ring token. Focusing an item selects its element for those who can edit; a viewer gets the ring only.
 - **Motion.** With `prefers-reduced-motion`, the glow and hover motion are off.
 
 ## 19. Helps for new users
@@ -571,6 +576,7 @@ Every control outside the canvas is a design system component, used with its doc
 - **Hint on an empty board**: an EmptyState centred on the board while it has no live elements. Editors see the tools text; viewers a shorter one.
 - **Shortcuts panel**: "?" button next to the zoom control, or the "?" key. Built from the shortcut table (section 10), filtered by role.
 - **First-use tips**: three Popovers pointing at the toolbar (add a sticky, move around, ask your Pana), with "Next" and "Got it". Viewers get only "move around". Closed tips are remembered in `localStorage` under `pizarra.tips.v1`. Never on a phone.
+- **As built in step 12.** The tips point at the sticky tool, the hand tool and the board's name. Tip 2: "Move around. Hold Space and drag, or use the hand tool. Pinch or Ctrl plus the wheel to zoom." Tip 3: "Ask your Pana. Tell your Pana what you need, by this board's name: "add our retro columns to Sprint 14"." "Got it", and "Got it" on the last tip, store `done`; a tip closed with Escape counts too. The tips do not take the focus, so the board's keys keep working while one shows. The hint on an empty board for a viewer: "Nothing here yet. When someone adds to this board, you will see it here."; on a phone: "Nothing here yet. Open this board on a computer to add to it." The "?" button sits after Fit in the zoom control.
 
 ## 20. Errors shown to people
 
@@ -634,6 +640,8 @@ tests/
   gui/limits.test.js      limits.js matches backend/core/limits.py
   gui/trash.test.js       card menu per role, when Trash shows, days left, board menu per role, Trash calls
   gui/sections.test.js    the section tool's frame, the name's box, hit testing on border and name, drawing order, what moves with a section, the lock menu (step 6)
+  gui/finishing.test.js   the shortcut table, export size and file names, the hidden list, the tips, pinch zoom, the export choices (step 12)
+  gui/contrast.test.js    every preset colour against its text in both themes, at 4.5:1 (step 12)
   e2e/flows.mjs           the flows below, with agent-browser
   e2e/speed.mjs           the speed script
 ```
@@ -657,7 +665,7 @@ Against `dev/server.py` while building, and on the host against the side-by-side
 
 ### What the tests read from the page
 
-The canvas is opaque to `agent-browser`, so the board sets a read-only `window.pizarraDebug` while it is open: `elements()`, `selection()`, `held()` (element id to holder's name), `presence()`, `camera()`, `role()`, `status()`, `version()`, `editing()`, `busy()`, `route(id)` and `labelBox(id)` (an arrow's drawn route and label box, step 5) `frames()` (how long each of the last 600 drawn frames took), and, from step 10, `vote()` (a copy of the `vote` object this browser holds), `voting()` (whether voting mode is on), `voteBusy()` (vote calls not answered yet), `voteBusy()` (vote calls not answered yet) and `voteBox(id)` (an element's box on screen, for pressing on a dot). It only returns copies and changes nothing, so it is safe in production. The board also sets a `pizarra:open` performance mark when the tools turn on. The flows press on elements by sending pointer events to `.board-overlay` at the element's place on screen, worked out from `camera()`.
+The canvas is opaque to `agent-browser`, so the board sets a read-only `window.pizarraDebug` while it is open: `elements()`, `selection()`, `held()` (element id to holder's name), `presence()`, `camera()`, `role()`, `status()`, `version()`, `editing()`, `busy()`, `route(id)` and `labelBox(id)` (an arrow's drawn route and label box, step 5) `frames()` (how long each of the last 600 drawn frames took), and, from step 10, `vote()` (a copy of the `vote` object this browser holds), `voting()` (whether voting mode is on), `voteBusy()` (vote calls not answered yet) and `voteBox(id)` (an element's box on screen, for pressing on a dot), and, from step 12, `phone()`, `lastExport()` (the last PNG's name, size and element count) and `focused()` (the element whose hidden-list item has the focus). It only returns copies and changes nothing, so it is safe in production. The board also sets a `pizarra:open` performance mark when the tools turn on. The flows press on elements by sending pointer events to `.board-overlay` at the element's place on screen, worked out from `camera()`.
 
 ### Speed script
 
@@ -668,7 +676,7 @@ The canvas is opaque to `agent-browser`, so the board sets a read-only `window.p
 - `bash tests/run.sh` runs locally against `dev/server.py`, in GitHub Actions, and on the host against `.beta` for the steps that need a host check (`pizarra-plan.md`, section 3). Each step's "Done when" includes it passing.
 - GitHub Actions in the trick's repo runs `tests/run.sh` (unit and integration tests, not the browser tests) on every pull request, with Python 3.12 and Node 22, as in `pizarra-backend.md`, section 15.
 - The flows and the speed script run by hand on the host, after any change to `canvas/`, `store.js` or `sync.js`.
-- In `flows.mjs`, the numbered flows above are 10 to 13 after the roles flows of step 2 and 3A: 10 is flow 2, 11 is flow 3, 12 is flow 4 (selecting only; typing in a held sticky comes with flow 5 in step 6), 13 is flow 6. The two-person flows use a second `agent-browser` session.
+- In `flows.mjs`, the numbered flows above are 10 to 13 after the roles flows of step 2 and 3A: 10 is flow 2, 11 is flow 3, 12 is flow 4 (selecting only; typing in a held sticky comes with flow 5 in step 6), 13 is flow 6. The two-person flows use a second `agent-browser` session. Step 12 adds flow 20 (flow 7, with `?phone=1`, since `agent-browser` cannot make a touch-only pointer), flow 21 (flow 8; flow 19 has the viewer vote) and flow 22 (export, the shortcuts panel, the tips, the empty-board hint and the hidden list).
 
 ## 23. Phase 2 hooks
 

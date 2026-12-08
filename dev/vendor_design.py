@@ -41,7 +41,9 @@ COMPONENTS = ["group", "button", "badge", "statusdot", "banner", "toast",
               # step 3: sticky options, the right-click menu, who is here
               "popover", "segmentedcontrol", "contextmenu", "avatargroup",
               # step 7: rows and columns of a new table
-              "numberinput"]
+              "numberinput",
+              # step 12: what PNG export draws
+              "radiolist"]
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "com.turbo.pizarra", "gui", "design")

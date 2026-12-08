@@ -51,7 +51,9 @@ export function openVoteDialog({ t, api, boardId, onStarted }) {
 // The voting controller of one open board.
 //   canEdit() -> bool; onMode(on) when voting mode starts or stops;
 //   onChange() when the bar or the votes on the overlay must be drawn again.
-export function makeVoting({ t, api, boardId, canEdit, onMode, onChange }) {
+// readOnly: the phone view, which shows the bar and the results but cannot vote
+// (pizarra-frontend.md, section 10).
+export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, readOnly = false }) {
   let vote = null;        // the last vote object, with my calls applied
   let me = '';
   let mode = false;
@@ -75,7 +77,7 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange }) {
     vote = next || null;
     top = vote && vote.ended ? topIds(vote.totals) : new Set();
     if (!running()) setMode(false);
-    else if (vote.id !== left) setMode(true);
+    else if (vote.id !== left && !readOnly) setMode(true);
     onChange();
   }
 
@@ -88,7 +90,7 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange }) {
   }
 
   function enter() {
-    if (!running()) return;
+    if (!running() || readOnly) return;
     left = null;
     setMode(true);
   }
@@ -152,7 +154,7 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange }) {
   });
 
   function renderButton() {
-    const show = running() || canEdit();
+    const show = !readOnly && (running() || canEdit());
     button.hidden = !show;
     button.replaceChildren(icon('checkmark-circle-02', 'pana-icon pana-icon--sm'),
       running() ? t('vote.running') : t('vote.button'));
@@ -171,7 +173,9 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange }) {
       actions.push(b);
     };
     let line;
-    if (running()) {
+    if (readOnly) {
+      line = running() ? t('vote.phone') : (Object.keys(vote.totals || {}).length ? t('vote.results') : t('vote.noVotes'));
+    } else if (running()) {
       line = vote.left > 0 ? t('vote.left', { left: vote.left, each: vote.votes_each }) : t('vote.noneLeft');
       if (mode) btn(t('vote.leave'), 'secondary', leave); else btn(t('vote.button'), 'secondary', enter);
       if (vote.can_end) btn(t('vote.end'), 'primary', end);

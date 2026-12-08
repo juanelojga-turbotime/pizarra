@@ -2,7 +2,7 @@
 
 A copy of the "Pizarra mockups" Design canvas on claude.ai, version `1796686804-d401`, taken on 7 Dec 2026. The live canvas is https://claude.ai/artifact/HfLidZFjxdoM29DNGePWoJ. Edit it there, then copy the files here again.
 
-They show the MVP as it was cut on 4 Dec 2026, following `../pizarra-product.md`. On 7 Dec 2026 (issue #17) the Width control left the sticky options in `Board.dc.html`: the side handle is the only way to switch a sticky's width. The files do not open on their own in a browser: they need the canvas's `support.js`.
+They show the MVP as it was cut on 4 Dec 2026, following `../pizarra-product.md`. On 7 Dec 2026 (issue #17) the Width control left the sticky options in `Board.dc.html`: the side handle is the only way to switch a sticky's width. The "Export" button in the board's header (`Board.dc.html`, `Workshop.dc.html`, `Members.dc.html`) is older than the build: Export lives in the board menu on the board's name (step 12, Juan, 8 Dec 2026). The files do not open on their own in a browser: they need the canvas's `support.js`.
 
 | File | Screen |
 |---|---|

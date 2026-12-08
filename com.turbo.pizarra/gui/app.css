@@ -186,3 +186,32 @@ body.screen-board #view { max-width: none; padding: 0; height: 100dvh; }
 .board-tools { display: flex; align-items: center; gap: var(--pana-space-2); justify-self: center; }
 .board-vote-button--on { border-color: var(--pana-color-accent); }
 .board-vote-bar .pana-banner__description { overflow-wrap: anywhere; }
+
+/* Step 12: the hint on an empty board, the shortcuts panel, the tips, the
+   hidden list, the export dialog and the phone view. */
+.board-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 96px var(--pana-space-5) 120px; pointer-events: none; }
+.board-empty[hidden] { display: none; }
+.board-empty .pana-empty-state { max-width: 420px; }
+.board-empty kbd, .help-keys kbd {
+  font-family: var(--pana-font-family-code); font-size: var(--pana-font-size-caption); padding: 1px 6px;
+  border-radius: 6px; background: var(--pana-color-state-selected); color: var(--pana-color-text-primary); white-space: nowrap;
+}
+.board-zoom__help { font-weight: 600; font-size: var(--pana-font-size-body); }
+.help-body > * + * { margin-top: var(--pana-space-3); }
+.help-list { list-style: none; margin: 0; padding: 0; }
+.help-row { display: flex; justify-content: space-between; align-items: center; gap: var(--pana-space-3); padding: var(--pana-space-2) 0; border-top: 1px solid var(--pana-color-border); }
+.help-keys { text-align: end; }
+.help-note { color: var(--pana-color-text-secondary); font-size: var(--pana-font-size-secondary); }
+.board-tip { width: min(300px, calc(100vw - 32px)); display: grid; gap: var(--pana-space-2); padding: var(--pana-space-4); }
+.board-tip p { margin: 0; }
+.board-tip__count { font-family: var(--pana-font-family-code); font-size: var(--pana-font-size-caption); color: var(--pana-color-text-secondary); text-transform: uppercase; }
+.board-tip__title { font-weight: 600; }
+.board-tip__actions { display: flex; justify-content: flex-end; gap: var(--pana-space-2); margin-top: var(--pana-space-1); }
+.mirror__hint { margin: 0; }
+.export-body > * + * { margin-top: var(--pana-space-5); }
+.export-section[hidden] { display: none; }
+.board-phone-hint { margin: 0; align-self: center; color: var(--pana-color-text-secondary); font-size: var(--pana-font-size-secondary); }
+.board--phone .board-title { display: flex; align-items: center; gap: var(--pana-space-2); min-width: 0; }
+.board-name--phone { margin: 0; font-family: var(--pana-font-family); font-size: var(--pana-font-size-body); font-weight: 600; line-height: inherit; }
+.board--phone .board-bottom__row { grid-template-columns: 1fr auto; }
+.board--phone .board-bottom__row > span:first-child { display: none; }
