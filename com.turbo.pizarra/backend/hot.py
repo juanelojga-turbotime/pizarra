@@ -118,6 +118,11 @@ def sync(caller):
             # What a Pana left out is filled in, and refs swapped for ids (section 7).
             ready = place.prepare(conn, board_id, items, holders, caller["id"])
             for change in ready.items:
+                if isinstance(change, place.Grow):
+                    # A section grows only if something was placed in it.
+                    if not any(eid in board.changed for eid in change.members):
+                        continue
+                    change = change.change
                 if isinstance(change, place.Refused):
                     change, fail = change.change, change.fail
                 else:
@@ -155,7 +160,8 @@ def refusal(change, fail, ready):
     one), the code, and the English detail a Pana reads."""
     eid = changes.change_id(change)
     out = {"id": eid, "code": fail.code, "detail": fail.detail}
-    ref = ready.ref_of.get(eid) if isinstance(eid, str) else None
+    is_create = isinstance(change, dict) and change.get("op") == "create"
+    ref = ready.ref_of.get(eid) if is_create and isinstance(eid, str) else None
     if ref is not None:
         out["ref"] = ref
     return out

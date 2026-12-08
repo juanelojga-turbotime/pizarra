@@ -68,6 +68,39 @@ class Refused(object):
         self.fail = fail
 
 
+class Grow(object):
+    """A set that grows a section, applied only if at least one of `members`
+    (the ids placed in it) was written."""
+
+    def __init__(self, change, members):
+        self.change = change
+        self.members = members
+
+
+def _index(work, change):
+    """Where `change` is in `work`, by identity: two changes can be equal."""
+    for i, item in enumerate(work):
+        if item is change:
+            return i
+    raise ValueError("change not in work")
+
+
+def _refuse(work, change, fail):
+    work[_index(work, change)] = Refused(change, fail)
+
+
+def _size_ok(el):
+    """w and h are numbers the grid can use; model.check refuses the rest."""
+    for key in ("w", "h"):
+        v = el.get(key)
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 < v <= L.MAX_SIZE:
+            return False
+    return True
+
+
+BAD_SIZE = "w and h must be above 0 and at most %d." % L.MAX_SIZE
+
+
 class Prepared(object):
     def __init__(self):
         self.items = []    # changes, or Refused
@@ -183,7 +216,7 @@ def fill(el):
             widths = el["col_widths"]
 
             def width(col):
-                w = widths.get(col, L.TABLE_COL_W)
+                w = widths.get(col, L.TABLE_COL_W) if isinstance(col, str) else None
                 return w if isinstance(w, (int, float)) and not isinstance(w, bool) else L.TABLE_COL_W
             el.setdefault("w", sum(width(c) for c in el["col_ids"]))
         if isinstance(el.get("row_ids"), list):
@@ -249,6 +282,11 @@ class _Board(object):
         return row[0] if row and row[0] else None
 
 
+def _check_in(value):
+    if value is not None and not isinstance(value, str):
+        raise Fail("bad_input", "in_section must be a section's id, ref or name.")
+
+
 def _take(container, key):
     """Takes `key` out of a dict, if it is there."""
     return container.pop(key) if isinstance(container, dict) and key in container else None
@@ -276,6 +314,9 @@ def prepare(conn, board_id, items, holders=None, caller_id=None):
                 section = change.pop("in_section", None)
                 inner = _take(el, "in_section")
                 change["_in"] = section if section is not None else inner
+                _check_in(change["_in"])
+                if "id" in el and not is_element_id(el["id"]):
+                    raise Fail("bad_input", "id is not an element id.")
                 if ref is not None:
                     if not isinstance(ref, str) or not 0 < len(ref) <= MAX_REF:
                         raise Fail("bad_input", "ref must be a short name of 1 to %d characters." % MAX_REF)
@@ -287,9 +328,12 @@ def prepare(conn, board_id, items, holders=None, caller_id=None):
                     out.refs[ref] = el["id"]
                     out.ref_of[el["id"]] = ref
             elif op == "set":
+                if isinstance(change.get("fields"), dict):
+                    change["fields"] = dict(change["fields"])
                 section = change.pop("in_section", None)
                 inner = _take(change.get("fields"), "in_section")
                 change["_in"] = section if section is not None else inner
+                _check_in(change["_in"])
         except Fail as fail:
             work.append(Refused(change, fail))
             continue
@@ -323,7 +367,7 @@ def prepare(conn, board_id, items, holders=None, caller_id=None):
         try:
             fill(el)
         except Fail as fail:
-            work[work.index(change)] = Refused(change, fail)
+            _refuse(work, change, fail)
             continue
         if "z" not in el:
             top = zkey.above(top)
@@ -339,21 +383,25 @@ def prepare(conn, board_id, items, holders=None, caller_id=None):
         el = change["el"]
         has_x, has_y = "x" in el, "y" in el
         if has_x != has_y:
-            work[work.index(change)] = Refused(change, Fail("bad_input", "Give both x and y, or neither."))
+            _refuse(work, change, Fail("bad_input", "Give both x and y, or neither."))
             continue
         if has_x:
             continue
         if el.get("type") == "arrow":
             continue  # an arrow's box comes from its ends (step 5)
         if el.get("type") == "section" and change.get("_in") is not None:
-            work[work.index(change)] = Refused(change, Fail("bad_input", "A section cannot go in a section."))
+            _refuse(work, change, Fail("bad_input", "A section cannot go in a section."))
+            continue
+        if not _size_ok(el):
+            _refuse(work, change, Fail("bad_input", BAD_SIZE))
             continue
         placed.append((change, el))
     for change in work:
         if (isinstance(change, dict) and change.get("op") == "set" and change.get("_in") is not None
                 and isinstance(change.get("fields"), dict)
                 and "x" not in change["fields"] and "y" not in change["fields"]):
-            stored = board.all().get(change.get("id"))
+            eid = change.get("id")
+            stored = board.all().get(eid) if isinstance(eid, str) else None
             if stored is None or stored["type"] in ("arrow", "section"):
                 continue  # applying it gives the right refusal, or it stays where it is
             if stored.get("locked") or holders.get(stored["id"], caller_id) != caller_id:
@@ -363,6 +411,9 @@ def prepare(conn, board_id, items, holders=None, caller_id=None):
                 continue
             el = dict(stored)
             el.update({k: v for k, v in change["fields"].items() if k in ("w", "h")})
+            if not _size_ok(el):
+                _refuse(work, change, Fail("bad_input", BAD_SIZE))
+                continue
             placed.append((change, el))
     if placed or any(isinstance(c, dict) and c.get("_in") is not None for c in work):
         _place(board, work, placed, new_by_id, sized, holders, caller_id)
@@ -409,7 +460,7 @@ def _place(board, work, placed, new_by_id, sized, holders, caller_id):
             try:
                 sec = _section_of(change["_in"], board, new_by_id)
             except Fail as fail:
-                work[work.index(change)] = Refused(change, fail)
+                _refuse(work, change, fail)
                 continue
             key = sec["id"]
             sections[key] = sec
@@ -466,11 +517,12 @@ def _place(board, work, placed, new_by_id, sized, holders, caller_id):
         if key in new_by_id:
             sec.update(grow)
         elif not sec.get("locked") and holders.get(key, caller_id) == caller_id:
-            first = members[0][0]
+            # After its last member, and only if one of them is written.
+            first, last = members[0][0], members[-1][0]
             grow_change = {"op": "set", "id": key, "fields": grow}
             if first.get("via"):
                 grow_change["via"] = first["via"]
-            work.insert(work.index(first), grow_change)
+            work.insert(_index(work, last) + 1, Grow(grow_change, [el["id"] for _, el in members]))
 
 
 def _section_grid_size(sec, items):
@@ -503,7 +555,8 @@ def _arrow_box(el, new_by_id, board):
     for end in model.ENDS:
         target = el.get(end + "_id")
         if target is not None:
-            other = new_by_id.get(target) or board.all().get(target)
+            other = ((new_by_id.get(target) or board.all().get(target))
+                     if isinstance(target, str) else None)
             if other is None or not _has_box(other):
                 points = None
                 break

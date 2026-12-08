@@ -280,6 +280,15 @@ class SectionGridTest(PanaCase):
         self.assertEqual((got[a["id"]]["x"], got[a["id"]]["y"]), (1040, 40))
         self.assertEqual((got[b["id"]]["x"], got[b["id"]]["y"], got[b["id"]]["color"]), (1280, 40, "pink"))
 
+    def test_a_section_is_not_grown_when_its_members_are_refused(self):
+        sec = self.make_section()
+        made = [sticky(x=-500, y=300 * i) for i in range(4)]
+        self.ok_sync([create(el) for el in made])
+        r = self.ok_sync([{"op": "set", "id": el["id"], "fields": {"color": "nope"}, "in_section": sec,
+                           "via": "pana"} for el in made])
+        self.assertEqual(len(r["refused"]), 4)
+        self.assertEqual(self.element(sec)["h"], 400)
+
     def test_a_move_of_a_held_element_is_refused_and_takes_no_place(self):
         self.make_section()
         a = sticky(x=-500)
@@ -288,6 +297,40 @@ class SectionGridTest(PanaCase):
         r = self.ok_sync([{"op": "set", "id": a["id"], "fields": {}, "in_section": "Went well"}])
         self.assertEqual([x["code"] for x in r["refused"]], ["held"])
         self.assertEqual(self.element(a["id"])["x"], -500)
+
+
+class MalformedTest(PanaCase):
+    """A wrong value is refused on its own; the rest of the call still lands."""
+
+    def test_wrong_types_are_refused_one_by_one(self):
+        self.ok_sync([pana(section("S", x=0, y=0, w=600, h=400))])
+        r = self.ok_sync([
+            pana(note("bad width", w="wide")),
+            pana(note("negative", w=-100), in_section="S"),
+            pana(note("bad section"), in_section=["S"]),
+            pana(note("bad id", id=["x"]), ref="b"),
+            pana({"type": "arrow", "from_id": ["x"], "to_point": [10, 10]}),
+            pana({"type": "table", "col_ids": [["c"]], "row_ids": ["r"]}),
+            pana(note("fine")),
+        ])
+        self.assertEqual([x["code"] for x in r["refused"]], ["bad_input"] * 6)
+        self.assertEqual(len(r["created"]), 1)
+
+    def test_a_refused_set_does_not_carry_the_ref_of_a_create(self):
+        r = self.ok_sync([pana(note("a"), ref="a"),
+                          {"op": "set", "id": "a", "fields": {"color": "nope"}, "via": "pana"}])
+        self.assertEqual(len(r["refused"]), 1)
+        self.assertNotIn("ref", r["refused"][0])
+        self.assertIn("a", r["ids"])
+
+    def test_two_equal_sets_are_each_placed(self):
+        self.ok_sync([pana(section("S", x=0, y=0, w=600, h=400))])
+        a = sticky(x=-500)
+        self.ok_sync([create(a)])
+        move = {"op": "set", "id": a["id"], "fields": {}, "in_section": "S", "via": "pana"}
+        r = self.ok_sync([dict(move), dict(move)])
+        self.assertEqual(r["refused"], [])
+        self.assertEqual(self.element(a["id"])["y"], 40)
 
 
 class UndoTest(PanaCase):
