@@ -31,6 +31,7 @@ export function makeSync({
   hidden = () => false,
   setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(),
   onReply = () => {},      // (reply) after every answer: role, presence
+  beforeMerge = () => {},  // (changes) before the host's changes land: last looks of what goes
   onRefused = () => {},    // ([{id, code}]) changes the host refused
   onStatus = () => {},     // ('ok' | 'retrying' | 'offline')
   onLeave = () => {},      // (err) the board must close
@@ -103,6 +104,7 @@ export function makeSync({
         return;
       }
       version = reply.version;
+      beforeMerge(reply.changes || []);
       store.merge(reply.changes);
       if (sending) {
         store.confirm(reply.refused || []);

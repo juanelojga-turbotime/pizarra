@@ -55,7 +55,7 @@ import { makeSync } from '../sync.js';
 import { heldByOthers, tintOf } from '../presence.js';
 import { zAbove, zBelow, newId } from '../ids.js';
 import {
-  MAX_SELECT, MAX_HOLDING, GLOW_MS, SHAPE_MIN, SECTION_MIN, HANDLE_PX, ATTACH_PX, DOT_SNAP_PX, LABEL_FONT,
+  MAX_SELECT, MAX_HOLDING, GLOW_MS, GHOST_MS, SHAPE_MIN, SECTION_MIN, HANDLE_PX, ATTACH_PX, DOT_SNAP_PX, LABEL_FONT,
   STRIP_PX, STRIP_GAP_PX, TABLE_PLUS_R, DOT_SPACING, MAX_ELEMENTS, PASTE_WAIT_MS,
 } from '../limits.js';
 import { makeToolbar } from './toolbar.js';
@@ -176,7 +176,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       showPlus: canEdit() && !editor && toolbar.tool() !== 'arrow', canEdit: canEdit(),
       arrowGeo: (el) => arrowGeo(el), draft: state.arrow && state.arrow.isNew && !(state.arrow.fromPlus && !state.arrow.hover) ? state.arrow.el : null, dots: dots(),
       unsaved: status === 'ok' ? null : store.unsavedIds(), retryingLabel: t('sync.retrying'),
-      glow, now: performance.now(), layout, authorLabel, nameTag, table: tableUi(),
+      glow, now: performance.now(), reducedMotion: reducedMotion(), layout, authorLabel, nameTag, table: tableUi(),
       votes: voting.draw(), voteBox: (id) => voteBox(id),
       focus: focusId ? focusBox(focusId) : null,
     }), drawGhost(ctx, cam), drawPlusGhost(ctx, cam), drawPlusTarget(ctx, cam)),
@@ -1647,8 +1647,9 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     {
       // Someone else's change, or my Pana's: frame it in their colour with
       // their name, as FigJam does, until a while after their last change.
-      const theirs = (reply.changes || []).filter((c) => !c.deleted && !(c.updated_by === reply.me && c.via !== 'pana'));
-      applyGlow(glow, theirs, (c) => editorOf(c, reply), start);
+      const theirs = (reply.changes || []).filter((c) => !(c.updated_by === reply.me && c.via !== 'pana'));
+      applyGlow(glow, theirs, (c) => editorOf(c, reply), start, (c) => lastLooks.get(c.id) || null);
+      lastLooks.clear();
       if (glow.size) animateGlow();
     }
     canvas.markOverlay();
@@ -1664,13 +1665,43 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     return { caller: c.updated_by, name: name || '', pana_name: panaName, color: p ? p.color : tintOf(c.updated_by || ''), via: c.via === 'pana' ? 'pana' : '' };
   }
 
+  // Elements as they looked just before the host deleted them (sync's
+  // beforeMerge), for the ghost that shows who removed them.
+  const lastLooks = new Map();
+  function rememberDeleted(changes) {
+    for (const c of changes) {
+      if (!c.deleted) continue;
+      const el = store.get(c.id);
+      if (el) lastLooks.set(c.id, el);
+    }
+  }
+
   let glowFrame = 0;
+  let glowTimer = 0;
+  const lifeOf = (g) => (g.ghost ? GHOST_MS : GLOW_MS);
   function animateGlow() {
-    if (glowFrame || !alive) return;
+    if (!alive) return;
+    if (reducedMotion()) {
+      // No animation: one redraw when the next entry ends.
+      if (glowTimer) clearTimeout(glowTimer);
+      const now = performance.now();
+      let next = Infinity;
+      for (const g of glow.values()) next = Math.min(next, g.start + lifeOf(g) - now);
+      if (next === Infinity) return;
+      glowTimer = setTimeout(() => {
+        glowTimer = 0;
+        const t = performance.now();
+        for (const [id, g] of glow) if (t - g.start >= lifeOf(g)) glow.delete(id);
+        canvas.markOverlay();
+        if (glow.size) animateGlow();
+      }, Math.max(0, next) + 5);
+      return;
+    }
+    if (glowFrame) return;
     glowFrame = requestAnimationFrame(() => {
       glowFrame = 0;
       const now = performance.now();
-      for (const [id, g] of glow) if (now - g.start >= GLOW_MS) glow.delete(id);
+      for (const [id, g] of glow) if (now - g.start >= lifeOf(g)) glow.delete(id);
       canvas.markOverlay();
       if (glow.size) animateGlow();
     });
@@ -1708,7 +1739,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       api, store, boardId, since,
       holding,
       hidden: () => document.hidden,
-      onReply,
+      onReply, beforeMerge: rememberDeleted,
+      beforeMerge: rememberDeleted,
       onRefused,
       onStatus: (s) => { status = s; renderNotices(); canvas.markOverlay(); },
       onLeave: (err) => leave(err),
@@ -1875,6 +1907,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       sync?.flush(); // leaving with unsent changes: send them one last time
       alive = false;
       if (glowFrame) cancelAnimationFrame(glowFrame);
+      if (glowTimer) clearTimeout(glowTimer);
       for (const fn of cleanups.reverse()) fn();
     },
   };

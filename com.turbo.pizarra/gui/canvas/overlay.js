@@ -6,7 +6,7 @@
 // the anchor dots of the element under the pointer are drawn here too. A
 // selected locked element shows a small lock (step 6). My vote dots and a
 // round's results are drawn here too (draw/vote.js).
-import { HANDLE_PX, GLOW_MS, QUICK_ADD_GAP, DOT_PX, LOCK_PX, TEXT_FRAME_PX } from '../limits.js';
+import { HANDLE_PX, GLOW_MS, GHOST_MS, QUICK_ADD_GAP, DOT_PX, LOCK_PX, TEXT_FRAME_PX } from '../limits.js';
 import { toScreen } from './camera.js';
 import { drawOrder, drawElement, drawnBox } from './scene.js';
 import { isShape } from './draw/frame.js';
@@ -14,6 +14,7 @@ import { shapePath } from './draw/shape.js';
 import { ANCHORS, anchorPoint } from './route.js';
 import { drawTableChrome } from './draw/table.js';
 import { drawVotes } from './draw/vote.js';
+import { glowAlpha } from '../ui/glow.js';
 
 const SIDES = ['right', 'bottom', 'left', 'top'];
 
@@ -179,18 +180,81 @@ function tag(ctx, text, x, y, color, tokens) {
   ctx.fillText(text, x + 5, y - 10);
 }
 
-// A name pill outside the element: its bottom-left at (x, y), rounded ends.
+// A name pill outside the element: its bottom-left at (x, y). Small, quiet
+// and rounded: the editor's colour, a hairline lighter edge, a soft shadow.
 function pill(ctx, text, x, y, color, tokens) {
-  ctx.font = `600 12px ${tokens.font}`;
-  const w = ctx.measureText(text).width + 16;
-  const hgt = 20;
+  ctx.save();
+  ctx.font = `500 11px ${tokens.font}`;
+  const w = Math.ceil(ctx.measureText(text).width) + 14;
+  const hgt = 18;
+  const path = () => {
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(x, y - hgt, w, hgt, hgt / 2) : ctx.rect(x, y - hgt, w, hgt);
+  };
+  ctx.shadowColor = 'rgba(0,0,0,0.18)';
+  ctx.shadowBlur = 6;
+  ctx.shadowOffsetY = 1;
+  ctx.globalAlpha *= 0.94;
   ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.roundRect ? ctx.roundRect(x, y - hgt, w, hgt, hgt / 2) : ctx.rect(x, y - hgt, w, hgt);
+  path();
   ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+  ctx.lineWidth = 1;
+  path();
+  ctx.stroke();
   ctx.fillStyle = tokens.surface;
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, x + 8, y - hgt / 2 + 0.5);
+  ctx.fillText(text, x + 7, y - hgt / 2 + 0.5);
+  ctx.restore();
+}
+
+// `color` as rgba with alpha `a`; accepts #rgb, #rrggbb and rgb(...).
+export function withAlpha(color, a) {
+  const c = String(color || '').trim();
+  let m = c.match(/^#([0-9a-f]{3})$/i);
+  if (m) { const [r, g, b] = m[1].split('').map((h) => parseInt(h + h, 16)); return `rgba(${r},${g},${b},${a})`; }
+  m = c.match(/^#([0-9a-f]{6})/i);
+  if (m) { const n = parseInt(m[1], 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }
+  m = c.match(/^rgba?\(([^)]+)\)/i);
+  if (m) { const [r, g, b] = m[1].split(',').map((v) => parseFloat(v)); return `rgba(${r},${g},${b},${a})`; }
+  return c;
+}
+
+// A soft drop shadow under an element, in the editor's colour: offset a
+// little down, a wide blur, low opacity, and nothing drawn over the element
+// itself (the fill is clipped out; only its shadow shows round it).
+function dropShadow(ctx, el, b, color, zoom, width, height) {
+  const blur = Math.max(14, Math.min(36, 28 * Math.sqrt(zoom)));
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(-blur * 4, -blur * 4, width + blur * 8, height + blur * 8);
+  const outline = () => {
+    if (isShape(el)) shapePath(ctx, el.type, b.x, b.y, b.w, b.h);
+    else { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(b.x, b.y, b.w, b.h, Math.min(6, b.w / 4, b.h / 4)) : ctx.rect(b.x, b.y, b.w, b.h); }
+  };
+  // Everything but the element: rect + outline with even-odd.
+  if (isShape(el)) {
+    const p = new (globalThis.Path2D || Object)();
+    if (p.rect) {
+      p.rect(-blur * 4, -blur * 4, width + blur * 8, height + blur * 8);
+      if (el.type === 'ellipse') p.ellipse(b.x + b.w / 2, b.y + b.h / 2, b.w / 2, b.h / 2, 0, 0, Math.PI * 2);
+      else if (el.type === 'diamond') { p.moveTo(b.x + b.w / 2, b.y); p.lineTo(b.x + b.w, b.y + b.h / 2); p.lineTo(b.x + b.w / 2, b.y + b.h); p.lineTo(b.x, b.y + b.h / 2); p.closePath(); }
+      else p.rect(b.x, b.y, b.w, b.h);
+      ctx.clip(p, 'evenodd');
+    }
+  } else {
+    ctx.rect(b.x, b.y, b.w, b.h);
+    ctx.clip('evenodd');
+  }
+  ctx.shadowColor = withAlpha(color, 0.38);
+  ctx.shadowBlur = blur;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = Math.max(4, Math.min(10, 8 * Math.sqrt(zoom)));
+  ctx.fillStyle = withAlpha(color, 1);
+  outline();
+  ctx.fill();
+  ctx.restore();
 }
 
 // s: { store, selection: Set, held: Map id -> person, drag: {ids, dx, dy} | null,
@@ -243,35 +307,38 @@ export function drawOverlay(ctx, cam, width, height, tokens, s) {
     tag(ctx, s.nameTag(person), b.x - g, b.y - g - 1, color, tokens);
   }
 
-  // Who is working on what: a soft glow in the editor's colour round the
-  // element, and their name in a pill outside it, above the top-left corner,
-  // as FigJam labels a multiplayer cursor. It holds, then fades in the last second.
+  // Who is working on what: a soft drop shadow in the editor's colour under
+  // the element, and their name in a small pill above its top-left corner.
+  // A deleted element stays as a ghost (its last geometry) and fades out, so
+  // the viewer sees who removed it.
   for (const [id, g] of s.glow) {
-    const el = s.store.get(id);
-    const left = GLOW_MS - (s.now - g.start);
-    if (!el || left <= 0 || s.held.has(id)) continue;
+    const live = s.store.get(id);
+    const el = live || g.ghost;
+    if (!el || s.held.has(id)) continue;
+    if (live && g.ghost) continue; // it came back: no ghost over it
+    const alpha = glowAlpha(g, s.now, { glowMs: GLOW_MS, ghostMs: GHOST_MS, reduced: !!s.reducedMotion });
+    if (alpha <= 0) continue;
     const b = screenBox(cam, off(el), s);
     const color = tokens.onTints[g.person.color] || tokens.accent;
     ctx.save();
-    ctx.globalAlpha = Math.min(1, left / 1000);
-    const geo = el.type === 'arrow' && s.arrowGeo ? s.arrowGeo(el) : null;
-    const gap = frameGap(el) + 2;
-    ctx.shadowColor = color;
-    ctx.shadowBlur = 16;
-    if (geo) { strokeRoute(ctx, cam, geo.points, color, 3); strokeRoute(ctx, cam, geo.points, color, 3); }
-    else {
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 2;
-      const r = Math.min(8, b.w / 4, b.h / 4);
-      for (let i = 0; i < 2; i++) {
-        ctx.beginPath();
-        if (ctx.roundRect) ctx.roundRect(b.x - gap, b.y - gap, b.w + 2 * gap, b.h + 2 * gap, r);
-        else ctx.rect(b.x - gap, b.y - gap, b.w + 2 * gap, b.h + 2 * gap);
-        ctx.stroke();
-      }
+    ctx.globalAlpha = alpha;
+    const geo = el.type === 'arrow' && s.arrowGeo && !g.ghost ? s.arrowGeo(el) : null;
+    if (geo) {
+      ctx.shadowColor = withAlpha(color, 0.4);
+      ctx.shadowBlur = 12;
+      ctx.shadowOffsetY = 4;
+      strokeRoute(ctx, cam, geo.points, withAlpha(color, 0.25), 2);
+      ctx.shadowColor = 'transparent';
+    } else if (el.type !== 'arrow') {
+      dropShadow(ctx, el, b, color, z, width, height);
     }
-    ctx.shadowBlur = 0;
-    pill(ctx, s.nameTag(g.person), b.x - gap, b.y - gap - 6, color, tokens);
+    if (g.ghost && el.type !== 'arrow') {
+      ctx.save();
+      ctx.setTransform(ctx.getTransform().scale(z, z).translate(-cam.x, -cam.y));
+      drawElement(ctx, el, z, tokens, s.layout, { authorLabel: s.authorLabel });
+      ctx.restore();
+    }
+    pill(ctx, s.nameTag(g.person), b.x, b.y - 6, color, tokens);
     ctx.restore();
   }
 

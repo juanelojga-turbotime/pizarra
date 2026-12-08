@@ -28,3 +28,44 @@ test('a person and their Pana are two editors', () => {
   applyGlow(g, [{ id: 'a', who: pana }, { id: 'b', who: juan }], who, 1);
   assert.equal(g.size, 2);
 });
+
+import { glowAlpha } from '../../gui/ui/glow.js';
+import { withAlpha } from '../../gui/canvas/overlay.js';
+
+test('a deletion leaves a ghost with its last geometry and its editor', () => {
+  const g = new Map();
+  const el = { id: 'a', type: 'sticky', x: 1, y: 2, w: 3, h: 4 };
+  applyGlow(g, [{ id: 'a', deleted: true, who: pana }], who, 10, () => el);
+  assert.deepEqual(g.get('a').ghost, el);
+  assert.equal(g.get('a').person, pana);
+});
+
+test('a deletion with nothing to show adds no entry', () => {
+  const g = new Map();
+  applyGlow(g, [{ id: 'a', deleted: true, who: pana }], who, 10, () => null);
+  assert.equal(g.size, 0);
+});
+
+test('deleting one card after another keeps the earlier ghost fading', () => {
+  const g = new Map();
+  applyGlow(g, [{ id: 'a', deleted: true, who: pana }], who, 1, (c) => ({ id: c.id }));
+  applyGlow(g, [{ id: 'b', deleted: true, who: pana }], who, 2, (c) => ({ id: c.id }));
+  assert.deepEqual([...g.keys()].sort(), ['a', 'b']);
+});
+
+test('a ghost fades out over its life; reduced motion shows it whole then drops it', () => {
+  const o = { glowMs: 5000, ghostMs: 1500 };
+  const gh = { start: 0, ghost: {} };
+  assert.equal(glowAlpha(gh, 0, o), 1);
+  assert.ok(glowAlpha(gh, 1200, o) < 0.5);
+  assert.equal(glowAlpha(gh, 1500, o), 0);
+  assert.equal(glowAlpha(gh, 1200, { ...o, reduced: true }), 1);
+  assert.equal(glowAlpha({ start: 0 }, 3000, o), 1);
+  assert.ok(glowAlpha({ start: 0 }, 4500, o) < 1);
+});
+
+test('shadow colours are tinted with alpha', () => {
+  assert.equal(withAlpha('#ff0000', 0.3), 'rgba(255,0,0,0.3)');
+  assert.equal(withAlpha('#0f0', 0.5), 'rgba(0,255,0,0.5)');
+  assert.equal(withAlpha('rgb(1, 2, 3)', 0.2), 'rgba(1,2,3,0.2)');
+});
