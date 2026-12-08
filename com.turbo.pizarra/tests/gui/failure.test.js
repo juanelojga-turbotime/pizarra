@@ -1,4 +1,4 @@
-// UAT fixes of 0.12.2: what a screen says when it cannot load (issue #40), and
+// UAT fixes of 0.12.9: what a screen says when it cannot load (issue #40), and
 // the confirm dialog's focus in Pana's cross-origin frame (issue #39).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

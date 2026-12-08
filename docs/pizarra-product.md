@@ -208,6 +208,8 @@ The meeting of 4 Dec asked for a board that people who care about design enjoy l
 | Hint on an empty board | EmptyState, centred on the board |
 | First-use tips | Popover pointing at the toolbar, with "Next" and "Got it" |
 
+Nothing that floats over the board covers a control, a section's name or a selection handle (issue #41, 0.12.3). A Toast on the board shows above the bottom toolbar, not on it. The options of a selected section sit above the section's name. When a handle of the selected element lies under a control at the top or the bottom of the board (for example "Members"), that control fades and lets clicks through until the handle moves away, so the handle can always be grabbed.
+
 ### What is drawn by Pizarra itself
 
 Stickies, shapes, text, tables, arrows and sections are drawn on the canvas. They are not design system components. Their colours, fonts, corner radii and shadows still come from the design system's tokens, so the board matches the rest of Pana in both themes.
@@ -558,7 +560,8 @@ The meeting of 4 Dec made this a requirement: Pizarra must feel smooth, not like
 - **What it is.** On a phone you can look at a board, not change it.
 - **How you use it.** Open Pizarra on your phone. Pizarra shows the phone view by itself when it detects a touch screen without a mouse. A banner says "Best on a computer".
 - **What you can do.** Open the board list and a board, pan with one or two fingers, pinch to zoom, use "Fit", and open links.
-- **What you cannot do.** Anything that changes the board. The full phone view comes in Phase 2.
+- **Opening a board.** A board opens where its text can be read: never below 50%. If the whole board fits at 50% or closer, it opens fitted, as on a computer. If not, it opens at 50% on the top-left part of the board, and you pinch out or press "Fit" to see the rest.
+- **What you cannot do.** Anything that changes the board. The board list offers no changes either: no "New board", no Trash, no People, and no rename, duplicate or delete on a card. An admin or a manager with no boards is told to open Pizarra on a computer to make one. The full phone view comes in Phase 2.
 - **Rules.** A tablet with a mouse or trackpad gets the full editor.
 
 ### 6.12 Languages, themes and access for everyone
@@ -603,7 +606,7 @@ Moved from Phase 2 into the MVP on 7 Dec 2026. In the FigJam design review Camil
 - **What it is.** A round in which everyone on the board places a few votes on the ideas they prefer. Votes stay hidden until the round ends; then the totals show.
 - **How you use it.** Click "Vote" in the toolbar, type a prompt (for example "Which ideas first?") and the number of votes each person gets, and click "Start". Everyone on the board enters voting mode. To finish, click "End vote".
 - **Rules.**
-  - **One round at a time per board.** While a round runs, the "Vote" button says "A vote is running". Other boards are not affected.
+  - **One round at a time per board.** While a round runs, the "Vote" button shows a small dot and its tooltip says "A vote is running". Its label stays "Vote", so the toolbar does not move. Other boards are not affected.
   - **Votes per person.** 3 unless the starter changes it, from 1 to 20.
   - **Who ends it.** The person who started the round, the board's owner or the admin. There is no time limit: a round stays open until one of them ends it. A timer comes in Phase 2.
   - **Who votes.** Everyone on the board, viewers included. Panas do not vote.
@@ -614,7 +617,7 @@ Moved from Phase 2 into the MVP on 7 Dec 2026. In the FigJam design review Camil
 #### Voting mode
 
 - **What it is.** How the board behaves for you while a round runs.
-- **How you use it.** A bar at the top shows the prompt and "You have 3 of 5 votes left", and "End vote" for whoever can end it. Click a sticky, shape or text box to put one of your votes on it: a dot in your colour that only you see. Click the same element again to add another vote. Click one of your dots to take that vote back. "Leave vote" takes you back to normal editing; "Vote" brings you back while the round is still open.
+- **How you use it.** A bar at the top shows the prompt, "You have 3 of 5 votes left" and one short line on how to vote, and "End vote" for whoever can end it. Click a sticky, shape or text box to put one of your votes on it: a dot in your colour that only you see. Click the same element again to add another vote. Click one of your dots to take that vote back. Dots are big enough to see and click at any zoom. "Leave vote" takes you back to normal editing; "Vote" brings you back while the round is still open.
 - **Rules.**
   - **What can get votes.** Stickies, shapes and text boxes. Not arrows, sections or tables; clicking them does nothing and shows a short hint. Locked elements can get votes, because a vote does not change the element. Someone else's selection lock does not block a vote, because voting is not selecting.
   - **Several votes on one idea** are allowed, as long as you have votes left. With none left, clicks do nothing and the bar says "No votes left".
@@ -627,7 +630,7 @@ Moved from Phase 2 into the MVP on 7 Dec 2026. In the FigJam design review Camil
 #### Results
 
 - **What it is.** What everyone sees when a round ends.
-- **How you use it.** When the round ends, each element shows its total, and the ones with the most votes are highlighted. Click "Clear results" to remove them.
+- **How you use it.** When the round ends, each element shows its total, and the ones with the most votes are highlighted: a dashed green frame and a star next to the total, so they cannot be taken for a selection. Click "Clear results" to remove them.
 - **Rules.**
   - **Hidden while the round runs.** Nobody sees other people's votes or any running totals, so nobody follows the crowd.
   - **Names are never shown.** Nobody, not even the owner or the admin, sees in Pizarra who voted for what. Pizarra stores each vote with its voter, to count votes left and to stop double counting. As with everything on the board, the admin could read that from the host's data (see 3).

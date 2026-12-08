@@ -2,7 +2,7 @@
 // dots while a round runs, and each element's total after it ends, the highest
 // ones highlighted. No DOM here, so node --test can check the maths.
 // Nobody else's votes exist in the browser: the server never sends them.
-import { VOTE_DOT_R, VOTE_DOT_GAP, VOTE_TOP } from '../../limits.js';
+import { VOTE_DOT_R, VOTE_DOT_GAP, VOTE_DOT_HIT, VOTE_TOP } from '../../limits.js';
 import { TINTS } from '../tokens.js';
 
 // What can get votes: stickies, shapes and text boxes (not arrows, sections or tables).
@@ -36,9 +36,10 @@ export function dotPoints(box, n) {
   return out;
 }
 
-// Whether screen point (px, py) is on one of the dots.
+// Whether screen point (px, py) is on one of the dots, or within VOTE_DOT_HIT
+// of one, so a vote is easy to take back.
 export function onDot(box, n, px, py) {
-  return dotPoints(box, n).some((p) => Math.hypot(p.x - px, p.y - py) <= VOTE_DOT_R + 2);
+  return dotPoints(box, n).some((p) => Math.hypot(p.x - px, p.y - py) <= VOTE_DOT_R + VOTE_DOT_HIT);
 }
 
 // The ids whose total is among the VOTE_TOP highest, ties included: with totals
@@ -84,7 +85,7 @@ export function drawVotes(ctx, tokens, v, boxOf) {
         ctx.fillStyle = color;
         ctx.fill();
         ctx.strokeStyle = ring;
-        ctx.lineWidth = 1.5;
+        ctx.lineWidth = 2;
         ctx.stroke();
       }
     }
@@ -94,13 +95,24 @@ export function drawVotes(ctx, tokens, v, boxOf) {
       const box = boxOf(id);
       if (!box || n <= 0) continue;
       const top = v.top.has(id);
+      // A top idea gets a dashed, rounded frame in the success colour, further
+      // out than the selection outline (solid accent), so it cannot be taken
+      // for a selection; its pill is in the same colour.
+      const win = tokens.success || tokens.accent;
+      const onWin = tokens.onSuccess || tokens.surface;
       if (top) {
-        ctx.strokeStyle = tokens.accent;
+        ctx.save();
+        ctx.strokeStyle = win;
         ctx.lineWidth = 3;
-        ctx.strokeRect(box.x - 4, box.y - 4, box.w + 8, box.h + 8);
+        ctx.setLineDash([8, 5]);
+        ctx.beginPath();
+        const [x, y, w, h] = [box.x - 7, box.y - 7, box.w + 14, box.h + 14];
+        if (ctx.roundRect) ctx.roundRect(x, y, w, h, 8); else ctx.rect(x, y, w, h);
+        ctx.stroke();
+        ctx.restore();
       }
-      pill(ctx, String(n), box.x + box.w + 8, box.y - 12,
-        top ? tokens.accent : tokens.surface, top ? tokens.surface : tokens.text,
+      pill(ctx, top ? `★ ${n}` : String(n), box.x + box.w + 10, box.y - 14,
+        top ? win : tokens.surface, top ? onWin : tokens.text,
         top ? null : tokens.borderStrong, tokens);
     }
   }
