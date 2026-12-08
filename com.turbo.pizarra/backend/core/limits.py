@@ -54,3 +54,6 @@ TEXT_SMALL = 16              # the three text box sizes, in board units
 TEXT_MEDIUM = 24
 TEXT_LARGE = 40
 LIST_INDENT = 24             # a list line's indent per level, in board units
+SECTION_W = 600              # a section placed with a click, in board units
+SECTION_H = 400
+SECTION_MIN = 100            # the smallest side a drawn or resized section keeps

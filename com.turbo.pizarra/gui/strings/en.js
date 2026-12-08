@@ -258,6 +258,13 @@ export default {
   'style.straight': "Straight",
   'style.elbow': "Elbow",
   'menu.label': "Edit label",
+  // Step 6: sections and lock
+  'tool.section': "Section",
+  'section.untitled': "Section",
+  'section.name': "Section name",
+  'menu.lock': "Lock",
+  'menu.unlock': "Unlock",
+  'menu.section': "Create section",
   'format.label': "Formatting",
   'format.bold': "Bold (Ctrl+B)",
   'format.bullets': "Bulleted list",

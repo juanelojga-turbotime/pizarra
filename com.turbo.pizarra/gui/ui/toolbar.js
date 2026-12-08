@@ -1,6 +1,6 @@
 // The bottom toolbar (pizarra-frontend.md, section 10, "Tools"). Select, Hand and
 // Sticky note since step 3; Text and the three shapes since step 4, Arrow since
-// step 5, in the mockup's order; each later step adds its tool here. The toolbar shows
+// step 5, Section since step 6, in the mockup's order; each later step adds its tool here. The toolbar shows
 // only what the caller's role allows; a viewer gets the hand tool too.
 import { h } from './dom.js';
 import { icon } from '../icons.js';
@@ -14,6 +14,7 @@ export const TOOLS = [
   { id: 'ellipse', key: 'O', icon: 'circle', label: 'tool.ellipse', role: 'editor' },
   { id: 'diamond', key: 'D', icon: 'diamond', label: 'tool.diamond', role: 'editor' },
   { id: 'arrow', key: 'A', icon: 'arrow-up-right-01', label: 'tool.arrow', role: 'editor' },
+  { id: 'section', key: 'F', icon: 'frame', label: 'tool.section', role: 'editor' },
 ];
 
 export function makeToolbar({ t, role, onTool }) {

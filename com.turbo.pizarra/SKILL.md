@@ -1,11 +1,11 @@
 ---
 name: Pizarra
-description: Pizarra, a shared whiteboard trick meant to replace FigJam for the team. Release 0.5.0 has boards, the People list, managers, owners, editors and viewers, and sticky notes, shapes (rectangle, ellipse, diamond), text boxes with bold, lists and links, and arrows between them, that everyone on a board sees change live, with a selection lock. Code lives in GitHub repo juanelojga-turbotime/pizarra (branch release/next). Use it when Juan mentions Pizarra, the whiteboard, a board, its members or the People list.
+description: Pizarra, a shared whiteboard trick meant to replace FigJam for the team. Release 0.7.0 has boards, the People list, managers, owners, editors and viewers, and sticky notes, shapes (rectangle, ellipse, diamond), text boxes with bold, lists and links, arrows between them, and named, coloured sections, any of which can be locked, that everyone on a board sees change live, with a selection lock. Code lives in GitHub repo juanelojga-turbotime/pizarra (branch release/next). Use it when Juan mentions Pizarra, the whiteboard, a board, its members or the People list.
 ---
 
 # Pizarra
 
-Release 0.3.0 adds **stickies and live sync** to the roles of the MVP. Managers create boards and choose who may use each one. Editors add, write in, colour, resize, move and delete sticky notes; everyone on the board sees each change within about a second, and sees who is here. A sticky someone has selected is theirs until they let go. Release 0.4.0 adds **shapes and text boxes**, and **bold, lists and links** in every text. Release 0.5.0 adds **arrows**: straight or elbow, with a label, that stay on the elements they join while those move. Sections and tables come later. The probe of 0.1.1 is still there, at `?probe=1`.
+Release 0.3.0 adds **stickies and live sync** to the roles of the MVP. Managers create boards and choose who may use each one. Editors add, write in, colour, resize, move and delete sticky notes; everyone on the board sees each change within about a second, and sees who is here. A sticky someone has selected is theirs until they let go. Release 0.4.0 adds **shapes and text boxes**, and **bold, lists and links** in every text. Release 0.5.0 adds **arrows**: straight or elbow, with a label, that stay on the elements they join while those move. Release 0.7.0 adds **sections**, named and coloured frames behind part of the board that carry what is inside them when they move, and **lock and unlock** for every element. Tables come later. The probe of 0.1.1 is still there, at `?probe=1`.
 
 ## People and roles
 
@@ -55,11 +55,12 @@ Every call answers one JSON object. A failure is `{"ok": false, "error": "<code>
 
 A change is one of:
 
-- `{"op": "create", "el": {...}}`: a whole new element. Every field is needed. Every element has `id` (20 characters of `A-Za-z0-9_-`, new and random), `type`, `x`, `y` (top-left, board units), `w`, `h` (above 0), `z` (drawing order, see below) and `locked` (false); every one but an arrow has `text`. Then, by type:
+- `{"op": "create", "el": {...}}`: a whole new element. Every field is needed. Every element has `id` (20 characters of `A-Za-z0-9_-`, new and random), `type`, `x`, `y` (top-left, board units), `w`, `h` (above 0), `z` (drawing order, see below) and `locked` (false); every one but an arrow and a section has `text`. Then, by type:
   - `"sticky"`: `color` (one of `blue`, `cyan`, `green`, `orange`, `pink`, `purple`, `red`, `teal`, `yellow`), `wide` (boolean), `show_author` (boolean). `w` is 200, or 400 when `wide`; `h` is 200 or more.
   - `"rect"`, `"ellipse"`, `"diamond"`: `fill` (one of the nine colours, or `"none"` for an outline only). 200 by 200 is the usual size. The text is centred.
   - `"text"` (a text box for titles and instructions): `size` (`"small"`, `"medium"`, `"large"`), `fixed_width` (true wraps the text at `w`; false lets the box grow sideways). A medium line is about 34 high.
   - `"arrow"`: `from_id`, `from_anchor`, `from_point`, `to_id`, `to_anchor`, `to_point`, `style` (`"straight"` or `"elbow"`) and `label` (a text, `{"s": "", "marks": []}` for none). The arrowhead is at the `to` end. Each end is either attached, with `*_id` the id of a live element that is not an arrow and `*_point` null, or free, with `*_id` and `*_anchor` null and `*_point` `[x, y]`. An attached end's `*_anchor` is `"top"`, `"right"`, `"bottom"` or `"left"` (the middle of that side), or null to use the side facing the other end, which suits most flows. The two ends cannot be on the same element, and a new end cannot go on a locked element. `x`, `y`, `w`, `h` are only the box around the arrow (`w` and `h` at least 1); the arrow is drawn from its ends. Create the elements first, then the arrows, in the same call or a later one.
+  - `"section"`: `name` (a plain string, not a text object, one line, at most 100 characters; `""` for none) and `color` (one of the nine colours). 600 by 400 is the usual size, at least 100 a side. It is drawn behind everything else, with its name above its top-left corner. A section does not own anything: an element is inside it when its centre is inside its frame. To move a section with what is inside it, send a `set` of `x` and `y` for the section and for each element inside, in one call.
   The server adds the author.
 - **Text** is `{"s": "the text", "marks": [...]}`. `s` holds new lines as `\n`. A mark is `{"bold": [start, end]}`, `{"link": [start, end], "href": "https://..."}` (only `http://`, `https://` and `mailto:` addresses), or `{"line": 2, "list": "bullet" | "number", "level": 1}` for a list line (level 1 to 3; numbers count 1, a, i by level and are never written in `s`). `start` and `end` count characters of `s`. Example: `{"s": "Goals\nShip it\nTest it", "marks": [{"bold": [0, 5]}, {"line": 1, "list": "number", "level": 1}, {"line": 2, "list": "number", "level": 1}]}`.
 - `{"op": "set", "id": "...", "fields": {...}}`: only the fields that change. `type` and `id` cannot change. The last write wins per field.
@@ -69,7 +70,7 @@ Add `"via": "pana"` to every change you make, and send `presence` as `{"holding"
 
 **Split big batches.** One `sync` carries at most 2,000 changes, and its `changes` field must stay under about 100 KB; one element must stay under 90 KB. Send more in several calls, each with the `version` the last one answered as its `since_version`. A board holds at most 5,000 live elements.
 
-**The selection lock.** An element someone has selected is theirs while their board is open. A `set` or `delete` of it is refused as `held`. Do not retry it at once: tell Juan who has it, or try again later. A locked element is refused as `locked`.
+**The selection lock.** An element someone has selected is theirs while their board is open. A `set` or `delete` of it is refused as `held`. Do not retry it at once: tell Juan who has it, or try again later. A locked element (`locked: true`) refuses every change but `{"locked": false}` alone, with `locked`; anyone who can edit may lock or unlock. Do not unlock an element unless Juan asks: someone locked it on purpose.
 
 Names are trimmed and must not be empty: a board name has at most 100 characters, a display name at most 60. A board has at most 100 members; the People list at most 1,000 people.
 

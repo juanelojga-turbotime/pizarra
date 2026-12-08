@@ -29,6 +29,12 @@
 //      and in both sessions the arrow stays on both; elbow style; a label by
 //      double-click, edited again with Enter; deleting the ellipse leaves a
 //      free end where the arrow ended, for both and after a reload.
+//  17. sections and lock (step 6): Ana draws a section around two stickies and
+//      names it; Mia sees it; Ana drags it by its name and both stickies inside
+//      move for both, the one outside stays. Refused change (section 22, flow
+//      5): Mia, offline, nudges a sticky; Ana locks it; when Mia is back her move
+//      is refused, undone on her screen, with a Toast. Mia cannot drag it, unlocks
+//      it and moves it. A locked section does not move. All of it after a reload.
 //   node tests/e2e/flows.mjs
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -91,6 +97,8 @@ const byText = (sel, text) => `[...document.querySelectorAll(${JSON.stringify(se
 // Type into an input the way a person does: set the value and fire input.
 const fill = (sel, value) => evalJs(`(() => { const i = ${q(sel)}; i.value = ${JSON.stringify(value)}; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
 const submit = (sel) => evalJs(`(${q(sel)}).requestSubmit(), true`);
+// The People button of the list (step 9 put Trash, also secondary, before it).
+const peopleButton = `[...document.querySelectorAll('.list-actions button')].find(b => b.textContent.trim() === 'People')`;
 const toastSeen = (text) => until(`[...document.querySelectorAll('.pana-toast')].some(t => t.textContent.includes(${JSON.stringify(text)}))`);
 const cardRole = `[...document.querySelectorAll('.list-card')].map(c => c.querySelector('.list-card__title').textContent + '|' + c.querySelector('.pana-badge').textContent).join(',')`;
 
@@ -138,7 +146,7 @@ try {
   // 1. Boot, empty list, the admin's name, create a board, open it. English strings.
   ab('open', `${base}?as=admin`);
   await until(`${q('.pana-empty-state')} && ${q('.pana-empty-state__title')}.textContent === 'No boards yet'`);
-  click('.list-actions .pana-button--secondary');
+  evalJs(`${peopleButton}.click(), true`);
   // The admin is the list's first row; with no name yet it offers "Add your name".
   await until(`${q('dialog[open] .people-admin__add')}?.textContent === 'Add your name'`);
   assert.equal(evalJs(`!!${q('dialog[open] .people-admin [role=switch]')}`), false, 'no Manager switch on the admin row');
@@ -169,8 +177,8 @@ try {
 
   // 3. The admin marks Mia as a manager.
   ab('open', `${base}?as=admin`);
-  await until(q('.list-actions .pana-button--secondary'));
-  click('.list-actions .pana-button--secondary');
+  await until(peopleButton);
+  evalJs(`${peopleButton}.click(), true`);
   await until(rowWith('mia@example.com'));
   await until(`[...document.querySelectorAll('dialog[open] .members-row .pana-list__title')].map(e => e.textContent).join(',') === 'Ana,Ben,Mia'`, 5000);
   await clickWhen(`${rowWith('mia@example.com')}?.querySelector('[role=switch]')`);
@@ -258,8 +266,8 @@ try {
 
   // 8. The admin makes Ana a manager; Mia hands the board to her.
   ab('open', `${base}?as=admin`);
-  await until(q('.list-actions .pana-button--secondary'));
-  click('.list-actions .pana-button--secondary');
+  await until(peopleButton);
+  evalJs(`${peopleButton}.click(), true`);
   await until(rowWith('ana@example.com'));
   await clickWhen(`${rowWith('ana@example.com')}?.querySelector('[role=switch]')`);
   await toastSeen('Ana can now create boards.');
@@ -606,6 +614,89 @@ try {
   await until(boardReady);
   await until(`${freed} && pizarraDebug.route((${theArrow}).id) && ${theArrow}.label.s === 'yes'`);
   console.log('ok flow 16: an arrow follows both ends for both people, turns elbow, takes a label, and keeps a free end when its element goes');
+  // 17. Sections and lock (step 6), with Ana (ab) and Mia (ab2) on the same board.
+  evalJs(key('Escape'));
+  evalIn(ab2, key('Escape'));
+  evalJs(`pizarraDebug.zoomTo(1), pizarraDebug.lookAt(-2400, 7600), true`);
+  evalIn(ab2, `pizarraDebug.zoomTo(1), pizarraDebug.lookAt(-2400, 7600), true`);
+  for (const [text, at] of [['In A', [-2800, 7500]], ['In B', [-2500, 7550]], ['Out', [-1900, 7500]]]) {
+    evalJs(`${q('button[aria-label="Sticky note"]')}.click(), true`);
+    evalJs(pressAt(...at));
+    await until(q('.board-editor'));
+    typeIn(text);
+    await closeEditor();
+    evalJs(key('Escape'));
+  }
+  const theSection = `pizarraDebug.elements().find(e => e.type === 'section')`;
+  evalJs(`${q('button[aria-label="Section"]')}.click(), true`);
+  evalJs(drag(-3000, 7300, -2300, 7750));
+  await until(`${theSection} && pizarraDebug.naming() === (${theSection}).id && ${q('.board-section-name input')}`);
+  evalJs(`(() => { const i = ${q('.board-section-name input')}; i.value = 'Plan'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return true; })()`);
+  await until(`${theSection}.name === 'Plan' && !pizarraDebug.naming() && !pizarraDebug.busy()`);
+  assert.deepEqual(JSON.parse(evalJs(`JSON.stringify((() => { const s = ${theSection}; return [s.x, s.y, s.w, s.h, s.color]; })())`)),
+    [-3000, 7300, 700, 450, 'blue']);
+  await untilIn(ab2, `${theSection} && ${theSection}.name === 'Plan'`, 5000);
+  // Ana drags the section by its name: what is inside its frame goes with it.
+  const where = (text) => `[${stickyWith(text)}.x, ${stickyWith(text)}.y]`;
+  const before = JSON.parse(evalJs(`JSON.stringify([${where('In A')}, ${where('In B')}, ${where('Out')}])`));
+  evalJs(key('Escape'));
+  evalJs(`(() => { const b = pizarraDebug.nameBox((${theSection}).id); return ${drag('b.x + 20', 'b.y + b.h / 2', 'b.x + 120', 'b.y + b.h / 2 + 150')}; })()`);
+  const movedAll = `(() => { const s = ${theSection}; const p = [${where('In A')}, ${where('In B')}, ${where('Out')}];
+    return s.x === -2900 && s.y === 7450 && JSON.stringify(p) === ${JSON.stringify(JSON.stringify([
+    [before[0][0] + 100, before[0][1] + 150], [before[1][0] + 100, before[1][1] + 150], before[2]]))}; })()`;
+  await until(`${movedAll} && !pizarraDebug.busy()`);
+  await untilIn(ab2, movedAll, 5000);
+  // Refused change (pizarra-frontend.md, section 22, flow 5). Mia is offline
+  // and nudges "In A"; meanwhile Ana locks it. When Mia is back, the server
+  // refuses her move: it is undone on her screen and a Toast says why.
+  const syncUrl2 = '**/_api/events/sync*';
+  const pullUrl2 = '**/_api/queries/pull*';
+  ab2('network', 'route', syncUrl2, '--abort');
+  ab2('network', 'route', pullUrl2, '--abort');
+  evalIn(ab2, pressOn(stickyWith('In A')));
+  await untilIn(ab2, `pizarraDebug.selection().length === 1`);
+  const lockedX = evalJs(`${stickyWith('In A')}.x`);
+  evalIn(ab2, key('ArrowRight', { shiftKey: true }));
+  await untilIn(ab2, `${stickyWith('In A')}.x > ${lockedX} && pizarraDebug.busy()`);
+  await until(`Object.keys(pizarraDebug.held()).length === 0`, 8000);
+  evalJs(pressOn(stickyWith('In A')));
+  await until(`pizarraDebug.selection().length === 1`);
+  evalJs(key('L', { ctrlKey: true, shiftKey: true }));
+  await until(`${stickyWith('In A')}.locked === true && !pizarraDebug.busy()`);
+  evalJs(key('Escape'));
+  await until(`pizarraDebug.selection().length === 0`);
+  ab2('network', 'unroute', syncUrl2);
+  ab2('network', 'unroute', pullUrl2);
+  await untilIn(ab2, `[...document.querySelectorAll('.pana-toast')].some(t => t.textContent.includes('This element is locked.'))`, 15000);
+  await untilIn(ab2, `!pizarraDebug.busy() && ${stickyWith('In A')}.locked === true && ${stickyWith('In A')}.x === ${lockedX}`, 5000);
+  assert.equal(evalJs(`${stickyWith('In A')}.x`), lockedX, 'the refused move never reached Ana');
+  // Mia cannot drag it now; she unlocks it (Ctrl+Shift+L) and then it moves.
+  evalIn(ab2, `(() => { const a = ${stickyWith('In A')}; return ${drag('a.x + 100', 'a.y + 100', 'a.x + 300', 'a.y + 100')}; })()`);
+  await sleep(500);
+  assert.equal(evalIn(ab2, `${stickyWith('In A')}.x === ${lockedX} && !pizarraDebug.busy()`), true, 'a locked sticky does not move');
+  evalIn(ab2, `pizarraDebug.selection().length === 1 || (${pressOn(stickyWith('In A'))})`);
+  await untilIn(ab2, `pizarraDebug.selection().length === 1`);
+  evalIn(ab2, key('L', { ctrlKey: true, shiftKey: true }));
+  await untilIn(ab2, `${stickyWith('In A')}.locked === false && !pizarraDebug.busy()`);
+  evalIn(ab2, key('ArrowDown', { shiftKey: true }));
+  await untilIn(ab2, `${stickyWith('In A')}.y > ${before[0][1] + 150} && !pizarraDebug.busy()`);
+  await until(`${stickyWith('In A')}.locked === false && ${stickyWith('In A')}.y > ${before[0][1] + 150}`, 5000);
+  evalIn(ab2, key('Escape'));
+  // A locked section does not move, for Mia either.
+  await until(`Object.keys(pizarraDebug.held()).length === 0`, 8000);
+  evalJs(`(() => { const s = ${theSection}; return ${pressAt('s.x + 1', 's.y + 200')}; })()`);
+  await until(`pizarraDebug.selection()[0] === (${theSection}).id`);
+  evalJs(key('L', { ctrlKey: true, shiftKey: true }));
+  await until(`${theSection}.locked === true && !pizarraDebug.busy()`);
+  evalJs(key('Escape'));
+  await untilIn(ab2, `${theSection}.locked === true && Object.keys(pizarraDebug.held()).length === 0`, 8000);
+  evalIn(ab2, `(() => { const b = pizarraDebug.nameBox((${theSection}).id); return ${drag('b.x + 20', 'b.y + b.h / 2', 'b.x + 220', 'b.y + b.h / 2')}; })()`);
+  await sleep(500);
+  assert.equal(evalIn(ab2, `${theSection}.x === -2900 && !pizarraDebug.busy()`), true, 'a locked section does not move');
+  ab('open', `${base}?as=ana@example.com&board=${boardId}`);
+  await until(boardReady);
+  await until(`${theSection}.name === 'Plan' && ${theSection}.locked === true && ${theSection}.x === -2900 && ${stickyWith('Out')}.x === ${before[2][0]}`);
+  console.log('ok flow 17: a section moves what is inside it for both, a locked element refuses a move from someone else, and unlocking frees it');
   console.log('flows: all passed');
 } finally {
   try { ab('close'); } catch { /* already closed */ }

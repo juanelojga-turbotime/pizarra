@@ -1,7 +1,7 @@
 """The element format and its checks (pizarra-backend.md, section 6).
 
 Step 3 knew the sticky; step 4 adds the shapes and the text box; step 5 the
-arrow. Later steps add their types to TYPES. The
+arrow; step 6 the section. Later steps add their types to TYPES. The
 server checks the merged element after every create and set, never only the
 fields sent, and refuses unknown fields so a typo is never stored.
 """
@@ -27,6 +27,7 @@ TYPES = {
     "text": ("text", "size", "fixed_width"),
     "arrow": ("from_id", "to_id", "from_anchor", "to_anchor", "from_point", "to_point",
               "style", "label"),
+    "section": ("name", "color"),
 }
 SHAPES = ("rect", "ellipse", "diamond")
 TEXT_SIZES = ("small", "medium", "large")
@@ -104,6 +105,22 @@ def check_text(text, what="text"):
             raise _bad("Unknown mark.")
 
 
+def check_name(name):
+    """A section's name: a plain string of at most MAX_NAME characters, counted
+    as board names are, with no half characters and no control characters (so
+    no new lines). It may be empty."""
+    if not isinstance(name, str):
+        raise _bad("name must be a string.")
+    try:
+        name.encode("utf-8")
+    except UnicodeEncodeError:
+        raise _bad("name holds half a character.") from None
+    if any(ord(c) < 32 or ord(c) == 127 for c in name):
+        raise _bad("name has control characters.")
+    if len(name) > limits.MAX_NAME:
+        raise Fail("too_large", "name is longer than %d characters." % limits.MAX_NAME)
+
+
 def _check_end(el, end):
     """One end of an arrow: attached to an element (with an anchor, or none and
     the side facing the other end is used), or a free point."""
@@ -175,6 +192,10 @@ def check(el):
         if el["style"] not in ARROW_STYLES:
             raise _bad("style must be straight or elbow.")
         check_text(el["label"], "label")
+    elif kind == "section":
+        if el["color"] not in TINTS:
+            raise _bad("color must be a tint name.")
+        check_name(el["name"])
     if len(encode(el).encode("utf-8")) > limits.MAX_ELEMENT_BYTES:
         raise Fail("too_large", "The element would be larger than %d bytes." % limits.MAX_ELEMENT_BYTES)
 
