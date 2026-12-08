@@ -1355,8 +1355,14 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   // which keys are the board's. A key taken from elsewhere brings the focus back
   // to the board area, so the next ones (Space, the arrows, the copy and paste
   // events) land there too.
+  // A dialog, or an auto Popover (a menu, the table picker), keeps the keys;
+  // tooltips and the tips are manual Popovers and do not.
+  const dialogOpen = () => {
+    try { return !!document.querySelector('dialog[open], [popover="auto"]:popover-open'); }
+    catch { return !!document.querySelector('dialog[open]'); }
+  };
   const onKey = (e) => {
-    const from = boardKeySource(e, { area, root, dialogOpen: !!document.querySelector('dialog[open]') });
+    const from = boardKeySource(e, { area, root, dialogOpen: dialogOpen() });
     if (!from || !boardKey(e) || from === 'area') return;
     if (alive && root.isConnected) area.focus({ preventScroll: true });
   };

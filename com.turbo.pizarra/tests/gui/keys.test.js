@@ -56,6 +56,16 @@ test('nothing focused: the board takes the key, unless a dialog is open', () => 
   assert.equal(boardKeySource(key(body), { ...ctx, dialogOpen: true }), null);
 });
 
+test('an open picker Popover keeps the keys of its opener and of the page; the area still gives them', () => {
+  const tableTool = el('BUTTON', el('DIV', root, ['.board-tools']));
+  const open = { ...ctx, dialogOpen: true };
+  for (const k of ['r', 's', 'Escape']) {
+    assert.equal(boardKeySource(key(tableTool, k), open), null, k);
+    assert.equal(boardKeySource(key(body, k), open), null, k);
+  }
+  assert.equal(boardKeySource(key(area, 'r'), open), 'area');
+});
+
 test('text fields, editors, dialogs, menus and the hidden list keep their keys', () => {
   const editor = el('DIV', area, ['[contenteditable]']);
   const input = el('INPUT', area);

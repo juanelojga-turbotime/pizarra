@@ -18,12 +18,14 @@ const KEEPS_KEYS = 'dialog, [role="dialog"]:not(.board-tip), [role="menu"], [rol
 // the options bar, the top bar, a tip), or null when the key is not the board's.
 // Text fields, editors, dialogs and menus never give their keys to the board;
 // neither does a key already used (a group's arrow keys, a tip's Escape).
+// dialogOpen is true while a dialog or a menu or picker Popover is open (the
+// table picker, say): then only the board area gives its keys to the board.
 export function boardKeySource(e, { area, root, dialogOpen = false }) {
   const tg = e.target;
   if (tg === area) return 'area';
-  if (e.defaultPrevented || e.isComposing) return null;
+  if (e.defaultPrevented || e.isComposing || dialogOpen) return null;
   if (!tg || !tg.tagName) return null;
-  if (tg.tagName === 'BODY' || tg.tagName === 'HTML') return dialogOpen ? null : 'page';
+  if (tg.tagName === 'BODY' || tg.tagName === 'HTML') return 'page';
   if (tg.tagName !== 'BUTTON' || BUTTON_KEYS.has(e.key)) return null;
   if (tg.closest(KEEPS_KEYS)) return null;
   return root.contains(tg) || tg.closest('.board-tip') ? 'button' : null;
