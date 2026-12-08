@@ -4,6 +4,7 @@ scripts/run.sh starts it as `python3 -I backend/app.py <name>`. One function per
 call. main() reads the caller, runs the call, and prints one JSON document with
 exit 0, whatever happens. Tracebacks go to stderr, which only the server log sees.
 """
+import hashlib
 import json
 import os
 import re
@@ -315,26 +316,53 @@ def set_member(caller):
     with db.Opened() as conn:
         need(board_role(conn, caller, board_id), "owner")
         with db.Write(conn):
-            found = conn.execute("SELECT email, display_name, caller_id IS NOT NULL, manager "
-                                 "FROM people WHERE id = ?", (person_id,)).fetchone()
-            if found is None:
-                raise Fail("not_in_people", "This person is not in the People list.")
-            email, name, joined, manager = found
-            if person_id == board_owner(conn, board_id):
-                raise Fail("owner_fixed", "The owner's role changes only by handing the board over.")
-            row = conn.execute("SELECT role FROM members WHERE board_id = ? AND person_id = ?",
-                               (board_id, person_id)).fetchone()
-            if row is None:
-                count = conn.execute("SELECT COUNT(*) FROM members WHERE board_id = ?",
-                                     (board_id,)).fetchone()[0]
-                if count >= limits.MAX_MEMBERS:
-                    raise Fail("limit_reached", "A board has at most %d members." % limits.MAX_MEMBERS)
-                # members.email stays in step with person_id, so 0.2.1 can still read it.
-                conn.execute("INSERT INTO members (board_id, email, person_id, display_name, role) "
-                             "VALUES (?, ?, ?, '', ?)", (board_id, email, person_id, role))
-            else:
-                conn.execute("UPDATE members SET role = ? WHERE board_id = ? AND person_id = ?",
-                             (role, board_id, person_id))
+            return put_member(conn, board_id, person_id, role)
+
+
+def add_circle_member(caller):
+    """Adds a person from the host's Circle to a board in one step: into the
+    People list first (not yet bound, as add_person does), then as a member.
+    The picker names them by circle_key, so a manager never sees the email."""
+    board_id = board_id_of(payload("board_id"))
+    key = payload("circle_key")
+    if not isinstance(key, str) or not re.match(r"^[0-9a-f]{16}$", key):
+        raise Fail("bad_input", "circle_key must be 16 hex characters.")
+    role = role_of(payload("role"))
+    with db.Opened() as conn:
+        need(board_role(conn, caller, board_id), "owner")
+    match = [(n, e) for n, e in fetch_circle() if circle_key(e) == key]
+    if not match:
+        raise Fail("not_in_circle", "This person is not in the host's Circle any more.")
+    name, email = match[0]
+    with db.Opened() as conn:
+        need(board_role(conn, caller, board_id), "owner")
+        with db.Write(conn):
+            person_id = person_from_circle(conn, email, name)[0]
+            return put_member(conn, board_id, person_id, role)
+
+
+def put_member(conn, board_id, person_id, role):
+    """Adds the person to the board, or changes their role. Inside db.Write."""
+    found = conn.execute("SELECT email, display_name, caller_id IS NOT NULL, manager "
+                         "FROM people WHERE id = ?", (person_id,)).fetchone()
+    if found is None:
+        raise Fail("not_in_people", "This person is not in the People list.")
+    email, name, joined, manager = found
+    if person_id == board_owner(conn, board_id):
+        raise Fail("owner_fixed", "The owner's role changes only by handing the board over.")
+    row = conn.execute("SELECT role FROM members WHERE board_id = ? AND person_id = ?",
+                       (board_id, person_id)).fetchone()
+    if row is None:
+        count = conn.execute("SELECT COUNT(*) FROM members WHERE board_id = ?",
+                             (board_id,)).fetchone()[0]
+        if count >= limits.MAX_MEMBERS:
+            raise Fail("limit_reached", "A board has at most %d members." % limits.MAX_MEMBERS)
+        # members.email stays in step with person_id, so 0.2.1 can still read it.
+        conn.execute("INSERT INTO members (board_id, email, person_id, display_name, role) "
+                     "VALUES (?, ?, ?, '', ?)", (board_id, email, person_id, role))
+    else:
+        conn.execute("UPDATE members SET role = ? WHERE board_id = ? AND person_id = ?",
+                     (role, board_id, person_id))
     return {"member": member_out(person_id, name, role, manager, joined, None)}
 
 
@@ -413,7 +441,28 @@ def list_people(caller):
                 need_manager(conn, caller)
         rows = conn.execute(PEOPLE + " ORDER BY display_name COLLATE NOCASE, id").fetchall()
     full = is_admin(caller)
-    return {"people": [person_out(r, full) for r in rows]}
+    listed = {r[1] for r in rows}
+    try:
+        circle = [c for c in fetch_circle(LIST_CIRCLE_TIMEOUT) if c[1] not in listed]
+        circle_ok = True
+    except Fail:
+        circle, circle_ok = [], False
+    return {"people": [person_out(r, full) for r in rows],
+            "circle": [circle_out(n, e, full) for n, e in circle],
+            "circle_ok": circle_ok}
+
+
+def circle_key(email):
+    """An opaque key for a Circle entry, so the picker never needs the email."""
+    return hashlib.sha256(norm_email(email).encode("utf-8")).hexdigest()[:16]
+
+
+def circle_out(name, email, full):
+    c = {"key": circle_key(email), "display_name": name}
+    if full:
+        c["display_name"] = circle_name(name, email)
+        c["email"] = email
+    return c
 
 
 def bool_of(value, what):
@@ -429,18 +478,24 @@ def add_person(caller):
     admin_only(caller)
     email = email_of(payload("email"))
     name = check_text(payload("display_name"), "display_name", limits.MAX_DISPLAY_NAME)
-    now = int(time.time())
     with db.Opened() as conn:
         with db.Write(conn):
-            row = conn.execute(PEOPLE + " WHERE email = ?", (email,)).fetchone()
-            if row is None:
-                count = conn.execute("SELECT COUNT(*) FROM people").fetchone()[0]
-                if count >= limits.MAX_PEOPLE:
-                    raise Fail("limit_reached", "The People list has at most %d people." % limits.MAX_PEOPLE)
-                conn.execute("INSERT INTO people (id, email, display_name, manager, source, added_at) "
-                             "VALUES (?, ?, ?, 0, 'circle', ?)", (db.new_id(), email, name, now))
-                row = conn.execute(PEOPLE + " WHERE email = ?", (email,)).fetchone()
+            row = person_from_circle(conn, email, name)
     return {"person": person_out(row, True)}
+
+
+def person_from_circle(conn, email, name):
+    """The People row for a Circle email, added (not yet bound) if missing.
+    Runs inside the caller's db.Write."""
+    row = conn.execute(PEOPLE + " WHERE email = ?", (email,)).fetchone()
+    if row is None:
+        count = conn.execute("SELECT COUNT(*) FROM people").fetchone()[0]
+        if count >= limits.MAX_PEOPLE:
+            raise Fail("limit_reached", "The People list has at most %d people." % limits.MAX_PEOPLE)
+        conn.execute("INSERT INTO people (id, email, display_name, manager, source, added_at) "
+                     "VALUES (?, ?, ?, 0, 'circle', ?)", (db.new_id(), email, name, int(time.time())))
+        row = conn.execute(PEOPLE + " WHERE email = ?", (email,)).fetchone()
+    return row
 
 
 def set_person(caller):
@@ -486,6 +541,7 @@ def remove_person(caller):
 
 CIRCLE_PATH = "/tricks/com.pana.panas/_api/queries/get_circle"
 CIRCLE_TIMEOUT = 5
+LIST_CIRCLE_TIMEOUT = 2  # list_people answers without the Circle rather than wait
 CIRCLE_DEFAULT_PORT = "8443"
 
 
@@ -503,12 +559,14 @@ def circle_url():
     return "http://127.0.0.1:%s%s" % (port, CIRCLE_PATH)
 
 
-def fetch_circle():
-    """The Circle's people as [(name, email)], or circle_unavailable."""
+def fetch_circle(timeout=CIRCLE_TIMEOUT):
+    """The Circle's people as [(name, email)], once per email, or circle_unavailable.
+    The name is cleaned of control characters and can be empty: only the admin's
+    screens fall back to the email (circle_name), so no one else sees part of it."""
     import urllib.request
     url = circle_url()
     try:
-        with urllib.request.urlopen(url, timeout=CIRCLE_TIMEOUT) as reply:
+        with urllib.request.urlopen(url, timeout=timeout) as reply:
             body = json.loads(reply.read(4 * 1024 * 1024).decode("utf-8"))
     except Exception as err:  # any failure at all: the route is not documented for tricks
         print("pizarra: read_circle: %s" % type(err).__name__, file=sys.stderr)
@@ -517,15 +575,23 @@ def fetch_circle():
     if not isinstance(people, list):
         raise Fail("circle_unavailable", "The host's Circle answered in an unknown shape.")
     out = []
+    seen = set()
     for p in people:
         if not isinstance(p, dict):
             continue
         email = norm_email(p.get("email") if isinstance(p.get("email"), str) else "")
         name = p.get("display_name", p.get("name", ""))
-        name = name.strip()[:limits.MAX_DISPLAY_NAME] if isinstance(name, str) else ""
-        if email and len(email) <= limits.MAX_EMAIL and EMAIL.match(email):
-            out.append((name or email.split("@")[0], email))
+        name = name if isinstance(name, str) else ""
+        name = "".join(c for c in name if ord(c) >= 32 and ord(c) != 127).strip()[:limits.MAX_DISPLAY_NAME]
+        if email and email not in seen and len(email) <= limits.MAX_EMAIL and EMAIL.match(email):
+            seen.add(email)
+            out.append((name, email))
     return out
+
+
+def circle_name(name, email):
+    """A Circle name for the admin, who also sees the email: never empty."""
+    return name or email.split("@")[0]
 
 
 def read_circle(caller):
@@ -533,7 +599,7 @@ def read_circle(caller):
     circle = fetch_circle()
     with db.Opened() as conn:
         listed = {r[0] for r in conn.execute("SELECT email FROM people")}
-    return {"people": [{"display_name": n, "email": e, "listed": e in listed} for n, e in circle]}
+    return {"people": [{"display_name": circle_name(n, e), "email": e, "listed": e in listed} for n, e in circle]}
 
 
 # name -> (function, "query" or "event")
@@ -554,6 +620,7 @@ CALLS = {
     "remove_member": (remove_member, "event"),
     "set_owner": (set_owner, "event"),
     "add_person": (add_person, "event"),
+    "add_circle_member": (add_circle_member, "event"),
     "set_person": (set_person, "event"),
     "remove_person": (remove_person, "event"),
 }

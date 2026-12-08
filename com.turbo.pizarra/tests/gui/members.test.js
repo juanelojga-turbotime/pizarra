@@ -2,7 +2,7 @@
 // name and named by their person id; the email plays no part.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { candidates, fold, pickMessage } from '../../gui/ui/members.js';
+import { candidates, circleRow, fold, pickMessage, typedPick } from '../../gui/ui/members.js';
 
 const people = [
   { id: 'AnaAAAAAAAAAAAAA', display_name: 'Ana Torres', joined: true },
@@ -40,4 +40,35 @@ test('"no one matches" only when nobody in the People list matches, members incl
   assert.equal(pickMessage(people, 'Zoe'), 'members.noMatch');
   assert.equal(pickMessage(people, '  '), 'members.pickSomeone');
   assert.equal(pickMessage(people, 'ana'), 'members.pickSomeone');
+});
+
+const circle = [{ key: '0123456789abcdef', display_name: 'Camila Vargas' }, { key: 'fedcba9876543210', display_name: 'Carla Araújo' }];
+
+test('Circle people come after the People list, marked and keyed', () => {
+  const found = candidates(people, members, '', circle);
+  assert.deepEqual(found.map((p) => p.display_name), ['Ana Torres', 'Cy Moreno', 'Camila Vargas', 'Carla Araújo']);
+  assert.deepEqual(found[2], circleRow(circle[0]));
+  assert.equal(found[2].fromCircle, true);
+  assert.equal(found[2].id, 'circle:0123456789abcdef');
+  assert.equal(found[0].fromCircle, undefined);
+});
+
+test('Circle people are searched by name, ignoring accents', () => {
+  assert.deepEqual(candidates(people, members, 'araujo', circle).map((p) => p.key), ['fedcba9876543210']);
+  assert.deepEqual(candidates(people, members, 'Camila', []), [], 'without the Circle, nobody');
+});
+
+test('"no one matches" looks in the Circle too', () => {
+  assert.equal(pickMessage(people, 'Camila', circle), 'members.pickSomeone');
+  assert.equal(pickMessage(people, 'Camila'), 'members.noMatch');
+});
+
+test('a typed name picks the only match, or the one whose whole name it is', () => {
+  const list = [...people, circleRow({ key: 'aaaaaaaaaaaaaaaa', display_name: 'Dana Vélez' })];
+  const find = (q) => typedPick(candidates(list, members, q), q)?.display_name ?? null;
+  assert.equal(find('ana torres'), 'Ana Torres');
+  assert.equal(find(' Ana Torres '), 'Ana Torres');
+  assert.equal(find('ana'), null, 'Ana Torres and Dana Vélez both match, neither exactly');
+  assert.equal(find('dana velez'), 'Dana Vélez');
+  assert.equal(find(''), null);
 });

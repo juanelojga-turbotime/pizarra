@@ -55,7 +55,10 @@ class TrickCase(unittest.TestCase):
     def call(self, name, kind="query", params=None, payload=None, role="owner",
              raw_payload=None, extra_env=None, **who):
         """Run one call through scripts/run.sh; check exit 0 and one JSON document."""
-        env = {"TRICK_APP_SUPPORT": self.data, "TRICK_ID": "com.turbo.pizarra"}
+        # A dead Circle address unless a test gives one: on the host, the 8443
+        # fallback would reach Pana's real get_circle.
+        env = {"TRICK_APP_SUPPORT": self.data, "TRICK_ID": "com.turbo.pizarra",
+               "PIZARRA_CIRCLE_URL": "http://127.0.0.1:9/no-circle-in-tests"}
         env.update(caller(role, **who))
         if kind == "query":
             env["TRICK_QUERY"] = name

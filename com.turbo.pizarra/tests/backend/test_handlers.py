@@ -147,7 +147,7 @@ class ReadCircleTest(TrickCase):
     def test_the_port_from_the_environment(self):
         srv = self.circle({"people": []})
         port = srv.url.split(":")[2].split("/")[0]
-        r = self.call("read_circle", extra_env={"WEBHOOK_PORT": port})
+        r = self.call("read_circle", extra_env={"WEBHOOK_PORT": port, "PIZARRA_CIRCLE_URL": ""})
         self.assertEqual(r.get("people"), [], r)
         self.assertEqual(srv.paths, ["/tricks/com.pana.panas/_api/queries/get_circle"])
 

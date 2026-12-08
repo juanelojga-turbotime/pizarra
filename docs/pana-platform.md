@@ -216,6 +216,11 @@ How the Circle works, 7 Dec 2026, 4:46pm (Pana read the Circle trick's code and 
 - Each Pana has its own Circle. Each Pana asks the central service for its own connections and merges them with its own local list. There is no team or organisation scope. (Confirmed from the `get_circle` code; central service side Unverified)
 - The loopback address is `http://127.0.0.1:8443`, plain HTTP. A handler gets the port as `WEBHOOK_PORT=8443`, because handlers inherit the server's full environment. There is no `PORT` and no base URL variable. Use `WEBHOOK_PORT`, with 8443 as the fallback, as the platform does. (Confirmed from the gateway code and the running server's environment; other Panas on a non-default port Unverified)
 
+Seen on the host, 7 Dec 2026, evening (Pizarra 0.3.2, People → "Add from Circle"):
+
+- `get_circle` works from a handler on the stage Pana: it listed Camila Vargas and Carla Araújo Holanda with their emails. (Observed)
+- It did not list Juan Ramírez, although Pana's chat said the same evening that he is in the Circle with a live connection. `get_circle` leaves out pending connections and entries without an email, so one of those is the likely reason. (Observed; reason Unverified, open question)
+
 ### Pana-to-Pana access and the join key (asked 7 Dec 2026, 5:29pm)
 
 Setup asked about: the host's Pizarra gives board access by picking people by their Pana user, not by a typed email. Pana read the Circle's connection fields, the `get_circle` code, the share tool and share API, the guest login code and the owner share endpoint.
@@ -333,6 +338,7 @@ Ask Pana or test, then move the answer into the sections above.
 - `mano-trick-data-changed`: does it reach a guest's frame, and does it carry the trick id or the share id? Pizarra sends an event about once a second per open board, so check that it does not make every open frame reload.
 - ~~The `node` version on the host.~~ Node 22 (5 Dec 2026). Still open: whether other Panas match staging.
 - Whether `install.sh` gets `TRICK_APP_SUPPORT`.
+- Why `get_circle` on the stage Pana leaves out Juan Ramírez, whom Pana's chat lists as a live Circle connection: pending on the central service, or no `peer_email` (section 3, 7 Dec 2026, evening).
 - The real cap on one event field, and the error Pana gives above it.
 - ~~The local port a handler uses to reach `get_circle` over the loopback.~~ Answered 7 Dec 2026, 4:46pm: `WEBHOOK_PORT` (8443), not `PORT` (section 3). Pizarra 0.2.1 reads `WEBHOOK_PORT`, with 8443 as the fallback.
 
@@ -358,6 +364,7 @@ Step 1 of `pizarra-plan.md` answers the caller, language, theme, paste, keys, `b
 
 ## Log
 
+- 7 Dec 2026, evening: observed on the host that `get_circle` works from a handler, and that it leaves out Juan Ramírez (section 3). Pizarra 0.3.3 offers the Circle in the members panel.
 - 7 Dec 2026, 5:29pm: Pana answered four questions on Pana-to-Pana access (section 3). A Circle entry has no Pana user id and a share takes only an email, so the email is the only join key until a person's first call binds their `TRICK_CALLER_ID`.
 - 7 Dec 2026, 4:46pm: Pana answered five questions on the Circle (section 3). Connections are two-way and accepted by request, each Pana has its own Circle, and a handler reaches `get_circle` on `WEBHOOK_PORT` (8443), not `PORT`.
 - 7 Dec 2026, 2:30pm: Pana answered four questions on using a share from a trick and on one team host (section 3). No supported route; the local endpoint works from a handler only by accident.

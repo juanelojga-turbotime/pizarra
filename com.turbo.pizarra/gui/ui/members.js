@@ -1,7 +1,9 @@
 // The members panel (pizarra-frontend.md, section 15; mockup Members.dc.html).
 // Dialog or BottomSheet. Everyone on the board can open it; only the owner and
 // the admin see the controls. The admin row first, then the owner, then the rest.
-// People are picked by name from the People list (a Typeahead over list_people).
+// People are picked by name from the People list and the host's Circle (a
+// Typeahead over list_people). A Circle pick joins People and the board in one
+// add_circle_member event, named by an opaque circle key, never the email.
 // Rows show names, never an email, and calls name people by their person id.
 // Each other row has a role Selector, remove, and, for managers, "Make owner",
 // which asks first and hands the board over.
@@ -60,21 +62,34 @@ export function fold(text) {
     .replace(/[øłđßæœ]/g, (c) => PLAIN[c]);
 }
 
-// The people who can still be added: in the People list, not on the board.
+// A Circle entry not yet in People, as a pickable row. Its id is never a
+// person id (those have no colon), so the two kinds cannot be mixed up.
+export const circleRow = (c) => ({ id: `circle:${c.key}`, key: c.key, display_name: c.display_name, fromCircle: true });
+
+// The people who can still be added: the People list first, then the Circle
+// people who are not in it yet, minus who is on the board.
 // The search is by name only, ignoring case and accents.
-export function candidates(people, members, query) {
+export function candidates(people, members, query, circle = []) {
   const on = new Set(members.map((m) => m.id).filter(Boolean));
   const q = fold(query).trim();
-  return people
-    .filter((p) => !on.has(p.id))
+  return [...people.filter((p) => !on.has(p.id)), ...circle.map(circleRow)]
     .filter((p) => !q || fold(p.display_name).includes(q));
 }
 
-// The toast for Add with nobody picked. "No one matches" only when the name
-// matches nobody in the whole People list, members of the board included.
-export function pickMessage(people, query) {
+// Add pressed with a typed name and nothing picked: the one match, or the one
+// whose whole name is what was typed ("Ana" beside "Dana Vélez"). Else null.
+export function typedPick(found, query) {
+  if (found.length === 1) return found[0];
   const q = fold(query).trim();
-  if (q && !people.some((p) => fold(p.display_name).includes(q))) return 'members.noMatch';
+  const exact = found.filter((p) => fold(p.display_name).trim() === q);
+  return q && exact.length === 1 ? exact[0] : null;
+}
+
+// The toast for Add with nobody picked. "No one matches" only when the name
+// matches nobody in the People list (members of the board included) or the Circle.
+export function pickMessage(people, query, circle = []) {
+  const q = fold(query).trim();
+  if (q && ![...people, ...circle].some((p) => fold(p.display_name).includes(q))) return 'members.noMatch';
   return 'members.pickSomeone';
 }
 
@@ -82,10 +97,14 @@ export function pickMessage(people, query) {
 // changed here (handed the board over), so the board re-reads it.
 export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
   const canManage = role === 'owner' || role === 'admin';
+  // addForm has its own `role` (the one to give), so the panel's is kept here.
+  const circleLabel = role === 'admin' ? 'members.fromCircle' : 'members.fromAdminCircle';
   const body = h('div', { className: 'members' });
   const panel = openPanel({ title: t('members.title'), body, t, form: false, width: 560 });
   let data = null;
   let people = [];
+  let circle = [];
+  let circleOk = true;
   let layers = [];
   let gone = false; // closed by an error: later answers are ignored
 
@@ -115,6 +134,8 @@ export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
       ]);
       data = members;
       people = list.people;
+      circle = list.circle || [];
+      circleOk = list.circle_ok !== false;
       render();
     } catch (err) {
       fail(err);
@@ -220,8 +241,10 @@ export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
     const box = h('div', { className: 'pana-typeahead members-pick' },
       icon('search-01', 'pana-typeahead__icon'), input, list);
     window.PanaTypeahead?.attach(box, (q) => {
-      const found = candidates(people, data.members, q).slice(0, 50)
-        .map((p) => ({ label: nameOf(p), description: p.joined ? '' : t('members.notJoined'), value: p.id }));
+      const fromCircle = t(circleLabel);
+      const found = candidates(people, data.members, q, circle).slice(0, 50)
+        .map((p) => ({ label: nameOf(p),
+          description: p.fromCircle ? fromCircle : (p.joined ? '' : t('members.notJoined')), value: p.id }));
       return found;
     }, (item) => { picked = item.value; });
     input.addEventListener('input', () => { picked = null; });
@@ -240,23 +263,23 @@ export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
       e.preventDefault();
       if (!picked) {
         // Typed a name that matches exactly one person: take it.
-        const found = candidates(people, data.members, input.value);
-        if (found.length === 1) picked = found[0].id;
+        picked = typedPick(candidates(people, data.members, input.value, circle), input.value)?.id || null;
       }
       if (!picked) {
         input.focus();
-        toast(t(pickMessage(people, input.value), { q: input.value.trim() }));
+        toast(t(pickMessage(people, input.value, circle), { q: input.value.trim() }));
         return;
       }
-      const person = people.find((p) => p.id === picked);
+      const person = candidates(people, data.members, '', circle).find((p) => p.id === picked);
       add.setAttribute('aria-busy', 'true');
       try {
-        await api.setMember(board.id, picked, role);
+        if (person?.fromCircle) await api.addCircleMember(board.id, person.key, role);
+        else await api.setMember(board.id, picked, role);
         toast(t('members.added', { name: person ? nameOf(person) : t('members.noName') }));
         await load();
       } catch (err) {
         add.removeAttribute('aria-busy');
-        if (err.code === 'not_in_people') { toastError(t, err); await load(); return; }
+        if (err.code === 'not_in_people' || err.code === 'not_in_circle') { toastError(t, err); await load(); return; }
         fail(err);
       }
     });
@@ -271,11 +294,12 @@ export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
     if (canManage) {
       const tip = h('button', { type: 'button', className: 'pana-infotip', 'aria-label': t('members.shareAbout'),
         'data-pana-infotip': t('members.shareTip') }, icon('information-circle', ''));
+      // The hint sits above the field, so the suggestions list never covers it.
       parts.push(h('div', { className: 'members-section' },
         h('h3', { className: 'members-heading' }, t('members.addTitle'), tip),
+        h('p', { className: 'members-hint members-hint--top' }, t(role === 'admin' ? 'members.addFromCircle' : 'members.askAdmin')),
         addForm(),
-        // The admin adds people from the Circle in People; an owner asks the admin.
-        h('p', { className: 'members-hint' }, t(role === 'admin' ? 'members.addFromPeople' : 'members.askAdmin'))));
+        circleOk ? null : h('p', { className: 'members-hint', role: 'status' }, t('members.circleDown'))));
     }
     parts.push(h('ul', { className: 'pana-list pana-list--divided members-list', role: 'list', 'aria-label': t('members.title') },
       adminRow(admin), rest.map(memberRow)));

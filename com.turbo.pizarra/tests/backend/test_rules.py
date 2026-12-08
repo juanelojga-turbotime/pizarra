@@ -5,6 +5,7 @@ import os
 import sqlite3
 
 from helpers import TrickCase
+from test_handlers import CircleServer
 
 MIA = {"role": "guest", "email": "mia@example.com", "caller_id": "user_mia"}   # manager, owner
 ANA = {"role": "guest", "email": "ana@example.com", "caller_id": "user_ana"}   # editor
@@ -87,6 +88,8 @@ class BoardCase(TrickCase):
                                                     "role": "viewer"}),
             "remove_member": lambda: ev("remove_member", {"board_id": b, "person_id": self.pid("ben@example.com")}),
             "set_owner": lambda: ev("set_owner", {"board_id": b, "person_id": self.pid("mia@example.com")}),
+            "add_circle_member": lambda: ev("add_circle_member", {"board_id": b, "circle_key": "0" * 16,
+                                                                  "role": "viewer"}),
             "add_person": lambda: ev("add_person", {"email": "zed@example.com", "display_name": "Zed"}),
             "set_person": lambda: ev("set_person", {"person_id": self.pid("zed@example.com"), "display_name": "Zed",
                                                     "manager": False}),
@@ -108,6 +111,9 @@ class MinimumRoleTest(BoardCase):
         "set_member":     (None, None, "role_refused", "role_refused", "not_member"),
         "remove_member":  (None, None, "role_refused", "role_refused", "not_member"),
         "set_owner":      (None, None, "role_refused", "role_refused", "not_member"),
+        # Allowed for the admin and the owner; with no Circle in tests they then get circle_unavailable.
+        "add_circle_member": ("circle_unavailable", "circle_unavailable", "role_refused", "role_refused",
+                              "not_member"),
         "create_board":   (None, None, "not_manager", "not_manager", "not_manager"),
         "list_people":    (None, None, "not_manager", "not_manager", "not_manager"),
         "add_person":     (None, "admin_only", "admin_only", "admin_only", "admin_only"),
@@ -448,3 +454,87 @@ class TrashAndMissingTest(BoardCase):
         self.assertEqual(self.add("admin", "viewer")["error"], "bad_input")
         members = self.ok(self.call("list_members", params={"board_id": self.board}))["members"]
         self.assertTrue(members[0]["admin"])
+
+
+class CircleInPickerTest(BoardCase):
+    """The members picker offers the host's Circle (issue: Members shows the Circle)."""
+
+    def setUp(self):
+        super().setUp()
+        self.srv = CircleServer({"people": [
+            {"name": "Camila Vargas", "email": "Camila@Example.com"},
+            {"name": "Cy", "email": "cy@example.com"},          # already in People
+            {"name": "Carla Araújo", "email": "carla@example.com"}]})
+        self.addCleanup(self.srv.close)
+        self.env = {"PIZARRA_CIRCLE_URL": self.srv.url}
+
+    def people(self, who):
+        return self.ok(self.call("list_people", extra_env=self.env, **who))
+
+    def key(self, name, who=None):
+        return [c["key"] for c in self.people(who or {})["circle"] if c["display_name"] == name][0]
+
+    def add_from_circle(self, key, role="editor", who=None):
+        return self.call("add_circle_member", "event", extra_env=self.env, payload={
+            "board_id": self.board, "circle_key": key, "role": role}, **(MIA if who is None else who))
+
+    def test_list_people_offers_circle_people_not_yet_listed(self):
+        r = self.people({})
+        self.assertTrue(r["circle_ok"])
+        self.assertEqual([c["display_name"] for c in r["circle"]], ["Camila Vargas", "Carla Araújo"])
+        self.assertEqual(r["circle"][0]["email"], "camila@example.com", "the admin sees the email")
+        mia = self.people(MIA)
+        self.assertEqual(sorted(mia["circle"][0]), ["display_name", "key"], "a manager never sees the email")
+        self.assertEqual(mia["circle"][0]["key"], r["circle"][0]["key"])
+        self.assertRegex(mia["circle"][0]["key"], r"^[0-9a-f]{16}$")
+
+    def test_a_failing_circle_leaves_the_people_list(self):
+        r = self.ok(self.call("list_people", extra_env={"PIZARRA_CIRCLE_URL": "http://127.0.0.1:9/x"}))
+        self.assertEqual((r["circle"], r["circle_ok"]), ([], False))
+        self.assertIn("Cy", [p["display_name"] for p in r["people"]])
+
+    def test_adding_from_the_circle_joins_people_and_the_board(self):
+        key = self.key("Camila Vargas", MIA)
+        m = self.ok(self.add_from_circle(key, "viewer"))["member"]
+        self.assertEqual((m["display_name"], m["role"], m["joined"]), ("Camila Vargas", "viewer", False))
+        self.assertEqual(self.people_row("camila@example.com")[:4], (None, "Camila Vargas", 0, "circle"))
+        self.assertNotIn("Camila Vargas", [c["display_name"] for c in self.people(MIA)["circle"]])
+        again = self.ok(self.add_from_circle(key, "editor"))["member"]
+        self.assertEqual((again["id"], again["role"]), (m["id"], "editor"), "one person, role changed")
+        with self.db() as conn:
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM people WHERE email = 'camila@example.com'")
+                             .fetchone()[0], 1)
+        # Camila opens Pizarra: she is bound by email and sees the board.
+        r = self.ok(self.call("list_boards", role="guest", email="camila@example.com", caller_id="user_cam"))
+        self.assertEqual([b["role"] for b in r["boards"]], ["editor"])
+
+    def test_wrong_keys_and_roles(self):
+        self.assertEqual(self.add_from_circle("f" * 16).get("error"), "not_in_circle")
+        self.assertEqual(self.add_from_circle("CAMILA").get("error"), "bad_input")
+        self.assertEqual(self.add_from_circle(self.key("Carla Araújo"), "owner").get("error"), "bad_input")
+        self.assertEqual(self.add_from_circle(self.key("Carla Araújo"), who=ANA).get("error"), "role_refused")
+        self.assertIsNone(self.people_row("carla@example.com"), "a refused call adds nobody")
+
+    def test_people_limit_holds(self):
+        with self.db() as conn:
+            conn.executemany("INSERT INTO people (email, display_name, source, added_at) VALUES (?, 'P', 'circle', 1)",
+                             [("p%d@example.com" % i,) for i in range(1000 - 5)])
+        self.assertEqual(self.add_from_circle(self.key("Carla Araújo")).get("error"), "limit_reached")
+        self.assertIsNone(self.people_row("carla@example.com"))
+
+    def test_names_are_cleaned_once_per_email_and_never_show_an_email_to_a_manager(self):
+        srv = CircleServer({"people": [
+            {"name": "Dana\tVélez\n", "email": "dana@example.com"},
+            {"name": "Dana again", "email": "DANA@example.com"},       # the same email twice
+            {"name": "", "email": "juan.ramirez@example.com"}]})      # no name
+        self.addCleanup(srv.close)
+        self.env = {"PIZARRA_CIRCLE_URL": srv.url}
+        mia = self.people(MIA)["circle"]
+        self.assertEqual([c["display_name"] for c in mia], ["DanaVélez", ""],
+                         "control characters dropped, one row per email, no email part for a manager")
+        admin = self.people({})["circle"]
+        self.assertEqual([c["display_name"] for c in admin], ["DanaVélez", "juan.ramirez"])
+        m = self.ok(self.add_from_circle(mia[1]["key"]))["member"]
+        self.assertEqual(m["display_name"], "", "shown as \"No name yet\" until they type one")
+        self.assertIsNone(self.ok(self.call("list_boards", role="guest", email="juan.ramirez@example.com",
+                                            caller_id="user_jr"))["my_name"], "so they are asked on their first visit")
