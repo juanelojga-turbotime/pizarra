@@ -110,7 +110,9 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     label: t('board.canvas'),
     drawScene: (ctx, cam, w, hh) => {
       skip.clear();
-      if (state.drag) for (const id of state.drag.ids) skip.add(id);
+      // Dragged elements are drawn on the overlay; dragged arrows stay here,
+      // where arrowGeo moves their free ends with the drag.
+      if (state.drag) for (const id of state.drag.ids) if (store.get(id)?.type !== 'arrow') skip.add(id);
       if (state.resize) skip.add(state.resize.el.id);
       drawScene(ctx, cam, w, hh, tokens, {
         visible: (rect) => [...grid.query(rect)].map((id) => live(store.get(id))).filter(Boolean),

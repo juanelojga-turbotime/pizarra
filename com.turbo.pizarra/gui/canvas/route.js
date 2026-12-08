@@ -180,7 +180,8 @@ export function midPoint(points) {
 
 // The distance from board point (x, y) to the route.
 export function distToRoute(points, x, y) {
-  let best = Infinity;
+  // A route of one point (both free ends on the same spot) is still hit there.
+  let best = points.length === 1 ? Math.hypot(x - points[0][0], y - points[0][1]) : Infinity;
   for (let i = 1; i < points.length; i++) {
     const [ax, ay] = points[i - 1];
     const [bx, by] = points[i];

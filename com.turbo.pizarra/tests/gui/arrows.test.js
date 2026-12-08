@@ -116,6 +116,8 @@ test('distance to a route and its box', () => {
   assert.equal(distToRoute(pts, 50, 6), 6);
   assert.equal(distToRoute(pts, 106, 50), 6);
   assert.equal(distToRoute(pts, -3, -4), 5);
+  // Both free ends on one spot leave a route of one point, still hit there.
+  assert.equal(distToRoute([[10, 10]], 13, 14), 5);
   assert.deepEqual(routeBox(pts), { x: 0, y: 0, w: 100, h: 100 });
 });
 
@@ -150,6 +152,9 @@ test('end fields, new arrows and their box', () => {
   assert.deepEqual(el.label, { s: '', marks: [] });
   assert.equal(el.id.length, 20);
   assert.deepEqual(boxFields({ x: 0.4, y: 1.6, w: 0, h: 10.2 }), { x: 0, y: 2, w: 1, h: 10 });
+  // A very long arrow's box stays within the server's limits.
+  assert.deepEqual(boxFields({ x: -20000000, y: 0, w: 250000, h: 5 }), { x: -10000000, y: 0, w: 100000, h: 5 });
+  assert.deepEqual(endFields('to', { point: [20000000.4, -3] }).to_point, [10000000, -3]);
 });
 
 test('moving an arrow moves its free ends only', () => {

@@ -4,7 +4,7 @@ Each change is checked against the rules and applied on its own: a refused
 change does not stop the others. Every kind of change is safe to repeat; a
 change that leaves the element as it was writes nothing.
 """
-from core import clock, model
+from core import clock, limits, model
 from core.errors import Fail
 from core.inputs import is_element_id
 
@@ -214,7 +214,9 @@ def free_ends(board):
             else:
                 other_el, _ = _load(board, other_id)
                 toward = _centre(other_el) if other_el else _centre(el)
-            point = anchor_point(el, arrow[end + "_anchor"], toward)
+            # Kept on the board, so the arrow can still be changed later.
+            point = [max(-limits.MAX_POS, min(limits.MAX_POS, v))
+                     for v in anchor_point(el, arrow[end + "_anchor"], toward)]
             arrow.update({end + "_id": None, end + "_anchor": None, end + "_point": point})
         _write(board, arrow, False, via, insert=False)
 

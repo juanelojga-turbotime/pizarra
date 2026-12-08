@@ -143,6 +143,17 @@ class FreeEndTest(SyncCase):
         a = {c["id"]: c for c in r["changes"]}[self.el["id"]]
         self.assertEqual((a["deleted"], a["to_id"]), (True, self.b["id"]))
 
+    def test_a_freed_end_stays_on_the_board(self):
+        # An element at the edge: its right side is past the last board position.
+        edge = shape(x=10000000, y=0, w=200, h=100)
+        el = attached(self.a, edge, to_anchor="right", id=sid())
+        self.ok(self.sync([create(edge), create(el)], since=1))
+        self.ok(self.sync([delete(edge["id"])], since=2))
+        self.assertEqual(self.stored(el["id"])["to_point"], [10000000, 50])
+        # The arrow can still be changed.
+        r = self.ok(self.sync([set_(el["id"], style="elbow")], since=3))
+        self.assertEqual(r["refused"], [])
+
     def test_a_pana_delete_frees_the_end_as_pana(self):
         r = self.ok(self.sync([dict(delete(self.b["id"]), via="pana")], since=1))
         a = {c["id"]: c for c in r["changes"]}[self.el["id"]]

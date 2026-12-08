@@ -7,6 +7,10 @@
 import { newId, zAbove } from '../ids.js';
 import { plain } from '../text/model.js';
 import { nearestAnchor, anchorPoint } from '../canvas/route.js';
+import { MAX_POS, MAX_SIZE } from '../limits.js';
+
+// A free end stays on the board the server accepts.
+const onBoard = (v) => Math.max(-MAX_POS, Math.min(MAX_POS, v));
 
 // Arrows attach to every element but another arrow (tables and sections too,
 // once they exist).
@@ -29,13 +33,15 @@ export function endAt(target, box, bx, by, otherId = null, snap = 0) {
 export function endFields(which, end) {
   return end.id
     ? { [`${which}_id`]: end.id, [`${which}_anchor`]: end.anchor || null, [`${which}_point`]: null }
-    : { [`${which}_id`]: null, [`${which}_anchor`]: null, [`${which}_point`]: [...end.point] };
+    : { [`${which}_id`]: null, [`${which}_anchor`]: null, [`${which}_point`]: end.point.map(onBoard) };
 }
 
 // An arrow's own box: the box around its route, as last drawn by the person who
-// wrote it. Drawing never reads it; the grid, fitting and the server do.
+// wrote it. Drawing never reads it; the grid, fitting and the server do. It is
+// kept within the server's limits, so a very long arrow is still saved.
 export function boxFields(box) {
-  return { x: Math.round(box.x), y: Math.round(box.y), w: Math.max(1, Math.round(box.w)), h: Math.max(1, Math.round(box.h)) };
+  const size = (v) => Math.min(MAX_SIZE, Math.max(1, Math.round(v)));
+  return { x: onBoard(Math.round(box.x)), y: onBoard(Math.round(box.y)), w: size(box.w), h: size(box.h) };
 }
 
 export function newArrow(store, from, to, style = 'straight') {
@@ -53,7 +59,7 @@ export function movedArrow(el, dx, dy, round = true) {
   const out = {};
   for (const end of ['from', 'to']) {
     const p = el[`${end}_point`];
-    if (!el[`${end}_id`] && Array.isArray(p)) out[`${end}_point`] = [r(p[0] + dx), r(p[1] + dy)];
+    if (!el[`${end}_id`] && Array.isArray(p)) out[`${end}_point`] = [onBoard(r(p[0] + dx)), onBoard(r(p[1] + dy))];
   }
   return out;
 }
