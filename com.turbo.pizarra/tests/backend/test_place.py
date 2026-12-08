@@ -180,11 +180,16 @@ class RefTest(PanaCase):
         change = pana(dict(note("Once"), id=eid))
         first = self.ok_sync([change])
         self.assertEqual((first["refused"], first["created"]), ([], [eid]))
-        again = self.ok_sync([pana(dict(note("Once"), id=eid))])
-        self.assertEqual((again["refused"], again["created"]), ([], []))
+        again = self.ok_sync([pana(dict(note("Once"), id=eid), ref="n")])
+        # The retry answers the id as the first send did, but changes nothing.
+        self.assertEqual((again["refused"], again["created"], again["ids"]), ([], [eid], {"n": eid}))
         self.assertEqual(self.version(), (1, 1))
         other = self.ok_sync([pana(dict(note("Other"), id=eid))])
         self.assertEqual([x["code"] for x in other["refused"]], ["bad_input"])
+        # Only the id, or another type, is not a retry.
+        for el in ({"id": eid}, {"id": eid, "type": "text"}):
+            r = self.ok_sync([pana(el)])
+            self.assertEqual(([x["code"] for x in r["refused"]], r["created"]), (["bad_input"], []))
 
     def test_a_table_with_its_own_id_is_safe_to_send_twice(self):
         # `rows` and `cells` are stored in another shape; the same send again is a retry.
@@ -200,7 +205,7 @@ class RefTest(PanaCase):
         self.assertEqual((first["refused"], first["created"]), ([], [rid, cid]))
         again = self.ok_sync([pana({"type": "table", "id": rid, "rows": [["a", "b"], ["c"]]}),
                               by_cells()])
-        self.assertEqual((again["refused"], again["created"]), ([], []))
+        self.assertEqual((again["refused"], again["created"]), ([], [rid, cid]))
         other = self.ok_sync([pana({"type": "table", "id": rid, "rows": [["a", "B"], ["c"]]})])
         self.assertEqual([x["code"] for x in other["refused"]], ["bad_input"])
 

@@ -104,9 +104,14 @@ def _create(board, change, via):
     el = _client_fields(el)
     stored, deleted = _load(board, el.get("id"))
     if stored is not None and not deleted:
-        # A retry: every field sent is as stored. A Pana's retry may leave out
-        # what the server filled in the first time (core/place.py).
-        if all(k in stored and stored[k] == v for k, v in el.items()):
+        # A retry: the type and every field sent are as stored. A Pana's retry
+        # may leave out what the server filled in the first time (core/place.py).
+        # It changes nothing, but answers the id in `created` as the first send
+        # did, so a Pana whose first answer was lost can still undo it.
+        if (el.get("type") == stored.get("type")
+                and all(k in stored and stored[k] == v for k, v in el.items())):
+            if el["id"] not in board.created:
+                board.created.append(el["id"])
             return
         raise Fail("bad_input", "This id is already used.")
     if stored is not None:

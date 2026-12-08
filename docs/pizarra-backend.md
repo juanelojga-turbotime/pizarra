@@ -372,7 +372,7 @@ Any change may also carry `"via": "pana"` (section 9).
 ### `create`
 
 - Adds the element. All fields for its type are needed, except what a Pana may leave out (next part).
-- If an element with that id already exists and is live: if every field the create sends is as stored, nothing happens (a retry); if not, it is refused as `bad_input` ("id already used"). Fields it leaves out are not compared, and it is not filled in or placed again, so a Pana's create with its own id stays safe to repeat (fixed in 0.11.1; before, the second send was refused).
+- If an element with that id already exists and is live: if its `type` and every field the create sends are as stored, nothing changes (a retry), and the id is still answered in `created`; if not, it is refused as `bad_input` ("id already used"). Fields it leaves out are not compared, and it is not filled in or placed again, so a Pana's create with its own id stays safe to repeat (fixed in 0.11.1; before, the second send was refused).
 - If an element with that id exists as a tombstone, the create brings it back with the new fields, and keeps its first author. This is how undo of a delete works, for the browser and for a Pana.
 
 ### Creates from a Pana: what the server fills in
