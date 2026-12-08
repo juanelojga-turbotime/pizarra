@@ -8,7 +8,8 @@
 // only, and when all of it is locked, "More" holds Unlock alone (step 6). A sticky's width switches only with its side handle
 // (select.js). It shows only what applies to every selected element, and each
 // choice sends one change for the whole selection. Over stickies it keeps clear
-// of the quick-add pluses, so the top and bottom plus stay clickable.
+// of the quick-add pluses, so the top and bottom plus stay clickable, and over a
+// section it sits above the section's name.
 import { h, newId as domId, popupBag } from './dom.js';
 import { icon } from '../icons.js';
 import { SWATCHES } from '../canvas/tokens.js';
@@ -38,7 +39,16 @@ export function menuItems(t, els = []) {
 }
 
 // boxOf(el) answers the box an element is drawn in (an arrow's is its route's).
-export function makeOptions({ t, view, onColor, onAuthor, onFill, onSize, onStyle, onSectionColor, onMenu, boxOf = (e) => e }) {
+// The board box the bar keeps clear of: the elements' boxes and, for a section,
+// its name above the frame, so the bar never covers the name (issue #41).
+export function clearBox(els, boxOf = (e) => e, nameBox = null) {
+  return boundsOf(els.flatMap((el) => {
+    const name = el.type === 'section' && nameBox ? nameBox(el) : null;
+    return name ? [boxOf(el), name] : [boxOf(el)];
+  }));
+}
+
+export function makeOptions({ t, view, onColor, onAuthor, onFill, onSize, onStyle, onSectionColor, onMenu, boxOf = (e) => e, nameBox = null }) {
   const root = h('div', { className: 'board-options', role: 'toolbar', 'aria-label': t('options.label') });
   root.hidden = true;
   view.domLayer.append(root);
@@ -106,7 +116,7 @@ export function makeOptions({ t, view, onColor, onAuthor, onFill, onSize, onStyl
 
   function place() {
     if (root.hidden || !els.length) return;
-    const b = boundsOf(els.map(boxOf));
+    const b = clearBox(els, boxOf, nameBox);
     const cam = view.camera;
     const [x, y] = toScreen(cam, b.x + b.w / 2, b.y);
     const w = root.offsetWidth;

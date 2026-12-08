@@ -20,9 +20,10 @@ import { icon } from '../icons.js';
 import { makeView } from '../canvas/view.js';
 import { drawScene, drawnBox, byZ } from '../canvas/scene.js';
 import { drawOverlay } from '../canvas/overlay.js';
+import { makeClearance } from './clear.js';
 import { readTokens, watchTheme } from '../canvas/tokens.js';
 import { SpatialGrid } from '../canvas/grid.js';
-import { fit, stepZoom, zoomAt, viewRect, toBoard, toScreen } from '../canvas/camera.js';
+import { fit, fitReadable, stepZoom, zoomAt, viewRect, toBoard, toScreen } from '../canvas/camera.js';
 import { stickyHeight, stickyLines, stickyWidth } from '../canvas/draw/sticky.js';
 import { shapeHeight, shapeInk } from '../canvas/draw/shape.js';
 import { laidOut } from '../canvas/draw/text.js';
@@ -152,6 +153,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   };
   const liveStore = { get: (id) => live(store.get(id)) };
   const skip = new Set();
+  let clearance = null; // set just below, once the canvas is there
   const canvas = makeView(area, {
     label: t('board.canvas'),
     drawScene: (ctx, cam, w, hh) => {
@@ -166,7 +168,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
         renaming: naming && naming.id, sectionPlaceholder: t('section.untitled'),
       });
     },
-    drawOverlay: (ctx, cam, w, hh) => drawOverlay(ctx, cam, w, hh, tokens, {
+    drawOverlay: (ctx, cam, w, hh) => clearance?.update(drawOverlay(ctx, cam, w, hh, tokens, {
       store: liveStore, selection, held, drag: state.drag, box: state.box, hover: state.hover,
       resize: state.resize, create: createBox(), editing: !!editor,
       showPlus: canEdit() && !editor && toolbar.tool() !== 'arrow', canEdit: canEdit(),
@@ -175,9 +177,12 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       glow, now: performance.now(), layout, authorLabel, nameTag, table: tableUi(),
       votes: voting.draw(), voteBox: (id) => voteBox(id),
       focus: focusId ? focusBox(focusId) : null,
-    }),
+    })),
   });
   cleanups.push(() => canvas.destroy());
+  // Toasts above the bottom bar, header controls off the handles (issue #41).
+  clearance = makeClearance({ root, bottom, surface: canvas.overlay });
+  cleanups.push(() => clearance.destroy());
   cleanups.push(watchTheme(() => { tokens = readTokens(); layout.clear(); canvas.markScene(); canvas.markOverlay(); }));
   // Text is measured in Inter, but the canvas may only fetch it on first use:
   // until then the browser measures in the fallback font, which is narrower, so
@@ -291,7 +296,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     onStyle: (style) => { lastStyle = style; applySelected(() => ({ style }), 'arrow'); },
     onSectionColor: (c) => { lastSection = c; applySelected(() => ({ color: c }), 'section'); },
     onMenu,
-    boxOf: (el) => grid.boxes.get(el.id) || el,
+    boxOf: (el) => grid.boxes.get(el.id) || el, nameBox: (el) => nameBoxOf(el),
   });
   cleanups.push(() => options.destroy());
 
@@ -1154,6 +1159,9 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   // ---- chrome ----
 
   const zoomTo = (z) => canvas.setCamera(zoomAt(canvas.camera, z, canvas.width / 2, canvas.height / 2), true);
+  // The camera a board opens at: on a phone, never so far out that text cannot
+  // be read (issue #44); "Fit" still fits everything.
+  const openFit = () => (phone ? fitReadable : fit)([...grid.boxes.values()], canvas.width, canvas.height);
   const fitAll = (byUser) => canvas.setCamera(fit([...grid.boxes.values()], canvas.width, canvas.height), byUser);
   const zoom = makeZoom({
     t, lang,
@@ -1540,7 +1548,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
           toolbar.setDisabled(true);
         }
         store.merge(page.elements);
-        if (isFirst) canvas.setCamera(savedCamera || fit([...grid.boxes.values()], canvas.width, canvas.height));
+        if (isFirst) canvas.setCamera(savedCamera || openFit());
       });
     } catch (err) {
       if (!alive) return;
@@ -1549,7 +1557,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       return;
     }
     if (!first) return;
-    if (!touched) canvas.setCamera(fit([...grid.boxes.values()], canvas.width, canvas.height));
+    if (!touched) canvas.setCamera(openFit());
     else canvas.setCamera(canvas.camera);
     loading.hidden = true;
     toolbar.setDisabled(false);

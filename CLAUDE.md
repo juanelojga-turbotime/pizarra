@@ -24,7 +24,8 @@ Status: building. The plan is agreed (7 Dec 2026). Step 1 (probe, 0.1.1, PR #9) 
 
 - Pana is a personal AI agent; a trick is a small app living on one Pana. Claude Code writes Pizarra's code directly in this repo; there are no build prompts (decided 7 Dec 2026). Pana runs the code on the host and answers the live checks.
 - Backstage links `com.turbo.pizarra` to this repo (its per-trick repo link) and installs `com.turbo.pizarra/` from it. Every pull request, docs included, goes into `release/next`, the default branch. `main` is Production and moves only by fast-forward; the first time is after the internal pilot.
-- The loop for each step is in `docs/pizarra-plan.md`, section 3: feature branch, local tests and `dev/server.py`, pull request, a `.beta` check on the host when the step needs one, Juan merges. Bump `version` in `manifest.json` every step.
+- The loop for each step is in `docs/pizarra-plan.md`, section 3: feature branch, local tests and `dev/server.py`, pull request, a `.beta` check on the host when the step needs one, Juan merges.
+- Version in `manifest.json`: a pull request that changes anything in `com.turbo.pizarra/` must raise `version` above the one on `release/next`. A pull request that changes only docs, `dev/`, CI or other files outside that folder must leave `manifest.json` alone: no bump is needed, because only that folder reaches installs. The `version-bump` job in GitHub Actions (`dev/check_version_bump.py`) checks this. When a parallel pull request merges first and takes your number, rebase and take the next free one. Run the check locally with `python3 dev/check_version_bump.py`.
 - The docs are not synced to Pana's Notepad any more. Juan replaces the old `notes/pizarra-spec.md` and `notes/pizarra-prompts.md` with one pointer note.
 
 ## Working rules
