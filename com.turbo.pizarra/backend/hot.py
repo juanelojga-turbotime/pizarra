@@ -13,7 +13,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from core import changes, db, limits, place, presence, votes  # noqa: E402
+from core import changes, db, limits, pananame, place, presence, votes  # noqa: E402
 from core.caller import admin_name, board_role, is_admin, me, need, read_caller  # noqa: E402
 from core.errors import Fail, internal  # noqa: E402
 from core.inputs import board_id_of, loads, param, payload, version_of  # noqa: E402
@@ -60,6 +60,7 @@ def answer(role, version, changed, reload_, files, caller, vote=None):
     return {"version": version, "role": role, "changes": changed,
             "presence": presence.out(files, caller["id"]),
             "me": caller["id"], "holding": presence.own(files, caller["id"]),
+            "pana_names": presence.pana_names(files),
             "vote": vote, "reload": reload_}
 
 
@@ -70,7 +71,7 @@ def pull(caller):
     with db.Opened() as conn:
         role = board_role(conn, caller, board_id, touch=False)
         presence.write(board_id, caller["id"], name_of(conn, caller), given,
-                       can_hold=role != "viewer")
+                       can_hold=role != "viewer", pana_name=pananame.own(caller))
         # One read transaction, so the version and the changes agree.
         conn.execute("BEGIN")
         try:
@@ -106,7 +107,7 @@ def sync(caller):
         need(role, "editor")
         name = name_of(conn, caller)
         # The caller's file first: their own hold must count in the lock.
-        presence.write(board_id, caller["id"], name, given)
+        presence.write(board_id, caller["id"], name, given, pana_name=pananame.own(caller))
         holders = presence.holders(presence.read_all(board_id))
         refused = []
         with db.Write(conn):
@@ -146,7 +147,8 @@ def sync(caller):
         if given is not None and given["via"] == "pana":
             # A Pana holds what it changed for HOLD_SECONDS, so others see it working.
             presence.write(board_id, caller["id"], name, given,
-                           holding_override=list(dict.fromkeys(board.changed)))
+                           holding_override=list(dict.fromkeys(board.changed)),
+                           pana_name=pananame.own(caller))
     out = answer(role, version, changed, reload_, presence.read_all(board_id), caller, vote)
     written = set(board.created)
     out.update({"refused": refused,

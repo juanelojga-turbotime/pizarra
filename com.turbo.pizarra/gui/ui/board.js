@@ -75,6 +75,7 @@ import { makeMirror, mirrorName } from './mirror.js';
 import { openExport } from './export.js';
 import { renderPng, download, fileName } from '../png.js';
 import { centreInside } from '../canvas/draw/section.js';
+import { applyGlow } from './glow.js';
 
 // Errors that close the board and go back to the list.
 export const LEAVE_CODES = new Set(['not_member', 'board_in_trash', 'identity_mismatch', 'not_found']);
@@ -132,7 +133,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   const measureCtx = document.createElement('canvas').getContext('2d');
   const layout = makeLayoutCache((font) => (s) => { measureCtx.font = font; return measureCtx.measureText(s).width; });
   const authorLabel = (el) => (el.author_via === 'pana' ? t('who.pana', { name: el.author_name || t('who.someone') }) : el.author_name);
-  const nameTag = (p) => (p.via === 'pana' ? t('who.pana', { name: p.name || t('who.someone') }) : (p.name || t('who.someone')));
+  const nameTag = (p) => (p.via === 'pana' ? p.pana_name || t('who.pana', { name: p.name || t('who.someone') }) : (p.name || t('who.someone')));
 
   const title = h('div', { className: 'board-title' });
   const topEnd = h('div', { className: 'board-top__end' });
@@ -1646,10 +1647,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     {
       // Someone else's change, or my Pana's: frame it in their colour with
       // their name, as FigJam does, until a while after their last change.
-      for (const c of reply.changes || []) {
-        if (c.deleted || (c.updated_by === reply.me && c.via !== 'pana')) continue;
-        glow.set(c.id, { start, person: editorOf(c, reply) });
-      }
+      const theirs = (reply.changes || []).filter((c) => !c.deleted && !(c.updated_by === reply.me && c.via !== 'pana'));
+      applyGlow(glow, theirs, (c) => editorOf(c, reply), start);
       if (glow.size) animateGlow();
     }
     canvas.markOverlay();
@@ -1661,7 +1660,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     const p = (reply.presence || []).find((x) => x.caller === c.updated_by);
     const el = store.get(c.id);
     const name = p ? p.name : (el && el.author === c.updated_by ? el.author_name : '');
-    return { caller: c.updated_by, name: name || '', color: p ? p.color : tintOf(c.updated_by || ''), via: c.via === 'pana' ? 'pana' : '' };
+    const panaName = (p && p.pana_name) || (c.via === 'pana' && reply.pana_names ? reply.pana_names[c.updated_by] || '' : '');
+    return { caller: c.updated_by, name: name || '', pana_name: panaName, color: p ? p.color : tintOf(c.updated_by || ''), via: c.via === 'pana' ? 'pana' : '' };
   }
 
   let glowFrame = 0;

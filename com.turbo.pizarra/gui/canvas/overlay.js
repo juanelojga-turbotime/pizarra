@@ -179,6 +179,20 @@ function tag(ctx, text, x, y, color, tokens) {
   ctx.fillText(text, x + 5, y - 10);
 }
 
+// A name pill outside the element: its bottom-left at (x, y), rounded ends.
+function pill(ctx, text, x, y, color, tokens) {
+  ctx.font = `600 12px ${tokens.font}`;
+  const w = ctx.measureText(text).width + 16;
+  const hgt = 20;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.roundRect ? ctx.roundRect(x, y - hgt, w, hgt, hgt / 2) : ctx.rect(x, y - hgt, w, hgt);
+  ctx.fill();
+  ctx.fillStyle = tokens.surface;
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x + 8, y - hgt / 2 + 0.5);
+}
+
 // s: { store, selection: Set, held: Map id -> person, drag: {ids, dx, dy} | null,
 //      resize: {el} | null (the element at its new size), create: box | null,
 //      editing: bool,
@@ -229,8 +243,9 @@ export function drawOverlay(ctx, cam, width, height, tokens, s) {
     tag(ctx, s.nameTag(person), b.x - g, b.y - g - 1, color, tokens);
   }
 
-  // Who just changed what: a frame in the editor's colour and their name,
-  // as in FigJam; it holds, then fades in the last second.
+  // Who is working on what: a soft glow in the editor's colour round the
+  // element, and their name in a pill outside it, above the top-left corner,
+  // as FigJam labels a multiplayer cursor. It holds, then fades in the last second.
   for (const [id, g] of s.glow) {
     const el = s.store.get(id);
     const left = GLOW_MS - (s.now - g.start);
@@ -240,10 +255,23 @@ export function drawOverlay(ctx, cam, width, height, tokens, s) {
     ctx.save();
     ctx.globalAlpha = Math.min(1, left / 1000);
     const geo = el.type === 'arrow' && s.arrowGeo ? s.arrowGeo(el) : null;
-    const gap = frameGap(el) + 1;
-    if (geo) strokeRoute(ctx, cam, geo.points, color, 3);
-    else { ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.strokeRect(b.x - gap, b.y - gap, b.w + 2 * gap, b.h + 2 * gap); }
-    tag(ctx, s.nameTag(g.person), b.x - gap, b.y - gap - 1, color, tokens);
+    const gap = frameGap(el) + 2;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 16;
+    if (geo) { strokeRoute(ctx, cam, geo.points, color, 3); strokeRoute(ctx, cam, geo.points, color, 3); }
+    else {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      const r = Math.min(8, b.w / 4, b.h / 4);
+      for (let i = 0; i < 2; i++) {
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(b.x - gap, b.y - gap, b.w + 2 * gap, b.h + 2 * gap, r);
+        else ctx.rect(b.x - gap, b.y - gap, b.w + 2 * gap, b.h + 2 * gap);
+        ctx.stroke();
+      }
+    }
+    ctx.shadowBlur = 0;
+    pill(ctx, s.nameTag(g.person), b.x - gap, b.y - gap - 6, color, tokens);
     ctx.restore();
   }
 
