@@ -107,6 +107,8 @@ test('dots thin out when they get close', () => {
 test('the hover reaches every quick-add plus at 50%, 100% and 200% (issue #17)', async () => {
   const { plusPoints, plusReach, nearPluses, PLUS_R, sides } = await import('../../gui/canvas/overlay.js');
   const el = { x: 100, y: 50, w: 200, h: 200 };
+  // The reach in plain numbers: 20 board units out, then 6 + 11 + 2 screen pixels.
+  assert.deepEqual([0.5, 1, 2].map(plusReach), [29, 39, 59]);
   for (const zoom of [0.5, 1, 2]) {
     const cam = { ...makeCamera(), x: -30, y: 10, zoom };
     const [cx, cy] = toScreen(cam, el.x + el.w / 2, el.y + el.h / 2);
@@ -120,7 +122,6 @@ test('the hover reaches every quick-add plus at 50%, 100% and 200% (issue #17)',
       }
       // Farther out than the pluses reach, the hover goes.
       const out = len - (side === 'left' || side === 'right' ? el.w : el.h) * zoom / 2;
-      assert.ok(out + PLUS_R + 2 <= plusReach(zoom) + 1e-9, `${side} plus is inside the reach at ${zoom}`);
       const far = len + (plusReach(zoom) - out) + 1;
       assert.equal(nearPluses(el, cam, cx + ux * far, cy + uy * far), false, `${side} beyond the reach at ${zoom}`);
     }

@@ -26,7 +26,8 @@ export function attachSelect(b) {
   }
 
   function plusAt(sx, sy) {
-    if (!b.canEdit() || !b.state.hover) return null;
+    // Only where the overlay draws them: never while an editor is open.
+    if (!b.showPlus() || !b.state.hover) return null;
     const s = b.store.get(b.state.hover);
     if (!s || s.type !== 'sticky' || b.held.has(s.id)) return null;
     const pts = plusPoints(s, b.view.camera.zoom);
@@ -51,8 +52,10 @@ export function attachSelect(b) {
     if (tool !== 'select' && tool !== 'sticky') return;
     const [sx, sy] = point(e);
     const [bx, by] = toBoard(b.view.camera, sx, sy);
-    b.area.focus({ preventScroll: true });
+    // Look for a plus before taking focus: the focus closes an open editor,
+    // and a plus hidden under it must not become clickable on the way.
     const plus = plusAt(sx, sy);
+    b.area.focus({ preventScroll: true });
     if (plus) { e.preventDefault(); b.quickAdd(plus.el, plus.side); return; }
     const handle = onHandle(sx, sy);
     if (handle) { e.preventDefault(); b.setWidth(handle, !handle.wide); return; }

@@ -121,7 +121,8 @@ export function drawOverlay(ctx, cam, width, height, tokens, s) {
   }
 
   // Quick-add pluses on the hovered sticky.
-  if (s.showPlus && s.hover && !s.drag) {
+  // Not on a sticky someone else holds: a click there could not add anything.
+  if (s.showPlus && s.hover && !s.drag && !s.held.has(s.hover)) {
     const el = s.store.get(s.hover);
     if (el && el.type === 'sticky') {
       for (const side of SIDES) {

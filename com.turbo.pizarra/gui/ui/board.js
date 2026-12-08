@@ -272,6 +272,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     view: canvas, area, store, grid, state, held: { has: (id) => held.has(id) },
     get selection() { return selection; },
     tool: () => toolbar.tool(), isSpace: () => hand.isSpace(), canEdit,
+    showPlus: () => canEdit() && !editor,
     setSelection, apply, edit, quickAdd, place, showHeld, deleteSelection,
     setWidth: (el, wide) => {
       const w = stickyWidth(wide);

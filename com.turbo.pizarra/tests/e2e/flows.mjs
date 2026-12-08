@@ -385,7 +385,17 @@ try {
           bottom: n.y === el.y + el.h + g && n.x === el.x, top: n.x === el.x && n.y + n.h + g <= el.y }[${JSON.stringify(side)}];
         return [n.color, n.wide, ok].join(','); })()`);
       assert.equal(made, `${color},${wide},true`, `the ${side} neighbour at ${zoom}`);
-      evalJs(`document.querySelector('.board-editor').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })), true`);
+      if (side === 'right') {
+        // While an editor is open the pluses are hidden: a click where the
+        // root's left plus would be adds nothing (it only closes the editor).
+        const added = evalJs(`(() => { const el = ${stickyWith(name)}; const { o, toClient } = ${overlayAt};
+          const [cx, cy] = toClient(el.x + el.w / 2, el.y + el.h / 2); const [px, py] = toClient(...${plusOf('left')});
+          for (let k = 0; k <= 20; k++) { const x = cx + (px - cx) * k / 20, y = cy + (py - cy) * k / 20; ${ptr('pointermove', 'x', 'y')}; }
+          const ids = pizarraDebug.elements().map(e => e.id); ${ptr('pointerdown', 'px', 'py')}; ${ptr('pointerup', 'px', 'py')};
+          return pizarraDebug.elements().filter(e => !ids.includes(e.id)).length; })()`);
+        assert.equal(added, 0, `a hidden plus added a sticky at ${zoom}`);
+      }
+      evalJs(`document.querySelector('.board-editor')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })), true`);
       await until(`!${q('.board-editor')}`);
       evalJs(key('Escape'));
       await until(`!pizarraDebug.busy()`);
