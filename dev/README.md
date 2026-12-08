@@ -27,3 +27,11 @@ python3 dev/vendor_design.py
 ```
 
 Builds `com.turbo.pizarra/gui/design/` from one tagged release of `github.com/ultr4nerd/pana-design-system`, taking only the components listed in the script. `studio design` does the same inside Pana; it is not available here. Run it again only to add a component or to move to a new release. Never edit `gui/design/` by hand: a test checks it against `source.json`.
+
+## `bump_version.py`: raise the version after a merge
+
+```bash
+python3 dev/bump_version.py BEFORE AFTER
+```
+
+GitHub Actions runs it after each push to `release/next` that changes `com.turbo.pizarra/` (`.github/workflows/version-bump.yml`). It raises the patch number in `manifest.json` and prints the new version. It compares the checkout with the last commit that changed the version, not only with the push, so a run that GitHub cancelled is still counted by the next one. It does nothing when the trick did not change since the last version, or when the merge already raised the version by hand. Pull requests leave `version` alone (`docs/pizarra-plan.md`, section 3). Its tests: `python3 -m unittest discover -s dev -p 'test_*.py'`.
