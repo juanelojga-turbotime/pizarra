@@ -22,9 +22,12 @@ const DRAG_PX = 3;
 const CURSORS = { n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize', ne: 'nesw-resize', sw: 'nesw-resize', nw: 'nwse-resize', se: 'nwse-resize' };
 
 // The top element at board point (bx, by). near(arrow, bx, by, tol) answers
-// whether the point is on an arrow; without it, arrows are never hit.
-export function hitTest(store, grid, bx, by, tol, near = null) {
-  const ids = grid.query({ x: bx - tol, y: by - tol, w: 2 * tol, h: 2 * tol });
+// whether the point is on an arrow; without it, arrows are never hit. `reach`
+// (board units) is how far from its line an arrow can be hit, so the grid is
+// searched that much wider: a level arrow's box is no taller than its line.
+export function hitTest(store, grid, bx, by, tol, near = null, reach = 0) {
+  const r = Math.max(tol, near ? reach : 0);
+  const ids = grid.query({ x: bx - r, y: by - r, w: 2 * r, h: 2 * r });
   const els = [...ids].map((id) => store.get(id)).filter(Boolean).sort(byZ).reverse();
   return els.find((el) => (el.type === 'arrow'
     ? !!near && near(el, bx, by, tol)
@@ -133,7 +136,7 @@ export function attachSelect(b) {
     if (plus) { e.preventDefault(); b.quickAdd(plus.el, plus.side); return; }
     const handle = onHandle(sx, sy);
     if (handle) { e.preventDefault(); b.setWidth(handle, !handle.wide); return; }
-    const hit = hitTest(b.store, b.grid, bx, by, HANDLE_PX / b.view.camera.zoom, b.near);
+    const hit = hitTest(b.store, b.grid, bx, by, HANDLE_PX / b.view.camera.zoom, b.near, b.reach());
     if (tool === 'sticky' && !hit) { e.preventDefault(); b.place(bx, by); return; }
     if (hit && b.held.has(hit.id)) { e.preventDefault(); b.showHeld(hit.id); return; }
     e.preventDefault();
@@ -169,7 +172,7 @@ export function attachSelect(b) {
       let next = null;
       if (plusAt(sx, sy)) next = b.state.hover;
       else {
-        const hit = hitTest(b.store, b.grid, bx, by, 0, b.near);
+        const hit = hitTest(b.store, b.grid, bx, by, 0, b.near, b.reach());
         const cur = b.state.hover && b.store.get(b.state.hover);
         if (hit) next = hit.id;
         else if (cur && cur.type === 'sticky' && nearPluses(cur, b.view.camera, sx, sy)) next = cur.id;
@@ -294,7 +297,7 @@ export function attachSelect(b) {
     if (b.tool() !== 'select' || !b.canEdit()) return;
     const [sx, sy] = point(e);
     const [bx, by] = toBoard(b.view.camera, sx, sy);
-    const hit = hitTest(b.store, b.grid, bx, by, 0, b.near);
+    const hit = hitTest(b.store, b.grid, bx, by, 0, b.near, b.reach());
     if (hit && !b.held.has(hit.id) && !hit.locked) b.edit(hit.id);
   }
 
@@ -302,7 +305,7 @@ export function attachSelect(b) {
     e.preventDefault();
     const [sx, sy] = point(e);
     const [bx, by] = toBoard(b.view.camera, sx, sy);
-    const hit = hitTest(b.store, b.grid, bx, by, 0, b.near);
+    const hit = hitTest(b.store, b.grid, bx, by, 0, b.near, b.reach());
     if (!hit || b.held.has(hit.id)) return;
     if (!b.selection.has(hit.id)) b.setSelection(new Set([hit.id]));
     b.contextMenu(e.clientX, e.clientY);

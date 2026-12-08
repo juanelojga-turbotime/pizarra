@@ -345,7 +345,8 @@ The server checks the merged result of every create and set, not only the fields
 - Numbers are finite (JSON `NaN` and `Infinity` are refused), and `true` and `false` are not numbers. Sizes are greater than 0 and at most 100,000. Positions are within ±10,000,000.
 - Text and names are within the limits of section 13.
 - Token names are from the list.
-- A arrow's `from_id` and `to_id`, when set, name an element on the same board. Each end has either an element or a free point.
+- A arrow's `from_id` and `to_id`, when set, name a live element on the same board that is not an arrow, and not the same element for both ends. Each end has either an element or a free point: an attached end has a null point and an anchor or null (null means the side facing the other end), a free end has a null anchor and a point within the position limits (step 5).
+- An arrow's `x`, `y`, `w` and `h` are only the box around it when it was last written (the browser sends them, at least 1 wide and high). Nothing reads them to draw it; the ends do that.
 - Unknown fields are refused (`bad_input`), so a typo never gets stored silently.
 
 ## 7. The change format
@@ -421,7 +422,7 @@ A table may not end with zero rows or zero columns, nor pass the size limit (sec
 
 - Turns the element into a tombstone: `deleted = 1`, a new board version. The `data` is kept until the tombstone is removed, so a pull can still say what was deleted.
 - Deleting a tombstone again does nothing (a retry).
-- **Arrows left behind.** When an element is deleted, any live arrow still attached to it turns that end into a free point at the anchor's last position, in the same transaction. The browser sends these arrow changes itself in the same call, so its undo covers them; the server does it for whatever the call left attached, which covers Panas.
+- **Arrows left behind.** When an element is deleted, any live arrow still attached to it turns that end into a free point at the anchor's last position, in the same transaction. The browser sends these arrow changes itself in the same call, so its undo covers them; the server does it for whatever the call left attached, which covers Panas. As built in step 5 (`core/changes.py`, `free_ends`): the anchor's position comes from the deleted element's stored box, and an end with no anchor takes the side facing the other end, by the same rule as `gui/canvas/route.js`. Locked arrows and arrows someone holds are freed too, since this keeps the board whole. The arrow is written with the `via` of the delete that freed it.
 
 ### Everything is safe to repeat
 
@@ -493,7 +494,7 @@ After a successful event, the platform tells every open copy of the trick that d
 |---|---|
 | The caller is an editor, the owner or the admin. | `role_refused` |
 | The element is not locked, unless the change is a `set` whose only field is `locked: false`. Applies to `set`, `delete` and `table`. | `locked` |
-| A arrow being created or reattached does not attach to a locked element. | `locked` |
+| A arrow being created or reattached does not attach to a locked element. An end that stays on the element it was on is not checked again, so an arrow to a locked element can still get a new label or style. | `locked` |
 | The change does not touch an element that someone else holds with a fresh selection lock (section 9). This covers `set`, `delete` and `table`, and every cell of a held table. | `held` |
 | The element exists and is live (`set`, `table`). A `delete` of an id that never existed is refused too; a delete of a tombstone is a retry. | `not_found` |
 | The merged element passes the checks of section 6, and the text limits of section 13. | `bad_input` or `too_large` |

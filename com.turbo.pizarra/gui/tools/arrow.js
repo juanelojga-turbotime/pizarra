@@ -1,22 +1,26 @@
 // The arrow tool (pizarra-frontend.md, section 10; key A) and the changes an
 // arrow's ends make. Drag from an element or from empty board; anchor dots show
-// on the element under the pointer. An end let go on an element attaches to
-// its nearest anchor; on empty board it stays free. Then the tool goes back to
-// Select. No DOM here.
+// on the element under the pointer. An end let go on a dot attaches to that
+// side; let go elsewhere on an element, it attaches with no side, and the side
+// facing the other end is used (canvas/route.js); on empty board it stays
+// free. Then the tool goes back to Select. No DOM here.
 import { newId, zAbove } from '../ids.js';
 import { plain } from '../text/model.js';
-import { nearestAnchor } from '../canvas/route.js';
+import { nearestAnchor, anchorPoint } from '../canvas/route.js';
 
 // Arrows attach to every element but another arrow (tables and sections too,
 // once they exist).
 export const attachable = (el) => !!el && el.type !== 'arrow' && !el.locked;
 
 // The end an arrow gets at board point (bx, by): attached to `target` (the
-// element under the point, with its drawn box), or free there. An end cannot
-// attach to the element the other end is on (`otherId`).
-export function endAt(target, box, bx, by, otherId = null) {
+// element under the point, with its drawn box), or free there. Within `snap`
+// board units of an anchor dot, the end takes that side. An end cannot attach
+// to the element the other end is on (`otherId`).
+export function endAt(target, box, bx, by, otherId = null, snap = 0) {
   if (target && box && attachable(target) && target.id !== otherId) {
-    return { id: target.id, anchor: nearestAnchor(box, bx, by) };
+    const near = nearestAnchor(box, bx, by);
+    const [ax, ay] = anchorPoint(box, near);
+    return { id: target.id, anchor: Math.hypot(ax - bx, ay - by) <= snap ? near : null };
   }
   return { point: [Math.round(bx), Math.round(by)] };
 }

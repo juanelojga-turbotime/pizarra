@@ -8,6 +8,8 @@ import {
 import { headOf } from '../../gui/canvas/draw/arrow.js';
 import { endAt, endFields, boxFields, newArrow, movedArrow, freeEnds, attachable } from '../../gui/tools/arrow.js';
 import { makeStore } from '../../gui/store.js';
+import { SpatialGrid } from '../../gui/canvas/grid.js';
+import { hitTest } from '../../gui/tools/select.js';
 import { ARROW_GAP } from '../../gui/limits.js';
 
 const A = { x: 0, y: 0, w: 200, h: 100 };
@@ -125,9 +127,11 @@ test('the arrowhead points along the last segment', () => {
   assert.equal(headOf([[3, 3], [3, 3]]), null);
 });
 
-test('an end attaches to the nearest anchor of an element, else stays free', () => {
+test('an end attaches to an element, on a dot\'s side when near it, else stays free', () => {
   const sticky = { id: 's', type: 'sticky', locked: false };
-  assert.deepEqual(endAt(sticky, A, 195, 40), { id: 's', anchor: 'right' });
+  assert.deepEqual(endAt(sticky, A, 195, 40, null, 16), { id: 's', anchor: 'right' });
+  // Away from every dot: no side, so the side facing the other end is used.
+  assert.deepEqual(endAt(sticky, A, 100, 50, null, 16), { id: 's', anchor: null });
   assert.deepEqual(endAt(null, null, 10.4, 20.6), { point: [10, 21] });
   // Not to a locked element, another arrow, or the element the other end is on.
   assert.deepEqual(endAt({ ...sticky, locked: true }, A, 195, 40), { point: [195, 40] });
@@ -170,4 +174,16 @@ test('a delete leaves free ends where the arrows were drawn', () => {
   ]);
   const both = freeEnds([arrow({ id: 'p', from_id: 'a', to_id: 'b' })], new Set(['a', 'b']), pointOf);
   assert.deepEqual(both[0].fields, { from_id: null, from_anchor: null, from_point: [1, 1], to_id: null, to_anchor: null, to_point: [9, 9] });
+});
+
+test('a level arrow is hit just above its line, though its box is no taller than the line', () => {
+  const el = arrow({ id: 'p', from_point: [0, 100], to_point: [200, 100], z: 'a0' });
+  const store = { get: (id) => (id === 'p' ? el : null) };
+  const grid = new SpatialGrid();
+  grid.set('p', routeBox([[0, 100], [200, 100]]));
+  const near = (a, bx, by, tol) => distToRoute([[0, 100], [200, 100]], bx, by) <= Math.max(tol, 6);
+  assert.equal(hitTest(store, grid, 100, 99.5, 0, near, 6)?.id, 'p');
+  assert.equal(hitTest(store, grid, 100, 95, 0, near, 6)?.id, 'p');
+  assert.equal(hitTest(store, grid, 100, 90, 0, near, 6), null);
+  assert.equal(hitTest(store, grid, 100, 100, 0), null, 'without near, arrows are never hit');
 });

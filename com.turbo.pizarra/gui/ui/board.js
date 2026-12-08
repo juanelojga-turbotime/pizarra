@@ -34,7 +34,7 @@ import { makeStore } from '../store.js';
 import { makeSync } from '../sync.js';
 import { heldByOthers } from '../presence.js';
 import { zAbove, zBelow, newId } from '../ids.js';
-import { MAX_SELECT, MAX_HOLDING, GLOW_MS, SHAPE_MIN, HANDLE_PX, ATTACH_PX, LABEL_FONT } from '../limits.js';
+import { MAX_SELECT, MAX_HOLDING, GLOW_MS, SHAPE_MIN, HANDLE_PX, ATTACH_PX, DOT_SNAP_PX, LABEL_FONT } from '../limits.js';
 import { makeToolbar } from './toolbar.js';
 import { makeZoom, makeBackToContent } from './zoom.js';
 import { makeOptions, menuItems } from './options.js';
@@ -211,17 +211,21 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     return arrowGeometry(a, (id) => elementBox(id, still), layout, tokens, { editing: !!editor && editor.id === el.id });
   }
 
+  // How far from its line an arrow is hit, in board units.
+  const arrowReach = () => HANDLE_PX / canvas.camera.zoom;
+
   // Whether board point (bx, by) is on an arrow: near its line, or on its label.
   function nearArrow(el, bx, by, tol) {
     const geo = arrowGeo(el);
     if (!geo) return false;
     const l = geo.label && geo.label.box;
     if (l && bx >= l.x && bx <= l.x + l.w && by >= l.y && by <= l.y + l.h) return true;
-    return distToRoute(geo.points, bx, by) <= Math.max(tol, HANDLE_PX / canvas.camera.zoom);
+    return distToRoute(geo.points, bx, by) <= Math.max(tol, arrowReach());
   }
 
   // The end an arrow gets at board point (bx, by): the top element there (or
-  // within ATTACH_PX of it) that it may attach to, else a free point.
+  // within ATTACH_PX of it) that it may attach to, on the side of the dot
+  // within DOT_SNAP_PX, else a free point.
   function endAt(bx, by, otherId) {
     const tol = ATTACH_PX / canvas.camera.zoom;
     const ids = grid.query({ x: bx - tol, y: by - tol, w: 2 * tol, h: 2 * tol });
@@ -229,7 +233,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     for (const el of els) {
       const b = elementBox(el.id, true);
       if (b && bx >= b.x - tol && bx <= b.x + b.w + tol && by >= b.y - tol && by <= b.y + b.h + tol) {
-        return arrowEndAt(el, b, bx, by, otherId);
+        return arrowEndAt(el, b, bx, by, otherId, DOT_SNAP_PX / canvas.camera.zoom);
       }
     }
     return arrowEndAt(null, null, bx, by);
@@ -471,8 +475,13 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
 
   // The link under a board point, if any (not in the text being edited).
   function linkAtPoint(bx, by) {
-    const el = hitTest(store, grid, bx, by, 0, nearArrow);
-    if (!el || !hasText(el) || (editor && editor.id === el.id)) return null;
+    const el = hitTest(store, grid, bx, by, 0, nearArrow, arrowReach());
+    if (!el || (editor && editor.id === el.id)) return null;
+    if (el.type === 'arrow') {
+      const geo = arrowGeo(el);
+      return geo && geo.label ? linkHit(geo.label.frame, geo.label.laid, bx, by) : null;
+    }
+    if (!hasText(el)) return null;
     const { frame, laid } = laidOut(el, layout, tokens, isShape(el) ? shapeHeight(el, layout, tokens) : undefined);
     return linkHit(frame, laid, bx, by);
   }
@@ -580,7 +589,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     showPlus: () => canEdit() && !editor,
     setSelection, apply, edit, quickAdd, place, placeAt, showHeld, deleteSelection, resized,
     drawnBox: (el) => drawnBox(el, layout, tokens),
-    near: nearArrow, arrowGeo: (el) => arrowGeo(el), endAt, finishArrow, moved,
+    near: nearArrow, reach: arrowReach, arrowGeo: (el) => arrowGeo(el), endAt, finishArrow, moved,
     draftArrow: (from, to) => ({ ...newArrow(store, from, to, lastStyle), id: draftId }),
     setWidth: (el, wide) => {
       const w = stickyWidth(wide);

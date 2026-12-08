@@ -23,6 +23,11 @@
 //      box by drag holds bold, a numbered list nested to three levels and a
 //      link; after a reload and in Mia's session the text is the same; Ben, a
 //      viewer, opens the link with a click.
+//  16. arrows (step 5): Ana draws an arrow from a rectangle to an ellipse with
+//      the arrow tool; Mia sees it; Ana moves the rectangle and Mia the ellipse,
+//      and in both sessions the arrow stays on both; elbow style; a label by
+//      double-click, edited again with Enter; deleting the ellipse leaves a
+//      free end where the arrow ended, for both and after a reload.
 //   node tests/e2e/flows.mjs
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -500,6 +505,94 @@ try {
     return 'no link found'; })()`);
   assert.equal(opened, 'https://example.com/docs _blank', 'a viewer opens the link in a new tab');
   console.log('ok flow 15: shapes, fill, resize, a text box with bold, lists and a link, the same after a reload, for Mia, and for a viewer');
+
+  // 16. Arrows (step 5), with Ana (ab) and Mia (ab2) on the same board.
+  ab2('open', `${base}?as=mia@example.com&board=${boardId}`);
+  await untilIn(ab2, `${boardReady} && pizarraDebug.role() === 'editor'`);
+  evalJs(key('Escape'));
+  evalJs(`pizarraDebug.zoomTo(1), pizarraDebug.lookAt(-2600, 5300), true`);
+  evalIn(ab2, `pizarraDebug.zoomTo(1), pizarraDebug.lookAt(-2600, 5300), true`);
+  for (const [label, at, text] of [['Rectangle', [-3000, 5200], 'From'], ['Ellipse', [-2200, 5500], 'To']]) {
+    evalJs(`${q(`button[aria-label="${label}"]`)}.click(), true`);
+    evalJs(pressAt(...at));
+    await until(q('.board-editor'));
+    typeIn(text);
+    await closeEditor();
+  }
+  const fromEl = withType('rect', 'From');
+  const toEl = withType('ellipse', 'To');
+  const theArrow = `pizarraDebug.elements().find(e => e.type === 'arrow')`;
+  // An end sits on the middle of a side of its element's drawn box: the side
+  // it stores, or with none, one of the four.
+  const onSide = (elJs, side, p) => `(() => { const b = pizarraDebug.drawnBox((${elJs}).id); const m = {
+    top: [b.x + b.w / 2, b.y], right: [b.x + b.w, b.y + b.h / 2], bottom: [b.x + b.w / 2, b.y + b.h], left: [b.x, b.y + b.h / 2] };
+    return Object.entries(m).some(([k, q]) => (!${side} || k === ${side}) && Math.abs(q[0] - ${p}[0]) < 0.5 && Math.abs(q[1] - ${p}[1]) < 0.5); })()`;
+  const endsOn = `(() => { const a = ${theArrow}; if (!a) return false; const r = pizarraDebug.route(a.id); if (!r) return false;
+    const l = r[r.length - 1]; return ${onSide(fromEl, 'a.from_anchor', 'r[0]')} && ${onSide(toEl, 'a.to_anchor', 'l')}; })()`;
+  evalJs(`${q('button[aria-label="Arrow"]')}.click(), true`);
+  evalJs(`(() => { const a = ${fromEl}, b = ${toEl}; return ${drag('a.x + a.w / 2', 'a.y + a.h / 2', 'b.x + 10', 'b.y + b.h / 2')}; })()`);
+  await until(`${theArrow} && !pizarraDebug.busy()`);
+  const made = JSON.parse(evalJs(`JSON.stringify((() => { const a = ${theArrow}; return [a.from_id === (${fromEl}).id, a.to_id === (${toEl}).id, a.to_anchor, a.style, a.from_point, a.to_point]; })())`));
+  // Pressed in the middle of the rectangle: no side, it faces the ellipse.
+  // Let go by the ellipse's left dot: that side.
+  assert.deepEqual(made, [true, true, 'left', 'straight', null, null], 'the arrow joins the rectangle to the ellipse');
+  assert.equal(evalJs(`${theArrow}.from_anchor`), null, 'a start inside the rectangle takes no side');
+  assert.equal(evalJs(`${q('button[aria-label="Select"]')}.getAttribute('aria-pressed')`), 'true', 'back to Select after an arrow');
+  assert.equal(evalJs(`pizarraDebug.selection()[0] === (${theArrow}).id`), true, 'the new arrow is selected');
+  await untilIn(ab2, `${theArrow} && ${endsOn}`, 5000);
+  // Ana moves the rectangle; Mia moves the ellipse. Both see the arrow follow.
+  evalJs(key('Escape'));
+  evalJs(`(() => { const a = ${fromEl}; return ${drag('a.x + 20', 'a.y + 20', 'a.x - 180', 'a.y - 230')}; })()`);
+  await until(`${fromEl}.y === 5100 - 250 && !pizarraDebug.busy() && ${endsOn}`);
+  await untilIn(ab2, `${fromEl}.y === 5100 - 250 && ${endsOn}`, 5000);
+  evalIn(ab2, `(() => { const a = ${toEl}; return ${drag('a.x + 100', 'a.y + 100', 'a.x + 400', 'a.y + 250')}; })()`);
+  await untilIn(ab2, `${toEl}.x === -2300 + 300 && !pizarraDebug.busy() && ${endsOn}`);
+  await until(`${toEl}.x === -2300 + 300 && ${endsOn}`, 5000);
+  evalIn(ab2, key('Escape'));
+  // Elbow: every segment is level or upright, and the ends stay on.
+  evalJs(`(() => { const r = pizarraDebug.route((${theArrow}).id); const m = [(r[0][0] + r[1][0]) / 2, (r[0][1] + r[1][1]) / 2];
+    return ${pressAt('m[0]', 'm[1]')}; })()`);
+  await until(`pizarraDebug.selection()[0] === (${theArrow}).id && ${byText('.board-options .pana-segmented__item', 'Elbow')}`);
+  evalJs(`${byText('.board-options .pana-segmented__item', 'Elbow')}.click(), true`);
+  const square = `(() => { const r = pizarraDebug.route((${theArrow}).id); return r.length > 2 && r.slice(1).every((p, i) => p[0] === r[i][0] || p[1] === r[i][1]); })()`;
+  await until(`${theArrow}.style === 'elbow' && ${square} && ${endsOn} && !pizarraDebug.busy()`);
+  await untilIn(ab2, `${theArrow}.style === 'elbow' && ${square} && ${endsOn}`, 5000);
+  // A label: double-click the arrow and type; then Enter edits it again.
+  evalJs(key('Escape'));
+  // Half a unit above the line, as a whole-pixel click can land: still the arrow.
+  evalJs(`(() => { const r = pizarraDebug.route((${theArrow}).id); const { o, toClient } = ${overlayAt};
+    const [x, y] = toClient((r[0][0] + r[1][0]) / 2, (r[0][1] + r[1][1]) / 2 - 0.5);
+    o.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: x, clientY: y })); return true; })()`);
+  await until(`${q('.board-editor')} && pizarraDebug.editing() === (${theArrow}).id`);
+  assert.equal(evalJs(`${q('.board-editor')}.getAttribute('aria-label')`), 'Arrow label');
+  typeIn('maybe');
+  await closeEditor();
+  await until(`${theArrow}.label.s === 'maybe'`);
+  evalJs(key('Enter'));
+  await until(`pizarraDebug.editing() === (${theArrow}).id`);
+  evalJs(`document.execCommand('selectAll'), true`);
+  typeIn('yes');
+  await closeEditor();
+  await until(`${theArrow}.label.s === 'yes' && pizarraDebug.labelBox((${theArrow}).id)`);
+  await untilIn(ab2, `${theArrow}.label.s === 'yes' && pizarraDebug.labelBox((${theArrow}).id)`, 5000);
+  // The label is part of the arrow: a click on it selects the arrow.
+  evalJs(key('Escape'));
+  evalJs(`(() => { const b = pizarraDebug.labelBox((${theArrow}).id); return ${pressAt('b.x + b.w / 2', 'b.y + b.h / 2')}; })()`);
+  await until(`pizarraDebug.selection()[0] === (${theArrow}).id`);
+  // Deleting the ellipse leaves a free end where the arrow ended.
+  const lastEnd = JSON.parse(evalJs(`JSON.stringify((() => { const r = pizarraDebug.route((${theArrow}).id); return r[r.length - 1].map(Math.round); })())`));
+  evalJs(key('Escape'));
+  evalJs(pressOn(toEl));
+  await until(`pizarraDebug.selection()[0] === (${toEl}).id`);
+  evalJs(key('Delete'));
+  const freed = `(() => { const a = ${theArrow}; return !!a && !${toEl} && a.to_id === null && a.from_id === (${fromEl}).id
+    && JSON.stringify(a.to_point) === ${JSON.stringify(JSON.stringify(lastEnd))}; })()`;
+  await until(`${freed} && !pizarraDebug.busy()`);
+  await untilIn(ab2, freed, 5000);
+  ab('open', `${base}?as=ana@example.com&board=${boardId}`);
+  await until(boardReady);
+  await until(`${freed} && pizarraDebug.route((${theArrow}).id) && ${theArrow}.label.s === 'yes'`);
+  console.log('ok flow 16: an arrow follows both ends for both people, turns elbow, takes a label, and keeps a free end when its element goes');
   console.log('flows: all passed');
 } finally {
   try { ab('close'); } catch { /* already closed */ }
