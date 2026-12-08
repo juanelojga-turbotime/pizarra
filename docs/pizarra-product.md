@@ -208,6 +208,8 @@ The meeting of 4 Dec asked for a board that people who care about design enjoy l
 | Hint on an empty board | EmptyState, centred on the board |
 | First-use tips | Popover pointing at the toolbar, with "Next" and "Got it" |
 
+Nothing that floats over the board covers a control, a section's name or a selection handle (issue #41, 0.12.3). A Toast on the board shows above the bottom toolbar, not on it. The options of a selected section sit above the section's name. When a handle of the selected element lies under a control at the top or the bottom of the board (for example "Members"), that control fades and lets clicks through until the handle moves away, so the handle can always be grabbed.
+
 ### What is drawn by Pizarra itself
 
 Stickies, shapes, text, tables, arrows and sections are drawn on the canvas. They are not design system components. Their colours, fonts, corner radii and shadows still come from the design system's tokens, so the board matches the rest of Pana in both themes.

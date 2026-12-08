@@ -225,3 +225,15 @@ body.screen-board #view { max-width: none; padding: 0; height: 100dvh; }
 .board-name--phone { margin: 0; font-family: var(--pana-font-family); font-size: var(--pana-font-size-body); font-weight: 600; line-height: inherit; }
 .board--phone .board-bottom__row { grid-template-columns: 1fr auto; }
 .board--phone .board-bottom__row > span:first-child { display: none; }
+
+/* Issue #41: nothing floats over the toolbar, a section's name or a handle.
+   On the board, toasts rise above the bottom bar (ui/clear.js measures it).
+   A control with a selection handle under it fades and lets clicks through. */
+body.screen-board .pana-toast-region {
+  bottom: calc(max(var(--pana-space-4), env(safe-area-inset-bottom)) + var(--board-toast-lift, 0px) + var(--pana-space-2));
+}
+/* The wrappers let clicks through; only the controls in them catch them. */
+.board-top__end, .board-tools { pointer-events: none; }
+.board-top__end > *, .board-tools > * { pointer-events: auto; }
+.board-yield { opacity: 0.25; pointer-events: none !important; transition: opacity var(--pana-motion-duration-fast, 120ms) linear; }
+@media (prefers-reduced-motion: reduce) { .board-yield { transition: none; } }
