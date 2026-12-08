@@ -1,7 +1,7 @@
 // The camera: pan, zoom, fit, screen <-> board units (pizarra-frontend.md, section 9).
 // A camera is a plain object {x, y, zoom}: (x, y) is the board point at the
 // top-left of the view. Functions return a new camera; nothing here touches the DOM.
-import { ZOOM_MIN, ZOOM_MAX, ZOOM_STEPS, FIT_MARGIN } from '../limits.js';
+import { ZOOM_MIN, ZOOM_MAX, ZOOM_STEPS, FIT_MARGIN, PHONE_MIN_ZOOM, PHONE_MARGIN } from '../limits.js';
 
 export function makeCamera(x = 0, y = 0, zoom = 1) {
   return { x, y, zoom: clampZoom(zoom) };
@@ -57,6 +57,37 @@ export function fit(boxes, vw, vh, margin = FIT_MARGIN) {
   const room = (n) => Math.max(1, n - 2 * margin);
   const zoom = clampZoom(Math.min(1, room(vw) / Math.max(b.w, 1), room(vh) / Math.max(b.h, 1)));
   return { x: b.x + b.w / 2 - vw / 2 / zoom, y: b.y + b.h / 2 - vh / 2 / zoom, zoom };
+}
+
+// The camera a board opens at on a phone (issue #44): the fit, unless that is
+// below `minZoom`, where labels cannot be read. Then it opens at `minZoom`: an
+// axis the content fits in is centred, as the fit does; on an axis it does not
+// fit, the view starts at the top-left cluster of the content: the box nearest
+// the content's top-left corner, pulled back to take in any box beside it that
+// the view would cut. Pinching out shows the rest; "Fit" still fits it all.
+export function fitReadable(boxes, vw, vh, minZoom = PHONE_MIN_ZOOM, margin = PHONE_MARGIN) {
+  const cam = fit(boxes, vw, vh, margin);
+  const b = boundsOf(boxes);
+  if (!b || vw <= 0 || vh <= 0 || cam.zoom >= minZoom) return cam;
+  const zoom = clampZoom(minZoom);
+  const w = vw / zoom, h = vh / zoom, pad = margin / zoom;
+  let anchor = null, best = Infinity;
+  for (const box of boxes) {
+    const d = Math.hypot(box.x - b.x, box.y - b.y);
+    if (d < best) { best = d; anchor = box; }
+  }
+  const win = { x: anchor.x - pad, y: anchor.y - pad, w, h };
+  let x = anchor.x, y = anchor.y;
+  for (const box of boxes) {
+    if (!intersects(win, box)) continue;
+    x = Math.min(x, box.x);
+    y = Math.min(y, box.y);
+  }
+  return {
+    x: b.w + 2 * pad <= w ? b.x + b.w / 2 - w / 2 : x - pad,
+    y: b.h + 2 * pad <= h ? b.y + b.h / 2 - h / 2 : y - pad,
+    zoom,
+  };
 }
 
 // The part of the board in view, as a box.
