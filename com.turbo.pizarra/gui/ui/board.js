@@ -70,6 +70,7 @@ import { makeVoting } from './vote.js';
 import { onDot, topIds } from '../canvas/draw/vote.js';
 import { openHelp } from './help.js';
 import { showTips } from './tips.js';
+import { boardKeySource } from './keys.js';
 import { makeMirror, mirrorName } from './mirror.js';
 import { openExport } from './export.js';
 import { renderPng, download, fileName } from '../png.js';
@@ -1341,21 +1342,51 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     onCamera?.(cam);
   });
 
-  area.addEventListener('keydown', (e) => {
-    if (e.target !== area) return;
-    if (clipKey(e)) return; // C and V keep their default, so the copy and paste events come
-    if (tables.key(e) || select.key(e)) { e.preventDefault(); return; }
+  // The board's keys. Answers true when the key was used.
+  function boardKey(e) {
+    if (clipKey(e)) return true; // C and V keep their default, so the copy and paste events come
+    if (tables.key(e) || select.key(e)) { e.preventDefault(); return true; }
     if (e.shiftKey && e.code === 'Digit1' && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
       fitAll(true);
-      return;
+      return true;
     }
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key === '?') { e.preventDefault(); help(); return; }
-    if (e.key === 'Escape') { toolbar.setTool(canEdit() ? 'select' : 'hand'); onTool(toolbar.tool()); return; }
+    if (e.ctrlKey || e.metaKey || e.altKey) return false;
+    if (e.key === '?') { e.preventDefault(); help(); return true; }
+    if (e.key === 'Escape') { toolbar.setTool(canEdit() ? 'select' : 'hand'); onTool(toolbar.tool()); return true; }
     const tool = e.key.length === 1 ? toolbar.keyFor(e.key) : null;
-    if (tool) { e.preventDefault(); toolbar.setTool(tool); onTool(tool); }
-  });
+    if (tool) { e.preventDefault(); toolbar.setTool(tool); onTool(tool); return true; }
+    return false;
+  }
+  // Listened for on the document (issue #36): a clicked button of the board
+  // (a tool, zoom, the options bar, a tip's "Got it") keeps the focus, or leaves
+  // it on <body>, and the next key must still reach the board. ui/keys.js says
+  // which keys are the board's. A key taken from elsewhere brings the focus back
+  // to the board area, so the next ones (Space, the arrows, the copy and paste
+  // events) land there too.
+  // A dialog, or an auto Popover (a menu, the table picker), keeps the keys;
+  // tooltips and the tips are manual Popovers and do not.
+  const dialogOpen = () => {
+    try { return !!document.querySelector('dialog[open], [popover="auto"]:popover-open'); }
+    catch { return !!document.querySelector('dialog[open]'); }
+  };
+  // Text selected on the page (not in the board area): Ctrl or Cmd plus C copies
+  // it, and the board must not put its own copy over it.
+  const pageText = () => {
+    const sel = document.getSelection?.();
+    return !!sel && !sel.isCollapsed && !area.contains(sel.anchorNode);
+  };
+  const onKey = (e) => {
+    const from = boardKeySource(e, { area, root, dialogOpen: dialogOpen(), pageText: pageText() });
+    if (!from) return;
+    const before = document.activeElement;
+    if (!boardKey(e) || from === 'area') return;
+    // A key that moved the focus itself (Enter opens the editor or the section's
+    // name, "?" the shortcuts panel) keeps it there: taking it back would close them.
+    if (alive && root.isConnected && document.activeElement === before) area.focus({ preventScroll: true });
+  };
+  document.addEventListener('keydown', onKey);
+  cleanups.push(() => document.removeEventListener('keydown', onKey));
 
   function renderToolbar() {
     // A phone has no tools but the hand, whatever the role.
