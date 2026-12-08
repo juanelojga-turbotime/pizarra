@@ -1,6 +1,6 @@
 # Pizarra: implementation plan for the MVP
 
-Status: agreed with Juan, 7 Dec 2026, in a grill-me session. Updated the same day after Backstage got one repo per trick and Pana's empty shell (0.1.0) was merged as PR #7, and again after the FigJam design review and the move to Pana users (the People list and managers). Step 1 (0.1.1) and step 2 (0.2.0) are merged; step 3 is in progress, in two pull requests (3A, 0.2.1, and 3B, 0.3.0).
+Status: agreed with Juan, 7 Dec 2026, in a grill-me session. Updated the same day after Backstage got one repo per trick and Pana's empty shell (0.1.0) was merged as PR #7, and again after the FigJam design review and the move to Pana users (the People list and managers). Step 1 (0.1.1), step 2 (0.2.0) and step 3 (3A 0.2.1, 3B 0.3.0, and the fixes up to 0.3.3) are merged; step 4 (0.4.0) is in review.
 
 This file says in what order the MVP is built, and how each step gets from a branch to Juan's Pana. What the MVP does is in `pizarra-product.md`. How it is built is in `pizarra-tech.md`, `pizarra-backend.md` and `pizarra-frontend.md`. If this plan and those documents disagree about behaviour, they win and this plan is fixed.
 
@@ -160,7 +160,7 @@ The heart of Pizarra: people work on one board together.
 - **Gate: load.** With about 20 fake people for 5 minutes: 95th percentile of `pull` under 250 ms and of `sync` under 500 ms, no errors, Pizarra's handlers under half of the host's CPU. Also measured: what the data-changed signal costs.
 - **Gate: smoothness.** A board with 500 elements opens in under 2 seconds; 95% of frames under 16 ms while panning and zooming with 1,000 elements. Other people's changes show within about 1 second.
 - **Done when.** Juan and the teammate work on one board from two Panas: each sees the other's stickies within about a second, the selection lock holds (a sticky one of them has selected shows their border and cannot be touched by the other), an offline host shows the Banner and nothing is lost. The teammate opens Pizarra once and appears in the admin's People list, linked to their Pana user; the admin marks them as a manager; they create a board, own it, add a third person picked from the People list, and hand the board to another manager. A guest who is not a manager cannot create a board. "Add from Circle" lists the host's Circle on `.beta` and adds a person who is then linked on their first visit; if `get_circle` fails, the dialog says so and the answer is written into `pana-platform.md`. Every row of the new role table has a test as the admin and as a guest in each role. Both gates pass, with the numbers written into `pana-platform.md`.
-- **Merged:** not yet.
+- **Merged:** 7 Dec 2026: 3A (PR #13), its follow-up (PR #15), 3B (PR #16), and the fixes 0.3.1 (PR #19), 0.3.2 (PR #20) and 0.3.3 (PR #22). The host checks of 3B and the two gates are still to run on `.beta`.
 
 ### Step 3b. Fast `pull` and `sync` (0.3.1, M), only if the load gate fails
 
@@ -174,6 +174,14 @@ The heart of Pizarra: people work on one board together.
 - **Back end.** The shape and text types and their checks in `core/model.py`.
 - **Product features.** Shapes, text inside a shape, fill, text box, bold, lists and links.
 - **Done when.** Every shape can be drawn, filled, resized and written in. Bold, lists and links survive a reload and show the same for another person. Links open in a new tab, for viewers too. The line-breaking tests pass.
+- **Started before the gates (Juan, 7 Dec 2026).** Decision 6 says step 4 waits for the two gates on the host. They have only run on Juan's computer so far. Juan chose to start step 4 anyway, as step 2 started before step 1's host checks. The gates still run on `.beta`, at the latest in step 4's `.beta` check, and step 3b still follows if the load gate fails.
+- **How it was built, where it differs from or adds to the documents** (written back into them, 7 Dec 2026).
+  - Juan's decisions: a viewer's click opens a link, and for an editor Ctrl or Cmd plus click does (a click selects); a new shape takes the last fill picked for a shape, blue at first.
+  - Proposed sizes: a shape by click is 200 by 200, at least 20 a side; text boxes 16, 24 and 40; list indent 24 per level at the 16 size. In `core/limits.py` and `gui/limits.js`.
+  - `canvas/draw/frame.js` is new: where each element's text sits, the text area of each shape, the size of a text box, the link under the pointer and the resize maths, shared by the canvas, the editor and the tools, and tested under `node --test`.
+  - The formatting bar is a floating toolbar of IconButtons with a link row inside it, not a Popover, so the editor keeps its focus. The editor reads the DOM back into the text object after every input and draws itself again from the model.
+  - The browser flows add flow 15 (shapes, fill, resize, a text box with bold, a three-level list and a link, after a reload, for a second person, and a viewer opening the link). The speed script seeds half stickies and half shapes and text boxes, some with marks: on Juan's computer a 500-element board opens in about 130 ms and every frame at 1,000 elements drew in under 16 ms.
+  - The seven new icons (square, circle, diamond, text, numbered list, indent, outdent) are copied into `gui/icons.js` from `@hugeicons/core-free-icons` 4.4.0, as step 3's were.
 - **Merged:** not yet.
 
 ### Step 5. Arrows (0.5.0, M)

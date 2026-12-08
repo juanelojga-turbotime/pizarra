@@ -18,6 +18,11 @@
 //      sticky to each of its four pluses without losing them, and a click adds a
 //      neighbour of the same colour and width; the side handle switches the
 //      width; the options bar has no Width control and does not cover a plus.
+//  15. shapes and text (step 4): Ana draws a rectangle (click), an ellipse (drag)
+//      and a diamond, writes in each, fills and resizes the rectangle; a text
+//      box by drag holds bold, a numbered list nested to three levels and a
+//      link; after a reload and in Mia's session the text is the same; Ben, a
+//      viewer, opens the link with a click.
 //   node tests/e2e/flows.mjs
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -408,6 +413,93 @@ try {
     }
   }
   console.log('ok flow 14: every quick-add plus can be reached and clicked at 50%, 100% and 200%');
+
+  // 15. Shapes, text boxes, bold, lists and links (step 4).
+  const withType = (type, text) => `pizarraDebug.elements().find(e => e.type === ${JSON.stringify(type)} && e.text.s === ${JSON.stringify(text)})`;
+  const drag = (x0, y0, x1, y1) => `(() => { const { o, toClient } = ${overlayAt}; const [ax, ay] = toClient(${x0}, ${y0}); const [bx, by] = toClient(${x1}, ${y1});
+    ${ptr('pointerdown', 'ax', 'ay')}; for (let k = 1; k <= 8; k++) { const x = ax + (bx - ax) * k / 8, y = ay + (by - ay) * k / 8; ${ptr('pointermove', 'x', 'y')}; }
+    ${ptr('pointerup', 'bx', 'by')}; return true; })()`;
+  const typeIn = (text) => evalJs(`(document.querySelector('.board-editor').focus(), document.execCommand('insertText', false, ${JSON.stringify(text)}), true)`);
+  const editorKey = (k, opts = {}) => evalJs(`document.querySelector('.board-editor').dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(k)}, bubbles: true, cancelable: true, ...${JSON.stringify(opts)} })), true`);
+  const closeEditor = async () => { editorKey('Escape'); await until(`!${q('.board-editor')} && !pizarraDebug.busy()`); };
+  evalJs(`pizarraDebug.zoomTo(1), pizarraDebug.lookAt(-2600, 3200), true`);
+  const shapes = [['Rectangle', 'rect', 'Start', null], ['Ellipse', 'ellipse', 'Think', [-2600, 3000, -2400, 3120]], ['Diamond', 'diamond', 'Yes?', null]];
+  for (const [i, [label, type, text, box]] of shapes.entries()) {
+    evalJs(`${q(`button[aria-label="${label}"]`)}.click(), true`);
+    if (box) evalJs(drag(...box)); else evalJs(pressAt(-3000 + i * 400, 3400));
+    await until(q('.board-editor'));
+    typeIn(text);
+    await closeEditor();
+    const el = evalJs(`JSON.stringify(${withType(type, text)})`);
+    assert.ok(el && el !== 'undefined', `${type} with its text`);
+    const got = JSON.parse(el);
+    if (box) assert.deepEqual([got.w, got.h], [200, 120], 'the ellipse has the dragged size');
+    else assert.deepEqual([got.w, got.h], [200, 200], `the ${type} has the default size`);
+    assert.equal(got.fill, 'blue', `a new ${type} is blue`);
+    assert.equal(evalJs(`${q('button[aria-label="Select"]')}.getAttribute('aria-pressed')`), 'true', 'back to Select');
+  }
+  // Fill and resize the rectangle.
+  evalJs(pressOn(withType('rect', 'Start')));
+  await until(`pizarraDebug.selection().length === 1 && ${q('.board-options [aria-label="No fill"]')}`);
+  evalJs(`${q('.board-swatch--green')}.click(), true`);
+  await until(`${withType('rect', 'Start')}.fill === 'green'`);
+  evalJs(`${q('.board-options [aria-label="No fill"]')}.click(), true`);
+  await until(`${withType('rect', 'Start')}.fill === 'none'`);
+  evalJs(`(() => { const el = ${withType('rect', 'Start')}; return ${drag('el.x + el.w', 'el.y + el.h', 'el.x + el.w + 100', 'el.y + el.h + 60')}; })()`);
+  await until(`${withType('rect', 'Start')}.w === 300 && ${withType('rect', 'Start')}.h === 260 && !pizarraDebug.busy()`);
+  evalJs(key('Escape'));
+  // A text box by drag: fixed width, with bold, a nested numbered list and a link.
+  evalJs(`${q('button[aria-label="Text"]')}.click(), true`);
+  evalJs(drag(-3000, 3800, -2700, 3830));
+  await until(q('.board-editor'));
+  typeIn('Plan');
+  evalJs(`document.execCommand('selectAll'), true`);
+  editorKey('b', { ctrlKey: true });
+  editorKey('End');
+  evalJs(`(() => { const s = getSelection(); s.selectAllChildren(document.querySelector('.board-editor')); s.collapseToEnd(); return true; })()`);
+  editorKey('Enter');
+  evalJs(`${q('.board-format button[aria-label="Numbered list"]')}.click(), true`);
+  typeIn('One');
+  editorKey('Enter');
+  editorKey('Tab');
+  typeIn('Two');
+  editorKey('Enter');
+  editorKey('Tab');
+  typeIn('Three');
+  editorKey('Enter');
+  editorKey('Enter');
+  typeIn('see docs');
+  evalJs(`(() => { const s = getSelection(); s.modify('extend', 'backward', 'word'); return String(s); })()`);
+  evalJs(`${q('.board-format button[aria-label="Link"]')}.click(), true`);
+  await until(`!${q('.board-format__link')}.hidden`);
+  fill('.board-format__link input', 'example.com/docs');
+  submit('.board-format__link');
+  await until(`${q('.board-editor a')}`);
+  await closeEditor();
+  const want = { s: 'Plan\nOne\nTwo\nThree\nsee docs', marks: [{ bold: [0, 4] }, { link: [23, 27], href: 'https://example.com/docs' },
+    { line: 1, list: 'number', level: 1 }, { line: 2, list: 'number', level: 2 }, { line: 3, list: 'number', level: 3 }] };
+  const textBox = `pizarraDebug.elements().find(e => e.type === 'text')`;
+  assert.deepEqual(JSON.parse(evalJs(`JSON.stringify(${textBox}.text)`)), want, 'the text box text');
+  assert.deepEqual(JSON.parse(evalJs(`JSON.stringify([${textBox}.w, ${textBox}.fixed_width])`)), [300, true], 'a dragged text box keeps its width');
+  ab('open', `${base}?as=ana@example.com&board=${boardId}`);
+  await until(boardReady);
+  await until(textBox);
+  assert.deepEqual(JSON.parse(evalJs(`JSON.stringify(${textBox}.text)`)), want, 'the text after a reload');
+  await untilIn(ab2, `JSON.stringify(${textBox}?.text) === ${JSON.stringify(JSON.stringify(want))}`, 5000);
+  // Ben, as a viewer, opens the link with a click.
+  await openMembers();
+  await addPerson('Ben', 'Viewer');
+  click('dialog[open] [data-dialog-close]');
+  ab2('open', `${base}?as=ben@example.com&board=${boardId}`);
+  await untilIn(ab2, `${boardReady} && pizarraDebug.role() === 'viewer' && ${textBox}`);
+  const opened = evalIn(ab2, `(() => { window.__opened = []; HTMLAnchorElement.prototype.click = function () { window.__opened.push(this.href + ' ' + this.target); };
+    const el = ${textBox}; const b = pizarraDebug.drawnBox(el.id);
+    for (let y = b.y; y < b.y + b.h; y += 4) for (let x = b.x; x < b.x + b.w; x += 4) {
+      if (pizarraDebug.linkAt(x, y)) { const { o, toClient } = ${overlayAt}; const [cx, cy] = toClient(x + 2, y + 2);
+        ${ptr('pointerdown', 'cx', 'cy')}; ${ptr('pointerup', 'cx', 'cy')}; return window.__opened.join(','); } }
+    return 'no link found'; })()`);
+  assert.equal(opened, 'https://example.com/docs _blank', 'a viewer opens the link in a new tab');
+  console.log('ok flow 15: shapes, fill, resize, a text box with bold, lists and a link, the same after a reload, for Mia, and for a viewer');
   console.log('flows: all passed');
 } finally {
   try { ab('close'); } catch { /* already closed */ }

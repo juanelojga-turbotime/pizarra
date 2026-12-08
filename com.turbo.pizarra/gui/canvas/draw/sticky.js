@@ -5,7 +5,7 @@
 import {
   STICKY_W, STICKY_WIDE_W, STICKY_MIN_H, STICKY_PAD, STICKY_FONT, STICKY_LINE, AUTHOR_FONT, FAR_ZOOM,
 } from '../../limits.js';
-import { textOf } from '../../text/model.js';
+import { laidOut, paintText, paintFarLines } from './text.js';
 
 export const RADIUS = 6;
 export const LINE_H = STICKY_FONT * STICKY_LINE;
@@ -21,8 +21,9 @@ export function stickyHeight(lineCount, showAuthor) {
   return Math.max(STICKY_MIN_H, Math.ceil(2 * STICKY_PAD + lineCount * LINE_H + (showAuthor ? AUTHOR_H : 0)));
 }
 
+// The laid-out lines of a sticky's text.
 export function stickyLines(el, layout, tokens) {
-  return layout.lines(el.id, textOf(el.text), textWidth(el.w), fontOf(tokens));
+  return laidOut(el, layout, tokens).laid.lines;
 }
 
 function roundRect(ctx, x, y, w, h, r) {
@@ -40,18 +41,8 @@ export function drawSticky(ctx, el, zoom, tokens, layout, { hideText = false, au
     ctx.fillStyle = fill;
     ctx.fillRect(el.x, el.y, el.w, el.h);
     if (hideText) return;
-    const lines = stickyLines(el, layout, tokens);
-    ctx.fillStyle = ink;
-    ctx.globalAlpha = 0.35;
-    const lw = textWidth(el.w);
-    lines.forEach((line, i) => {
-      if (!line.trim()) return;
-      const y = el.y + STICKY_PAD + i * LINE_H + LINE_H * 0.3;
-      if (y + LINE_H * 0.4 > el.y + el.h - STICKY_PAD) return;
-      const len = Math.min(lw, Math.max(8, line.length * STICKY_FONT * 0.5));
-      ctx.fillRect(el.x + STICKY_PAD, y, len, LINE_H * 0.4);
-    });
-    ctx.globalAlpha = 1;
+    const { frame, laid } = laidOut(el, layout, tokens);
+    paintFarLines(ctx, frame, laid, ink, el.y + el.h - STICKY_PAD);
     return;
   }
   ctx.save();
@@ -66,20 +57,12 @@ export function drawSticky(ctx, el, zoom, tokens, layout, { hideText = false, au
   roundRect(ctx, el.x, el.y, el.w, el.h, RADIUS);
   ctx.fill();
   if (!hideText) {
-    const lines = stickyLines(el, layout, tokens);
-    ctx.fillStyle = ink;
-    ctx.font = fontOf(tokens);
-    ctx.textBaseline = 'top';
-    const bottom = el.y + el.h - STICKY_PAD - (el.show_author ? AUTHOR_H : 0);
+    const { frame, laid } = laidOut(el, layout, tokens);
     ctx.save();
     ctx.beginPath();
     ctx.rect(el.x, el.y, el.w, el.h);
     ctx.clip();
-    lines.forEach((line, i) => {
-      const y = el.y + STICKY_PAD + i * LINE_H + (LINE_H - STICKY_FONT) / 2;
-      if (y > bottom) return;
-      ctx.fillText(line, el.x + STICKY_PAD, y);
-    });
+    paintText(ctx, frame, laid, ink, el.y + el.h - STICKY_PAD - (el.show_author ? AUTHOR_H : 0));
     ctx.restore();
   }
   if (el.show_author && authorLabel) {

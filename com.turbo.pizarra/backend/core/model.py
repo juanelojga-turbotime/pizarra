@@ -1,6 +1,7 @@
 """The element format and its checks (pizarra-backend.md, section 6).
 
-Step 3 knows one type, the sticky. Later steps add their types to TYPES. The
+Step 3 knew the sticky; step 4 adds the shapes and the text box. Later steps
+add their types to TYPES. The
 server checks the merged element after every create and set, never only the
 fields sent, and refuses unknown fields so a typo is never stored.
 """
@@ -20,7 +21,13 @@ IMMUTABLE = ("id", "type") + SERVER_SET
 
 TYPES = {
     "sticky": ("color", "wide", "text", "show_author"),
+    "rect": ("fill", "text"),
+    "ellipse": ("fill", "text"),
+    "diamond": ("fill", "text"),
+    "text": ("text", "size", "fixed_width"),
 }
+SHAPES = ("rect", "ellipse", "diamond")
+TEXT_SIZES = ("small", "medium", "large")
 
 LINK_PREFIXES = ("http://", "https://", "mailto:")
 LISTS = ("bullet", "number")
@@ -116,6 +123,15 @@ def check(el):
             raise _bad("color must be a tint name.")
         _bool(el, "wide")
         _bool(el, "show_author")
+        check_text(el["text"])
+    elif kind in SHAPES:
+        if el["fill"] != "none" and el["fill"] not in TINTS:
+            raise _bad("fill must be a tint name or none.")
+        check_text(el["text"])
+    elif kind == "text":
+        if el["size"] not in TEXT_SIZES:
+            raise _bad("size must be small, medium or large.")
+        _bool(el, "fixed_width")
         check_text(el["text"])
     if len(encode(el).encode("utf-8")) > limits.MAX_ELEMENT_BYTES:
         raise Fail("too_large", "The element would be larger than %d bytes." % limits.MAX_ELEMENT_BYTES)

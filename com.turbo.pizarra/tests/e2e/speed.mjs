@@ -64,7 +64,8 @@ const ID_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789
 const newId = () => [...randomBytes(20)].map((b) => ID_CHARS[b % 62]).join('');
 const COLORS = ['yellow', 'orange', 'pink', 'purple', 'blue', 'teal', 'green', 'cyan', 'red'];
 
-// A board with `count` stickies on a grid, with a few lines of text each.
+// A board with `count` elements on a grid, with a few lines of text each: half
+// stickies, the rest shapes and text boxes, some with bold, lists and links.
 function seed(data, name, count) {
   const board = call(data, 'create_board', 'event', { name }).board.id;
   let version = 0;
@@ -72,11 +73,16 @@ function seed(data, name, count) {
   for (let start = 0; start < count; start += 200) {
     const changes = [];
     for (let i = start; i < Math.min(count, start + 200); i++) {
-      changes.push({ op: 'create', el: {
-        id: newId(), type: 'sticky', x: (i % cols) * 240, y: Math.floor(i / cols) * 240, w: 200, h: 200,
-        z: 'a0', locked: false, color: COLORS[i % COLORS.length], wide: false, show_author: true,
-        text: { s: `Sticky ${i + 1}: an idea for the board, long enough to wrap on three or four lines.`, marks: [] },
-      } });
+      const x = (i % cols) * 240;
+      const y = Math.floor(i / cols) * 240;
+      const s = `Item ${i + 1}: an idea for the board,\nlong enough to wrap on three or four lines.`;
+      const marks = i % 3 ? [] : [{ bold: [0, 4] }, { link: [9, 13], href: 'https://example.com' }, { line: 1, list: 'bullet', level: 2 }];
+      const kind = ['sticky', 'sticky', 'rect', 'ellipse', 'diamond', 'text'][i % 6];
+      const el = { id: newId(), type: kind, x, y, w: 200, h: 200, z: 'a0', locked: false, text: { s, marks } };
+      if (kind === 'sticky') Object.assign(el, { color: COLORS[i % COLORS.length], wide: false, show_author: true });
+      else if (kind === 'text') Object.assign(el, { size: 'medium', fixed_width: true });
+      else Object.assign(el, { fill: COLORS[i % COLORS.length] });
+      changes.push({ op: 'create', el });
     }
     const reply = call(data, 'sync', 'event', { board_id: board, since_version: version,
       changes: JSON.stringify(changes), presence: '' });

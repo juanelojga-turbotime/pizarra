@@ -9,7 +9,7 @@ from contextlib import redirect_stdout
 from unittest import mock
 
 from helpers import BACKEND, caller, load_module
-from synchelp import SyncCase, create, delete, set_, sticky
+from synchelp import SyncCase, create, delete, set_, shape, sticky, textbox
 from test_rules import ANA, BEN, EVE, MIA
 
 
@@ -88,6 +88,7 @@ class VersionsTest(SyncCase):
 
     def test_roles(self):
         self.assertEqual(self.sync([], who=BEN)["error"], "role_refused")
+        self.assertEqual(self.sync([create(shape()), create(textbox())], who=BEN)["error"], "role_refused")
         self.assertEqual(self.pull(0, who=EVE)["error"], "not_member")
         self.ok(self.call("rename_board", "event", payload={"board_id": self.board, "name": "R"}))
 

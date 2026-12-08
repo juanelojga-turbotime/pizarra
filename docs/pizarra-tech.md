@@ -123,7 +123,7 @@ Common fields: `id`, `type`, `x`, `y`, `w`, `h`, `z`, `locked`, `author`, `autho
 | Type | Extra fields |
 |---|---|
 | `sticky` | `color` (token name), `wide` (boolean), `text`, `show_author` |
-| `rect`, `ellipse`, `diamond` | `fill` (token name or none), `text` |
+| `rect`, `ellipse`, `diamond` | `fill` (token name or `none`), `text` |
 | `text` | `text`, `size` (small, medium, large), `fixed_width` |
 | `table` | `row_ids`, `col_ids` (ordered lists of stable ids), `col_widths` (by column id), `cells` (a map from `"<row id>:<col id>"` to text) |
 | `arrow` | `from_id`, `to_id`, `from_anchor`, `to_anchor`, `from_point`, `to_point` (for a free end), `style` (straight, elbow), `label` |

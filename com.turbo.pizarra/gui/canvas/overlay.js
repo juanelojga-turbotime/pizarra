@@ -4,8 +4,9 @@
 // the "Not saved, retrying" mark, and the Pana glow.
 import { HANDLE_PX, GLOW_MS, QUICK_ADD_GAP } from '../limits.js';
 import { toScreen } from './camera.js';
-import { drawSticky } from './draw/sticky.js';
-import { byZ } from './scene.js';
+import { byZ, drawElement, drawnBox } from './scene.js';
+import { isShape } from './draw/frame.js';
+import { shapePath } from './draw/shape.js';
 
 const SIDES = ['right', 'bottom', 'left', 'top'];
 
@@ -38,9 +39,23 @@ export function nearPluses(el, cam, sx, sy) {
 // The width handle of a selected sticky: the middle of its right edge.
 export const handlePoint = (el) => [el.x + el.w, el.y + el.h / 2];
 
-function screenBox(cam, el) {
-  const [x, y] = toScreen(cam, el.x, el.y);
-  return { x, y, w: el.w * cam.zoom, h: el.h * cam.zoom };
+// The resize handles of a selected shape (corners and sides) or text box (the
+// two sides), in board units, on the box it is drawn in.
+export function resizeHandles(el, box) {
+  const { x, y, w, h } = box;
+  if (el.type === 'text') return [{ key: 'w', x, y: y + h / 2 }, { key: 'e', x: x + w, y: y + h / 2 }];
+  if (!isShape(el)) return [];
+  return [
+    { key: 'nw', x, y }, { key: 'n', x: x + w / 2, y }, { key: 'ne', x: x + w, y },
+    { key: 'e', x: x + w, y: y + h / 2 }, { key: 'se', x: x + w, y: y + h },
+    { key: 's', x: x + w / 2, y: y + h }, { key: 'sw', x, y: y + h }, { key: 'w', x, y: y + h / 2 },
+  ];
+}
+
+function screenBox(cam, el, s) {
+  const box = s && s.tokens ? drawnBox(el, s.layout, s.tokens) : el;
+  const [x, y] = toScreen(cam, box.x, box.y);
+  return { x, y, w: box.w * cam.zoom, h: box.h * cam.zoom };
 }
 
 function tag(ctx, text, x, y, color, tokens) {
@@ -56,26 +71,39 @@ function tag(ctx, text, x, y, color, tokens) {
 }
 
 // s: { store, selection: Set, held: Map id -> person, drag: {ids, dx, dy} | null,
+//      resize: {el} | null (the element at its new size), create: box | null,
+//      editing: bool,
 //      box: {x, y, w, h} board | null, hover: id | null, showPlus: bool,
 //      unsaved: Set | null, glow: Map id -> start ms, now: ms, layout, authorLabel,
 //      nameTag(person) -> string, retryingLabel }
 export function drawOverlay(ctx, cam, width, height, tokens, s) {
   const z = cam.zoom;
+  s = { ...s, tokens };
+  // The element being resized, drawn at its new size.
+  if (s.resize) {
+    ctx.save();
+    ctx.setTransform(ctx.getTransform().scale(z, z).translate(-cam.x, -cam.y));
+    drawElement(ctx, s.resize.el, z, tokens, s.layout, { authorLabel: s.authorLabel });
+    ctx.restore();
+  }
   // Elements being dragged, drawn where they will land.
   if (s.drag) {
     const els = [...s.drag.ids].map((id) => s.store.get(id)).filter(Boolean).sort(byZ);
     ctx.save();
     ctx.setTransform(ctx.getTransform().scale(z, z).translate(-cam.x + s.drag.dx, -cam.y + s.drag.dy));
-    for (const el of els) drawSticky(ctx, el, z, tokens, s.layout, { authorLabel: s.authorLabel });
+    for (const el of els) drawElement(ctx, el, z, tokens, s.layout, { authorLabel: s.authorLabel });
     ctx.restore();
   }
-  const off = (el) => (s.drag && s.drag.ids.has(el.id) ? { ...el, x: el.x + s.drag.dx, y: el.y + s.drag.dy } : el);
+  const off = (el) => {
+    if (s.resize && s.resize.el.id === el.id) return s.resize.el;
+    return s.drag && s.drag.ids.has(el.id) ? { ...el, x: el.x + s.drag.dx, y: el.y + s.drag.dy } : el;
+  };
 
   // Others' holds.
   for (const [id, person] of s.held) {
     const el = s.store.get(id);
     if (!el) continue;
-    const b = screenBox(cam, off(el));
+    const b = screenBox(cam, off(el), s);
     const color = tokens.onTints[person.color] || tokens.accent;
     ctx.strokeStyle = color;
     ctx.lineWidth = 2;
@@ -88,7 +116,7 @@ export function drawOverlay(ctx, cam, width, height, tokens, s) {
     const el = s.store.get(id);
     const t = (s.now - start) / GLOW_MS;
     if (!el || t >= 1) continue;
-    const b = screenBox(cam, el);
+    const b = screenBox(cam, el, s);
     ctx.save();
     ctx.globalAlpha = 1 - t;
     ctx.shadowColor = tokens.accent;
@@ -105,18 +133,28 @@ export function drawOverlay(ctx, cam, width, height, tokens, s) {
   for (const id of s.selection) {
     const el = s.store.get(id);
     if (!el) continue;
-    const b = screenBox(cam, off(el));
+    const b = screenBox(cam, off(el), s);
     ctx.strokeRect(b.x - 1, b.y - 1, b.w + 2, b.h + 2);
   }
-  if (s.selection.size === 1 && !s.drag && s.canEdit) {
+  if (s.selection.size === 1 && !s.drag && s.canEdit && !s.editing) {
     const el = s.store.get([...s.selection][0]);
-    if (el && el.type === 'sticky') {
+    if (el && el.type === 'sticky' && !el.locked) {
       const [hx, hy] = toScreen(cam, ...handlePoint(el));
       ctx.fillStyle = tokens.surface;
       ctx.beginPath();
       ctx.arc(hx, hy, HANDLE_PX, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+    } else if (el && !el.locked) {
+      const shown = off(el);
+      ctx.fillStyle = tokens.surface;
+      ctx.lineWidth = 1.5;
+      for (const hd of resizeHandles(shown, drawnBox(shown, s.layout, tokens))) {
+        const [hx, hy] = toScreen(cam, hd.x, hd.y);
+        ctx.fillRect(hx - HANDLE_PX / 2 - 1, hy - HANDLE_PX / 2 - 1, HANDLE_PX + 2, HANDLE_PX + 2);
+        ctx.strokeRect(hx - HANDLE_PX / 2 - 1, hy - HANDLE_PX / 2 - 1, HANDLE_PX + 2, HANDLE_PX + 2);
+      }
+      ctx.lineWidth = 2;
     }
   }
 
@@ -144,6 +182,20 @@ export function drawOverlay(ctx, cam, width, height, tokens, s) {
     }
   }
 
+  // The shape or text box being drawn out.
+  if (s.create) {
+    const c = s.create;
+    const [x, y] = toScreen(cam, c.x, c.y);
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = tokens.accent;
+    ctx.lineWidth = 1.5;
+    if (c.type) shapePath(ctx, c.type, x, y, c.w * z, c.h * z);
+    else { ctx.beginPath(); ctx.rect(x, y, c.w * z, c.h * z); }
+    ctx.stroke();
+    ctx.restore();
+  }
+
   // The selection box being dragged out.
   if (s.box) {
     const [x, y] = toScreen(cam, s.box.x, s.box.y);
@@ -162,7 +214,7 @@ export function drawOverlay(ctx, cam, width, height, tokens, s) {
     for (const id of s.unsaved) {
       const el = s.store.get(id);
       if (!el) continue;
-      const b = screenBox(cam, el);
+      const b = screenBox(cam, el, s);
       if (b.x > width || b.y > height || b.x + b.w < 0 || b.y + b.h < 0) continue;
       const text = s.retryingLabel;
       const w = ctx.measureText(text).width + 12;
