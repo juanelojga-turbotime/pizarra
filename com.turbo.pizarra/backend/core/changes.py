@@ -104,8 +104,10 @@ def _create(board, change, via):
     el = _client_fields(el)
     stored, deleted = _load(board, el.get("id"))
     if stored is not None and not deleted:
-        if _client_fields(stored) == el:
-            return  # a retry
+        # A retry: every field sent is as stored. A Pana's retry may leave out
+        # what the server filled in the first time (core/place.py).
+        if all(k in stored and stored[k] == v for k, v in el.items()):
+            return
         raise Fail("bad_input", "This id is already used.")
     if stored is not None:
         # Bringing a tombstone back (undo of a delete) keeps who made it.

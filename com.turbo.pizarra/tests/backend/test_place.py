@@ -169,8 +169,22 @@ class RefTest(PanaCase):
 
     def test_a_ref_used_twice_is_refused(self):
         r = self.ok_sync([pana(note("a"), ref="n"), pana(note("b"), ref="n")])
-        self.assertEqual([(x["code"], x.get("ref")) for x in r["refused"]], [("bad_input", None)])
+        self.assertEqual([(x["code"], x.get("ref")) for x in r["refused"]], [("bad_input", "n")])
+        self.assertIsNotNone(r["refused"][0]["id"])
         self.assertEqual(len(r["created"]), 1)
+
+    def test_a_create_with_its_own_id_is_safe_to_send_twice(self):
+        # Fields left out the first time are filled in and placed; the same
+        # change again is a retry, not "already used" (SKILL.md promises it).
+        eid = "pn" + "0" * 18
+        change = pana(dict(note("Once"), id=eid))
+        first = self.ok_sync([change])
+        self.assertEqual((first["refused"], first["created"]), ([], [eid]))
+        again = self.ok_sync([pana(dict(note("Once"), id=eid))])
+        self.assertEqual((again["refused"], again["created"]), ([], []))
+        self.assertEqual(self.version(), (1, 1))
+        other = self.ok_sync([pana(dict(note("Other"), id=eid))])
+        self.assertEqual([x["code"] for x in other["refused"]], ["bad_input"])
 
     def test_a_refused_create_gives_its_ref_back(self):
         r = self.ok_sync([pana(note("a", color="gray"), ref="bad")])
@@ -288,6 +302,11 @@ class SectionGridTest(PanaCase):
                            "via": "pana"} for el in made])
         self.assertEqual(len(r["refused"]), 4)
         self.assertEqual(self.element(sec)["h"], 400)
+
+    def test_a_move_of_a_missing_element_is_not_found(self):
+        self.make_section()
+        r = self.ok_sync([{"op": "set", "id": "zz" + "0" * 18, "fields": {}, "in_section": "Went well"}])
+        self.assertEqual([x["code"] for x in r["refused"]], ["not_found"])
 
     def test_a_move_of_a_held_element_is_refused_and_takes_no_place(self):
         self.make_section()

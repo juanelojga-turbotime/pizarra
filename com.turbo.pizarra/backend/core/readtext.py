@@ -165,3 +165,15 @@ def board_text(name, elements, vote):
             return "\n".join(out), True
         out.append(line)
     return "\n".join(out), False
+
+
+def bounds(elements):
+    """The box around the board's content, arrows left out, or None on an empty
+    board. A Pana puts a recipe to the right of it (SKILL.md, "Recipes")."""
+    boxes = [el for el in elements if el["type"] != "arrow"]
+    if not boxes:
+        return None
+    x = min(el["x"] for el in boxes)
+    y = min(el["y"] for el in boxes)
+    return {"x": x, "y": y, "w": max(el["x"] + el["w"] for el in boxes) - x,
+            "h": max(el["y"] + el["h"] for el in boxes) - y}

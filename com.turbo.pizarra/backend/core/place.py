@@ -317,13 +317,14 @@ def prepare(conn, board_id, items, holders=None, caller_id=None):
                 _check_in(change["_in"])
                 if "id" in el and not is_element_id(el["id"]):
                     raise Fail("bad_input", "id is not an element id.")
+                if "id" not in el:
+                    el["id"] = db.new_id(NEW_ID)
                 if ref is not None:
                     if not isinstance(ref, str) or not 0 < len(ref) <= MAX_REF:
                         raise Fail("bad_input", "ref must be a short name of 1 to %d characters." % MAX_REF)
                     if ref in out.refs:
+                        change["_ref"] = ref  # so the refusal names it
                         raise Fail("bad_input", "The ref %s is used twice in this call." % ref)
-                if "id" not in el:
-                    el["id"] = db.new_id(NEW_ID)
                 if ref is not None:
                     out.refs[ref] = el["id"]
                     out.ref_of[el["id"]] = ref
@@ -353,9 +354,19 @@ def prepare(conn, board_id, items, holders=None, caller_id=None):
                 for end in model.ENDS:
                     if end + "_id" in holder:
                         holder[end + "_id"] = real(holder[end + "_id"])
-    # 3. defaults, and z above everything, in the order of the creates.
+    # 3. defaults, and z above everything, in the order of the creates. A
+    # create whose id is already a live element is left as it was sent: it is
+    # a retry, or refused as "already used" when it is applied.
+    live = board.all()
     creates = [c for c in work if isinstance(c, dict) and c.get("op") == "create"
-               and isinstance(c.get("el"), dict)]
+               and isinstance(c.get("el"), dict) and c["el"].get("id") not in live]
+    for change in work:
+        if (isinstance(change, dict) and change.get("op") == "create"
+                and isinstance(change.get("el"), dict) and change["el"].get("id") in live):
+            el = change["el"]
+            for key in ("text", "label"):
+                if key in el:
+                    el[key] = _plain_text(el[key])  # as the first send stored it
     top = None
     if any("z" not in c["el"] for c in creates):
         top = board.top_z()
@@ -375,7 +386,7 @@ def prepare(conn, board_id, items, holders=None, caller_id=None):
         elif zkey.valid(el["z"]) and (top is None or el["z"] > top):
             top = el["z"]
     creates = [c for c in work if isinstance(c, dict) and c.get("op") == "create"
-               and isinstance(c.get("el"), dict)]
+               and isinstance(c.get("el"), dict) and c["el"].get("id") not in live]
     new_by_id = {c["el"]["id"]: c["el"] for c in creates}
     # 4. placement.
     placed = []   # (change, element to place, section or None)
@@ -402,6 +413,9 @@ def prepare(conn, board_id, items, holders=None, caller_id=None):
                 and "x" not in change["fields"] and "y" not in change["fields"]):
             eid = change.get("id")
             stored = board.all().get(eid) if isinstance(eid, str) else None
+            if stored is None and not change["fields"]:
+                _refuse(work, change, Fail("not_found", "There is no such element."))
+                continue
             if stored is None or stored["type"] in ("arrow", "section"):
                 continue  # applying it gives the right refusal, or it stays where it is
             if stored.get("locked") or holders.get(stored["id"], caller_id) != caller_id:
