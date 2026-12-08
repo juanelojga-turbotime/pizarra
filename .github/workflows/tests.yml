@@ -20,15 +20,5 @@ jobs:
           node-version: "22"
       - name: Unit and integration tests
         run: bash com.turbo.pizarra/tests/run.sh
-
-  version-bump:
-    # Every pull request raises `version` in manifest.json (pizarra-plan.md, section 3).
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          # Full history, so the check can find where the branch left the base.
-          fetch-depth: 0
-      - name: Manifest version is higher than the base
-        run: python3 dev/check_version_bump.py "origin/${{ github.base_ref }}"
+      - name: Tests for the dev tools
+        run: python3 -m unittest discover -s dev -p 'test_*.py'

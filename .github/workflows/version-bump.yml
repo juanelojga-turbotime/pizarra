@@ -1,0 +1,55 @@
+name: version-bump
+
+# After a merge into release/next that changes the trick, raise the patch
+# number of `version` in com.turbo.pizarra/manifest.json (pizarra-plan.md,
+# section 3). Pull requests leave `version` alone. main gets the new version
+# by fast-forward from release/next, so it needs no job of its own.
+# A push made with GITHUB_TOKEN starts no workflow, so this does not loop.
+
+on:
+  push:
+    branches: [release/next]
+    paths: ["com.turbo.pizarra/**"]
+
+concurrency:
+  group: version-bump
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  bump:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: release/next
+          # Full history, so the script can compare the commits before and after the push.
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Raise the patch version
+        id: bump
+        run: |
+          version="$(python3 dev/bump_version.py "${{ github.event.before }}" "${{ github.sha }}")"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Commit and push
+        if: steps.bump.outputs.version != ''
+        env:
+          VERSION: ${{ steps.bump.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add com.turbo.pizarra/manifest.json
+          git commit -m "Version $VERSION"
+          for attempt in 1 2 3; do
+            if git push origin HEAD:release/next; then
+              exit 0
+            fi
+            echo "Push rejected (attempt $attempt): rebasing on release/next"
+            git pull --rebase origin release/next
+          done
+          echo "Could not push the version commit after 3 attempts"
+          exit 1
