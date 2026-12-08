@@ -177,6 +177,7 @@ While the queue holds changes, a `beforeunload` handler asks the browser to warn
 |---|---|
 | The handler answered `{"ok": false, "error": c}` | `c` |
 | The SDK threw with status 410 | `share_ended` (the SDK has already told Pana, which closes the trick) |
+| 401 | `no_session` (the SDK already fetched a fresh token and tried once more, so there is no Pana session: the trick was opened outside Pana) |
 | 413 | `too_large` |
 | 400 or 404 | `bad_request` (a bug; logged to the console) |
 | 500 | `server_error` |
@@ -608,6 +609,7 @@ The interface shows its own text for each code. The English and Spanish texts li
 | `too_large` | "That's too big for one board." | Toast |
 | `limit_reached` | "This board is full." | Toast |
 | `internal`, `server_error` | "Something went wrong on the host." | Toast |
+| `no_session` | "Open Pizarra from your Pana." | Toast; when the board list or a board cannot load, the same text in place of the screen, with no "Try again" (issue #40) |
 | `offline` | "Can't reach the host. Your changes will be sent when it's back." | Banner |
 | `no_caller`, `bad_request` | "Something went wrong." | Toast; logged |
 
