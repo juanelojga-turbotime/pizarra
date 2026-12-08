@@ -22,12 +22,13 @@ Every call answers one JSON object. A failure is `{"ok": false, "error": "<code>
 
 ### Queries
 
-- `list_boards` (no inputs, anyone): `boards`, each with `id`, `name`, `role` (`admin`, `owner`, `editor` or `viewer`), `updated_at` (Unix seconds), `element_count`; newest first. All boards for the admin, only their own boards for a guest. Also `is_admin`, `is_manager`, `admin_name` and `my_name` (null until the guest has given a name).
+- `list_boards` (no inputs, anyone): `boards`, each with `id`, `name`, `role` (`admin`, `owner`, `editor` or `viewer`), `updated_at` (Unix seconds), `element_count`; newest first. All boards for the admin, only their own boards for a guest. Also `is_admin`, `is_manager`, `admin_name`, `my_name` (null until the guest has given a name) and `in_trash` (how many of the caller's boards are in Trash).
 - `get_board` (`board_id`, `cursor`; viewer): one page of the board's elements. Send an empty `cursor` first, then the `next_cursor` of each answer until it is null. Answers `board` (`id`, `name`), `role`, `as_of` (the board version these pages are from), `elements`, `next_cursor`.
 - `pull` (`board_id`, `since_version`, `presence`; viewer): what changed since a board version. Answers `version`, `role`, `changes` (whole elements changed since then, each with `version` and `deleted`), `presence` (the others who are here), `me`, `holding`, `vote` (null for now) and `reload`. When `reload` is true, read the board again with `get_board`. Send `since_version` `"0"` and an empty `presence` to read everything on a small board.
 - `list_members` (`board_id`; viewer): `members`, the admin row first (`admin: true`), then the owner (`owner: true`), then the rest by name. Each has `id` (the person id; null for the admin row), `display_name`, `role`, `manager`, `joined`. No email. Also `me`: the caller's person id, or `"admin"`.
 - `list_people` (no inputs; managers, and owners of a live board): `people`, each with `id`, `display_name`, `joined`. The admin also gets `email`, `manager`, `source` (`visit` or `circle`) and `seen_at`.
 - `read_circle` (no inputs; admin only): the admin's Circle from the Panas trick, as `people` with `display_name`, `email`, and `listed` (already in the People list). Fails with `circle_unavailable` when the Circle cannot be read.
+- `list_trash` (no inputs, anyone): `boards` in Trash that the caller owns (all of them, for the admin), each with `id`, `name`, `element_count`, `deleted_at` and `days_left`. A board in Trash is deleted for good after 15 days.
 - `overview` (no inputs; admin only): a cheap health check for Backstage: `trick`, `version`, `schema_version`, `boards`, `elements`, `db_bytes`.
 - `probe` (no inputs, anyone): what the platform gives this call. For checking the platform only.
 
@@ -35,6 +36,10 @@ Every call answers one JSON object. A failure is `{"ok": false, "error": "<code>
 
 - `create_board` (`name`; manager or admin): a new empty board. Answers `board`.
 - `rename_board` (`board_id`, `name`; owner).
+- `duplicate_board` (`board_id`, `name`; the owner, who must also be a manager): a new board with the same content, owned by the caller, with no other members. Answers `board`.
+- `delete_board` (`board_id`; owner): moves the board to Trash. Nobody can open it there. Answers `board` with `days_left`.
+- `restore_board` (`board_id`; owner): takes the board out of Trash, with its members and content. Answers `board`.
+- `housekeeping` (no inputs; admin only): removes boards in Trash for more than 15 days, old deleted elements and old presence now. Pizarra also does this by itself at most once an hour.
 - `set_member` (`board_id`, `person_id`, `role`; owner): adds a person from the People list to the board, or changes their role. `role` is `editor` or `viewer`. Answers `member`.
 - `remove_member` (`board_id`, `person_id`; owner). The owner cannot be removed.
 - `set_owner` (`board_id`, `person_id`; owner): hands the board to another member who is a manager.
@@ -91,5 +96,6 @@ Later releases add `vote_running`, `no_vote`, `no_votes_left` and `not_votable`;
 
 - Keep every input field under about 100 KB. Each field travels in its own environment variable, and Linux refuses one over 128 KiB.
 - Ask Juan before anything outward-facing. Adding or removing a member or a person, a manager mark or a new owner changes who can see or run a board, so do it only when Juan asks, naming the person and the role. Find the person's id with `list_people`.
-- Reading calls (`list_boards`, `get_board`, `pull`, `list_members`, `list_people`, `overview`) are safe when Juan asks how Pizarra or a board is doing.
+- Deleting a board moves it to Trash and closes it for everyone on it. Do it only when Juan asks, naming the board; it can be restored for 15 days.
+- Reading calls (`list_boards`, `list_trash`, `get_board`, `pull`, `list_members`, `list_people`, `overview`) are safe when Juan asks how Pizarra or a board is doing.
 - Change a board's content only when Juan asks, and tell him what you changed. Read the board first (`get_board`) so new stickies do not cover old ones.

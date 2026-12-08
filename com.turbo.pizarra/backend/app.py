@@ -17,7 +17,7 @@ import traceback
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from core import db, limits, presence  # noqa: E402
+from core import clock, db, housekeeping as hk, limits, presence  # noqa: E402
 from core.caller import (admin_name, admin_only, board_role, is_admin, me, need,  # noqa: E402
                          need_manager, norm_email, read_caller)
 from core.errors import Fail, check_text, internal  # noqa: E402
@@ -180,10 +180,13 @@ def list_boards(caller):
                 "WHERE b.deleted_at IS NULL" % UPDATED_AT, (person_id,)).fetchall()
         mine = me(conn, caller)
         name_of_admin = admin_name(conn)
+        in_trash = conn.execute("SELECT COUNT(*) FROM boards b WHERE " + TRASH_OF[is_admin(caller)],
+                                () if is_admin(caller) else (mine["id"],)).fetchone()[0]
     boards = [board_row(*r) for r in rows]
     boards.sort(key=lambda b: (-b["updated_at"], b["name"].lower(), b["id"]))
     return {"boards": boards, "is_admin": is_admin(caller), "is_manager": mine["manager"],
-            "admin_name": or_none(name_of_admin), "my_name": or_none(mine["display_name"])}
+            "admin_name": or_none(name_of_admin), "my_name": or_none(mine["display_name"]),
+            "in_trash": in_trash}
 
 
 def get_board(caller):
@@ -279,6 +282,102 @@ def rename_board(caller):
         with db.Write(conn):
             conn.execute("UPDATE boards SET name = ? WHERE id = ?", (name, board_id))
     return {"board": {"id": board_id, "name": name}}
+
+
+# ---- duplicate, Trash and housekeeping (pizarra-backend.md, sections 10 and 14) ----
+
+# The boards in Trash a caller may see: every one for the admin, else the ones they own.
+TRASH_OF = {True: "b.deleted_at IS NOT NULL",
+            False: "b.deleted_at IS NOT NULL AND b.owner_id = ?"}
+
+
+def duplicate_board(caller):
+    """A new board with the live elements of this one, same ids, board version 1.
+    No members, votes or tombstones are copied. The caller owns the copy, so it
+    needs both the owner's role on the board and the manager mark."""
+    board_id = board_id_of(payload("board_id"))
+    name = check_text(payload("name"), "name", limits.MAX_NAME)
+    now = int(time.time())
+    with db.Opened() as conn:
+        need(board_role(conn, caller, board_id), "owner")
+        need_manager(conn, caller)
+        owner = None if is_admin(caller) else me(conn, caller)
+        with db.Write(conn):
+            new_id = db.new_id()
+            count = conn.execute("SELECT COUNT(*) FROM elements WHERE board_id = ? AND deleted = 0",
+                                 (board_id,)).fetchone()[0]
+            conn.execute("INSERT INTO boards (id, name, created_at, version, element_count, owner_id, owner_email) "
+                         "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                         (new_id, name, now, 1 if count else 0, count, owner and owner["id"],
+                          owner and owner["email"]))
+            conn.execute("INSERT INTO elements (board_id, id, type, data, z, version, updated_by, via, "
+                         "updated_at, deleted) SELECT ?, id, type, data, z, 1, updated_by, via, ?, 0 "
+                         "FROM elements WHERE board_id = ? AND deleted = 0", (new_id, now, board_id))
+            if owner is not None:
+                conn.execute("INSERT INTO members (board_id, email, person_id, display_name, role) "
+                             "VALUES (?, ?, ?, '', 'editor')", (new_id, owner["email"], owner["id"]))
+    return {"board": board_row(new_id, name, "admin" if owner is None else "owner", now, count)}
+
+
+def delete_board(caller):
+    """The board goes to Trash. Everyone on it gets board_in_trash on their next call."""
+    board_id = board_id_of(payload("board_id"))
+    with db.Opened() as conn:
+        need(board_role(conn, caller, board_id), "owner")
+        now = int(clock.now())
+        with db.Write(conn):
+            conn.execute("UPDATE boards SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL", (now, board_id))
+    return {"board": trash_row(board_id, now, now)}
+
+
+def restore_board(caller):
+    """Takes the board out of Trash. A board not in Trash is left as it is."""
+    board_id = board_id_of(payload("board_id"))
+    with db.Opened() as conn:
+        role = board_role(conn, caller, board_id, allow_trash=True)
+        need(role, "owner")
+        with db.Write(conn):
+            conn.execute("UPDATE boards SET deleted_at = NULL WHERE id = ?", (board_id,))
+            row = conn.execute("SELECT b.id, b.name, %s, b.element_count FROM boards b WHERE b.id = ?"
+                               % UPDATED_AT, (board_id,)).fetchone()
+    return {"board": board_row(row[0], row[1], role, row[2], row[3])}
+
+
+def days_left(deleted_at, now):
+    """Days before housekeeping deletes the board for good, rounded up: 15 just
+    after the delete, 1 on its last day, 0 once it is due."""
+    return max(0, -(-(deleted_at + limits.TRASH_DAYS * 86400 - int(now)) // 86400))
+
+
+def trash_row(board_id, deleted_at, now, name=None, element_count=None):
+    row = {"id": board_id, "deleted_at": deleted_at, "days_left": days_left(deleted_at, now)}
+    if name is not None:
+        row.update({"name": name, "element_count": element_count})
+    return row
+
+
+def list_trash(caller):
+    """Boards in Trash that the caller owns (every one, for the admin), newest
+    deletion first, with the days left before they are gone for good."""
+    now = clock.now()
+    with db.Opened() as conn:
+        admin = is_admin(caller)
+        rows = conn.execute("SELECT b.id, b.name, b.deleted_at, b.element_count FROM boards b WHERE "
+                            + TRASH_OF[admin] + " ORDER BY b.deleted_at DESC, b.id",
+                            () if admin else (me(conn, caller)["id"],)).fetchall()
+    return {"boards": [trash_row(i, d, now, n, c) for i, n, d, c in rows]}
+
+
+def housekeeping(caller):
+    """Runs housekeeping now, for the weekly routine. Admin only."""
+    admin_only(caller)
+    with db.Opened() as conn:
+        conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)",
+                     (hk.LAST_RUN, str(int(clock.now()))))
+        return hk.run(conn, HOUSEKEEPING_BUDGET)
+
+
+HOUSEKEEPING_BUDGET = 20.0  # seconds: the call itself must answer within the platform's 30 s
 
 
 def set_admin_name(caller):
@@ -619,6 +718,11 @@ CALLS = {
     "set_member": (set_member, "event"),
     "remove_member": (remove_member, "event"),
     "set_owner": (set_owner, "event"),
+    "duplicate_board": (duplicate_board, "event"),
+    "delete_board": (delete_board, "event"),
+    "restore_board": (restore_board, "event"),
+    "list_trash": (list_trash, "query"),
+    "housekeeping": (housekeeping, "event"),
     "add_person": (add_person, "event"),
     "add_circle_member": (add_circle_member, "event"),
     "set_person": (set_person, "event"),
@@ -650,6 +754,20 @@ def run(name):
     return out
 
 
+def housekeep_inline(name):
+    """Section 14, "Inside normal calls": when the last run is more than an hour
+    old, this call claims the run and cleans for about INLINE_BUDGET seconds,
+    after its own answer is made and before it is printed. Never fails the call."""
+    if name in NO_PERSON or name == "housekeeping" or not os.environ.get("TRICK_APP_SUPPORT"):
+        return
+    try:
+        with db.Opened() as conn:
+            if hk.claim(conn):
+                hk.run(conn, hk.INLINE_BUDGET)
+    except Exception:
+        traceback.print_exc(file=sys.stderr)
+
+
 def main(argv=None):
     argv = sys.argv if argv is None else argv
     name = argv[1] if len(argv) > 1 else ""
@@ -661,6 +779,7 @@ def main(argv=None):
     except Exception:
         traceback.print_exc(file=sys.stderr)
         out = internal()
+    housekeep_inline(name)
     taken = time.time() - started
     if taken > SLOW_SECONDS:
         print("pizarra slow call: %s %.2fs" % (name, taken), file=sys.stderr)
