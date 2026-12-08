@@ -112,7 +112,8 @@ export const STRIP_GAP_PX = 4;      // between the table and its handles, screen
 export const TABLE_PLUS_R = 8;      // the radius of a row or column plus, screen pixels
 export const COL_EDGE_PX = 5;       // a column line can be dragged this close to it, screen pixels
 // Voting (section 10, "Voting mode"; step 10, proposed)
-export const VOTE_DOT_R = 5;        // the radius of one of my vote dots, screen pixels
+export const VOTE_DOT_R = 7;        // the radius of one of my vote dots, screen pixels (14 across at any zoom)
+export const VOTE_DOT_HIT = 5;      // a click this far outside a dot still takes the vote back, screen pixels
 export const VOTE_DOT_GAP = 4;      // space between two dots and from the element's edge, screen pixels
 export const VOTE_TOP = 3;          // the elements with the highest totals that are highlighted, ties included
 // Export, phone and helps (sections 16 to 19; step 12, proposed)

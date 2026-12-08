@@ -603,7 +603,7 @@ Moved from Phase 2 into the MVP on 7 Dec 2026. In the FigJam design review Camil
 - **What it is.** A round in which everyone on the board places a few votes on the ideas they prefer. Votes stay hidden until the round ends; then the totals show.
 - **How you use it.** Click "Vote" in the toolbar, type a prompt (for example "Which ideas first?") and the number of votes each person gets, and click "Start". Everyone on the board enters voting mode. To finish, click "End vote".
 - **Rules.**
-  - **One round at a time per board.** While a round runs, the "Vote" button says "A vote is running". Other boards are not affected.
+  - **One round at a time per board.** While a round runs, the "Vote" button shows a small dot and its tooltip says "A vote is running". Its label stays "Vote", so the toolbar does not move. Other boards are not affected.
   - **Votes per person.** 3 unless the starter changes it, from 1 to 20.
   - **Who ends it.** The person who started the round, the board's owner or the admin. There is no time limit: a round stays open until one of them ends it. A timer comes in Phase 2.
   - **Who votes.** Everyone on the board, viewers included. Panas do not vote.
@@ -614,7 +614,7 @@ Moved from Phase 2 into the MVP on 7 Dec 2026. In the FigJam design review Camil
 #### Voting mode
 
 - **What it is.** How the board behaves for you while a round runs.
-- **How you use it.** A bar at the top shows the prompt and "You have 3 of 5 votes left", and "End vote" for whoever can end it. Click a sticky, shape or text box to put one of your votes on it: a dot in your colour that only you see. Click the same element again to add another vote. Click one of your dots to take that vote back. "Leave vote" takes you back to normal editing; "Vote" brings you back while the round is still open.
+- **How you use it.** A bar at the top shows the prompt, "You have 3 of 5 votes left" and one short line on how to vote, and "End vote" for whoever can end it. Click a sticky, shape or text box to put one of your votes on it: a dot in your colour that only you see. Click the same element again to add another vote. Click one of your dots to take that vote back. Dots are big enough to see and click at any zoom. "Leave vote" takes you back to normal editing; "Vote" brings you back while the round is still open.
 - **Rules.**
   - **What can get votes.** Stickies, shapes and text boxes. Not arrows, sections or tables; clicking them does nothing and shows a short hint. Locked elements can get votes, because a vote does not change the element. Someone else's selection lock does not block a vote, because voting is not selecting.
   - **Several votes on one idea** are allowed, as long as you have votes left. With none left, clicks do nothing and the bar says "No votes left".
@@ -627,7 +627,7 @@ Moved from Phase 2 into the MVP on 7 Dec 2026. In the FigJam design review Camil
 #### Results
 
 - **What it is.** What everyone sees when a round ends.
-- **How you use it.** When the round ends, each element shows its total, and the ones with the most votes are highlighted. Click "Clear results" to remove them.
+- **How you use it.** When the round ends, each element shows its total, and the ones with the most votes are highlighted: a dashed green frame and a star next to the total, so they cannot be taken for a selection. Click "Clear results" to remove them.
 - **Rules.**
   - **Hidden while the round runs.** Nobody sees other people's votes or any running totals, so nobody follows the crowd.
   - **Names are never shown.** Nobody, not even the owner or the admin, sees in Pizarra who voted for what. Pizarra stores each vote with its voter, to count votes left and to stop double counting. As with everything on the board, the admin could read that from the host's data (see 3).

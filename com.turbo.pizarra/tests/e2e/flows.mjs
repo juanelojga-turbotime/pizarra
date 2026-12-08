@@ -826,7 +826,9 @@ try {
   await untilIn(ab2, `pizarraDebug.voting() && ${myVote}.left === 2 && ${q('.board-vote-bar')}`, 5000);
   assert.match(evalIn(ab2, `${q('.board-vote-bar')}.textContent`), /Which first\?You have 2 of 2 votes left.*Started by Ana/);
   assert.equal(evalIn(ab2, `!!${byText('.board-vote-bar button', 'End vote')}`), false, 'only the starter, the owner or the admin ends it');
-  assert.equal(evalJs(`${q('.board-vote-button')}.textContent.trim()`), 'A vote is running');
+  // The label stays "Vote" so the toolbar does not move (issue #42); the running round is in its name.
+  assert.equal(evalJs(`${q('.board-vote-button')}.textContent.trim()`), 'Vote');
+  assert.equal(evalJs(`${q('.board-vote-button')}.getAttribute('aria-label')`), 'A vote is running. Click to vote.');
   const voteA = `(${stickyWith('Vote A')}).id`;
   const voteB = `(${stickyWith('Vote B')}).id`;
   const mine = (run) => JSON.parse(evalIn(run, `JSON.stringify((() => { const v = ${myVote}, a = ${voteA}, b = ${voteB}; return [v.mine[a] || 0, v.mine[b] || 0, v.left, 'totals' in v]; })())`));
@@ -836,7 +838,7 @@ try {
   evalJs(pressOn(stickyWith('Vote A')));
   await until(`${myVote}.left === 0 && !pizarraDebug.voteBusy()`);
   evalJs(pressOn(stickyWith('Vote B')));
-  await toastSeen('No votes left.');
+  await toastSeen('You have no votes left.');
   assert.deepEqual(mine(ab), [2, 0, 0, false]);
   assert.equal(evalJs('pizarraDebug.selection().length'), 0, 'a click in voting mode does not select');
   const pressDot = (idJs) => `(() => { const b = pizarraDebug.voteBox(${idJs}); const o = document.querySelector('.board-overlay'); const r = o.getBoundingClientRect();
