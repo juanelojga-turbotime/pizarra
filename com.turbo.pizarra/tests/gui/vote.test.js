@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { VOTABLE, tintOf, dotPoints, onDot, topIds } from '../../gui/canvas/draw/vote.js';
 import { makeApi } from '../../gui/api.js';
-import { VOTE_DOT_R, VOTE_DOT_GAP } from '../../gui/limits.js';
+import { VOTE_DOT_R, VOTE_DOT_GAP, VOTE_DOT_HIT } from '../../gui/limits.js';
 
 test('my tint is the one the server gives my presence', () => {
   // Values from backend core/presence.py, color_of.
@@ -39,6 +39,15 @@ test('a click on a dot is found, a click beside the dots is not', () => {
   assert.ok(onDot(box, 1, p.x + VOTE_DOT_R, p.y));
   assert.ok(!onDot(box, 1, 150, 200));
   assert.ok(!onDot(box, 0, p.x, p.y));
+});
+
+test('dots are at least 10 pixels across, with a larger area to take a vote back (issue #42)', () => {
+  assert.ok(2 * VOTE_DOT_R >= 10);
+  assert.ok(2 * (VOTE_DOT_R + VOTE_DOT_HIT) >= 20);
+  const box = { x: 0, y: 0, w: 200, h: 200 };
+  const [p] = dotPoints(box, 1);
+  assert.ok(onDot(box, 1, p.x - VOTE_DOT_R - VOTE_DOT_HIT + 0.5, p.y), 'just outside the dot still counts');
+  assert.ok(!onDot(box, 1, p.x - VOTE_DOT_R - VOTE_DOT_HIT - 1, p.y));
 });
 
 test('the three highest totals are highlighted, ties included', () => {

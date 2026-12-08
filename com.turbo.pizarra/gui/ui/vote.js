@@ -106,7 +106,7 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, readOnl
     if (!running() || !mode) return;
     if (!el || !VOTABLE.has(el.type)) { toast(t('error.not_votable')); return; }
     const have = (vote.mine && vote.mine[el.id]) || 0;
-    if (delta > 0 && vote.left <= 0) { toast(t('vote.noneLeft')); return; }
+    if (delta > 0 && vote.left <= 0) { toast(t('error.no_votes_left')); return; }
     if (delta < 0 && !have) return;
     const mine = { ...vote.mine };
     if (have + delta > 0) mine[el.id] = have + delta; else delete mine[el.id];
@@ -153,11 +153,24 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, readOnl
     if (running()) enter(); else if (canEdit()) start();
   });
 
+  // Its label is always "Vote", so the toolbar never moves when a round starts
+  // (issue #42); a running round shows as a dot on the button and in its title.
+  // A viewer's button keeps its place while hidden, for the same reason.
   function renderButton() {
     const show = !readOnly && (running() || canEdit());
-    button.hidden = !show;
-    button.replaceChildren(icon('checkmark-circle-02', 'pana-icon pana-icon--sm'),
-      running() ? t('vote.running') : t('vote.button'));
+    button.hidden = readOnly;
+    button.classList.toggle('board-vote-button--away', !show);
+    button.toggleAttribute('inert', !show);
+    button.setAttribute('aria-hidden', show ? 'false' : 'true');
+    button.replaceChildren(icon('checkmark-circle-02', 'pana-icon pana-icon--sm'), t('vote.button'));
+    if (running()) {
+      button.title = t('vote.running');
+      button.append(h('span', { className: 'board-vote-button__live', 'aria-hidden': 'true' }));
+    } else {
+      button.removeAttribute('title');
+    }
+    button.setAttribute('aria-label', running() ? t('vote.running') : t('vote.button'));
+    button.classList.toggle('board-vote-button--running', running());
     button.classList.toggle('board-vote-button--on', mode);
     return button;
   }
@@ -184,12 +197,16 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, readOnl
       if (canEdit()) btn(t('vote.clear'), 'secondary', clear);
     }
     const starter = running() && vote.started_by_name ? t('vote.startedBy', { name: vote.started_by_name }) : null;
+    // How to vote: one short line under the counter, only while I vote.
+    const how = !readOnly && running() && mode
+      ? h('div', { className: 'pana-banner__description board-vote-bar__how' }, t('vote.how')) : null;
     return h('div', { className: 'pana-banner-frame board-vote-bar', role: 'status' },
       h('div', { className: 'pana-banner pana-banner--info' },
         h('div', { className: 'pana-banner__icon-wrap' }, icon('checkmark-circle-02', 'pana-icon pana-banner__icon')),
         h('div', { className: 'pana-banner__content' },
           h('div', { className: 'pana-banner__title' }, vote.prompt),
-          h('div', { className: 'pana-banner__description' }, starter ? `${line} · ${starter}` : line)),
+          h('div', { className: 'pana-banner__description' }, starter ? `${line} · ${starter}` : line),
+          how),
         h('div', { className: 'pana-banner__end' }, actions)));
   }
 
