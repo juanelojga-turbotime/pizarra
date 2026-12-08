@@ -287,7 +287,7 @@ export function drawOverlay(ctx, cam, width, height, tokens, s) {
   // Not on a sticky someone else holds: a click there could not add anything.
   if (s.showPlus && s.hover && !s.drag && !s.held.has(s.hover)) {
     const el = s.store.get(s.hover);
-    if (el && el.type === 'sticky') {
+    if (el && ['sticky', 'rect', 'ellipse', 'diamond'].includes(el.type)) {
       for (const side of SIDES) {
         const [px, py] = toScreen(cam, ...plusPoints(el, z)[side]);
         ctx.fillStyle = tokens.surface;

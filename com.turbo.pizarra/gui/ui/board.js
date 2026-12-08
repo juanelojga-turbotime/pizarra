@@ -792,6 +792,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
 
   function place(bx, by) {
     if (!canEdit()) return;
+    toolbar.setTool('select');
+    onTool('select');
     create(stickyAt(store, bx, by, { color: lastColor, wide: false }));
   }
 

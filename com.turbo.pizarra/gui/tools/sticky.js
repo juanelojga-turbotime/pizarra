@@ -21,7 +21,15 @@ export function stickyAt(store, bx, by, opts) {
 }
 
 // The neighbour quick-add makes on one side of `el`: same colour and width.
+export const PLUS_TYPES = new Set(['sticky', 'rect', 'ellipse', 'diamond']);
 export function neighbour(store, el, side) {
+  if (el.type !== 'sticky') {
+    const g = QUICK_ADD_GAP;
+    const pos = { right: [el.x + el.w + g, el.y], left: [el.x - el.w - g, el.y],
+      bottom: [el.x, el.y + el.h + g], top: [el.x, el.y - el.h - g] }[side];
+    return { id: newId(), type: el.type, x: Math.round(pos[0]), y: Math.round(pos[1]), w: el.w, h: el.h,
+      z: zAbove(store.zRange().top), locked: false, fill: el.fill, text: plain('') };
+  }
   const w = el.wide ? STICKY_WIDE_W : STICKY_W;
   const gap = QUICK_ADD_GAP;
   const pos = {

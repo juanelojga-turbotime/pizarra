@@ -14,6 +14,7 @@
 import { HANDLE_PX, NUDGE_PX, NUDGE_BIG_PX, MAX_SELECT, ARROW_MIN_PX, NUDGE_JOIN_MS } from '../limits.js';
 import { toBoard, toScreen } from '../canvas/camera.js';
 import { byZ, drawOrder } from '../canvas/scene.js';
+import { PLUS_TYPES } from './sticky.js';
 import { plusPoints, handlePoint, nearPluses, PLUS_R, sides, resizeHandles, handleScreen } from '../canvas/overlay.js';
 import { isShape } from '../canvas/draw/frame.js';
 import { onBorder } from '../canvas/draw/section.js';
@@ -65,7 +66,7 @@ export function attachSelect(b) {
     // Only where the overlay draws them: never while an editor is open.
     if (!b.showPlus() || !b.state.hover) return null;
     const s = b.store.get(b.state.hover);
-    if (!s || s.type !== 'sticky' || b.held.has(s.id)) return null;
+    if (!s || !PLUS_TYPES.has(s.type) || b.held.has(s.id)) return null;
     const pts = plusPoints(s, b.view.camera.zoom);
     for (const side of sides) {
       const [px, py] = toScreen(b.view.camera, ...pts[side]);
@@ -200,7 +201,7 @@ export function attachSelect(b) {
         const hit = b.hit(bx, by, 0);
         const cur = b.state.hover && b.store.get(b.state.hover);
         if (hit) next = hit.id;
-        else if (cur && cur.type === 'sticky' && nearPluses(cur, b.view.camera, sx, sy)) next = cur.id;
+        else if (cur && PLUS_TYPES.has(cur.type) && nearPluses(cur, b.view.camera, sx, sy)) next = cur.id;
       }
       if (next !== b.state.hover) { b.state.hover = next; b.markOverlay(); }
       return;
