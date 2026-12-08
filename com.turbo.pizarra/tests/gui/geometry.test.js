@@ -103,3 +103,27 @@ test('dots thin out when they get close', () => {
   for (const z of [0.1, 0.2, 0.33, 0.5]) assert.ok(dotSpacing(z) * z >= DOT_MIN_PX, String(z));
   assert.ok(dotSpacing(0.1) > dotSpacing(1));
 });
+
+test('the hover reaches every quick-add plus at 50%, 100% and 200% (issue #17)', async () => {
+  const { plusPoints, plusReach, nearPluses, PLUS_R, sides } = await import('../../gui/canvas/overlay.js');
+  const el = { x: 100, y: 50, w: 200, h: 200 };
+  // The reach in plain numbers: 20 board units out, then 6 + 11 + 2 screen pixels.
+  assert.deepEqual([0.5, 1, 2].map(plusReach), [29, 39, 59]);
+  for (const zoom of [0.5, 1, 2]) {
+    const cam = { ...makeCamera(), x: -30, y: 10, zoom };
+    const [cx, cy] = toScreen(cam, el.x + el.w / 2, el.y + el.h / 2);
+    for (const side of sides) {
+      const [px, py] = toScreen(cam, ...plusPoints(el, zoom)[side]);
+      // Every step from the sticky's centre to the plus, and past it to its far edge.
+      const len = Math.hypot(px - cx, py - cy);
+      const ux = (px - cx) / len, uy = (py - cy) / len;
+      for (let d = 0; d <= len + PLUS_R; d += 1) {
+        assert.ok(nearPluses(el, cam, cx + ux * d, cy + uy * d), `${side} at ${zoom}: ${d} px from the centre`);
+      }
+      // Farther out than the pluses reach, the hover goes.
+      const out = len - (side === 'left' || side === 'right' ? el.w : el.h) * zoom / 2;
+      const far = len + (plusReach(zoom) - out) + 1;
+      assert.equal(nearPluses(el, cam, cx + ux * far, cy + uy * far), false, `${side} beyond the reach at ${zoom}`);
+    }
+  }
+});

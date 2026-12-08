@@ -355,14 +355,14 @@ Elements that arrive in a pull with `via: "pana"`, and that this browser had not
 | Vote | button only | Opens the vote dialog when no round runs; while one runs, enters voting mode (below). |
 
 - Escape returns to Select. After placing one element the tool returns to Select, except the sticky tool, which stays for quick writing.
-- **Quick-add.** One selected sticky shows a plus button on each of its four sides on the overlay. A click on one adds a neighbour of the same colour and width on that side, 40 units away, and opens its editor. Ctrl or Cmd plus Enter in a sticky's editor does the same to the right.
+- **Quick-add.** A hovered sticky shows a plus button on each of its four sides on the overlay. The pluses stay while the pointer is on the sticky, on a plus, or anywhere between the sticky's edge and the outer edge of its pluses (measured in screen pixels, so it works at every zoom). A plus wins over a neighbour sticky under it. A click on one adds a neighbour of the same colour and width on that side, 40 units away, and opens its editor. Ctrl or Cmd plus Enter in a sticky's editor does the same to the right.
 - The toolbar shows only what the role allows. A viewer gets the hand tool, zoom, fit and the shortcuts panel, and can open links.
 
 ### Selecting, moving, resizing
 
 - Drag the selection to move. An arrow key nudges it by 1 screen pixel, Shift plus an arrow by 10, worked out in board units at the current zoom.
 - **Dragging a section** moves the elements whose centre is inside its frame when the drag starts, plus free arrow ends inside it. Attached arrow ends follow their elements by themselves.
-- **Resize** handles depend on the type: stickies have one side handle that switches between the two widths; shapes and sections resize freely (Shift keeps the proportions); text boxes change width; tables resize by their column lines; arrows show end handles instead.
+- **Resize** handles depend on the type: stickies have one side handle, a circle on the middle of the right edge of a selected sticky, and a click on it switches between the two widths; shapes and sections resize freely (Shift keeps the proportions); text boxes change width; tables resize by their column lines; arrows show end handles instead.
 - **On release**, one `store.apply` with a `set` of `x`, `y`, `w`, `h` for each element that changed. One undo step.
 - Other people's changes arriving never clear my selection. An element in my selection that someone deletes leaves it.
 - **My selection is my hold.** `sync.js` sends the selection's ids as `holding` with every request, so others see my border and the server refuses their changes to it (section 14).
@@ -491,7 +491,7 @@ Cmd or Ctrl plus D, or Alt-drag: a copy and paste in one step, offset by one gri
 Every control outside the canvas is a design system component, used with its documented markup. Which one goes where is in `pizarra-product.md`, section 5. Notes for the builder:
 
 - **Dialog on wide screens, BottomSheet on narrow ones**: below 600 px of board width.
-- **Options bar** for the selection: colour (nine tint swatches), sticky width (SegmentedControl), show author (Switch), text size (SegmentedControl), arrow style (SegmentedControl), fill including "No fill". Shows only what applies to every selected element. One change for the whole selection, one undo step. As built in step 3: a small floating bar above the selection, in the board's DOM layer, made of design system parts (swatch buttons with Tooltips, SegmentedControl, Switch, and an IconButton with a Dropdown for "More"). It is always open while something is selected, as in the mockup, so it is not a Popover.
+- **Options bar** for the selection: colour (nine tint swatches), show author (Switch), text size (SegmentedControl), arrow style (SegmentedControl), fill including "No fill". Shows only what applies to every selected element. One change for the whole selection, one undo step. As built in step 3: a small floating bar above the selection, in the board's DOM layer, made of design system parts (swatch buttons with Tooltips, Switch, and an IconButton with a Dropdown for "More"). It is always open while something is selected, as in the mockup, so it is not a Popover. It has no width control: the side handle is the only way to switch a sticky's width (decided 7 Dec 2026, issue #17). Over stickies it sits beyond the reach of the quick-add pluses, so it never covers the top or bottom plus.
 - **ContextMenu** on right-click, always with the same items in a Dropdown on a "More" IconButton next to the options popover: bring to front, send to back, lock or unlock, create section, duplicate, copy, delete.
 - **Board menu** (Dropdown at the top left of the board): rename (owner and admin), export, members.
 - **Board list cards**: name, last change, role Badge (Admin, Owner, Editor, Viewer), a Dropdown with rename, duplicate, delete (owner and admin only; duplicate also needs `is_manager`). Delete asks with an AlertDialog.

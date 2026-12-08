@@ -6,7 +6,7 @@
 import { HANDLE_PX, NUDGE_PX, NUDGE_BIG_PX, MAX_SELECT } from '../limits.js';
 import { toBoard, toScreen } from '../canvas/camera.js';
 import { byZ } from '../canvas/scene.js';
-import { plusPoints, handlePoint, PLUS_R, sides } from '../canvas/overlay.js';
+import { plusPoints, handlePoint, nearPluses, PLUS_R, sides } from '../canvas/overlay.js';
 
 const DRAG_PX = 3;
 
@@ -26,7 +26,8 @@ export function attachSelect(b) {
   }
 
   function plusAt(sx, sy) {
-    if (!b.canEdit() || !b.state.hover) return null;
+    // Only where the overlay draws them: never while an editor is open.
+    if (!b.showPlus() || !b.state.hover) return null;
     const s = b.store.get(b.state.hover);
     if (!s || s.type !== 'sticky' || b.held.has(s.id)) return null;
     const pts = plusPoints(s, b.view.camera.zoom);
@@ -51,8 +52,10 @@ export function attachSelect(b) {
     if (tool !== 'select' && tool !== 'sticky') return;
     const [sx, sy] = point(e);
     const [bx, by] = toBoard(b.view.camera, sx, sy);
-    b.area.focus({ preventScroll: true });
+    // Look for a plus before taking focus: the focus closes an open editor,
+    // and a plus hidden under it must not become clickable on the way.
     const plus = plusAt(sx, sy);
+    b.area.focus({ preventScroll: true });
     if (plus) { e.preventDefault(); b.quickAdd(plus.el, plus.side); return; }
     const handle = onHandle(sx, sy);
     if (handle) { e.preventDefault(); b.setWidth(handle, !handle.wide); return; }
@@ -75,11 +78,18 @@ export function attachSelect(b) {
     const [sx, sy] = point(e);
     if (!press) {
       if (b.tool() !== 'select' && b.tool() !== 'sticky') return;
-      // Hover: the quick-add pluses stay while the pointer is on the sticky or a plus.
+      // Hover: the quick-add pluses stay while the pointer is on a plus, then on
+      // an element, then anywhere the pluses reach around the hovered sticky.
+      // A plus comes first: at low zoom it reaches over a neighbour sticky.
       const [bx, by] = toBoard(b.view.camera, sx, sy);
-      const hit = hitTest(b.store, b.grid, bx, by, 0);
-      const keep = !hit && plusAt(sx, sy);
-      const next = hit ? hit.id : keep ? b.state.hover : null;
+      let next = null;
+      if (plusAt(sx, sy)) next = b.state.hover;
+      else {
+        const hit = hitTest(b.store, b.grid, bx, by, 0);
+        const cur = b.state.hover && b.store.get(b.state.hover);
+        if (hit) next = hit.id;
+        else if (cur && cur.type === 'sticky' && nearPluses(cur, b.view.camera, sx, sy)) next = cur.id;
+      }
       if (next !== b.state.hover) { b.state.hover = next; b.markOverlay(); }
       return;
     }

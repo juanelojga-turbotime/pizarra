@@ -12,7 +12,11 @@
 //  10. Ana adds a sticky and types; after a reload it is saved (section 22, flow 2);
 //  11. Mia, in a second session, sees Ana's new sticky within 2 seconds (flow 3);
 //  12. Mia selects a sticky: Ana sees Mia's hold and cannot take it (flow 4);
-//  13. offline: Ana's change waits under the Banner and lands when calls work (flow 6).
+//  13. offline: Ana's change waits under the Banner and lands when calls work (flow 6);
+//  14. quick-add (issue #17): at 50%, 100% and 200% the pointer travels from a
+//      sticky to each of its four pluses without losing them, and a click adds a
+//      neighbour of the same colour and width; the side handle switches the
+//      width; the options bar has no Width control and does not cover a plus.
 //   node tests/e2e/flows.mjs
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -324,6 +328,80 @@ try {
   await until(`!${q('.board-notices')}.textContent.includes("Can't reach")`);
   await untilIn(ab2, `${stickyWith('Second idea')}.x > ${startX}`, 5000);
   console.log('ok flow 13: offline changes wait under the Banner and land later');
+  // 14. Quick-add (issue #17). For each zoom: one sticky, its colour picked in
+  //     the options bar, and wide at 200% through the side handle.
+  const overlayAt = `(() => { const o = document.querySelector('.board-overlay'); const r = o.getBoundingClientRect(); const cam = pizarraDebug.camera();
+    return { o, toClient: (bx, by) => [r.left + (bx - cam.x) * cam.zoom, r.top + (by - cam.y) * cam.zoom] }; })()`;
+  const plusOf = (side) => `(() => { const z = pizarraDebug.camera().zoom; const off = 20 + 6 / z; return {
+    right: [el.x + el.w + off, el.y + el.h / 2], left: [el.x - off, el.y + el.h / 2],
+    bottom: [el.x + el.w / 2, el.y + el.h + off], top: [el.x + el.w / 2, el.y - off] }[${JSON.stringify(side)}]; })()`;
+  const ptr = (type, x, y) => `o.dispatchEvent(new PointerEvent('${type}', { bubbles: true, clientX: ${x}, clientY: ${y}, pointerId: 1, button: 0, buttons: ${type === 'pointerdown' ? 1 : 0}, isPrimary: true }))`;
+  const zooms = [[0.5, 'pink', false], [1, 'blue', false], [2, 'green', true]];
+  for (const [i, [zoom, color, wide]] of zooms.entries()) {
+    const name = `Root ${zoom}`;
+    const [rx, ry] = [3000 + i * 2000, 3000];
+    evalJs(`pizarraDebug.zoomTo(${zoom}), pizarraDebug.lookAt(${rx + 100}, ${ry + 100}), true`);
+    evalJs(`${q('button[aria-label="Sticky note"]')}.click(), true`);
+    evalJs(pressAt(rx, ry));
+    await until(q('.board-editor'));
+    evalJs(`(document.querySelector('.board-editor').focus(), document.execCommand('insertText', false, ${JSON.stringify(name)}), true)`);
+    evalJs(`document.querySelector('.board-editor').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })), true`);
+    await until(`!${q('.board-editor')} && !pizarraDebug.busy() && ${stickyWith(name)}?.version > 0`);
+    evalJs(`${q('button[aria-label="Select"]')}.click(), true`);
+    evalJs(pressOn(stickyWith(name)));
+    await until(`pizarraDebug.selection().length === 1 && ${q('.board-options')} && !${q('.board-options')}.hidden`);
+    assert.equal(evalJs(`!!document.querySelector('.board-options [aria-label="Width"]')`), false, 'no Width control in the options bar');
+    evalJs(`${q(`.board-swatch--${color}`)}.click(), true`);
+    await until(`${stickyWith(name)}.color === ${JSON.stringify(color)}`);
+    if (wide) {
+      // The side handle: the middle of the selected sticky's right edge.
+      evalJs(`(() => { const el = ${stickyWith(name)}; const { o, toClient } = ${overlayAt}; const [x, y] = toClient(el.x + el.w, el.y + el.h / 2);
+        ${ptr('pointerdown', 'x', 'y')}; ${ptr('pointerup', 'x', 'y')}; return true; })()`);
+      await until(`${stickyWith(name)}.wide === true`);
+    }
+    // The options bar does not cover the top plus of the selected sticky.
+    const covered = evalJs(`(() => { const el = ${stickyWith(name)}; const { toClient } = ${overlayAt}; const [x, y] = toClient(...${plusOf('top')});
+      const r = document.querySelector('.board-options').getBoundingClientRect(); const R = 11;
+      return x + R > r.left && x - R < r.right && y + R > r.top && y - R < r.bottom; })()`);
+    assert.equal(covered, false, `the options bar covers the top plus at ${zoom}`);
+    evalJs(key('Escape'));
+    await until(`pizarraDebug.selection().length === 0`);
+    await until(`!pizarraDebug.busy()`);
+
+    for (const side of ['right', 'bottom', 'left', 'top']) {
+      // Travel in 2 px steps from the sticky's centre to the plus, then click it.
+      const lost = evalJs(`(() => { const el = ${stickyWith(name)}; const { o, toClient } = ${overlayAt};
+        const [cx, cy] = toClient(el.x + el.w / 2, el.y + el.h / 2); const [px, py] = toClient(...${plusOf(side)});
+        const n = Math.ceil(Math.hypot(px - cx, py - cy) / 2);
+        for (let k = 0; k <= n; k++) { const x = cx + (px - cx) * k / n, y = cy + (py - cy) * k / n;
+          ${ptr('pointermove', 'x', 'y')}; if (pizarraDebug.hover() !== el.id) return k + '/' + n; }
+        window.__before = pizarraDebug.elements().map(e => e.id);
+        ${ptr('pointerdown', 'px', 'py')}; ${ptr('pointerup', 'px', 'py')}; return 'kept'; })()`);
+      assert.equal(lost, 'kept', `the ${side} plus vanished on the way at ${zoom} (step ${lost})`);
+      await until(q('.board-editor'));
+      const made = evalJs(`(() => { const el = ${stickyWith(name)}; const n = pizarraDebug.elements().find(e => !window.__before.includes(e.id));
+        if (!n) return 'none'; const g = 40;
+        const ok = { right: n.x === el.x + el.w + g && n.y === el.y, left: n.x + n.w + g === el.x && n.y === el.y,
+          bottom: n.y === el.y + el.h + g && n.x === el.x, top: n.x === el.x && n.y + n.h + g <= el.y }[${JSON.stringify(side)}];
+        return [n.color, n.wide, ok].join(','); })()`);
+      assert.equal(made, `${color},${wide},true`, `the ${side} neighbour at ${zoom}`);
+      if (side === 'right') {
+        // While an editor is open the pluses are hidden: a click where the
+        // root's left plus would be adds nothing (it only closes the editor).
+        const added = evalJs(`(() => { const el = ${stickyWith(name)}; const { o, toClient } = ${overlayAt};
+          const [cx, cy] = toClient(el.x + el.w / 2, el.y + el.h / 2); const [px, py] = toClient(...${plusOf('left')});
+          for (let k = 0; k <= 20; k++) { const x = cx + (px - cx) * k / 20, y = cy + (py - cy) * k / 20; ${ptr('pointermove', 'x', 'y')}; }
+          const ids = pizarraDebug.elements().map(e => e.id); ${ptr('pointerdown', 'px', 'py')}; ${ptr('pointerup', 'px', 'py')};
+          return pizarraDebug.elements().filter(e => !ids.includes(e.id)).length; })()`);
+        assert.equal(added, 0, `a hidden plus added a sticky at ${zoom}`);
+      }
+      evalJs(`document.querySelector('.board-editor')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })), true`);
+      await until(`!${q('.board-editor')}`);
+      evalJs(key('Escape'));
+      await until(`!pizarraDebug.busy()`);
+    }
+  }
+  console.log('ok flow 14: every quick-add plus can be reached and clicked at 50%, 100% and 200%');
   console.log('flows: all passed');
 } finally {
   try { ab('close'); } catch { /* already closed */ }

@@ -23,6 +23,18 @@ export function plusPoints(el, zoom) {
 export const PLUS_R = 11; // screen pixels
 export const sides = SIDES;
 
+// How far the pluses reach out from the sticky's edge, in screen pixels: the
+// plus centre, its radius and the 2 px the click allows around it.
+export const plusReach = (zoom) => (QUICK_ADD_GAP / 2) * zoom + 6 + PLUS_R + 2;
+
+// Whether a screen point is in the sticky's box grown by the pluses' reach:
+// the hover stays here, so the pointer can travel from the sticky to a plus.
+export function nearPluses(el, cam, sx, sy) {
+  const [x, y] = toScreen(cam, el.x, el.y);
+  const m = plusReach(cam.zoom);
+  return sx >= x - m && sx <= x + el.w * cam.zoom + m && sy >= y - m && sy <= y + el.h * cam.zoom + m;
+}
+
 // The width handle of a selected sticky: the middle of its right edge.
 export const handlePoint = (el) => [el.x + el.w, el.y + el.h / 2];
 
@@ -109,7 +121,8 @@ export function drawOverlay(ctx, cam, width, height, tokens, s) {
   }
 
   // Quick-add pluses on the hovered sticky.
-  if (s.showPlus && s.hover && !s.drag) {
+  // Not on a sticky someone else holds: a click there could not add anything.
+  if (s.showPlus && s.hover && !s.drag && !s.held.has(s.hover)) {
     const el = s.store.get(s.hover);
     if (el && el.type === 'sticky') {
       for (const side of SIDES) {
