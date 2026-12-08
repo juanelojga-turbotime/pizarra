@@ -4,8 +4,9 @@
 // "No fill"; for text boxes: Small, Medium and Large; for arrows: Straight and
 // Elbow (and, in "More", Edit label for one arrow); for sections: the nine
 // swatches; for all: "More" with Bring to front, Send to back, Lock or Unlock,
-// Create section and Delete. A selection with a locked element shows "More"
-// only, and when all of it is locked, "More" holds Unlock alone (step 6). A sticky's width switches only with its side handle
+// Create section and Delete, with Duplicate and Copy first (issue #45). A
+// selection with a locked element shows "More" only, and when all of it is
+// locked, "More" holds Unlock, Duplicate and Copy (step 6). A sticky's width switches only with its side handle
 // (select.js). It shows only what applies to every selected element, and each
 // choice sends one change for the whole selection. Over stickies it keeps clear
 // of the quick-add pluses, so the top and bottom plus stay clickable, and over a
@@ -17,17 +18,29 @@ import { toScreen } from '../canvas/camera.js';
 import { boundsOf } from '../canvas/camera.js';
 import { plusReach } from '../canvas/overlay.js';
 import { isShape } from '../canvas/draw/frame.js';
+import { isMac } from './help.js';
 
 // `els` are the selected elements: arrows add their own entries first. When
 // all of them are locked, only Unlock is left. "Create section" shows when no
 // section is selected: sections do not sit inside each other in the MVP.
-export function menuItems(t, els = []) {
-  if (els.length > 0 && els.every((e) => e.locked)) return [{ label: t('menu.unlock'), value: 'unlock' }];
+// Duplicate and Copy carry their keys in the label, because the design system's
+// menu has no place for a shortcut (issue #45). `mod` is "Ctrl" or "Cmd".
+// A viewer (`edit` false) gets Copy alone: the other items change the board.
+export function menuItems(t, els = [], mod = isMac() ? 'Cmd' : 'Ctrl', edit = true) {
+  const copyItem = { label: t('menu.copy', { key: `${mod}+C` }), value: 'copy' };
+  if (!edit) return [copyItem];
+  const clip = [
+    { label: t('menu.duplicate', { key: `${mod}+D` }), value: 'duplicate' },
+    copyItem,
+  ];
+  if (els.length > 0 && els.every((e) => e.locked)) return [{ label: t('menu.unlock'), value: 'unlock' }, { type: 'divider' }, ...clip];
   const arrows = els.length > 0 && els.every((e) => e.type === 'arrow');
   const noSection = els.length > 0 && !els.some((e) => e.type === 'section');
   return [
     ...(arrows && els.length === 1 ? [{ label: t('menu.label'), value: 'label' }] : []),
     ...(arrows ? [{ label: t('style.straight'), value: 'straight' }, { label: t('style.elbow'), value: 'elbow' }, { type: 'divider' }] : []),
+    ...clip,
+    { type: 'divider' },
     { label: t('menu.front'), value: 'front' },
     { label: t('menu.back'), value: 'back' },
     { type: 'divider' },
@@ -39,6 +52,12 @@ export function menuItems(t, els = []) {
 }
 
 // boxOf(el) answers the box an element is drawn in (an arrow's is its route's).
+// The menu of a right-click on empty board: Paste, when Pizarra's own
+// clipboard holds something (a menu cannot read the system clipboard).
+export function emptyMenuItems(t, { canPaste = false } = {}) {
+  return canPaste ? [{ label: t('menu.paste'), value: 'paste' }] : [];
+}
+
 // The board box the bar keeps clear of: the elements' boxes and, for a section,
 // its name above the frame, so the bar never covers the name (issue #41).
 export function clearBox(els, boxOf = (e) => e, nameBox = null) {

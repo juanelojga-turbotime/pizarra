@@ -38,7 +38,7 @@ import {
 } from '../canvas/draw/frame.js';
 import { attachHand } from '../tools/hand.js';
 import { attachSelect, hitTest } from '../tools/select.js';
-import { stickyAt, neighbour } from '../tools/sticky.js';
+import { stickyAt, neighbour, toolAfterEscape } from '../tools/sticky.js';
 import { newShape, shapeBox } from '../tools/shape.js';
 import { newTextBox } from '../tools/text.js';
 import { endAt as arrowEndAt, endFields, boxFields, newArrow, movedArrow, freeEnds } from '../tools/arrow.js';
@@ -60,7 +60,7 @@ import {
 } from '../limits.js';
 import { makeToolbar } from './toolbar.js';
 import { makeZoom, makeBackToContent } from './zoom.js';
-import { makeOptions, menuItems } from './options.js';
+import { makeOptions, menuItems, emptyMenuItems } from './options.js';
 import { makeWho } from './who.js';
 import { openMembers } from './members.js';
 import { makeBoardMenu } from './menu.js';
@@ -627,6 +627,12 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
         area.focus({ preventScroll: true });
       },
       onQuickAdd: el.type === 'sticky' ? () => { const cur = store.get(id); if (cur) quickAdd(cur, 'right'); } : null,
+      // One Escape in a sticky ends the typing and leaves the sticky tool too
+      // (issue #45): the sticky stays selected.
+      onEscape: () => {
+        const next = toolAfterEscape(toolbar.tool(), el.type);
+        if (next !== toolbar.tool()) { toolbar.setTool(next); onTool(next); }
+      },
     });
     canvas.markScene();
     refreshOptions();
@@ -1090,6 +1096,12 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
 
   function onMenu(value) {
     if (value === 'lock' || value === 'unlock') { toggleLock(); return; }
+    if (value === 'duplicate') { duplicate(); return; }
+    if (value === 'copy') {
+      const text = copy();
+      if (text !== null) navigator.clipboard?.writeText(text).catch(() => {});
+      return;
+    }
     if (value === 'section') { sectionFromSelection(); return; }
     const els = [...selection].map((id) => store.get(id)).filter((el) => el && !el.locked)
       .sort((a, b) => (a.z < b.z ? -1 : a.z > b.z ? 1 : 0));
@@ -1142,7 +1154,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     tool: () => toolbar.tool(), isSpace: () => hand.isSpace(), canEdit,
     showPlus: () => canEdit() && !editor,
     setSelection, apply, edit, quickAdd, place, placeAt, showHeld, deleteSelection, resized,
-    hit, carried, rename: renameSection, toggleLock, duplicate: (dx, dy, ids) => duplicate([Math.round(dx), Math.round(dy)], ids),
+    hit, carried, rename: renameSection, toggleLock, say: (key) => toast(t(key)), duplicate: (dx, dy, ids) => duplicate([Math.round(dx), Math.round(dy)], ids),
     drawnBox: (el) => drawnBox(el, layout, tokens),
     near: nearArrow, reach: arrowReach, arrowGeo: (el) => arrowGeo(el), endAt, finishArrow, moved,
     draftArrow: (from, to) => ({ ...newArrow(store, from, to, lastStyle), id: draftId }),
@@ -1151,7 +1163,17 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       apply([{ op: 'set', id: el.id, fields: { wide, w, h: heightFor({ ...el, w }) } }]);
     },
     contextMenu: (x, y) => !voting.mode() && window.PanaContextMenu?.open(area,
-      menuItems(t, [...selection].map((id) => store.get(id)).filter(Boolean)), onMenu, x, y),
+      menuItems(t, [...selection].map((id) => store.get(id)).filter(Boolean), undefined, canEdit()), onMenu, x, y),
+    // A right-click on empty board offers Paste, at the click (issue #45).
+    emptyMenu: (x, y, bx, by) => {
+      const items = emptyMenuItems(t, { canPaste: canEdit() && !voting.mode() && !clipboard.empty });
+      if (!items.length) return;
+      window.PanaContextMenu?.open(area, items, (value) => {
+        if (value !== 'paste') return;
+        pointer = [bx, by];
+        pasteItems(clipboard.items());
+      }, x, y);
+    },
     markScene: () => { canvas.markScene(); refreshOptions(); },
     markOverlay: () => canvas.markOverlay(),
   });
@@ -1409,7 +1431,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       renderNotices();
       return;
     }
-    title.replaceChildren(makeBoardMenu({ t, name: board.name, role, onRename: rename, onMembers: members,
+    title.replaceChildren(makeBoardMenu({ t, name: board.name, role, onList: () => leave(), onRename: rename, onMembers: members,
       onExport: canEdit() ? exportBoard : null }));
     const membersButton = h('button', { type: 'button', className: 'pana-button pana-button--secondary', onClick: members },
       icon('user-group', 'pana-icon pana-icon--sm'), t('board.members'));

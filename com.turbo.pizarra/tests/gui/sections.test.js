@@ -97,13 +97,13 @@ test('what moves with a section: elements whose centre is inside, and free arrow
   assert.deepEqual(movedArrow(els[8], 5, 5), { from_point: [15, 15], to_point: [905, 905] });
 });
 
-test('the menu: Lock and Create section; only Unlock when all is locked; no Create section with a section', () => {
+test('the menu: Lock and Create section; Unlock, Duplicate and Copy when all is locked; no Create section with a section', () => {
   const t = makeT('en');
   const values = (els) => menuItems(t, els).filter((i) => i.value).map((i) => i.value);
-  assert.deepEqual(values([sticky({ id: 'a' })]), ['front', 'back', 'lock', 'section', 'delete']);
-  assert.deepEqual(values([frame()]), ['front', 'back', 'lock', 'delete']);
-  assert.deepEqual(values([frame({ locked: true }), sticky({ id: 'a', locked: true })]), ['unlock']);
-  assert.deepEqual(values([sticky({ id: 'a', locked: true }), sticky({ id: 'b' })]), ['front', 'back', 'lock', 'section', 'delete']);
+  assert.deepEqual(values([sticky({ id: 'a' })]), ['duplicate', 'copy', 'front', 'back', 'lock', 'section', 'delete']);
+  assert.deepEqual(values([frame()]), ['duplicate', 'copy', 'front', 'back', 'lock', 'delete']);
+  assert.deepEqual(values([frame({ locked: true }), sticky({ id: 'a', locked: true })]), ['unlock', 'duplicate', 'copy']);
+  assert.deepEqual(values([sticky({ id: 'a', locked: true }), sticky({ id: 'b' })]), ['duplicate', 'copy', 'front', 'back', 'lock', 'section', 'delete']);
   assert.equal(menuItems(makeT('es'), [frame({ locked: true })])[0].label, 'Desbloquear');
   assert.equal(menuItems(t, [sticky({ id: 'a' })]).find((i) => i.value === 'section').label, 'Create section');
 });

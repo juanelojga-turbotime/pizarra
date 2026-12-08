@@ -95,14 +95,29 @@ export function cellAt(geo, bx, by) {
 
 // ctx is already in board units. `hideCell` is the key of the cell whose text
 // the editor shows.
+// The header: the first row's box, drawn on the secondary background with a
+// strong line under it (issue #45). Drawing only: nothing is stored for it.
+export function headerBand(g) {
+  const r = g.rows[0];
+  return r ? { x: g.x, y: r.y, w: g.w, h: r.h } : null;
+}
+
 export function drawTable(ctx, el, zoom, tokens, layout, { hideCell = null, hideText = false } = {}) {
   const g = tableGeometry(el, layout, tokens);
   ctx.fillStyle = tokens.surface;
   ctx.fillRect(g.x, g.y, g.w, g.h);
+  const head = headerBand(g);
+  if (head && tokens.secondary) {
+    ctx.fillStyle = tokens.secondary;
+    ctx.fillRect(head.x, head.y, head.w, head.h);
+  }
   const line = Math.max(1, 1 / Math.max(zoom, 0.5));
   ctx.fillStyle = tokens.border;
   for (const c of g.cols.slice(1)) ctx.fillRect(c.x - line / 2, g.y, line, g.h);
-  for (const r of g.rows.slice(1)) ctx.fillRect(g.x, r.y - line / 2, g.w, line);
+  g.rows.slice(1).forEach((r, i) => {
+    ctx.fillStyle = i === 0 ? tokens.borderStrong : tokens.border;
+    ctx.fillRect(g.x, r.y - line / 2, g.w, line);
+  });
   ctx.strokeStyle = tokens.borderStrong;
   ctx.lineWidth = line;
   ctx.strokeRect(g.x, g.y, g.w, g.h);

@@ -27,7 +27,7 @@ import {
 // onTab(back), for a table cell: Tab and Shift plus Tab close the editor and
 // call it, so the next cell opens; list lines are indented with the bar there.
 export function openEditor({
-  view, el, t, label, frameFor, inkFor, boxFor, onInput, onText, onClose, onQuickAdd, onTab, tabIndents = true,
+  view, el, t, label, frameFor, inkFor, boxFor, onInput, onText, onClose, onQuickAdd, onTab, onEscape, tabIndents = true,
   setTimer = setTimeout, clearTimer = clearTimeout,
 }) {
   const div = h('div', {
@@ -239,7 +239,7 @@ export function openEditor({
     if (composing || e.isComposing) return;
     const mod = e.ctrlKey || e.metaKey;
     const k = e.key.toLowerCase();
-    if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+    if (e.key === 'Escape') { e.preventDefault(); close(); onEscape?.(); return; }
     if (e.key === 'Enter' && mod) {
       if (onQuickAdd) { e.preventDefault(); close(); onQuickAdd(); }
       return;

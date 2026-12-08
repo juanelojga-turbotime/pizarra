@@ -33,6 +33,7 @@ export function readTokens(root = document.documentElement) {
     textSecondary: color('--pana-color-text-secondary'),
     border: color('--pana-color-border'),
     borderStrong: color('--pana-color-border-strong'),
+    secondary: color('--pana-color-background-secondary'), // a table's header row (issue #45)
     accent: color('--pana-color-accent'),
     focus: color('--pana-color-focus-ring'),
     success: color('--pana-color-success'),
