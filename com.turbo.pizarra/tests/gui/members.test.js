@@ -32,6 +32,7 @@ test('the search ignores accents, both ways (issue #18)', () => {
   assert.deepEqual(candidates(list, members, 'juan ramirez').map((p) => p.id), ['JrAAAAAAAAAAAAAA']);
   assert.deepEqual(candidates([{ ...list[0], display_name: 'Juan Ramirez' }], members, 'Ramírez').map((p) => p.id), ['JrAAAAAAAAAAAAAA']);
   assert.equal(fold('Araújo Holanda'), 'araujo holanda');
+  assert.equal(fold('Łukasz Søren Straße'), 'lukasz soren strasse');
 });
 
 test('"no one matches" only when nobody in the People list matches, members included', () => {

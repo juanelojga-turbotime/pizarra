@@ -52,8 +52,12 @@ function avatar(name) {
 }
 
 // Lower case, without accents: "Ramirez" finds "Ramírez" (issue #18).
+// Letters that NFD does not split into a base letter and a mark.
+const PLAIN = { ø: 'o', ł: 'l', đ: 'd', ß: 'ss', æ: 'ae', œ: 'oe' };
+
 export function fold(text) {
-  return (text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  return (text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[øłđßæœ]/g, (c) => PLAIN[c]);
 }
 
 // The people who can still be added: in the People list, not on the board.
