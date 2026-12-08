@@ -13,6 +13,7 @@ import { openPeople } from './ui/people.js';
 import { openTrash } from './ui/trash.js';
 import { confirmAction } from './ui/confirm.js';
 import { toast, toastError } from './ui/notices.js';
+import { makeClipboard } from './clipboard.js';
 
 // Every address parameter the GUI reads goes through here and is declared under
 // "links" in manifest.json. Values are untrusted: only shown as text, or looked up.
@@ -34,6 +35,9 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
   }
 
   const cameras = new Map(); // board id -> camera, kept while this tab is open
+  // The in-memory clipboard: kept while this tab is open, so a copy on one
+  // board pastes on another board of this host (pizarra-frontend.md, section 13).
+  const clipboard = makeClipboard();
   let screen = null;         // the open board, if any
   let listToken = 0;
 
@@ -138,6 +142,7 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
     screen = openBoard({
       view, api, t, lang, boardId: id,
       savedCamera: cameras.get(id),
+      clipboard,
       onCamera: (cam) => cameras.set(id, cam),
       onLeave: (err) => leaveBoard(err),
     });

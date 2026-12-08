@@ -89,6 +89,7 @@ gui/
   store.js                elements by id, server copy and my pending changes
   sync.js                 the pull and sync loop, the queue, back-off
   history.js              undo and redo
+  clipboard.js            copy, paste and duplicate: what a copy keeps, its plain text, the creates a paste makes
   limits.js               default sizes and limits, a copy of backend/core/limits.py
   ids.js                  element, row and column ids; fractional z keys
   text/
@@ -121,9 +122,9 @@ gui/
 
 ### Rules for the modules
 
-- **Logic without the DOM.** `store.js`, `sync.js`, `history.js`, `ids.js`, `limits.js`, `text/model.js`, `text/layout.js`, `canvas/camera.js`, `canvas/grid.js`, `canvas/draw/frame.js` and `canvas/route.js` never touch `document` or `window`. What they need from outside (the clock, the network, text measuring) is passed in. So they run under `node --test` (section 22).
+- **Logic without the DOM.** `store.js`, `sync.js`, `history.js`, `clipboard.js`, `ids.js`, `limits.js`, `text/model.js`, `text/layout.js`, `canvas/camera.js`, `canvas/grid.js`, `canvas/draw/frame.js` and `canvas/route.js` never touch `document` or `window`. What they need from outside (the clock, the network, text measuring) is passed in. So they run under `node --test` (section 22).
 - **One way in for each call.** Only `api.js` calls the SDK.
-- **One way to change the board.** Every change, from a tool, a menu, undo or paste, goes through `store.apply(changes)`, which draws it at once, queues it for `sync` and records it for undo.
+- **One way to change the board.** Every change, from a tool, a menu or paste, goes through the board's `apply(changes)`, which hands it to `history.js`: it records the step and calls `store.apply`, which draws it at once and queues it for `sync`. Undo and redo send their changes the same way. Only one change skips the record: a text box that goes away empty when its editor closes (its steps are forgotten too).
 - **Strings.** Every visible string is in `strings/en.js` and `strings/es.js`. A test checks both files have the same keys.
 - **Default sizes.** `limits.js` holds the default sizes, sticky widths, text sizes, grid gap and limits. The backend's test checks that they match `core/limits.py`.
 
@@ -379,14 +380,14 @@ Elements that arrive in a pull with `via: "pana"`, and that this browser had not
 
 - Delete or Backspace, or the menu. In the same call, every live arrow attached to a deleted element gets its end turned into a free point at its last position, so undo covers it (the server does the same for anything left attached). As built in step 5, the `set`s go before the `delete`s, and a locked arrow or one someone else holds is left to the server, so the call is not refused.
 - Deleting a section deletes its frame only.
-- A Toast with "Undo". Until undo is built (step 8), the Toast says "Deleted." with no button.
+- A Toast with "Undo" (step 8). It undoes that delete even if other steps came after it, with the usual rules (section 12).
 
 ### Keys
 
 - Listened for on the board container, not on `window`, so they do not fire while a dialog or the editor has focus.
 - One table, `ui/help.js`, lists every shortcut with its key, its action and the role it needs. It is both what binds the keys and what the shortcuts panel shows, so the two never disagree.
 - Never bound: Cmd or Ctrl plus K (the SDK's).
-- Lock and unlock: Ctrl or Cmd plus Shift plus L. Duplicate: Ctrl or Cmd plus D. Fit: Shift plus 1. Shortcuts panel: "?".
+- Lock and unlock: Ctrl or Cmd plus Shift plus L. Duplicate: Ctrl or Cmd plus D. Undo: Ctrl or Cmd plus Z. Redo: Ctrl or Cmd plus Shift plus Z, or Ctrl plus Y. Copy and paste: Ctrl or Cmd plus C and V. Fit: Shift plus 1. Shortcuts panel: "?".
 
 ### Voting mode
 
@@ -454,9 +455,13 @@ If presence shows someone else holding an element in my selection since earlier 
 
 ## 12. Undo and redo
 
-- `history.js` keeps, per open board, a list of steps. A step is what one action sent: its changes, and for each one the values before and after.
-- At most 100 steps. Cleared when the board is closed.
-- Undo sends the inverse of the last step through `store.apply`, as one new change that is not itself recorded as a new step. Redo sends the step again.
+- `history.js` keeps, per open board, a list of steps. A step is what one action sent: for each element it touched, the element as drawn before and after, and the table changes it made.
+- At most 100 steps (`MAX_UNDO`). Cleared when the board is closed.
+- Undo works the inverse out from those copies against the board as it is now, and sends it through `store.apply`. What the undo did becomes a step on the redo list, so redo is the inverse of the undo, with the same rules. A new change clears the redo list.
+- Some actions join one step: everything typed while one editor (or one table cell's editor) is open, and arrow-key nudges of the same elements less than a second apart (`NUDGE_JOIN_MS`). A paste is one step, however many calls it takes to send.
+- A text box left empty when its editor closes is deleted without a step, and its create is forgotten, so undo never brings back an empty box.
+- Undo and redo are in the toolbar too, left of the tools, for those who can edit; each is disabled when there is nothing to undo or redo. Undo closes an open editor or section name first.
+- A step with nothing left to undo (someone else changed all of it) does not cost a key press: undo goes on to the step before, and still shows the Toast.
 
 ### The inverse of each change
 
@@ -469,19 +474,23 @@ If presence shows someone else holding an element in my selection since earlier 
 | `table delete_row/col` | `insert_row/col` after the same neighbour, then a `set` of its cells (and its width) |
 | `table move_row/col` | `move` back after the old neighbour |
 
+Table cells and column widths are put back one by one, as a `set` of only the cells and widths that differ. An insert or delete goes back after the nearest old neighbour that still exists, or first. The server already brought back a tombstone on `create` (step 3B), keeping its first author, so undo needed no back-end change.
+
 ### Someone else changed it since
 
-- A field is put back only if it still holds the value I set. If not, that field is skipped.
+- A field is put back only if it still holds the value I set. If not, that field is skipped. A table cell or column width is checked on its own.
+- An element someone else holds, or that is locked now (unless the undo is its unlocking), or that someone deleted, is skipped. A row or column I added is kept if someone wrote in it since; a move is undone only if the row or column is still after the one I put it after.
 - An undo of a create is skipped if someone else has changed the element since; an undo of a delete is skipped if the element is live again.
 - If anything was skipped, a Toast says "Someone changed this after you." The rest of the step is still undone.
-- Steps refused by the server are removed from the history (section 7).
+- Steps refused by the server are removed from the history (section 7): a refused change's element is forgotten in every step, and so is every element of a call refused as a whole.
 - A Pana's changes are never in this history (product 6.9).
 
 ## 13. Copy, paste and duplicate
 
 ### Copy
 
-- Cmd or Ctrl plus C puts the selected elements, plus a section's contents at that moment, into the in-memory clipboard in `app.js`. It survives going back to the list and opening another board of this host, in the same tab.
+- Cmd or Ctrl plus C puts the selected elements, plus a section's contents at that moment (locked ones too), into the in-memory clipboard in `app.js`. It survives going back to the list and opening another board of this host, in the same tab. A Toast says "Copied".
+- An arrow end attached to an element that was not copied becomes a free end where it was drawn, at copy time, so it still makes sense on another board.
 - It also writes plain text to the system clipboard: each element's text on its own line, top to bottom then left to right, tables as rows with cells separated by tabs.
 - No elements go to the system clipboard. Copy between hosts is Phase 2.
 
@@ -491,11 +500,15 @@ If presence shows someone else holding an element in my selection since earlier 
 - If the pasted plain text equals the text Pizarra last wrote, the elements come from the in-memory clipboard. Otherwise the text becomes one text box at the pointer.
 - Pasted elements get new ids. Arrows between them are rewired to the new ids; an arrow to an element that was not copied gets a free end.
 - They land at the pointer if it is over the board, else next to the original, else in the middle of the view. New z keys above everything, keeping their order.
-- If the `paste` event does not arrive in Pana's frame (section 24), Cmd or Ctrl plus V uses the in-memory clipboard only.
+- If the `paste` event does not arrive in Pana's frame (section 24), Cmd or Ctrl plus V uses the in-memory clipboard only. As built (step 8), Ctrl or Cmd plus V waits 150 ms (`PASTE_WAIT_MS`) for the `paste` event; if it has not come, the in-memory clipboard is pasted. Copy works the same way: the `copy` event writes the text with `clipboardData`; without it, after the same wait, `navigator.clipboard.writeText` does (`clipboard-write` is allowed).
+- "Next to the original" means one grid step (24) down and right of it, when the original is in view; the pointer wins when it is over the board.
+- Copies of locked elements land unlocked. Pasted elements become the selection. A paste that would pass 5,000 live elements is refused before sending, with the `limit_reached` text.
+- Text that is not ours: new lines are kept, tabs become four spaces, other control characters are dropped, and the text box is sized to it.
+- `sync.js` splits a big paste into calls under 100 KB (section 7). Checked in step 8: 206 stickies of about 2 KB each went in 5 calls, the largest 97.5 KB, and all landed.
 
 ### Duplicate
 
-Cmd or Ctrl plus D, or Alt-drag: a copy and paste in one step, offset by one grid step (or at the drop point).
+Cmd or Ctrl plus D, or Alt-drag: a copy and paste in one step, offset by one grid step (24, `DOT_SPACING`), or at the drop point. Duplicate does not touch the clipboard. An Alt-drag drags the originals as a normal drag does; on release they stay where they were and the copy lands where they were dropped.
 
 ## 14. Presence, "who is here" and the selection lock
 
@@ -612,7 +625,8 @@ Following the testing guide in `github.com/juanelojga/pana-system-design` (`docs
 tests/
   gui/store.test.js       pending on top of the server copy, merging in the queue, board versions, holds and losing a hold
   gui/sync.test.js        one request in flight, batching, back-off, refused, reload, splitting
-  gui/history.test.js     every inverse, skipping fields others changed, refused steps removed
+  gui/history.test.js     every inverse for every element type, skipping fields others changed, tables, joined steps, refused steps removed (step 8)
+  gui/clipboard.test.js   what a copy keeps, its plain text, paste ids and z keys, arrows rewired, 200 stickies split under 100 KB and landed (step 8)
   gui/text.test.js        the text model, numbering, link rules, line breaking with a stub measure
   gui/geometry.test.js    camera maths, grid index, hit testing, z keys, ids
   gui/arrows.test.js      anchors, the side facing the other end, straight and elbow routes, the label's place, the arrow tool's ends, free ends on delete (step 5)

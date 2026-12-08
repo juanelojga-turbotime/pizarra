@@ -337,6 +337,12 @@ export default {
   'table.cols': "Columns",
   'table.hint': "Then click the board to place it.",
   'table.tooLarge': "This table is too big to save. Shorten some cells or remove rows.",
+  // Step 8: undo, redo and the clipboard.
+  'undo.undo': "Undo",
+  'undo.redo': "Redo",
+  'undo.label': "Undo and redo",
+  'undo.changedSince': "Someone changed this after you.",
+  'clip.copied': "Copied",
   'table.maxRows': "A table has at most 50 rows.",
   'table.maxCols': "A table has at most 20 columns.",
   'table.lastRow': "A table needs at least one row.",

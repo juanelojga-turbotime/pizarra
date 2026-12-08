@@ -130,7 +130,7 @@ The types:
 ### Set, delete and tables
 
 - `{"op": "set", "id": "<id or ref>", "fields": {...}, "via": "pana"}`: only the fields that change. `type` and `id` cannot change. The last write wins per field. To move a section with what is inside it, send a `set` of `x` and `y` for the section and for each element inside, in one call.
-- `{"op": "delete", "id": "<id>", "via": "pana"}`. An arrow attached to a deleted element keeps that end free, where it was. A deleted element stays restorable for 24 hours: a `create` with its old id and fields brings it back.
+- `{"op": "delete", "id": "<id>", "via": "pana"}`. An arrow attached to a deleted element keeps that end free, where it was. A deleted element stays restorable for 24 hours: a `create` with its old id and fields brings it back, with its first author.
 - A table's `cells` in a `set` merge per cell: `{"op": "set", "id": "<table>", "fields": {"cells": {"<row id>:<col id>": {"s": "Done", "marks": []}}}}`; `null` clears a cell. Rows and columns: `{"op": "table", "id": "<table>", "action": "insert_row", "target": "<new id, 20 letters and digits>", "after": "<row id or null for the first>"}`; the actions are `insert_row`, `insert_col`, `delete_row`, `delete_col`, `move_row`, `move_col`. Send the table's new `h` (or `w`) in a `set` after it.
 
 Ids are 16 to 32 characters of `A-Za-z0-9_-`. A change you send twice with your own id lands once; a create without an id makes a new element each time, so if a `sync` times out, read the board before you send it again.
