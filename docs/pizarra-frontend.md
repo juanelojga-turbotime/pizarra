@@ -148,7 +148,7 @@ gui/
 
 | Screen | Mockup | Notes |
 |---|---|---|
-| Board list | `Main.dc.html` | Card per board, EmptyState when none, Skeleton while loading. "New board" for managers and the admin. "Trash" for the admin, managers, and anyone with a board of theirs in Trash (`list_boards` gives `in_trash`). "People" for the admin. |
+| Board list | `Main.dc.html` | Card per board, EmptyState when none, Skeleton while loading. "New board" for managers and the admin. "Trash" for the admin, managers, and anyone with a board of theirs in Trash (`list_boards` gives `in_trash`). "People" for the admin. None of the three on a phone (section 16). |
 | Your name | none yet | First visit only: when `list_boards` answers `my_name: null` for a guest, a Dialog asks the name others will see and sends `set_my_name` (section 15). |
 | New board | `NewBoard.dc.html` | Name only (section 15). The mockup still shows the template picker, which left the MVP on 7 Dec 2026; the canvas needs updating. |
 | People | none | The admin's People list (section 15). The mockups have no screen for it; Juan decided on 8 Dec 2026 (issue #24) that the dev-server screenshots in its pull request are enough. |
@@ -545,6 +545,8 @@ Every control outside the canvas is a design system component, used with its doc
 
 - `phone.js` uses the same store, sync loop and renderer, with no tools, no selection and no editor.
 - Board list and a board. One finger pans, two fingers pan and pinch to zoom, a "Fit" button. Tapping a link in text opens it in a new tab.
+- **Opening a board** (issue #44, 0.12.6). The first camera is `fitReadable` in `canvas/camera.js`, not `fit`: the fit with a 16 px margin (`PHONE_MARGIN`), unless that is below 50% (`PHONE_MIN_ZOOM`), where labels draw as lines. Then the zoom is 50%. On an axis the content fits in at 50%, it is centred; on an axis it does not fit, the view starts at the top-left cluster: the element nearest the content's top-left corner, pulled back to the left and top edges of any element the view would cut. "Fit" and "Back to content" still fit the whole board. A camera kept from earlier in the tab is used as it is.
+- **The board list on a phone** (issue #44, 0.12.6). `renderList` gets `phone`: the header has no "New board", no "Trash" and no "People" (`listActions`), and the cards have no menu (`cardMenuItems` gives none). With no boards, the admin and managers read "No boards yet. Open Pizarra on a computer to make a board." (`list.emptyPhone`). When the device changes, `app.js` draws the list again for it.
 - A Banner: "Best on a computer".
 - It still polls, so it shows live changes, other people's selection borders and vote results. Presence is sent with an empty `holding`, so the person shows in "who is here".
 - No first-use tips, no shortcuts panel.
@@ -658,7 +660,7 @@ Against `dev/server.py` while building, and on the host against the side-by-side
 4. Selection lock: one session selects a sticky and types; the other sees the border with the name and cannot select, move or type in it.
 5. Refused change: lock an element in one session; a move in the other is undone with a Toast.
 6. Offline: block the host's calls; the Banner shows, changes wait, and are sent when calls are allowed again.
-7. Phone view at a touch-only viewport: no tools, pinch zoom works, the Banner shows.
+7. Phone view at a touch-only viewport: no tools, pinch zoom works, the Banner shows, a wide board opens at 50% or closer, and the board list offers no changes.
 8. Viewer: no tools, links open, can vote.
 9. Voting: one session starts a round; both vote; neither sees the other's dots; after "End vote" both see the same totals; a third session that joins late gets all its votes. Built in step 10 as flow 19 of `tests/e2e/flows.mjs`, which also takes a vote back by its dot, runs out of votes, gets the hint on an arrow, has a viewer join late and vote, and clears the results.
 10. Roles: a guest opens Pizarra once, types their name and appears in the admin's People list; a guest who is not a manager sees no "New board"; the admin marks them as a manager; they create a board and own it, add a person picked from the People list, hand the board to another manager; the old owner can no longer remove members.

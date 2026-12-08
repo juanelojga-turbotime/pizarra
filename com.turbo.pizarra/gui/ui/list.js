@@ -32,9 +32,10 @@ export function renderListFailure(view, t, err, onRetry) {
 
 export const ROLE_BADGE = { admin: ' pana-badge--purple', owner: ' pana-badge--green', editor: ' pana-badge--blue', viewer: '' };
 
-// The card menu's items for one board. No DOM: tests import it.
-export function cardMenuItems(t, board, { isAdmin, isManager }) {
-  if (board.role !== 'owner' && board.role !== 'admin') return [];
+// The card menu's items for one board. No DOM: tests import it. A phone is
+// view only (product 6.11, issue #44), so it gets none.
+export function cardMenuItems(t, board, { isAdmin, isManager, phone = false }) {
+  if (phone || (board.role !== 'owner' && board.role !== 'admin')) return [];
   const items = [{ label: t('board.rename'), value: 'rename' }];
   if (isAdmin || isManager) items.push({ label: t('list.duplicate'), value: 'duplicate' });
   items.push({ type: 'divider' }, { label: t('list.delete'), value: 'delete', destructive: true });
@@ -56,16 +57,26 @@ export function showsTrash(data) {
   return !!(data.is_admin || data.is_manager || data.in_trash > 0);
 }
 
+// What the list's header offers. On a phone, which is view only (product 6.11,
+// issue #44), nothing that changes boards or people: no New board, no Trash
+// (it restores), no People. No DOM: tests import it.
+export function listActions(data, { phone = false } = {}) {
+  if (phone) return { create: false, trash: false, people: false };
+  return { create: !!(data.is_admin || data.is_manager), trash: showsTrash(data), people: !!data.is_admin };
+}
+
 // The card menus of the last render: the design system adds their popups to
 // <body>, so each render drops the ones before it.
 let cardMenus = [];
 
-export function renderList({ view, t, lang, data, onOpen, onNew, onRename, onDuplicate, onDelete, onTrash, onPeople }) {
+export function renderList({ view, t, lang, data, phone = false, onOpen, onNew, onRename, onDuplicate, onDelete, onTrash, onPeople }) {
   for (const el of cardMenus) el.remove();
   cardMenus = [];
   const { boards, is_admin: isAdmin, is_manager: isManager, admin_name: adminName } = data;
-  const canCreate = isAdmin || isManager;
-  const trashButton = showsTrash(data) && onTrash
+  const offer = listActions(data, { phone });
+  const canCreate = offer.create;
+  const manages = isAdmin || isManager; // makes boards, on a computer
+  const trashButton = offer.trash && onTrash
     ? h('button', { type: 'button', className: 'pana-button pana-button--secondary', onClick: onTrash },
       icon('delete-02', 'pana-icon pana-icon--sm'), t('list.trash')) : null;
   const header = h('header', { className: 'list-header' },
@@ -74,7 +85,7 @@ export function renderList({ view, t, lang, data, onOpen, onNew, onRename, onDup
       boards.length ? h('p', { className: 'list-count' }, t(boards.length === 1 ? 'list.countOne' : 'list.count', { n: boards.length })) : null),
     h('div', { className: 'list-actions' },
       trashButton,
-      isAdmin ? h('button', { type: 'button', className: 'pana-button pana-button--secondary', onClick: onPeople },
+      offer.people ? h('button', { type: 'button', className: 'pana-button pana-button--secondary', onClick: onPeople },
         icon('user-group', 'pana-icon pana-icon--sm'), t('list.people')) : null,
       canCreate ? h('button', { type: 'button', className: 'pana-button pana-button--primary', onClick: onNew },
         icon('add-01', 'pana-icon pana-icon--sm'), t('list.new')) : null));
@@ -83,8 +94,8 @@ export function renderList({ view, t, lang, data, onOpen, onNew, onRename, onDup
     view.replaceChildren(header, h('div', { className: 'pana-empty-state' },
       h('div', { className: 'pana-empty-state__icon', 'aria-hidden': 'true' }, icon('grid-view', 'pana-icon pana-icon--lg pana-icon--secondary')),
       h('div', { className: 'pana-empty-state__text' },
-        h('h2', { className: 'pana-empty-state__title' }, t(canCreate ? 'list.emptyManagerTitle' : 'list.emptyGuestTitle')),
-        h('p', { className: 'pana-empty-state__description' }, t(canCreate ? 'list.emptyManager' : 'list.emptyGuest'))),
+        h('h2', { className: 'pana-empty-state__title' }, t(manages ? 'list.emptyManagerTitle' : 'list.emptyGuestTitle')),
+        h('p', { className: 'pana-empty-state__description' }, t(!manages ? 'list.emptyGuest' : phone ? 'list.emptyPhone' : 'list.emptyManager'))),
       canCreate ? h('div', { className: 'pana-empty-state__actions' },
         h('button', { type: 'button', className: 'pana-button pana-button--primary', onClick: onNew }, t('list.new'))) : null));
     return;
@@ -97,7 +108,7 @@ export function renderList({ view, t, lang, data, onOpen, onNew, onRename, onDup
       onClick: (e) => { e.preventDefault(); onOpen(board); } });
     const roleBadge = h('span', { className: `pana-badge${ROLE_BADGE[board.role] || ''}` }, t(`role.${board.role}`));
     let more = null;
-    const items = cardMenuItems(t, board, { isAdmin, isManager });
+    const items = cardMenuItems(t, board, { isAdmin, isManager, phone });
     if (items.length) {
       more = h('button', { type: 'button', className: 'pana-button pana-button--ghost pana-icon-button list-more',
         'aria-label': t('list.moreFor', { name: board.name }) }, icon('more-horizontal', 'pana-icon pana-icon--sm'));
