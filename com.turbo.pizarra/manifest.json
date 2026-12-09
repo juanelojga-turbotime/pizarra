@@ -115,6 +115,13 @@
       },
       "handler": "scripts/run.sh"
     },
+    "set_admin": {
+      "schema": {
+        "person_id": "string",
+        "admin": "boolean"
+      },
+      "handler": "scripts/run.sh"
+    },
     "remove_person": {
       "schema": {
         "person_id": "string"

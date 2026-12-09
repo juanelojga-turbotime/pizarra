@@ -280,7 +280,7 @@ class Migration006Test(TrickCase):
             "people": conn.execute("SELECT id, manager FROM people ORDER BY id").fetchall(),
         }
 
-        self.assertEqual(db.migrate(conn), 6)
+        self.assertEqual(db.migrate(conn), 7)
 
         self.assertEqual(conn.execute("SELECT id, name, owner_id, deleted_at FROM boards ORDER BY id").fetchall(),
                          before["boards"])
@@ -306,7 +306,7 @@ class Migration006Test(TrickCase):
 
     def test_an_empty_database_gets_the_starting_group(self):
         conn = db.open_db()
-        self.assertEqual(db.migrate(conn), 6)
+        self.assertEqual(db.migrate(conn), 7)
         self.assertEqual(conn.execute("SELECT name FROM groups").fetchall(), [("Pana team",)])
         self.assertEqual(conn.execute("SELECT COUNT(*) FROM group_people").fetchone()[0], 0)
         conn.close()

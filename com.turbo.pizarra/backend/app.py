@@ -18,8 +18,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 from core import clock, db, groups, housekeeping as hk, limits, presence, readtext, votes  # noqa: E402
-from core.caller import (admin_name, admin_only, board_role, is_admin, manages_a_group, me,  # noqa: E402
-                         my_groups, need, norm_email, read_caller)
+from core.caller import (admin_name, admin_only, board_role, is_admin, is_host_owner,  # noqa: E402
+                         look_up_admin, manages_a_group, me, my_groups, need, norm_email, read_caller)
 from core.errors import Fail, check_text, internal  # noqa: E402
 from core.inputs import (board_id_of, is_board_id, is_element_id, loads, param, payload,  # noqa: E402
                          person_id_of)
@@ -233,10 +233,10 @@ def list_boards(caller):
                                      (mine["id"],)).fetchone()[0] == 1
     boards = [dict(board_row(*r), members=members.get(r[0], [])) for r in rows]
     boards.sort(key=lambda b: (-b["updated_at"], b["name"].lower(), b["id"]))
-    return {"boards": boards, "is_admin": admin,
+    return {"boards": boards, "is_admin": admin, "is_host_owner": is_host_owner(caller),
             "groups": [{"id": i, "name": n, "manager": m} for i, n, m in groups_in],
             "admin_name": or_none(name_of_admin), "my_name": or_none(mine["display_name"]),
-            "my_id": None if admin else mine["id"],
+            "my_id": mine["id"],
             "in_trash": in_trash, "access_requested": requested, "access_requests": requests,
             # For one Release, for a GUI still open on 0.13.x: whoever is in a
             # Group may create boards, as a manager could.
@@ -330,14 +330,14 @@ def list_members(caller):
     then the owner, then the
     other members by display name. Names and joined come from the People list;
     `manager`, kept one Release, is "manages a Group". `me` is the caller's
-    person id, or "admin"."""
+    person id, or "admin" for the Host owner (another admin has a person id)."""
     board_id = board_id_of(param("board_id"))
     with db.Opened() as conn:
         board_role(conn, caller, board_id)
         owner_id = board_owner(conn, board_id)
         name_of_admin = admin_name(conn)
         rows = conn.execute(MEMBERS, (board_id,)).fetchall()
-        mine = None if is_admin(caller) else me(conn, caller)["id"]
+        mine = None if is_host_owner(caller) else me(conn, caller)["id"]
         managers = conn.execute(GROUP_MANAGERS, (board_id,)).fetchall()
     on_board = {r[0]: r[2] for r in rows}
     by_name = lambda m: (m["display_name"].lower(), m["id"])  # noqa: E731
@@ -402,7 +402,7 @@ def create_board(caller):
     wanted = group_id_param()
     now = int(time.time())
     with db.Opened() as conn:
-        owner = None if is_admin(caller) else me(conn, caller)
+        owner = None if is_host_owner(caller) else me(conn, caller)
         with db.Write(conn):
             group_id = board_group(conn, caller, wanted)
             board_id = db.new_id()
@@ -456,7 +456,7 @@ def duplicate_board(caller):
     now = int(time.time())
     with db.Opened() as conn:
         need(board_role(conn, caller, board_id), "owner")
-        owner = None if is_admin(caller) else me(conn, caller)
+        owner = None if is_host_owner(caller) else me(conn, caller)
         with db.Write(conn):
             if wanted == "":
                 original = conn.execute("SELECT group_id FROM boards WHERE id = ?", (board_id,)).fetchone()[0]
@@ -559,11 +559,11 @@ def set_admin_name(caller):
 
 
 def set_my_name(caller):
-    """The caller's own name in the People list. The admin's name is the host row."""
+    """The caller's own name in the People list. The Host owner's name is the host row."""
     name = check_text(payload("display_name"), "display_name", limits.MAX_DISPLAY_NAME)
     with db.Opened() as conn:
         with db.Write(conn):
-            if is_admin(caller):
+            if is_host_owner(caller):
                 conn.execute("UPDATE host SET display_name = ? WHERE id = 1", (name,))
             else:
                 conn.execute("UPDATE people SET display_name = ? WHERE id = ?",
@@ -688,10 +688,10 @@ def person_out(row, full, requests=False):
     tells two people apart, the source, the last visit and the person's Groups.
     The admin and Group managers (requests) also get an open access request
     (issue #81; null and '' when there is none)."""
-    person_id, email, name, joined, source, seen, requested, note, manager, in_groups = row
+    person_id, email, name, joined, source, seen, requested, note, manager, in_groups, admin = row
     p = {"id": person_id, "display_name": name, "joined": bool(joined)}
     if full:
-        p.update({"email": email, "source": source, "seen_at": seen,
+        p.update({"email": email, "source": source, "seen_at": seen, "admin": bool(admin),
                   "groups": [{"id": g, "manager": bool(m)} for g, m in json.loads(in_groups or "[]")],
                   # For one Release, for a GUI still open on 0.13.x.
                   "manager": bool(manager), "manager_requested_at": requested})
@@ -707,7 +707,7 @@ PEOPLE = ("SELECT p.id, p.email, p.display_name, p.caller_id IS NOT NULL, p.sour
           "CASE WHEN EXISTS (SELECT 1 FROM group_people gp WHERE gp.person_id = p.id) THEN NULL "
           "ELSE p.access_note END, " + MANAGES + ", "
           "(SELECT json_group_array(json_array(gp.group_id, gp.manager)) FROM group_people gp "
-          "WHERE gp.person_id = p.id) FROM people p")
+          "WHERE gp.person_id = p.id), p.admin FROM people p")
 
 
 def list_people(caller):
@@ -803,6 +803,22 @@ def in_a_group(conn, person_id):
                         (person_id,)).fetchone() is not None
 
 
+def set_admin(caller):
+    """Marks or unmarks a person in the list as an admin (issue #122). Any admin,
+    on anyone in the list, themself included. The Host owner is not in the list,
+    so nobody can unmark them. Safe to repeat."""
+    admin_only(caller)
+    person_id = person_id_of(payload("person_id"))
+    admin = bool_of(payload("admin"), "admin")
+    with db.Opened() as conn:
+        with db.Write(conn):
+            done = conn.execute("UPDATE people SET admin = ? WHERE id = ?", (int(admin), person_id)).rowcount
+            if not done:
+                raise Fail("not_found", "There is no such person in the People list.")
+            row = conn.execute(PEOPLE + " WHERE p.id = ?", (person_id,)).fetchone()
+    return {"person": person_out(row, True)}
+
+
 def request_access(caller, note=None):
     """A person in no Group asks to be added to one (issue #81), with an optional
     note of at most MAX_ACCESS_NOTE characters. The first time is kept; asking
@@ -853,7 +869,7 @@ def dismiss_access_request(caller):
 
 def remove_person(caller):
     """Takes a person off every board, out of every Group and out of the People
-    list. Their boards go to the admin and stay in their Groups. Whiteboard cannot
+    list, another admin included. Their boards go to the Host owner and stay in their Groups. Whiteboard cannot
     stop the Pana share: if they call again, they are added again, as a new visit."""
     admin_only(caller)
     person_id = person_id_of(payload("person_id"))
@@ -1233,6 +1249,7 @@ CALLS = {
     "add_person": (add_person, "event"),
     "add_circle_member": (add_circle_member, "event"),
     "set_person": (set_person, "event"),
+    "set_admin": (set_admin, "event"),
     "remove_person": (remove_person, "event"),
     "request_access": (request_access, "event"),
     "dismiss_access_request": (dismiss_access_request, "event"),
@@ -1268,11 +1285,17 @@ def run(name):
     if kind != given:
         raise Fail("bad_input", "%s is a %s, not a %s." % (name, kind, given))
     caller = read_caller()
-    if name not in NO_PERSON and not is_admin(caller):
+    if not is_host_owner(caller):
         # Every call adds or binds the guest's People row (section 11), named
-        # from the Circle or the email (issue #65).
-        with db.Opened() as conn:
-            me(conn, caller, name_for=circle_name_of)
+        # from the Circle or the email (issue #65); me() also marks an admin
+        # (issue #122). overview, the admin's health check, only looks the
+        # mark up; the probe calls touch nothing.
+        if name == "overview":
+            with db.Opened() as conn:
+                look_up_admin(conn, caller)
+        elif name not in NO_PERSON:
+            with db.Opened() as conn:
+                me(conn, caller, name_for=circle_name_of)
     out = {"ok": True}
     out.update(fn(caller))
     return out
