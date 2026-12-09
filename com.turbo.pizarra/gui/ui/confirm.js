@@ -1,6 +1,7 @@
 // AlertDialog from the design system: one question before an action that is
 // hard to undo (remove a person, hand a board over). Answers a Promise<boolean>.
 import { h, newId } from './dom.js';
+import { releaseNotices } from './notices.js';
 
 export function confirmAction({ t, title, text, confirmLabel, destructive = false }) {
   const titleId = newId('alert-title');
@@ -20,6 +21,7 @@ export function confirmAction({ t, title, text, confirmLabel, destructive = fals
   return new Promise((resolve) => {
     dialog.addEventListener('close', () => {
       resolve(dialog.returnValue === 'confirm');
+      releaseNotices(dialog);
       dialog.remove();
     });
     dialog.returnValue = '';

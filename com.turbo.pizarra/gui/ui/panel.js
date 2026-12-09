@@ -3,6 +3,7 @@
 import { h, newId } from './dom.js';
 import { icon } from '../icons.js';
 import { NARROW_PX } from '../limits.js';
+import { releaseNotices } from './notices.js';
 
 export function isNarrow() {
   return window.innerWidth < NARROW_PX;
@@ -42,6 +43,7 @@ export function openPanel({ title, body, footer = [], t, form = true, width = 48
   const done = () => {
     if (closed) return;
     closed = true;
+    releaseNotices(el);
     el.remove();
     onClose?.();
   };
@@ -53,6 +55,7 @@ export function openPanel({ title, body, footer = [], t, form = true, width = 48
     el,
     close() {
       if (closed) return;
+      releaseNotices(el);
       if (narrow) window.PanaSheet.close(el);
       else window.PanaDialog.close(el);
       setTimeout(done, 400); // after the leave animation, if no close event came
