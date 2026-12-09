@@ -149,7 +149,7 @@ class PresenceTest(Clocked):
         self.ok(self.at(100, "pull", ANA, presence={"holding": [self.eid]}))
         r = self.ok(self.at(102, "pull", MIA))
         (ana,) = r["presence"]
-        self.assertEqual((ana["caller"], ana["name"], ana["holding"]), ("user_ana", "ana", {self.eid: self.base + 100}))
+        self.assertEqual((ana["caller"], ana["name"], ana["holding"]), ("user_ana", "Ana", {self.eid: self.base + 100}))
         self.assertIn(ana["color"], ("blue", "cyan", "green", "orange", "pink", "purple", "red", "teal", "yellow"))
         self.assertEqual(self.ok(self.at(106, "pull", MIA))["presence"][0]["holding"], {},
                          "a hold older than 5 s is not fresh")
