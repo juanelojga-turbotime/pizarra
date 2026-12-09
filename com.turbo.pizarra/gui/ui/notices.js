@@ -33,16 +33,21 @@ export function toastError(t, err, vars) {
 // Banner at a time, never a silent no-op. Inside the topmost open Dialog or
 // BottomSheet when there is one (a modal one makes the rest of the page
 // inert), else in a fixed region at the bottom of the screen. An error stays
-// until it is dismissed or the next notice replaces it; anything else goes
-// after `duration`, as a Toast would. Returns {dismiss}, like PanaToast.show.
+// in a Dialog until it is dismissed or the next notice replaces it, and goes
+// after ERROR_MS in the fixed region, so it never covers the board for good;
+// anything else goes after `duration`, as a Toast would. Returns {dismiss},
+// like PanaToast.show.
+const ERROR_MS = 10000;
 let current = null;
 
 function closeLabel() {
   return makeT(document.documentElement.lang)('common.close');
 }
 
+// A Dialog that is closing keeps `open` through its leave animation: it is no
+// host any more (panel.js and confirm.js call releaseNotices when they close).
 function noticeHost() {
-  const open = [...document.querySelectorAll('dialog[open]')];
+  const open = [...document.querySelectorAll('dialog[open]:not([data-closing])')];
   const top = open[open.length - 1];
   if (top) {
     return top.querySelector('.pana-dialog__content, .pana-bottom-sheet__body') || top;
@@ -53,6 +58,13 @@ function noticeHost() {
     document.body.append(region);
   }
   return region;
+}
+
+// Called when a Dialog or BottomSheet starts to close: the open notice, if it
+// sits in that Dialog, moves to the next host, so it outlives the Dialog.
+export function releaseNotices(dialog) {
+  dialog.setAttribute('data-closing', '');
+  if (current && dialog.contains(current.el)) current.place();
 }
 
 function noticeBanner(message, { kind = 'info', action, onAction, duration = 5000 } = {}) {
@@ -70,16 +82,25 @@ function noticeBanner(message, { kind = 'info', action, onAction, duration = 500
   }
   end.push(h('button', { type: 'button', className: 'pana-banner__dismiss', 'aria-label': closeLabel(),
     onClick: dismiss }, icon('cancel-01', 'pana-icon')));
+  // The text goes in just after the Banner, so its live role already exists
+  // when the text appears and screen readers announce it.
+  const description = h('div', { className: 'pana-banner__description' });
   const el = h('div', { className: 'pana-banner-frame pana-banner-frame--med pizarra-notice',
     role: kind === 'error' ? 'alert' : 'status' },
   h('div', { className: `pana-banner pana-banner--${kind} pana-banner--center` },
-    h('div', { className: 'pana-banner__content' },
-      h('div', { className: 'pana-banner__description' }, message)),
+    h('div', { className: 'pana-banner__content' }, description),
     h('div', { className: 'pana-banner__end' }, end)));
-  noticeHost().prepend(el);
-  const handle = { dismiss, el };
+  const place = () => {
+    const host = noticeHost();
+    host.prepend(el);
+    const ms = kind !== 'error' ? duration
+      : host.classList.contains('pizarra-notice-region') ? ERROR_MS : 0;
+    if (!timer && ms > 0) timer = setTimeout(dismiss, ms);
+  };
+  const handle = { dismiss, el, place };
   current = handle;
-  if (kind !== 'error' && duration > 0) timer = setTimeout(dismiss, duration);
+  place();
+  setTimeout(() => description.append(message), 50);
   return handle;
 }
 
