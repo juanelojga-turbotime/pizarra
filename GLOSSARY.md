@@ -20,7 +20,7 @@ _Avoid_: Connector, line, link
 
 **Section**:
 An **Element** that is a named, coloured frame marking an area of the **Board**. A Section does not own anything: an Element is **in** a Section only while its centre lies inside the frame. Locking or deleting a Section affects the frame alone.
-_Avoid_: Frame (as the Element's name), group, container, area
+_Avoid_: Frame (as the Element's name), group (a **Group** is a set of people, never a Section), container, area
 
 **Lock**:
 A lasting mark that the **Admin**, the **Owner** or an **Editor** puts on an **Element** so nobody can move, change or delete it until one of them unlocks it.
@@ -37,7 +37,7 @@ The Pana that holds the **Boards** and serves Pizarra to everyone on them. For a
 _Avoid_: Owner, server
 
 **Admin**:
-The person who runs the **Host**'s Pana. The Admin is above everyone: on every **Board** without being added, cannot be removed, and can see and manage every Board. The Admin alone shares Pizarra with a person's Pana, keeps the **People** list and decides who is a **Manager**. Admin is not a **Role**: it comes with the Host, not with a Board.
+The person who runs the **Host**'s Pana. The Admin is above everyone: on every **Board** without being added, cannot be removed, and can see and manage every Board. The Admin alone shares Pizarra with a person's Pana, keeps the **People** list, creates the **Groups** and picks each Group's **Managers**. The Admin sees every Board in every Group. Admin is not a **Role**: it comes with the Host, not with a Board.
 _Avoid_: Host (for the person), owner, root
 
 **Guest**:
@@ -48,13 +48,21 @@ _Avoid_: Visitor, collaborator, external user
 The list, kept by the **Admin** on the **Host**, of the people whose Pana can use the Host's Pizarra. A person joins it on their first visit, or earlier when the Admin adds them from the Host's Circle. Each person is known by their Pana user, never by a typed email. Nobody types their own name: a person gets their Circle name, or a name made from their email. The email is only a hidden key that matches a person added from the Circle on their first visit; after that Pizarra knows them by their Pana user and a Pizarra person id. The interface shows names; only the Admin's People list shows an email, as a second line. **Owners** pick **Members** from this list by name.
 _Avoid_: Users, contacts, directory, team
 
-**Manager**:
-A person on the **People** list whom the **Admin** allowed to manage boards: create **Boards**, own them and add **Members** to them. A Manager sees the Boards they own and the ones they are a Member of, nothing else.
-_Avoid_: Creator, editor, admin, board admin
+**Group**:
+A named set of people from the **People** list on the **Host**, for example "Design" or "Client X workshop". Every **Board** belongs to exactly one Group: the one it was created in. Only the **Admin** creates, renames and deletes Groups. A person can be in several Groups, or in none. Every Group lives on the one Host; Groups keep client boards apart inside it. A person in a Group is a **Group member**; some Group members are also its **Managers**. Added 9 Dec 2026 (issue #73).
+_Avoid_: Team, space, workspace, folder, Section, and "group" for elements that move together (FigJam's "Group and ungroup", Phase 2: say "grouping elements")
 
-**Manager request**:
-A person on the **People** list who is not a **Manager** asking the **Admin** to make them one ("Ask to make boards"). It waits on their row in People until the Admin turns on Manager or dismisses it. Added 9 Dec 2026 (issue #66).
-_Avoid_: Access request, upgrade, permission request
+**Group member**:
+A person who is in a **Group**. A Group member may create **Boards** in that Group and becomes their **Owner**. Being a Group member alone does not show anyone else's Boards: a Group member sees a Board only when they are a **Member** of it. A person in no Group cannot create Boards, but can still be added to Boards as a Member.
+_Avoid_: Member (alone, which means a person with a **Role** on a Board), participant
+
+**Group manager** (also just **Manager**):
+A **Group member** whom the **Admin** marked as a manager of that **Group**. A Group manager sees every **Board** in the Group and can open and manage it without being added, as the Owner can, and adds people from the **People** list to the Group and takes them out. A Group manager cannot create Groups, pick other Group managers or take another Group manager out of the Group; only the Admin does. A Group can have several Group managers. "Manager" alone always means a Group manager; the host-wide manager mark (0.2.x to 0.13.x) was replaced by Groups on 9 Dec 2026.
+_Avoid_: Creator, editor, admin, board admin, team lead
+
+**Access request**:
+A person on the **People** list who is in no **Group** asking to be added to one ("Ask for access"), with an optional short note. It waits in People, where the **Admin** and every **Group manager** see it, until one of them adds the person to a Group or dismisses it. It replaced the Manager request of issue #66 on 9 Dec 2026 (issue #81).
+_Avoid_: Manager request (the old name), upgrade, permission request, invitation
 
 **Member**:
 A person from the **People** list who has a **Role** on one given **Board**.
@@ -65,7 +73,7 @@ What a **Member** may do on one **Board**: **Owner**, **Editor** or **Viewer**. 
 _Avoid_: Permission, access level
 
 **Owner**:
-The one **Member** who runs a **Board**: the **Manager** who created it, or the Manager to whom it was handed. The Owner changes the content, adds and removes Members, changes their Roles, and renames, duplicates, deletes and restores the Board. Each Board has exactly one Owner.
+The one **Member** who runs a **Board**: the **Group member** who created it, or any Member to whom it was handed, who need not be in the Board's **Group**. When an Owner who is in the Board's Group is taken out of it, or any Owner is removed from the **People** list, the Board goes to the **Admin** and stays in its Group. The Owner changes the content, adds and removes Members, changes their Roles, and renames, duplicates, deletes and restores the Board. Each Board has exactly one Owner.
 _Avoid_: Creator, host, admin
 
 **Editor**:
