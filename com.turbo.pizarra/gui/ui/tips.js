@@ -18,7 +18,7 @@ export const TIPS = [
   { id: 'pana', title: 'tips.panaTitle', text: 'tips.panaText', role: 'editor' },
 ];
 
-const RANK = { viewer: 1, editor: 2, owner: 3, admin: 4 };
+const RANK = { viewer: 1, editor: 2, owner: 3, group_manager: 3, admin: 4 };
 
 // The tips to show a role: none once they have been closed. No DOM: tests import it.
 export function tipsFor(role, seen) {

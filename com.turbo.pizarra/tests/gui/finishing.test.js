@@ -144,6 +144,8 @@ test('three tips for those who can edit, "move around" for a viewer, none once s
   assert.deepEqual(tipsFor('editor', false).map((x) => x.id), ['sticky', 'move', 'pana']);
   assert.deepEqual(tipsFor('admin', false).map((x) => x.id), ['sticky', 'move', 'pana']);
   assert.deepEqual(tipsFor('viewer', false).map((x) => x.id), ['move']);
+  assert.deepEqual(tipsFor('group_manager', false).map((x) => x.id), ['sticky', 'move', 'pana']);
+  assert.equal(toolForKey('s', 'group_manager'), 'sticky');
   assert.deepEqual(tipsFor('editor', true), []);
   const mem = new Map();
   const store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };

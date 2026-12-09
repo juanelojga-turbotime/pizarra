@@ -91,7 +91,7 @@ test('board, member and People calls send what the manifest declares', async () 
     ['query', 'get_board', { board_id: 'AAAAAAAAAAAAAAAA', cursor: '' }],
     ['query', 'get_board', { board_id: 'AAAAAAAAAAAAAAAA', cursor: 'cursor0000000000' }],
     ['query', 'list_members', { board_id: 'AAAAAAAAAAAAAAAA' }],
-    ['event', 'create_board', { name: 'Retro' }],
+    ['event', 'create_board', { name: 'Retro', group_id: '' }],
     ['event', 'rename_board', { board_id: 'AAAAAAAAAAAAAAAA', name: 'New' }],
     ['event', 'set_admin_name', { display_name: 'Juan' }],
     ['event', 'set_my_name', { display_name: 'Ana' }],

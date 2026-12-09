@@ -1,7 +1,7 @@
 {
   "id": "com.turbo.pizarra",
   "name": "Whiteboard",
-  "version": "0.14.0",
+  "version": "0.14.2",
   "icon": "hugeicons:pen-tool-03",
   "links": {
     "board": "the id of a board, from list_boards; read on boot and looked up before use",
@@ -26,7 +26,8 @@
     },
     "create_board": {
       "schema": {
-        "name": "string"
+        "name": "string",
+        "group_id": "string"
       },
       "handler": "scripts/run.sh"
     },
@@ -40,7 +41,8 @@
     "duplicate_board": {
       "schema": {
         "board_id": "string",
-        "name": "string"
+        "name": "string",
+        "group_id": "string"
       },
       "handler": "scripts/run.sh"
     },

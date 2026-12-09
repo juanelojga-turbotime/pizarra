@@ -64,7 +64,7 @@ class MembersTest(BoardCase):
                                            "role": "admin", "manager": True, "joined": True})
         self.assertEqual([(m["id"], m["display_name"], m["role"], m["owner"], m["manager"], m["joined"])
                           for m in r["members"][1:]],
-                         [(self.pid("mia@example.com"), "Mia M.", "owner", True, True, True),
+                         [(self.pid("mia@example.com"), "Mia M.", "owner", True, False, True),
                           (self.pid("ana@example.com"), "Ana", "editor", False, False, True),
                           (self.pid("ben@example.com"), "Ben", "viewer", False, False, True)])
         for m in r["members"]:

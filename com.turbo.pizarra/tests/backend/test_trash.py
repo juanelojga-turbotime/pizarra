@@ -40,10 +40,11 @@ class DuplicateTest(SyncCase):
         self.assertEqual(self.ok(self.pull(0, board=copy["id"]))["version"], 0)
         self.assertNotIn(copy["id"], [b["id"] for b in self.ok(self.call("list_boards", **MIA))["boards"]])
 
-    def test_an_owner_who_lost_the_manager_mark_cannot_duplicate(self):
-        self.ok(self.person("mia@example.com", "Mia", False))
-        r = self.ev("duplicate_board", {"board_id": self.board, "name": "Copy"}, MIA)
-        self.assertEqual(r["error"], "not_manager")
+    def test_an_owner_in_no_group_cannot_duplicate(self):
+        # Handed the board, Ana owns it but is in no Group, so a copy has no Group to go to.
+        self.ok(self.ev("set_owner", {"board_id": self.board, "person_id": self.pid("ana@example.com")}, MIA))
+        r = self.ev("duplicate_board", {"board_id": self.board, "name": "Copy"}, ANA)
+        self.assertEqual(r["error"], "not_in_group")
 
     def test_inputs_are_checked(self):
         for payload, code in (({"board_id": self.board, "name": ""}, "bad_input"),

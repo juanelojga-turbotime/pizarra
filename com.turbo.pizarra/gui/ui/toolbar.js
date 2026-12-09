@@ -25,7 +25,7 @@ export const TOOLS = TOOL_LIST.map((tool) => ({ ...tool, key: keyOfTool(tool.id)
 // decorate(toolId, button) lets the board add to a tool's button (the table
 // tool's Popover).
 export function makeToolbar({ t, role, onTool, decorate = () => {} }) {
-  const RANK = { viewer: 1, editor: 2, owner: 3, admin: 4 };
+  const RANK = { viewer: 1, editor: 2, owner: 3, group_manager: 3, admin: 4 };
   const allowed = TOOLS.filter((tool) => (RANK[role] || 0) >= RANK[tool.role]);
   const buttons = allowed.map((tool) => {
     const name = t(tool.label);

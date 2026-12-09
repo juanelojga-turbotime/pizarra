@@ -6,14 +6,17 @@
 //   with a share hint, a Manager Switch, and a Dropdown with rename and remove.
 // - "Add from Circle": the body is swapped (never a second Dialog) for the host's
 //   Circle, a checkbox per person not yet listed, a back Button and one Add.
+// - "Groups" (issue #77): the body is swapped for the Groups view (ui/groups.js).
+//   A Group manager's People is that view alone: they keep no names or emails.
 // Calls name people by their person id. Nobody types an email.
-import { h, newId, spinner } from './dom.js';
+import { h, spinner } from './dom.js';
 import { icon } from '../icons.js';
 import { initials } from '../format.js';
 import { askName, openPanel } from './panel.js';
 import { confirmAction } from './confirm.js';
 import { errorText, toast, toastError } from './notices.js';
 import { MAX_DISPLAY_NAME } from '../limits.js';
+import { openGroupsView } from './groups.js';
 
 function avatar(name) {
   return h('span', { className: 'pana-avatar pana-avatar--sm', 'aria-hidden': 'true' },
@@ -34,18 +37,35 @@ export function askingFirst(people) {
   return [...asking, ...people.filter((p) => !p.manager_requested_at)];
 }
 
-// onChanged: the admin's name changed, or a request was answered (the board list shows both).
-export function openPeople({ t, api, adminName, onChanged }) {
+// The Groups each person is in, from list_groups (the admin gets every Group with
+// its people): {personId: [{name, manager}]}, by Group name. No DOM: tests import it.
+export function groupsByPerson(groups) {
+  const out = {};
+  for (const g of groups || []) {
+    for (const p of g.people || []) (out[p.id] ||= []).push({ name: g.name, manager: !!p.manager });
+  }
+  return out;
+}
+
+// onChanged: the admin's name changed, a request was answered or a Group changed
+// (the board list shows all three). isAdmin false: a Group manager, who gets the
+// Groups view only. myId: the caller's person id, if known (a Group manager may
+// take themself out of a Group).
+export function openPeople({ t, api, adminName, onChanged, isAdmin = true, myId = null }) {
   const nameOf = (p) => p.display_name || t('members.noName');
   const body = h('div', { className: 'people' });
   const add = h('button', { type: 'button', className: 'pana-button pana-button--secondary people-from-circle' },
     icon('user-add-01', 'pana-icon pana-icon--sm'), t('people.fromCircle'));
-  const panel = openPanel({ title: t('people.title'), body, footer: [add], t, form: false, width: 560 });
+  const groupsBtn = h('button', { type: 'button', className: 'pana-button pana-button--secondary people-groups' },
+    icon('user-group', 'pana-icon pana-icon--sm'), t('people.groups'));
+  const panel = openPanel({ title: t('people.title'), body, footer: [groupsBtn, add], t, form: false, width: 560 });
   const footer = add.parentElement;
   let people = [];
+  let groupsOf = {};
   let layers = [];
   let name = adminName || '';
   let step = 'list';
+  let groupsView = null;
 
   function clearLayers() {
     for (const layer of layers) layer.remove();
@@ -54,7 +74,10 @@ export function openPeople({ t, api, adminName, onChanged }) {
 
   async function load() {
     try {
-      people = (await api.listPeople()).people;
+      const [list, groups] = await Promise.all([api.listPeople(),
+        api.listGroups().catch(() => ({ groups: [] }))]); // the badges are a help, not a must
+      people = list.people;
+      groupsOf = groupsByPerson(groups.groups);
       if (step === 'list') render();
     } catch (err) {
       toastError(t, err);
@@ -72,19 +95,6 @@ export function openPeople({ t, api, adminName, onChanged }) {
         if (step === 'list') render();
       },
       onError: (err) => toastError(t, err) });
-  }
-
-  async function setManager(p, on, sw) {
-    sw.setAttribute('aria-disabled', 'true');
-    try {
-      // An empty name keeps the stored one: a guest who has not typed theirs yet is still asked.
-      await api.setPerson(p.id, p.display_name || '', on);
-      toast(t(on ? 'people.nowManager' : 'people.noLongerManager', { name: nameOf(p) }));
-    } catch (err) {
-      toastError(t, err);
-    }
-    await load();
-    if (p.manager_requested_at) onChanged?.(); // the count on "People" goes down
   }
 
   function rename(p) {
@@ -149,12 +159,19 @@ export function openPeople({ t, api, adminName, onChanged }) {
           [{ label: t('people.rename'), value: 'rename' }], renameAdmin)));
   }
 
+  // The person's Groups as small Badges; a star before a Group they manage.
+  function groupBadges(groups) {
+    if (!groups?.length) return null;
+    return h('span', { className: 'people-group-badges' }, groups.map((g) => h('span', {
+      className: 'pana-badge pana-badge--sm', title: g.manager ? t('people.groupBadge', { group: g.name }) : null },
+    g.manager ? icon('star', 'pana-icon pana-icon--xsm') : null,
+    g.manager ? h('span', { className: 'pana-visually-hidden' }, t('people.groupBadge', { group: g.name })) : null,
+    h('span', { 'aria-hidden': g.manager ? 'true' : null }, g.name))));
+  }
+
   function row(p) {
     const who = nameOf(p);
-    const swId = newId('manager');
-    const sw = h('input', { type: 'checkbox', role: 'switch', className: 'pana-switch pana-switch--sm', id: swId,
-      checked: p.manager, 'aria-label': t('people.managerOf', { name: who }) });
-    sw.addEventListener('change', () => setManager(p, sw.checked, sw));
+    // No Manager switch since 0.14.0: Groups decide who creates boards (issue #76).
     const asks = !!p.manager_requested_at;
     const actions = { rename: () => rename(p), remove: () => remove(p), dismiss: () => dismiss(p) };
     const more = moreButton(t('members.moreFor', { name: who }), [
@@ -167,11 +184,11 @@ export function openPeople({ t, api, adminName, onChanged }) {
       h('span', { className: 'pana-list__content' },
         h('span', { className: 'pana-list__title' }, who),
         h('span', { className: 'pana-list__description' },
-          p.joined ? p.email : t('people.notOpenedHint', { email: p.email }))),
+          p.joined ? p.email : t('people.notOpenedHint', { email: p.email })),
+        groupBadges(groupsOf[p.id])),
       h('span', { className: 'pana-list__end members-row__end' },
         asks ? h('span', { className: 'pana-badge pana-badge--orange pana-badge--sm' }, t('people.asks')) : null,
         p.joined ? null : h('span', { className: 'pana-badge pana-badge--sm' }, t('people.notJoined')),
-        h('label', { className: 'people-manager', for: swId }, h('span', {}, t('people.manager')), sw),
         more));
   }
 
@@ -188,11 +205,21 @@ export function openPeople({ t, api, adminName, onChanged }) {
   }
 
   function showList() {
+    groupsView?.leave();
+    groupsView = null;
     step = 'list';
     delete panel.el.dataset.purpose;
-    footer.replaceChildren(add);
+    footer.replaceChildren(groupsBtn, add);
     render();
     add.focus();
+  }
+
+  // "Groups": the Groups view in the same body and footer (ui/groups.js).
+  function showGroups() {
+    step = 'groups';
+    clearLayers();
+    groupsView = openGroupsView({ t, api, panel, body, footer, isAdmin, myId,
+      onBack: isAdmin ? showList : null, onChanged: () => { if (isAdmin) load(); onChanged?.(); } });
   }
 
   // "Add from Circle", the second step: the host's Circle, a checkbox for each
@@ -267,7 +294,12 @@ export function openPeople({ t, api, adminName, onChanged }) {
   }
 
   add.addEventListener('click', showCircle);
+  groupsBtn.addEventListener('click', showGroups);
 
+  if (!isAdmin) {
+    showGroups();
+    return panel;
+  }
   body.append(h('div', { className: 'members-loading' }, spinner(t('common.loading'))));
   load();
   return panel;

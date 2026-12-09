@@ -343,14 +343,14 @@ class RemoveGroupPersonTest(GroupCase):
 
 
 class NewBoardsTest(GroupCase):
-    """Until issue #76, a new board goes to the starting Group and a copy stays
-    in the original's Group, so no board is in no Group."""
+    """Every new board is in a Group. Who may create where is in test_access."""
 
-    def test_a_new_board_is_in_the_starting_group_even_after_a_rename(self):
+    def test_a_new_board_can_go_to_the_renamed_starting_group(self):
         start = self.sql("SELECT id FROM groups WHERE name = ?", (START,))[0][0]
         self.ok(self.ev("rename_group", {"group_id": start, "name": "Studio"}))
-        board = self.ok(self.ev("create_board", {"name": "Plan"}))["board"]["id"]
-        self.assertEqual(self.sql("SELECT group_id FROM boards WHERE id = ?", (board,)), [(start,)])
+        board = self.ok(self.ev("create_board", {"name": "Plan", "group_id": start}))["board"]
+        self.assertEqual((board["group_id"], board["group_name"]), (start, "Studio"))
+        self.assertEqual(self.sql("SELECT group_id FROM boards WHERE id = ?", (board["id"],)), [(start,)])
 
     def test_a_copy_stays_in_the_originals_group(self):
         self.board_in(self.design)

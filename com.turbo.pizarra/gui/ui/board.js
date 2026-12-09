@@ -127,7 +127,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   let editSession = 0;          // each opened editor's changes join one step
 
   // On a phone nobody edits, whatever their role (whiteboard-frontend.md, section 16).
-  const canEdit = () => !phone && (role === 'editor' || role === 'owner' || role === 'admin');
+  const canEdit = () => !phone && (role === 'editor' || role === 'owner' || role === 'group_manager' || role === 'admin');
 
   // Text layout, measured with the canvas's own font.
   const measureCtx = document.createElement('canvas').getContext('2d');
