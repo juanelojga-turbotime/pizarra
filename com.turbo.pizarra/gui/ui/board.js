@@ -218,6 +218,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   // and a click on an element votes. My selection is cleared: I hold nothing.
   const voting = makeVoting({
     t, api, boardId, canEdit, readOnly: phone,
+    textOf: (id) => { const el = store.get(id); return el ? plainText([el]).split('\n')[0].slice(0, 40) : ''; },
     onMode: (on) => {
       if (on) {
         closeEditor(true);

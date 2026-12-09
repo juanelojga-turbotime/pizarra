@@ -12,7 +12,6 @@ import os
 from core import clock, db, limits
 from core.errors import Fail
 from core.inputs import loads
-from core.model import TINTS
 
 MAX_PANA_NAME = 40
 
@@ -40,12 +39,50 @@ def remove(board_id, caller_id):
         pass
 
 
-def color_of(caller_id):
-    """A tint picked by a stable hash (FNV-1a) of the caller id."""
+# Ten people colours, far apart in hue and dark enough for white text
+# (gui/colors.js holds the same list with the hex values).
+PALETTE = ("indigo", "red", "green", "orange", "purple", "teal", "magenta",
+           "blue", "olive", "cyan")
+
+
+def _fnv(text):
     h = 2166136261
-    for b in caller_id.encode("utf-8"):
+    for b in text.encode("utf-8"):
         h = ((h ^ b) * 16777619) & 0xFFFFFFFF
-    return TINTS[h % len(TINTS)]
+    return h
+
+
+def color_key(caller_id, email=None):
+    """What a person's colour hashes: their email, lowercased, else the caller id."""
+    return (email or "").strip().lower() or caller_id
+
+
+def color_of(key):
+    """A person's own colour, the same on every board: FNV-1a of the key."""
+    return PALETTE[_fnv(key) % len(PALETTE)]
+
+
+def assign_colors(files):
+    """Gives each file on a board its colour. In join order (then caller id),
+    a person whose colour is taken shifts to the next free one, so everyone
+    viewing the board agrees. Past ten people, colours repeat."""
+    used = set()
+    by_key = {}
+    ordered = sorted(files, key=lambda d: (d.get("via") == "pana", d.get("joined", d.get("seen", 0)), d.get("caller", "")))
+    for data in ordered:
+        k = data.get("key") or data.get("caller", "")
+        if data.get("via") == "pana" and k in by_key:
+            # A Pana wears its person's colour (drawn lighter and dashed).
+            data["color"] = by_key[k]
+            continue
+        i = PALETTE.index(color_of(data.get("key") or data.get("caller", "")))
+        if len(used) < len(PALETTE):
+            while PALETTE[i] in used:
+                i = (i + 1) % len(PALETTE)
+        used.add(PALETTE[i])
+        data["color"] = PALETTE[i]
+        by_key.setdefault(k, PALETTE[i])
+    return files
 
 
 def parse(raw):
@@ -90,7 +127,7 @@ def _read_file(path):
 
 
 def write(board_id, caller_id, name, given, can_hold=True, holding_override=None,
-          pana_name=""):
+          pana_name="", email=None):
     """Writes the caller's file and answers what was written.
 
     given is parse()'s answer. None keeps the old holding and note and only
@@ -131,7 +168,13 @@ def write(board_id, caller_id, name, given, can_hold=True, holding_override=None
         pname = given["name"]
     elif not pname:
         pname = pana_name or ""
-    data = {"caller": caller_id, "name": name or "", "pana_name": pname, "color": color_of(caller_id),
+    joined = old.get("joined")
+    if not isinstance(seen, (int, float)) or now - seen >= limits.PRESENCE_SECONDS \
+            or not isinstance(joined, (int, float)):
+        joined = now
+    key = color_key(caller_id, email)
+    data = {"caller": caller_id, "name": name or "", "pana_name": pname, "color": color_of(key),
+            "key": key, "joined": joined,
             "holding": holding, "via": via, "note": note, "note_at": note_at, "seen": now}
     os.makedirs(folder, exist_ok=True)
     tmp = "%s.%d.tmp" % (path, os.getpid())
@@ -161,7 +204,7 @@ def read_all(board_id):
         if not isinstance(data.get("holding"), dict):
             data["holding"] = {}
         out.append(data)
-    return out
+    return assign_colors(out)
 
 
 def holders(files):

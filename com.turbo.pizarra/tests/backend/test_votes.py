@@ -333,3 +333,15 @@ class DeleteTest(VoteCase):
         self.ok(self.end(ANA))
         self.ok(self.sync([delete(self.a["id"])], since=1, who=MIA))
         self.assertEqual(self.state(BEN)["totals"], {self.b["id"]: 1})
+
+
+class AutoEndTest(VoteCase):
+    def test_the_round_ends_when_everyone_here_used_their_votes(self):
+        self.ok(self.start(ANA, each=1))
+        self.ok(self.sync([], who=ANA))
+        self.ok(self.sync([], who=MIA))
+        self.ok(self.vote(self.a["id"], MIA))
+        self.assertFalse(self.state(MIA).get("ended", False))
+        v = self.ok(self.vote(self.b["id"], ANA))["vote"]
+        self.assertTrue(v["ended"])
+        self.assertEqual(v["totals"], {self.a["id"]: 1, self.b["id"]: 1})

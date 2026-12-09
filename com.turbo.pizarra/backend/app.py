@@ -1318,7 +1318,15 @@ def end_vote(caller):
 
 def vote(caller):
     element_id, delta, via = payload("element_id"), payload("delta"), payload("via")
-    return vote_call(caller, lambda conn, b, role: votes.cast(conn, b, caller, element_id, delta, via))
+
+    def act(conn, b, role):
+        votes.cast(conn, b, caller, element_id, delta, via)
+        # Everyone here has used all their votes: the round closes by itself.
+        present = {d.get("caller", "") for d in presence.read_all(b) if d.get("via") != "pana"}
+        present.discard("")
+        present.add(caller["id"])
+        votes.end_if_all_voted(conn, b, present)
+    return vote_call(caller, act)
 
 
 def clear_vote_results(caller):

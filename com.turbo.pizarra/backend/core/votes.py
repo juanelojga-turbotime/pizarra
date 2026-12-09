@@ -81,6 +81,20 @@ def state(conn, board_id, caller, role):
             "ends_in": None if r["ends_at"] is None else max(0, int(r["ends_at"] - clock.now()))}
 
 
+def end_if_all_voted(conn, board_id, present):
+    """Ends the running round once every person present (caller ids) has used
+    all their votes. Answers True if it ended it."""
+    r = _round(conn, board_id)
+    if r is None or r["ended"] or not present:
+        return False
+    used = {v: n for v, n in conn.execute(
+        "SELECT v.voter, SUM(v.count) " + LIVE + " GROUP BY v.voter", (board_id, r["id"]))}
+    if all(used.get(p, 0) >= r["votes_each"] for p in present):
+        conn.execute("UPDATE vote_rounds SET ended_at = ? WHERE id = ?", (int(clock.now()), r["id"]))
+        return True
+    return False
+
+
 def forget(conn, board_id, element_ids):
     """Inside sync's write: the running round drops its votes on elements that
     were just deleted, so they go back to their voters for good."""

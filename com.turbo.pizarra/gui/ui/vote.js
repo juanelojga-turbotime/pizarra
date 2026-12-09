@@ -12,7 +12,7 @@ import { icon } from '../icons.js';
 import { openPanel, textField } from './panel.js';
 import { toast, toastError } from './notices.js';
 import { MAX_PROMPT, VOTES_EACH, MAX_VOTES_EACH, VOTE_MINUTES, MAX_VOTE_MINUTES } from '../limits.js';
-import { VOTABLE, tintOf, topIds } from '../canvas/draw/vote.js';
+import { VOTABLE, tintOf, topIds, winnerIds } from '../canvas/draw/vote.js';
 import { makeDeadline, clockText, phaseOf } from '../votetimer.js';
 
 // The dialog that starts a round: a prompt, the votes each person gets and the
@@ -70,7 +70,8 @@ export function openVoteDialog({ t, api, boardId, onStarted }) {
 //   (the round has ended on the server; its totals come with that pull).
 // readOnly: the phone view, which shows the bar and the results but cannot vote
 // (whiteboard-frontend.md, section 10).
-export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, onTimeUp = () => {}, readOnly = false }) {
+// textOf(id): an element's short text, for the "Winner: …" line.
+export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, onTimeUp = () => {}, textOf = () => '', readOnly = false }) {
   let vote = null;        // the last vote object, with my calls applied
   let me = '';
   let mode = false;
@@ -78,6 +79,7 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, onTimeU
   let pending = 0;        // vote calls not answered yet: pulls do not overwrite their effect
   let queue = Promise.resolve();
   let top = new Set();
+  let winners = new Set();
   const deadline = makeDeadline();
   let tick = null;        // the one-second interval of a timed round's countdown
   let clockEl = null;     // the bar's clock, updated in place by the tick
@@ -120,6 +122,7 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, onTimeU
   function set(next) {
     vote = next || null;
     top = vote && vote.ended ? topIds(vote.totals) : new Set();
+    winners = vote && vote.ended ? winnerIds(vote.totals) : new Set();
     if (running()) deadline.update(vote.id, vote.ends_in); else deadline.clear();
     syncTick();
     if (!running()) setMode(false);
@@ -254,11 +257,13 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, onTimeU
     const secs = timeLeft();
     const phase = secs === null ? null : phaseOf(secs);
     shownPhase = phase;
+    // The clock: big and on its own, so everyone sees the time at a glance.
     const clock = phase === null ? null
-      : h('span', { className: 'board-vote-bar__clock', 'aria-live': 'off' },
+      : h('span', { className: `board-vote-bar__clock board-vote-bar__clock--${phase}`, 'aria-live': 'off' },
         phase === 'up' ? t('vote.timeUp') : t('vote.timeLeft', { time: clockText(secs) }));
     clockEl = clock;
-    const parts = [line, starter].filter(Boolean).join(' · ');
+    const won = !running() && winners.size ? winnerLine() : null;
+    const parts = [line, starter, won].filter(Boolean).join(' · ');
     // How to vote: one short line under the counter, only while I vote.
     const how = !readOnly && running() && mode
       ? h('div', { className: 'pana-banner__description board-vote-bar__how' }, t('vote.how')) : null;
@@ -268,9 +273,16 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, onTimeU
         h('div', { className: 'pana-banner__icon-wrap' }, icon('checkmark-circle-02', 'pana-icon pana-banner__icon')),
         h('div', { className: 'pana-banner__content' },
           h('div', { className: 'pana-banner__title' }, vote.prompt),
-          h('div', { className: 'pana-banner__description' }, clock ? [clock, ' · ', parts] : parts),
+          h('div', { className: 'pana-banner__description' }, parts),
           how),
+        clock,
         h('div', { className: 'pana-banner__end' }, actions)));
+  }
+
+  // "Winner: <text>", from the winning elements' text (the caller passes textOf).
+  function winnerLine() {
+    const names = [...winners].map((id) => textOf(id)).filter(Boolean).slice(0, 3);
+    return names.length ? t('vote.winners', { names: names.join(', ') }) : null;
   }
 
   return {
@@ -291,7 +303,7 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, onTimeU
     draw: () => {
       if (!vote) return null;
       if (running()) return { mine: vote.mine || {}, tint: tintOf(me), totals: null, top };
-      return { mine: null, tint: null, totals: vote.totals || {}, top };
+      return { mine: null, tint: null, totals: vote.totals || {}, top, winners };
     },
   };
 }

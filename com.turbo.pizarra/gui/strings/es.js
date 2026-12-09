@@ -470,6 +470,7 @@ export default {
   'vote.minutesHelp': "De 1 a {max} minutos. La votación termina sola cuando se acaba el tiempo, y todos ven los resultados.",
   'vote.timeLeft': "Quedan {time}",
   'vote.timeUp': "Se acabó el tiempo",
+  'vote.winners': "Ganadora: {names}",
 
   // Paso 12: el panel de atajos (ui/help.js)
   'help.title': "Atajos",

@@ -67,3 +67,21 @@ export function planReveal(changes, isNew, now, { step = REVEAL_STEP_MS, reduced
   if (ids.length < 2) return [];
   return ids.map((id, i) => ({ id, at: now + i * step }));
 }
+
+// One name per person: when several elements share a holder or editor (a
+// multi-select move, a batch), their name pill shows once, above the box round
+// them all. items: [{person, box: {x, y, w, h}, alpha?}]. Answers
+// [{person, box, alpha}] with one entry per editor, in first-seen order.
+export function groupByPerson(items) {
+  const groups = new Map();
+  for (const { person, box, alpha = 1 } of items) {
+    const k = editorKey(person);
+    const g = groups.get(k);
+    if (!g) { groups.set(k, { person, box: { ...box }, alpha }); continue; }
+    const x = Math.min(g.box.x, box.x);
+    const y = Math.min(g.box.y, box.y);
+    g.box = { x, y, w: Math.max(g.box.x + g.box.w, box.x + box.w) - x, h: Math.max(g.box.y + g.box.h, box.y + box.h) - y };
+    g.alpha = Math.max(g.alpha, alpha);
+  }
+  return [...groups.values()];
+}

@@ -470,6 +470,7 @@ export default {
   'vote.minutesHelp': "From 1 to {max} minutes. The vote ends by itself when the time is up, and everyone sees the results.",
   'vote.timeLeft': "{time} left",
   'vote.timeUp': "Time is up",
+  'vote.winners': "Winner: {names}",
 
   // Step 12: the shortcuts panel (ui/help.js)
   'help.title': "Shortcuts",
