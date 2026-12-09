@@ -273,7 +273,7 @@ The full rights table is in `pizarra-product.md`, section 3. Roles rank viewer <
 | `add_circle_member` | board_id, circle_key, role | ok; adds the Circle person to `people` if needed, then to the board |
 | `remove_member` | board_id, person_id | ok; refuses the owner |
 | `set_owner` | board_id, person_id | ok; hands the board to any member; the old owner becomes an editor |
-| `list_members` | board_id | members (person id, name, role, joined; no email), the admin first, then the board's Group managers (`group_managers`: person id and name, the Group's name), then the owner |
+| `list_members` | board_id | members (person id, name, role, joined; no email), the admin first, then the board's Group managers other than the owner (`group_managers`: person id and name, the Group's name; one who is also a member shows only here), then the owner |
 | `read_board_text` (query) | board_id | the board as plain text grouped by section, for Panas, with vote totals once a round has ended |
 | `start_vote` | board_id, prompt, votes_each | the round |
 | `vote` | board_id, element_id, delta, via | the caller's votes and votes left |

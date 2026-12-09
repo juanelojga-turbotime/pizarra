@@ -73,7 +73,7 @@ What a **Member** may do on one **Board**: **Owner**, **Editor** or **Viewer**. 
 _Avoid_: Permission, access level
 
 **Owner**:
-The one **Member** who runs a **Board**: the **Group member** who created it, or the Member to whom it was handed. When the Owner leaves the Board's **Group** or the **People** list, the Board goes to the **Admin** and stays in its Group. The Owner changes the content, adds and removes Members, changes their Roles, and renames, duplicates, deletes and restores the Board. Each Board has exactly one Owner.
+The one **Member** who runs a **Board**: the **Group member** who created it, or any Member to whom it was handed, who need not be in the Board's **Group**. When an Owner who is in the Board's Group is taken out of it, or any Owner is removed from the **People** list, the Board goes to the **Admin** and stays in its Group. The Owner changes the content, adds and removes Members, changes their Roles, and renames, duplicates, deletes and restores the Board. Each Board has exactly one Owner.
 _Avoid_: Creator, host, admin
 
 **Editor**:
