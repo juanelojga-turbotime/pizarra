@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { exportBounds, thumbFit, renderThumbnail, encodeThumbnail } from '../../gui/png.js';
-import { lightRootVars } from '../../gui/canvas/tokens.js';
+import { lightRootVars, lightVarsFound } from '../../gui/canvas/tokens.js';
 import { EXPORT_MARGIN, THUMB_W, THUMB_H, THUMB_QUALITY } from '../../gui/limits.js';
 
 const close = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg}: ${a} != ${b}`);
@@ -148,12 +148,28 @@ test('the light root takes the plain :root values, not the dark ones', () => {
   assert.deepEqual(lightRootVars(undefined), []);
 });
 
-test('every token the dark theme changes on :root has a light value on a plain :root', () => {
+test('every token either dark theme changes on :root has a light value on a plain :root', () => {
   const css = readFileSync(fileURLToPath(new URL('../../gui/design/pana.css', import.meta.url)), 'utf8');
   const blocks = (re) => [...css.matchAll(re)].map((m) => m[1]).join('\n');
   const names = (text) => new Set([...text.matchAll(/(--pana-[\w-]+)\s*:/g)].map((m) => m[1]));
-  const dark = names(blocks(/:root\[data-theme="dark"\]\s*\{([^}]*)\}/g));
   const light = names(blocks(/(?:^|[\s}])(?<![\w\])]):root\s*\{([^}]*)\}/g));
-  assert.ok(dark.size > 10, dark.size);
-  for (const n of dark) assert.ok(light.has(n), n);
+  // The dark theme chosen in Pana (data-theme="dark")...
+  const chosen = names(blocks(/:root\[data-theme="dark"\]\s*\{([^}]*)\}/g));
+  // ...and the system's dark scheme when no theme is chosen.
+  const system = names(blocks(/@media\s*\(\s*prefers-color-scheme:\s*dark\s*\)\s*\{\s*:root(?::not\(\[data-theme\]\))?\s*\{([^}]*)\}/g));
+  assert.ok(chosen.size > 10, chosen.size);
+  assert.ok(system.size > 10, system.size);
+  for (const n of chosen) assert.ok(light.has(n), `data-theme="dark": ${n}`);
+  for (const n of system) assert.ok(light.has(n), `prefers-color-scheme: dark: ${n}`);
+});
+
+test('the light theme not found: a warning once, and light is false', () => {
+  const warned = [];
+  const warn = (...a) => warned.push(a);
+  assert.equal(lightVarsFound([['--pana-color-background-body', '#F9F8F6']], warn), true);
+  assert.equal(warned.length, 0);
+  assert.equal(lightVarsFound([], warn), false);
+  assert.equal(lightVarsFound([], warn), false);
+  assert.equal(warned.length, 1);
+  assert.match(String(warned[0][0]), /light theme/);
 });
