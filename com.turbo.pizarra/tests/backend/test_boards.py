@@ -29,6 +29,11 @@ class CreateAndRenameTest(TrickCase):
         self.assertEqual(self.call("create_board", "event")["error"], "bad_input", "missing field")
         self.assertEqual(self.call("create_board", "event", raw_payload={"name": "nope"})["error"], "bad_input")
 
+    def test_list_boards_names_the_host_version(self):
+        # Issue #67: the GUI footer compares it with its own bundle's version.
+        with open(os.path.join(BACKEND, "..", "manifest.json"), encoding="utf-8") as f:
+            self.assertEqual(self.call("list_boards")["version"], json.load(f)["version"])
+
     def test_rename_board(self):
         b = self.call("create_board", "event", payload={"name": "Old"})["board"]["id"]
         r = self.call("rename_board", "event", payload={"board_id": b, "name": " New "})

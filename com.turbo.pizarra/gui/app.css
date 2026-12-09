@@ -37,6 +37,8 @@ body {
 .list-heading { min-width: 0; }
 .list-title { margin: 0; }
 .list-count { margin: var(--pana-space-1) 0 0; color: var(--pana-color-text-secondary); }
+.list-version { margin: var(--pana-space-6) 0 0; text-align: center; color: var(--pana-color-text-secondary); font-size: var(--pana-font-size-xs, 12px); }
+.list-version--mismatch { color: var(--pana-color-text-primary); }
 .list-cards { display: flex; flex-direction: column; gap: var(--pana-space-3); }
 .list-skeleton { --pana-skeleton-height: 76px; }
 .list-card { display: flex; align-items: center; gap: var(--pana-space-3); }

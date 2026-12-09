@@ -9,6 +9,7 @@ import { loadFailure } from './notices.js';
 import { icon } from '../icons.js';
 import { ago } from '../format.js';
 import { MAX_NAME } from '../limits.js';
+import { versionNote } from '../version.js';
 
 export function renderListLoading(view, t) {
   view.replaceChildren(
@@ -28,7 +29,16 @@ export function renderListFailure(view, t, err, onRetry) {
         h('p', { className: 'pana-empty-state__description' }, t(key))),
       retry ? h('div', { className: 'pana-empty-state__actions' },
         h('button', { type: 'button', className: 'pana-button pana-button--secondary', onClick: onRetry },
-          t('common.retry'))) : null));
+          t('common.retry'))) : null),
+    versionFooter(t));
+}
+
+// The quiet footer: the GUI bundle's version, and the host's when it is known
+// and differs (issue #67). Quiet as a note, a plain line when they differ.
+export function versionFooter(t, backendVersion = null) {
+  const v = versionNote(undefined, backendVersion);
+  return h('p', { className: 'list-version' + (v.mismatch ? ' list-version--mismatch' : ''), role: v.mismatch ? 'status' : null },
+    v.mismatch ? t('list.versionMismatch', { version: v.gui, host: v.backend }) : t('list.version', { version: v.gui }));
 }
 
 export const ROLE_BADGE = { admin: ' pana-badge--purple', owner: ' pana-badge--green', editor: ' pana-badge--blue', viewer: '' };
@@ -98,7 +108,8 @@ export function renderList({ view, t, lang, data, phone = false, onOpen, onNew, 
         h('h2', { className: 'pana-empty-state__title' }, t(manages ? 'list.emptyManagerTitle' : 'list.emptyGuestTitle')),
         h('p', { className: 'pana-empty-state__description' }, t(!manages ? 'list.emptyGuest' : phone ? 'list.emptyPhone' : 'list.emptyManager'))),
       canCreate ? h('div', { className: 'pana-empty-state__actions' },
-        h('button', { type: 'button', className: 'pana-button pana-button--primary', onClick: onNew }, t('list.new'))) : null));
+        h('button', { type: 'button', className: 'pana-button pana-button--primary', onClick: onNew }, t('list.new'))) : null),
+      versionFooter(t, data.version));
     return;
   }
 
@@ -125,5 +136,5 @@ export function renderList({ view, t, lang, data, phone = false, onOpen, onNew, 
         h('p', { className: 'list-card__meta' }, `${who} · ${t('list.edited', { when: ago(board.updated_at, lang) })}`)),
       h('div', { className: 'list-card__end' }, roleBadge, more));
   });
-  view.replaceChildren(header, h('div', { className: 'list-cards' }, cards));
+  view.replaceChildren(header, h('div', { className: 'list-cards' }, cards), versionFooter(t, data.version));
 }
