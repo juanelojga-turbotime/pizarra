@@ -139,5 +139,6 @@ export const THUMB_H = 108;
 export const THUMB_QUALITY = 0.7;
 export const MAX_THUMB_BYTES = 32768; // the host refuses a bigger image (issue #117)
 export const THUMB_BATCH = 20;      // boards in one get_thumbnails call
+export const THUMB_IDLE_MS = 120000; // a browser that changed a board redraws its thumbnail after this long idle (issue #118)
 export const MIRROR_MAX = 300;      // the hidden list holds at most this many elements in view
 export const MIRROR_MS = 333;       // and is brought up to date at most this often

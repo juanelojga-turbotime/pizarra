@@ -3,8 +3,10 @@
 // the pictures come after, from get_thumbnails, in batches of THUMB_BATCH, and
 // are kept in this tab by board id and thumb_version, so a picture that has not
 // changed is not fetched again. "Refresh thumbnail" in the card menu draws the
-// board here (png.js renderThumbnail, the light theme's tokens) and sends it
-// with save_thumbnail. The parts with no DOM are exported for the tests.
+// board here (thumbdraw.js, the light theme's tokens) and sends it with
+// save_thumbnail. A browser that changed a board also draws it when the person
+// leaves the board or goes idle on it (issue #118, ui/board.js), when
+// shouldDrawThumb says so. The parts with no DOM are exported for the tests.
 //
 // Until Pages (#83) exist the picture is the whole board. Once they do, it is
 // the default Page: the board's Elements of that Page only.
@@ -71,14 +73,20 @@ export async function loadThumbs({ api, boards, cache, show, stillWanted = () =>
   }
 }
 
-// A Blob as base64, without the data: prefix.
-export function blobBase64(blob) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result).replace(/^data:[^,]*,/, ''));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(blob);
-  });
+// Who changes a board's content, and so may draw its picture.
+const EDIT_ROLES = new Set(['editor', 'owner', 'group_manager', 'admin']);
+
+// Should this browser draw and send the board's thumbnail now (issue #118)?
+// Only when it changed the board itself (`changed`: Pana's changes from chat
+// and other people's never count), the person may still edit (not a Viewer),
+// it is not a phone, and the Board version moved past the stored picture's
+// (`thumbVersion`, null when there is none). Changes not yet answered by the
+// host (`pending`) move it too.
+export function shouldDrawThumb({ changed, role, phone, version, thumbVersion, pending = false }) {
+  if (!changed || phone || !EDIT_ROLES.has(role)) return false;
+  if (pending) return true;
+  if (version == null) return false;
+  return thumbVersion == null || version > thumbVersion;
 }
 
 // "Refresh thumbnail": reads the whole board with the paged get_board, draws
@@ -86,10 +94,7 @@ export function blobBase64(blob) {
 // save_thumbnail reply. The drawing modules are loaded here only, so the list
 // stays as light as before for people who never refresh.
 export async function refreshThumbnail({ api, boardId, t }) {
-  const [{ renderThumbnail, encodeThumbnail }, { readLightTokens }, { drawnBox }, { arrowGeometry },
-    { makeLayoutCache }] = await Promise.all([
-    import('./png.js'), import('./canvas/tokens.js'), import('./canvas/scene.js'),
-    import('./canvas/draw/arrow.js'), import('./text/layout.js')]);
+  const { thumbImage } = await import('./thumbdraw.js');
   let cursor = '';
   let asOf = null;
   const els = [];
@@ -99,23 +104,7 @@ export async function refreshThumbnail({ api, boardId, t }) {
     els.push(...page.elements);
     cursor = page.next_cursor || '';
   } while (cursor);
-  const tokens = readLightTokens();
-  const measureCtx = document.createElement('canvas').getContext('2d');
-  const layout = makeLayoutCache((font) => (s) => { measureCtx.font = font; return measureCtx.measureText(s).width; });
-  const byId = new Map(els.map((el) => [el.id, el]));
-  const box = (el) => drawnBox(el, layout, tokens);
-  const boxOf = (id) => { const el = byId.get(id); return el && el.type !== 'arrow' ? box(el) : null; };
-  const authorLabel = (el) => (el.author_via === 'pana'
-    ? el.author_pana || t('who.pana', { name: el.author_name || t('who.someone') }) : el.author_name);
-  const out = renderThumbnail(els, {
-    tokens, layout, authorLabel, placeholder: '',
-    arrowGeo: (el) => arrowGeometry(el, boxOf, layout, tokens), drawnBox: box,
-  });
-  let image = '';
-  if (out) {
-    const enc = await encodeThumbnail(out.canvas);
-    if (!enc) throw new Error('encode');
-    image = await blobBase64(enc.blob);
-  }
-  return api.saveThumbnail(boardId, asOf, image);
+  const out = thumbImage(els, t);
+  if (!out) throw new Error('encode');
+  return api.saveThumbnail(boardId, asOf, out.image);
 }

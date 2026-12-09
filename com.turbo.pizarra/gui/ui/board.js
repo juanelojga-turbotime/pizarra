@@ -52,6 +52,9 @@ import { makeStore } from '../store.js';
 import { makeHistory } from '../history.js';
 import { makeClipboard, copyItems, plainText, boundsOf, pasteChanges, pastedText } from '../clipboard.js';
 import { makeSync } from '../sync.js';
+import { shouldDrawThumb } from '../thumbs.js';
+import { thumbImage } from '../thumbdraw.js';
+import { THUMB_IDLE_MS } from '../limits.js';
 import { heldByOthers, tintOf } from '../presence.js';
 import { zAbove, zBelow, newId } from '../ids.js';
 import {
@@ -89,7 +92,8 @@ export function boxOf(el) {
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, onLeave, onRenamed, clipboard = makeClipboard(), phone = false }) {
+export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, onLeave, onRenamed, clipboard = makeClipboard(), phone = false,
+  thumbVersion = null, onThumb = () => {} }) {
   let alive = true;
   let tokens = readTokens();
   const grid = new SpatialGrid();
@@ -121,10 +125,44 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   // Undo and redo of my own changes on this board (whiteboard-frontend.md, section 12).
   const history = makeHistory({
     get: (id) => store.get(id),
-    send: (changes) => { store.apply(changes); sync?.kick(); },
+    send: (changes) => { store.apply(changes); sync?.kick(); noteChange(); },
     blocked: (id) => held.has(id),
   });
   let editSession = 0;          // each opened editor's changes join one step
+
+  // The board card thumbnail (issue #118; whiteboard-frontend.md, section 15,
+  // "Thumbnails"). This browser draws it when the person leaves the board or
+  // after THUMB_IDLE_MS with no change of theirs, but only after a change of
+  // their own (Pana's from chat and other people's do not count) and when the
+  // Board version moved past the stored picture's (`thumbVersion`, from the list).
+  let thumbChanged = false;
+  let thumbTimer = null;
+  function noteChange() {
+    thumbChanged = true;
+    if (thumbTimer) clearTimeout(thumbTimer);
+    thumbTimer = setTimeout(() => { thumbTimer = null; if (alive) autoThumb(); }, THUMB_IDLE_MS);
+  }
+  function autoThumb() {
+    if (thumbTimer) { clearTimeout(thumbTimer); thumbTimer = null; }
+    if (!loaded || !sync) return;
+    if (!shouldDrawThumb({ changed: thumbChanged, role, phone, version: sync.version, thumbVersion,
+      pending: store.busy() })) return;
+    let out = null;
+    try {
+      out = thumbImage([...store.all()], t);
+    } catch {
+      out = null;
+    }
+    if (!out) return;
+    thumbChanged = false;
+    // The Board version this browser has; changes still on their way are in
+    // the picture too, so the label may be lower than what it shows, never higher.
+    api.saveThumbnail(boardId, sync.version, out.image).then((reply) => {
+      if (!reply) return;
+      thumbVersion = reply.thumb_version;
+      if (reply.saved) onThumb(boardId, reply.thumb_version, out.url);
+    }).catch(() => {});
+  }
 
   // On a phone nobody edits, whatever their role (whiteboard-frontend.md, section 16).
   const canEdit = () => !phone && (role === 'editor' || role === 'owner' || role === 'group_manager' || role === 'admin');
@@ -626,6 +664,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
           history.forget(new Set([id]));
           store.apply([{ op: 'delete', id }]);
           sync?.kick();
+          noteChange();
           setSelection(new Set());
         }
         canvas.markScene();
@@ -1786,6 +1825,11 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   };
   window.addEventListener('beforeunload', beforeUnload);
   cleanups.push(() => window.removeEventListener('beforeunload', beforeUnload));
+  // Closing the tab: the last call the browser still allows.
+  const onPageHide = () => autoThumb();
+  window.addEventListener('pagehide', onPageHide);
+  cleanups.push(() => window.removeEventListener('pagehide', onPageHide));
+  cleanups.push(() => { if (thumbTimer) clearTimeout(thumbTimer); });
 
   // ---- loading ----
 
@@ -1913,6 +1957,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     voteBusy: () => voting.busy(),
     voteBox: (id) => voteBox(id),
     phone: () => phone,
+    thumb: () => ({ changed: thumbChanged, version: thumbVersion, idle: !!thumbTimer }),
     lastExport: () => (lastExport ? { ...lastExport } : null),
     focused: () => focusId,
   };
@@ -1926,6 +1971,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       exportPanel?.close();
       closeEditor(true);
       naming?.close(true);
+      autoThumb(); // leaving a board this browser changed: its picture
       sync?.flush(); // leaving with unsent changes: send them one last time
       alive = false;
       if (glowFrame) cancelAnimationFrame(glowFrame);

@@ -57,6 +57,32 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
   let listToken = 0;
   let lastList = null; // the list on screen, drawn again when the device changes
   const thumbs = makeThumbCache(); // the board card pictures this tab has (issue #117)
+  // Board id -> thumb_version as last known here: from list_boards, and from the
+  // pictures this tab saved (issue #118), which list_boards may not show yet.
+  const thumbVersions = new Map();
+  const savedHere = new Map();
+  function noteThumbs(boards) {
+    for (const b of boards || []) {
+      const mine = savedHere.get(b.id);
+      if (mine != null && (b.thumb_version == null || b.thumb_version < mine)) b.thumb_version = mine;
+      else if (mine != null) savedHere.delete(b.id); // the host has it, or newer
+      thumbVersions.set(b.id, b.thumb_version ?? null);
+    }
+  }
+  // A board screen saved a picture: keep it, and show it at once if the list
+  // is on screen already (the save may answer after list_boards).
+  function onThumb(id, version, url) {
+    thumbVersions.set(id, version);
+    if (version == null) savedHere.delete(id);
+    else savedHere.set(id, version);
+    if (version != null && url) thumbs.put(id, version, url);
+    if (screen || !lastList) return;
+    const b = (lastList.boards || []).find((x) => x.id === id);
+    if (!b) return;
+    b.thumb_version = version;
+    const tile = tileOf(view, id);
+    if (tile) showTile(tile, version == null ? null : url);
+  }
 
   function closeBoard() {
     lastList = null;
@@ -91,6 +117,7 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
     }
     if (token !== listToken || screen) return;
     if (!data) { showListFailure(); return; }
+    noteThumbs(data.boards);
     lastList = data;
     renderList({
       view, t, lang, data, phone, thumbs,
@@ -192,6 +219,8 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
       savedCamera: cameras.get(id),
       clipboard,
       phone,
+      thumbVersion: thumbVersions.get(id) ?? null,
+      onThumb,
       onCamera: (cam) => cameras.set(id, cam),
       onLeave: (err) => leaveBoard(err),
     });
@@ -222,6 +251,7 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
     renderListLoading(view, t);
     const data = await loadBoards();
     if (token !== listToken || screen) return;
+    if (data) noteThumbs(data.boards);
     const first = pickStart(params(), data ? data.boards : null);
     if (first.screen === 'failed') {
       // The list did not load (offline, ...): ?board= stays in the address.
