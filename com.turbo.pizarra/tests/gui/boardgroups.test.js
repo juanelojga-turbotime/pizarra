@@ -95,14 +95,16 @@ test('New board and duplicate send the chosen group_id', async () => {
   ]);
 });
 
-test('members panel: a Group manager\'s fixed row is not offered again in the picker', () => {
+test('members panel: a Group manager with no members row can still be added, one with a row cannot', () => {
   const members = [
     { admin: true, id: null, display_name: 'Juan' },
     { group_manager: true, id: 'M'.repeat(16), display_name: 'Mia', group_name: 'design', member: false },
+    { group_manager: true, id: 'B'.repeat(16), display_name: 'Ben', group_name: 'design', member: true, member_role: 'viewer' },
     { owner: true, id: 'O'.repeat(16), display_name: 'Olga', role: 'owner' },
   ];
-  const people = [{ id: 'M'.repeat(16), display_name: 'Mia' }, { id: 'A'.repeat(16), display_name: 'Ana' }];
-  assert.deepEqual(candidates(people, members, '').map((p) => p.display_name), ['Ana']);
+  const people = [{ id: 'M'.repeat(16), display_name: 'Mia' }, { id: 'B'.repeat(16), display_name: 'Ben' },
+    { id: 'A'.repeat(16), display_name: 'Ana' }];
+  assert.deepEqual(candidates(people, members, '').map((p) => p.display_name), ['Mia', 'Ana']);
   assert.equal(t('members.groupManager', { group: 'Design' }), 'Can manage (Design)');
   assert.equal(es('members.groupManager', { group: 'Design' }), 'Puede gestionar (Design)');
 });

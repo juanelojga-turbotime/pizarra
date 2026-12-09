@@ -298,7 +298,8 @@ GROUP_MANAGERS = ("SELECT p.id, p.display_name, p.caller_id IS NOT NULL, g.name 
 def list_members(caller):
     """The admin row first, then the board's Group managers other than the owner
     (fixed rows, `group_manager` true, `member` when they also have a members
-    row, which then is not listed again; issue #78), then the owner, then the
+    row, which then is not listed again but shows as `member_role`; issue #78),
+    then the owner, then the
     other members by display name. Names and joined come from the People list;
     `manager`, kept one Release, is "manages a Group". `me` is the caller's
     person id, or "admin"."""
@@ -310,11 +311,12 @@ def list_members(caller):
         rows = conn.execute(MEMBERS, (board_id,)).fetchall()
         mine = None if is_admin(caller) else me(conn, caller)["id"]
         managers = conn.execute(GROUP_MANAGERS, (board_id,)).fetchall()
-    on_board = {r[0] for r in rows}
+    on_board = {r[0]: r[2] for r in rows}
     by_name = lambda m: (m["display_name"].lower(), m["id"])  # noqa: E731
     fixed = sorted(({"admin": False, "owner": False, "group_manager": True, "id": pid,
                      "display_name": name, "group_name": group, "role": "group_manager",
-                     "manager": True, "joined": bool(joined), "member": pid in on_board}
+                     "manager": True, "joined": bool(joined), "member": pid in on_board,
+                     "member_role": on_board.get(pid)}
                     for pid, name, joined, group in managers if pid != owner_id), key=by_name)
     shown = {m["id"] for m in fixed}
     others = [member_out(*r, owner_id) for r in rows if r[0] not in shown]

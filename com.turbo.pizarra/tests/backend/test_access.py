@@ -322,6 +322,7 @@ class MembersPanelTest(AccessCase):
         mia = rows[1]
         self.assertEqual((mia["id"], mia["group_manager"], mia["group_name"], mia["role"], mia["member"]),
                          (self.pid(MIA), True, "Design", "group_manager", False))
+        self.assertIsNone(mia["member_role"])
         self.assertTrue(rows[2]["owner"])
         self.assertEqual([r["role"] for r in rows[3:]], ["editor", "viewer"])
         self.assertNotIn(self.pid(BEN), [r["id"] for r in rows], "another Group's manager is not shown")
@@ -331,7 +332,8 @@ class MembersPanelTest(AccessCase):
         rows = self.members(self.plan)
         mine = [r for r in rows if r["id"] == self.pid(MIA)]
         self.assertEqual(len(mine), 1)
-        self.assertEqual((mine[0]["group_manager"], mine[0]["member"]), (True, True))
+        self.assertEqual((mine[0]["group_manager"], mine[0]["member"], mine[0]["member_role"]),
+                         (True, True, "viewer"))
         # So "Make owner" can hand them the board.
         self.ok(self.ev("set_owner", {"board_id": self.plan, "person_id": self.pid(MIA)}, OLGA))
 

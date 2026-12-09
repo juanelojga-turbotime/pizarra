@@ -7,7 +7,8 @@
 // Typeahead over list_people). A Circle pick joins People and the board in one
 // add_circle_member event, named by an opaque circle key, never the email.
 // Rows show names, never an email, and calls name people by their person id.
-// Each other row has a role Selector, remove, and "Make owner" (any member),
+// A Group manager's row shows their members-row role, if any, with remove and
+// "Make owner" then. Each other row has a role Selector, remove, and "Make owner" (any member),
 // which asks first and hands the board over.
 import { h, newId, spinner } from './dom.js';
 import { icon } from '../icons.js';
@@ -72,7 +73,9 @@ export const circleRow = (c) => ({ id: `circle:${c.key}`, key: c.key, display_na
 // people who are not in it yet, minus who is on the board.
 // The search is by name only, ignoring case and accents.
 export function candidates(people, members, query, circle = []) {
-  const on = new Set(members.map((m) => m.id).filter(Boolean));
+  // A Group manager with no members row can still be added, so the owner can
+  // then hand them the board (set_owner needs a members row).
+  const on = new Set(members.filter((m) => !(m.group_manager && !m.member)).map((m) => m.id).filter(Boolean));
   const q = fold(query).trim();
   return [...people.filter((p) => !on.has(p.id)), ...circle.map(circleRow)]
     .filter((p) => !q || fold(p.display_name).includes(q));
@@ -184,15 +187,36 @@ export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
     await load();
   }
 
+  // Takes `m`'s members row off the board.
+  function removeButton(m, name) {
+    const remove = h('button', { type: 'button', className: 'pana-button pana-button--ghost pana-icon-button',
+      'aria-label': t('members.remove', { name }) }, icon('delete-02', 'pana-icon pana-icon--sm'));
+    window.PanaTooltip?.attach(remove, t('members.remove', { name }));
+    remove.addEventListener('click', async () => {
+      remove.setAttribute('aria-busy', 'true');
+      try {
+        await api.removeMember(board.id, m.id);
+        toast(t('members.removed', { name }));
+        await load();
+      } catch (err) {
+        remove.removeAttribute('aria-busy');
+        fail(err);
+      }
+    });
+    return remove;
+  }
+
   // A Group manager of the board's Group: fixed like the admin row, no role
-  // Selector and no remove. "Make owner" only when they also have a members
-  // row (`member`), since set_owner needs one.
+  // Selector. When they also have a members row (`member`), its role shows in
+  // the description, and the row offers remove (that members row only) and
+  // "Make owner", since set_owner needs one.
   function groupManagerRow(m) {
     const you = data.me === m.id;
     const name = nameOf(m);
     const end = h('span', { className: 'pana-list__end members-row__end' },
       h('span', { className: 'pana-badge pana-badge--green' }, t('role.group_manager')));
     if (canManage && m.member && !you) {
+      end.append(removeButton(m, name));
       const more = h('button', { type: 'button', className: 'pana-button pana-button--ghost pana-icon-button',
         'aria-label': t('members.moreFor', { name }) }, icon('more-horizontal', 'pana-icon pana-icon--sm'));
       const menu = window.PanaMenu?.attach(more, [{ label: t('members.makeOwner'), value: 'owner' }],
@@ -201,6 +225,7 @@ export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
       end.append(more);
     }
     const lines = [t('members.groupManager', { group: m.group_name || '' })];
+    if (m.member && m.member_role) lines.push(t(`role.${m.member_role}`));
     if (!m.joined) lines.push(t('members.notJoined'));
     return h('li', { className: 'pana-list__item members-row members-row--group' },
       h('span', { className: 'pana-list__start' }, avatar(name)),
@@ -229,21 +254,7 @@ export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
         }
         await load();
       }, panel.el, layers));
-      const remove = h('button', { type: 'button', className: 'pana-button pana-button--ghost pana-icon-button',
-        'aria-label': t('members.remove', { name }) }, icon('delete-02', 'pana-icon pana-icon--sm'));
-      window.PanaTooltip?.attach(remove, t('members.remove', { name }));
-      remove.addEventListener('click', async () => {
-        remove.setAttribute('aria-busy', 'true');
-        try {
-          await api.removeMember(board.id, m.id);
-          toast(t('members.removed', { name }));
-          await load();
-        } catch (err) {
-          remove.removeAttribute('aria-busy');
-          fail(err);
-        }
-      });
-      end.append(remove);
+      end.append(removeButton(m, name));
       // Any member can receive the board since 0.14.0 (issue #76).
       const more = h('button', { type: 'button', className: 'pana-button pana-button--ghost pana-icon-button',
         'aria-label': t('members.moreFor', { name }) }, icon('more-horizontal', 'pana-icon pana-icon--sm'));
