@@ -1,8 +1,11 @@
 import json
 import os
+import shutil
 import sqlite3
 import subprocess
 import sys
+import tempfile
+from unittest import mock
 
 from helpers import BACKEND, TRICK, TrickCase, clean_env
 
@@ -88,16 +91,51 @@ class OldNameTest(TrickCase):
         finally:
             conn.close()
 
+    def make_old_wal(self):
+        """An old WAL-mode pizarra.db whose last row is still in its -wal, as a
+        handler killed mid-call leaves it: copied while a connection is open."""
+        src = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, src, True)
+        conn = sqlite3.connect(os.path.join(src, "pizarra.db"))
+        try:
+            conn.execute("PRAGMA journal_mode = WAL")
+            conn.execute("PRAGMA wal_autocheckpoint = 0")
+            conn.execute("CREATE TABLE kept (x)")
+            conn.execute("INSERT INTO kept VALUES (42)")
+            conn.commit()
+            for suffix in ("", "-wal", "-shm"):
+                shutil.copy(os.path.join(src, "pizarra.db" + suffix), self.data)
+        finally:
+            conn.close()
+
+    def kept(self, name):
+        conn = sqlite3.connect(os.path.join(self.data, name))
+        try:
+            return conn.execute("SELECT x FROM kept").fetchall()
+        finally:
+            conn.close()
+
     def test_install_renames_the_old_database(self):
         self.make_old()
         self.run_install()
-        self.assertFalse(os.path.exists(os.path.join(self.data, "pizarra.db")))
-        conn = sqlite3.connect(os.path.join(self.data, "whiteboard.db"))
+        old = os.path.join(self.data, "pizarra.db")
+        # The old name stays as a link, so code from before the rename still
+        # opens the same boards after a rollback.
+        self.assertEqual(os.readlink(old), "whiteboard.db")
+        conn = sqlite3.connect(old)
         try:
             self.assertEqual(conn.execute("SELECT x FROM kept").fetchall(), [(42,)])
             self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 6)
         finally:
             conn.close()
+        self.assertFalse(db.adopt_old_name(self.data))  # once only
+
+    def test_rows_still_in_the_wal_move_too(self):
+        self.make_old_wal()
+        self.assertTrue(os.path.getsize(os.path.join(self.data, "pizarra.db-wal")) > 0)
+        self.assertTrue(db.adopt_old_name(self.data))
+        self.assertFalse(os.path.exists(os.path.join(self.data, "pizarra.db-wal")))
+        self.assertEqual(self.kept("whiteboard.db"), [(42,)])
 
     def test_a_new_database_wins(self):
         self.run_install()
@@ -112,26 +150,24 @@ class OldNameTest(TrickCase):
             conn.close()
 
     def test_a_takeover_another_handler_started_goes_on(self):
+        # Another handler has moved the -wal but not yet the main file: this
+        # one moves what is left, and nothing is lost.
+        self.make_old_wal()
+        old = os.path.join(self.data, "pizarra.db")
+        new = os.path.join(self.data, "whiteboard.db")
+        os.replace(old + "-wal", new + "-wal")
+        self.assertTrue(db.adopt_old_name(self.data))
+        self.assertEqual(self.kept("whiteboard.db"), [(42,)])
+
+    def test_a_takeover_another_handler_finished_first(self):
+        # The other handler moved everything between this one's first check
+        # and its own moves: this one answers False and does not fail.
         self.make_old()
         old = os.path.join(self.data, "pizarra.db")
         new = os.path.join(self.data, "whiteboard.db")
+        seen = {old: True, new: False}  # what this handler's first check saw
         real_exists = os.path.exists
-        # Another handler moved the -wal and -shm away after this one saw them,
-        # but has not moved the main file yet: this one goes on and moves it.
-        saw = {old: True, new: False, old + "-wal": True, old + "-shm": True}
-        try:
-            os.path.exists = lambda p: saw.pop(p) if p in saw else real_exists(p)
-            self.assertTrue(db.adopt_old_name(self.data))
-        finally:
-            os.path.exists = real_exists
-        self.assertFalse(real_exists(old))
-        # The other handler moved everything after this one's first check.
-        os.replace(new, old)
-        saw = {old: True, new: False}
-        try:
-            os.path.exists = lambda p: saw.pop(p) if p in saw else real_exists(p)
-            os.replace(old, new)  # the other handler wins
+        os.replace(old, new)
+        with mock.patch.object(db.os.path, "exists", side_effect=lambda p: seen.pop(p) if p in seen else real_exists(p)):
             self.assertFalse(db.adopt_old_name(self.data))
-        finally:
-            os.path.exists = real_exists
-        self.assertTrue(real_exists(new))
+        self.assertEqual(self.kept("whiteboard.db"), [(42,)])

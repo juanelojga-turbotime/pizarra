@@ -30,14 +30,17 @@ def db_path():
     return os.path.join(data_dir(), "whiteboard.db")
 
 
-# The trick was called Pizarra until 0.13.x. Its database had the old name.
+# The trick was called Pizarra until 0.14.x. Its database had the old name.
 OLD_NAME = "pizarra.db"
 
 
 def adopt_old_name(folder=None):
     """Rename an old pizarra.db (and its -wal and -shm files) to whiteboard.db,
     once, so boards made before the rename stay. Does nothing when whiteboard.db
-    is already there or there is no old file."""
+    is already there or there is no old file. Then leaves pizarra.db as a
+    symlink to whiteboard.db, so code from before the rename (a rollback, or an
+    old handler still running during the update) opens the same boards: SQLite
+    follows the link and keeps one -wal and -shm, beside whiteboard.db."""
     folder = folder or data_dir()
     old = os.path.join(folder, OLD_NAME)
     new = os.path.join(folder, "whiteboard.db")
@@ -55,6 +58,10 @@ def adopt_old_name(folder=None):
         if not os.path.exists(new):
             raise
         return False
+    try:
+        os.symlink(os.path.basename(new), old)
+    except OSError:
+        pass  # an old handler already made a new pizarra.db: whiteboard.db wins
     return True
 
 
