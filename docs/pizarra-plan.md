@@ -334,6 +334,7 @@ Added on 8 Dec 2026: Juan asked for a time limit on voting rounds, 3 minutes by 
 - **Product features.** Voting time limit (6.14).
 - **Done when.** A 1-minute round counts down for two people on the dev server and on a `.beta` host, turns to the warning colour at the end and ends by itself with the same totals for both; "End vote" still ends a timed round early; a round with no time limit works as before. `tests/backend/test_votes.py` (`TimerTest`) covers the end by time, `no_vote` after it, `bad_input` minutes and a `pull` that writes nothing; `tests/backend/test_migrations.py` covers migration 004; `tests/gui/vote.test.js` covers the clock text, the warning and the deadline; flow 19 covers the round that ends by itself.
 - **Rollback.** Migration 004 only adds a column. 0.12.x ignores it, so a timed round then runs until someone ends it.
+- **Issue #66** (9 Dec 2026), from Camila's first visit as a guest: she tried to make a board and got `not_manager`, and nothing on the board list said whom to ask. The board list now tells someone who is neither the admin nor a manager "Want to make boards? Ask <admin's name> to make you a manager.", from `admin_name`, which `list_boards` already returned. No back-end change and no migration. Product 6.7 (board list) and `pizarra-frontend.md`, section 15 (screens), say so. Tests in `tests/gui/askadmin.test.js`. A way to ask from inside Pizarra (`request_manager`, approved in People) is not planned; it waits for Juan's decision.
 - **Merged:** not yet.
 
 ### Step 13. Pilot and first Production release (1.0.0)

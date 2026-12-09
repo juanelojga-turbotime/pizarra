@@ -475,7 +475,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 - **What it is.** The home screen of Pizarra: the boards on this Pizarra that you are a member of.
 - **How you use it.** Open Pizarra. Click a board to open it. "New board" creates an empty board; only managers and the admin see it. Each board's menu has rename, duplicate and delete. For a ready layout, ask your Pana (see 6.9). From an open board, "All boards" at the top of the board's name menu comes back here; so does the back button of Pana's frame.
 - **Rules.** The list shows only the boards you are a member of, which for a manager includes the boards they own; the admin sees every board on the host. Creating a board makes you its owner. Duplicate copies the content, not the members, and the person who duplicates becomes the owner of the copy. Boards hosted by other people are in their shared Pizarra in your sidebar, not in this list.
-- **Who.** Everyone sees their boards. Managers and the admin create boards. The owner and the admin rename and delete; duplicating also needs the manager mark, because it creates a board.
+- **Who.** Everyone sees their boards. Managers and the admin create boards. The owner and the admin rename and delete; duplicating also needs the manager mark, because it creates a board. Someone who is neither the admin nor a manager reads whom to ask, by the admin's name: "Want to make boards? Ask <admin's name> to make you a manager." ("your admin" when the admin has no name yet). It shows under the empty list's text, and above the cards when they have boards (issue #66, 9 Dec 2026).
 
 #### Trash
 

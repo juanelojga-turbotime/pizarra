@@ -3,9 +3,10 @@
 // there are none, a Skeleton while loading. "New board" for managers and the
 // admin; "People" for the admin; "Trash" for owners and the admin. Each card's
 // Dropdown has rename, duplicate and delete for the owner and the admin;
-// duplicate also needs the manager mark, because it creates a board.
+// duplicate also needs the manager mark, because it creates a board. Someone
+// who is neither the admin nor a manager reads whom to ask (issue #66).
 import { h } from './dom.js';
-import { loadFailure } from './notices.js';
+import { banner, loadFailure } from './notices.js';
 import { icon } from '../icons.js';
 import { ago } from '../format.js';
 import { MAX_NAME } from '../limits.js';
@@ -66,6 +67,14 @@ export function listActions(data, { phone = false } = {}) {
   return { create: !!(data.is_admin || data.is_manager), trash: showsTrash(data), people: !!data.is_admin };
 }
 
+// For a guest who cannot make boards (not the admin, not a manager): whom to
+// ask, by the admin's name from list_boards (issue #66). Null for everyone
+// else. No DOM: tests import it.
+export function askAdminHint(t, data) {
+  if (data.is_admin || data.is_manager) return null;
+  return data.admin_name ? t('list.askAdmin', { name: data.admin_name }) : t('list.askAdminNoName');
+}
+
 // The card menus of the last render: the design system adds their popups to
 // <body>, so each render drops the ones before it.
 let cardMenus = [];
@@ -77,6 +86,7 @@ export function renderList({ view, t, lang, data, phone = false, onOpen, onNew, 
   const offer = listActions(data, { phone });
   const canCreate = offer.create;
   const manages = isAdmin || isManager; // makes boards, on a computer
+  const ask = askAdminHint(t, data);
   const trashButton = offer.trash && onTrash
     ? h('button', { type: 'button', className: 'pana-button pana-button--secondary', onClick: onTrash },
       icon('delete-02', 'pana-icon pana-icon--sm'), t('list.trash')) : null;
@@ -96,7 +106,8 @@ export function renderList({ view, t, lang, data, phone = false, onOpen, onNew, 
       h('div', { className: 'pana-empty-state__icon', 'aria-hidden': 'true' }, icon('grid-view', 'pana-icon pana-icon--lg pana-icon--secondary')),
       h('div', { className: 'pana-empty-state__text' },
         h('h2', { className: 'pana-empty-state__title' }, t(manages ? 'list.emptyManagerTitle' : 'list.emptyGuestTitle')),
-        h('p', { className: 'pana-empty-state__description' }, t(!manages ? 'list.emptyGuest' : phone ? 'list.emptyPhone' : 'list.emptyManager'))),
+        h('p', { className: 'pana-empty-state__description' }, t(!manages ? 'list.emptyGuest' : phone ? 'list.emptyPhone' : 'list.emptyManager')),
+        ask ? h('p', { className: 'pana-empty-state__description list-ask' }, ask) : null),
       canCreate ? h('div', { className: 'pana-empty-state__actions' },
         h('button', { type: 'button', className: 'pana-button pana-button--primary', onClick: onNew }, t('list.new'))) : null));
     return;
@@ -125,5 +136,7 @@ export function renderList({ view, t, lang, data, phone = false, onOpen, onNew, 
         h('p', { className: 'list-card__meta' }, `${who} · ${t('list.edited', { when: ago(board.updated_at, lang) })}`)),
       h('div', { className: 'list-card__end' }, roleBadge, more));
   });
-  view.replaceChildren(header, h('div', { className: 'list-cards' }, cards));
+  const cardList = h('div', { className: 'list-cards' }, cards);
+  if (ask) view.replaceChildren(header, banner(ask, 'info'), cardList);
+  else view.replaceChildren(header, cardList);
 }

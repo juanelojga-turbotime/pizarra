@@ -251,7 +251,7 @@ The full rights table is in `pizarra-product.md`, section 3. Roles rank viewer <
 |---|---|---|
 | `pull` (query) | board_id, since_version, presence | changes, version, role, presence, me, holding, vote, reload |
 | `sync` (event) | board_id, since_version, changes, presence | as `pull`, plus refused and ids |
-| `list_boards` | none | boards the caller belongs to, with role; how many of the caller's boards are in Trash |
+| `list_boards` | none | boards the caller belongs to, with role; how many of the caller's boards are in Trash; whether the caller is the admin or a manager, and the admin's name (a guest who is not a manager is told to ask the admin by that name, issue #66) |
 | `get_board` | board_id, cursor | a page of elements, plus the caller's role; repeated until done so each reply stays under about 1.5 MB |
 | `create_board` | name | board; the caller owns it; manager or admin |
 | `rename_board` | board_id, name | ok |

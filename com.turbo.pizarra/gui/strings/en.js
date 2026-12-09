@@ -184,6 +184,8 @@ export default {
   'list.emptyManager': "Make a board, then add people to it from its members panel.",
   'list.emptyPhone': "Open Pizarra on a computer to make a board.",
   'list.hostedByAdmin': "Hosted by the admin",
+  'list.askAdmin': "Want to make boards? Ask {name} to make you a manager.",
+  'list.askAdminNoName': "Want to make boards? Ask your admin to make you a manager.",
   'newboard.askPana': "Need a ready layout, like a retro? Ask your Pana.",
   'name.title': "Your name",
   'name.label': "What should others call you?",

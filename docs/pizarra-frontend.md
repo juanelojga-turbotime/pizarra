@@ -148,7 +148,7 @@ gui/
 
 | Screen | Mockup | Notes |
 |---|---|---|
-| Board list | `Main.dc.html` | Card per board, EmptyState when none, Skeleton while loading. "New board" for managers and the admin. "Trash" for the admin, managers, and anyone with a board of theirs in Trash (`list_boards` gives `in_trash`). "People" for the admin. None of the three on a phone (section 16). |
+| Board list | `Main.dc.html` | Card per board, EmptyState when none, Skeleton while loading. "New board" for managers and the admin. "Trash" for the admin, managers, and anyone with a board of theirs in Trash (`list_boards` gives `in_trash`). "People" for the admin. None of the three on a phone (section 16). For someone who is neither the admin nor a manager, a hint with `admin_name` from `list_boards`: "Want to make boards? Ask {name} to make you a manager." (`list.askAdmin`; `list.askAdminNoName` says "your admin" when it is null). A second description line in the EmptyState, or an info Banner between the header and the cards (`askAdminHint` in `ui/list.js`, issue #66). |
 | Your name | none yet | First visit only: when `list_boards` answers `my_name: null` for a guest, a Dialog asks the name others will see and sends `set_my_name` (section 15). |
 | New board | `NewBoard.dc.html` | Name only (section 15). The mockup still shows the template picker, which left the MVP on 7 Dec 2026; the canvas needs updating. |
 | People | none | The admin's People list (section 15). The mockups have no screen for it; Juan decided on 8 Dec 2026 (issue #24) that the dev-server screenshots in its pull request are enough. |
