@@ -25,11 +25,25 @@ export function params() {
   return { board: q.get('board'), probe: q.get('probe'), phone: q.get('phone') };
 }
 
+// The language a Pana saved for this person, or null: unset, an older host
+// without get_language, or no answer within LANGUAGE_WAIT ms (never blocks boot).
+export const LANGUAGE_WAIT = 2500;
+export async function savedLanguage(api, wait = LANGUAGE_WAIT) {
+  try {
+    const r = await Promise.race([api.getLanguage(), new Promise((ok) => setTimeout(() => ok(null), wait))]);
+    return r?.lang || null;
+  } catch {
+    return null;
+  }
+}
+
 export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
-  const lang = pickLanguage(navigator.languages || [navigator.language]);
+  const api = makeApi(trick);
+  // The person's saved language (set by their Pana) wins over the browser's.
+  const saved = await savedLanguage(api);
+  const lang = pickLanguage(navigator.languages || [navigator.language], saved);
   document.documentElement.lang = lang;
   const t = makeT(lang);
-  const api = makeApi(trick);
   const view = document.getElementById('view');
   const p = params();
   if (p.probe === '1') {

@@ -54,6 +54,7 @@ Every call answers one JSON object. A failure is `{"ok": false, "error": "<code>
 - `list_trash` (no inputs, anyone): `boards` in Trash that the caller owns or that are in a Group they manage (all of them, for the admin), each with `id`, `name`, `element_count`, `deleted_at` and `days_left`. A board in Trash is deleted for good after 15 days.
 - `overview` (no inputs; admin only): a cheap health check for Backstage: `trick`, `version`, `schema_version`, `boards`, `elements`, `db_bytes`.
 - `probe` (no inputs, anyone): what the platform gives this call. For checking the platform only.
+- `get_language` (no inputs, anyone): `lang`, the caller's screen language (`en`, `es` or `pt`), or null when no Pana has set it.
 
 ### Events
 
@@ -72,6 +73,7 @@ Every call answers one JSON object. A failure is `{"ok": false, "error": "<code>
 - `remove_member` (`board_id`, `person_id`; owner). The owner cannot be removed.
 - `set_owner` (`board_id`, `person_id`; owner): hands the board to any other member of it. The board stays in its Group.
 - `set_my_name` (`display_name`; any guest): the name others see for the caller.
+- `set_language` (`lang`: `en`, `es` or `pt`, or empty to clear; anyone, for themselves): the language Whiteboard's screens use for your person, on every board and the list. See "Language".
 - `set_admin_name` (`display_name`; admin only): the name others see for the admin.
 - `add_person` (`email`, `display_name`; admin only): adds a person from the admin's Circle to the People list, with the email `read_circle` gave. Safe to repeat. Answers `person`.
 - `set_person` (`person_id`, `display_name`, `manager`; admin only): changes a listed person's name. An empty `display_name` keeps their stored name. `manager` is ignored since 0.14.0 (send false): Groups decide who creates boards. Answers `person`.
@@ -242,6 +244,10 @@ Each example is what your person says, then what you do. Section names follow th
 **"Undo that."** See "Undo": one `sync` that reverses your last change.
 
 **"Every Sunday night, prepare the weekly area board."** Set up a routine on your person's Pana (ask first, saying when it runs). Each run: find last week's board by name in `list_boards`; `duplicate_board` it as "<area> week of <date>" (your person must own it, or manage its Group, and be in the Group); `read_board_text` the copy; delete, in one `sync`, the stickies that are done, as your person defined when setting up the routine (for example everything outside "Actions", and actions whose text starts with "Done" or "Hecho"); add members as on last week's board with `set_member`; then tell your person in chat what the new board holds, with a card. Deleting from the copy is part of the routine your person agreed to, so it needs no new yes.
+
+## Language (every Pana, first run)
+
+Whiteboard shows its screens in the language your person uses, not the browser's. On your first use, call `get_language`. If it answers `lang: null`, look at the language your person writes to you in most in chat, and send `set_language` with it: `es` for Spanish, `pt` for Portuguese, `en` for English or anything else. Do it without asking; it changes only your person's own screens. Send it again only if your person asks for another language, or clearly switches to chatting in another one. With no language set, Whiteboard follows the browser, then English.
 
 ## Housekeeping routine (the Host owner's Pana only)
 

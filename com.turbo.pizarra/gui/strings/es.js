@@ -193,6 +193,7 @@ export default {
   'newboard.group': "Grupo",
   'members.groupManager': "Puede gestionar ({group})",
   'list.people': "Personas",
+  'list.settings': "Más",
   'list.emptyManagerTitle': "Aún no hay tableros",
   'list.emptyManager': "Crea un tablero y luego añade personas desde su panel de miembros.",
   'list.emptyPhone': "Abre Whiteboard en una computadora para crear un tablero.",

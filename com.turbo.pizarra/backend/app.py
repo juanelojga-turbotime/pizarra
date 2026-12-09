@@ -20,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 from core import clock, db, groups, housekeeping as hk, limits, presence, readtext, votes  # noqa: E402
-from core.caller import (admin_name, admin_only, board_role, is_admin, is_host_owner,  # noqa: E402
+from core.caller import (ADMIN_ID, admin_name, admin_only, board_role, is_admin, is_host_owner,  # noqa: E402
                          look_up_admin, manages_a_group, me, my_groups, need, norm_email, read_caller)
 from core.errors import Fail, check_text, internal  # noqa: E402
 from core.inputs import (board_id_of, is_board_id, is_element_id, loads, param, payload,  # noqa: E402
@@ -673,6 +673,40 @@ def set_my_name(caller):
     return {"display_name": name}
 
 
+# ---- Screen language (set by a Pana from its boss's most used chat language) ----
+LANGUAGES = ("en", "es", "pt")
+
+
+def language_key(conn, caller):
+    """The languages row key: 'admin' for the Host owner, else the People id."""
+    return ADMIN_ID if is_host_owner(caller) else me(conn, caller)["id"]
+
+
+def set_language(caller):
+    """The caller's screen language, for every board and the list. Any caller,
+    for themselves only. An empty lang clears it: the screen follows the browser."""
+    lang = str(payload("lang") or "").strip().lower()
+    if lang and lang not in LANGUAGES:
+        raise Fail("bad_input", "lang must be one of en, es, pt, or empty to clear it.")
+    with db.Opened() as conn:
+        with db.Write(conn):
+            key = language_key(conn, caller)
+            if lang:
+                conn.execute("INSERT OR REPLACE INTO languages (person_id, lang, set_at) VALUES (?, ?, ?)",
+                             (key, lang, int(clock.now())))
+            else:
+                conn.execute("DELETE FROM languages WHERE person_id = ?", (key,))
+    return {"lang": lang or None}
+
+
+def get_language(caller):
+    """The caller's screen language, or null when no Pana has set it."""
+    with db.Opened() as conn:
+        row = conn.execute("SELECT lang FROM languages WHERE person_id = ?",
+                           (language_key(conn, caller),)).fetchone()
+    return {"lang": row[0] if row else None}
+
+
 def board_owner(conn, board_id):
     """The owner's person id, or None when the admin owns the board."""
     return conn.execute("SELECT owner_id FROM boards WHERE id = ?", (board_id,)).fetchone()[0]
@@ -986,6 +1020,7 @@ def remove_person(caller):
             conn.execute("DELETE FROM group_people WHERE person_id = ?", (person_id,))
             conn.execute("UPDATE boards SET owner_id = NULL, owner_email = NULL WHERE owner_id = ?",
                          (person_id,))
+            conn.execute("DELETE FROM languages WHERE person_id = ?", (person_id,))
             conn.execute("DELETE FROM people WHERE id = ?", (person_id,))
     for board_id in boards:
         presence.remove(board_id, row[0])
@@ -1348,6 +1383,8 @@ CALLS = {
     "rename_board": (rename_board, "event"),
     "set_admin_name": (set_admin_name, "event"),
     "set_my_name": (set_my_name, "event"),
+    "set_language": (set_language, "event"),
+    "get_language": (get_language, "query"),
     "set_member": (set_member, "event"),
     "remove_member": (remove_member, "event"),
     "set_owner": (set_owner, "event"),

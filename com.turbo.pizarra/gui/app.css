@@ -90,6 +90,10 @@ body {
 .members-hint--top { margin: 0 0 var(--pana-space-3); }
 .panel-text { margin: 0; color: var(--pana-color-text-secondary); }
 .list-actions { display: flex; gap: var(--pana-space-2); flex-wrap: wrap; }
+/* The More menu (People, Trash) beside New board; a dot when someone asks for access. */
+.list-more { position: relative; }
+.list-more__dot { position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: var(--pana-radius-full);
+  background: var(--pana-color-warning, #B45309); box-shadow: 0 0 0 2px var(--pana-color-background-surface); }
 
 /* The People list (admin) */
 .people > * + * { margin-top: var(--pana-space-5); }
@@ -133,9 +137,23 @@ body.screen-board #view { max-width: none; padding: 0; height: 100dvh; }
 .board-bottom__row > * { pointer-events: auto; }
 .board-zoom { justify-self: end; }
 .board-zoom__value { min-width: 64px; font-variant-numeric: tabular-nums; }
-@media (max-width: 600px) {
-  .board-bottom__row { grid-template-columns: auto 1fr; }
+/* Small screens: the toolbar scrolls sideways instead of pushing zoom off
+   screen; zoom always keeps its place at the end (retro, Mau). */
+.board-bottom__row > .board-tools { min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.board-bottom__row > .board-tools::-webkit-scrollbar { display: none; }
+.board-bottom__row > .board-tools > * { flex: 0 0 auto; }
+@media (max-width: 900px) {
+  .board-bottom__row { grid-template-columns: minmax(0, 1fr) auto; gap: var(--pana-space-2); }
   .board-bottom__row > span:first-child { display: none; }
+  .board-bottom__row > .board-tools { justify-self: start; }
+}
+@media (max-width: 600px) {
+  /* A phone-width window: zoom on its own row at the end, the toolbar the
+     whole width under it, so most tools show and the rest scroll. */
+  .board-bottom__row { grid-template-columns: minmax(0, 1fr); row-gap: var(--pana-space-2); }
+  .board-bottom__row > .board-zoom { grid-row: 1; justify-self: end; }
+  .board-bottom__row > .board-tools { grid-row: 2; justify-self: stretch; }
+  .board-zoom__value { min-width: 48px; }
 }
 
 /* Step 3: the text editor, the options bar, who is here (whiteboard-frontend.md, sections 11, 14, 15) */

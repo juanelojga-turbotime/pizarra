@@ -50,7 +50,7 @@ const byText = (sel, text) => `[...document.querySelectorAll(${JSON.stringify(se
 const fill = (sel, value) => evalJs(`(() => { const i = ${q(sel)}; i.value = ${JSON.stringify(value)}; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
 const submit = (sel) => evalJs(`(${q(sel)}).requestSubmit(), true`);
 const newButton = q('.list-actions .pana-button--primary');
-const peopleButton = `[...document.querySelectorAll('.list-actions button')].find(b => b.textContent.trim() === 'People')`;
+const peopleButton = `[...document.querySelectorAll('[role=menuitem]')].find(b => b.textContent.trim().startsWith('People'))`; // in the More menu
 const listReady = `${q('.list-title')} && !${q('[aria-busy=true]')}`;
 const headings = `[...document.querySelectorAll('.list-group__title')].map(h => h.firstChild.textContent).join(',')`;
 const titles = `[...document.querySelectorAll('.list-card__title')].map(e => e.textContent).sort().join(',')`;
