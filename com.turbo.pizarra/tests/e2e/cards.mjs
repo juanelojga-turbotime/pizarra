@@ -4,6 +4,10 @@
 //      "+1"; the card label names them; a board shared with nobody shows no row.
 //   2. A viewer: the row leaves them out; a click on an avatar opens the board.
 //   3. On a phone the row shows too.
+//   4. Thumbnails (issue #117): a board with no picture shows the placeholder;
+//      the admin uses "Refresh thumbnail" and the card shows the picture; a
+//      Viewer then sees the same picture on their list; the phone shows it
+//      and has no menu; an emptied board's Refresh brings the placeholder back.
 //   node tests/e2e/cards.mjs
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -114,6 +118,55 @@ try {
   assert.equal(evalJs(more('Retro')), '+1');
   ab('set', 'viewport', '1280', '800');
   console.log('ok 3: the phone list shows the Member row');
+
+  // 4. Thumbnails: Refresh from the card menu, then a second person sees it.
+  const sticky = (id, x, color) => ({ op: 'create', el: { id, type: 'sticky', x, y: 0, w: 200, h: 200, z: x ? 'a1' : 'a0',
+    locked: false, color, wide: false, text: { s: 'Idea', marks: [] }, show_author: true } });
+  await as('admin', 'event', 'sync', { board_id: board, since_version: 0, presence: '',
+    changes: JSON.stringify([sticky('stickyAAAAAAAAAAAAAA', 0, 'yellow'), sticky('stickyBBBBBBBBBBBBBB', 260, 'blue')]) });
+  const tile = (name) => `${card(name)}.querySelector('.list-card__thumb')`;
+  const img = (name) => `${tile(name)}.querySelector('img.list-card__thumb-img')`;
+  const placeholder = (name) => `${tile(name)}.querySelector('svg')`;
+  // Every card's menu sits in <body>: take the item of the one that is open.
+  const refreshItem = `[...document.querySelectorAll('[role=menuitem]')].find(e => e.textContent.trim() === 'Refresh thumbnail' && e.getClientRects().length)`;
+  ab('open', `${base}?as=admin`);
+  await until(`${listReady} && ${card('Retro')}`);
+  assert.equal(evalJs(`!!${img('Retro')}`), false, 'no picture yet');
+  assert.equal(evalJs(`!!${placeholder('Retro')}`), true, 'the placeholder');
+  evalJs(`${card('Retro')}.querySelector('.list-more').click(), true`);
+  await until(refreshItem);
+  evalJs(`${refreshItem}.click(), true`);
+  await until(`${img('Retro')} && ${img('Retro')}.complete && ${img('Retro')}.naturalWidth === 192`);
+  const src = evalJs(`${img('Retro')}.getAttribute('src')`);
+  assert.match(src, /^data:image\/(webp|jpeg);base64,/);
+  const listed = await as('admin', 'query', 'list_boards');
+  assert.ok(listed.boards.find((b) => b.name === 'Retro').thumb_version > 0, 'thumb_version on the list');
+  console.log('ok 4a: Refresh thumbnail draws the board and the card shows it');
+
+  ab('open', `${base}?as=ben@example.com`);
+  await until(`${listReady} && ${card('Retro')} && ${img('Retro')} && ${img('Retro')}.naturalWidth === 192`);
+  assert.equal(evalJs(`${img('Retro')}.getAttribute('src')`), src, 'the Viewer sees the same picture');
+  assert.equal(evalJs(`!!${card('Retro')}.querySelector('.list-more')`), false, 'a Viewer has no Refresh');
+  console.log('ok 4b: a second person sees the picture on their list');
+
+  ab('set', 'viewport', '390', '844');
+  ab('open', `${base}?as=admin&phone=1`);
+  await until(`${listReady} && ${card('Retro')} && ${img('Retro')}`);
+  assert.equal(evalJs(`!!${q('.list-more')}`), false, 'no card menu on a phone');
+  ab('set', 'viewport', '1280', '800');
+  console.log('ok 4c: the phone shows the tile and never refreshes');
+
+  const now = (await as('admin', 'query', 'get_board', { board_id: board, cursor: '' })).as_of;
+  await as('admin', 'event', 'sync', { board_id: board, since_version: now, presence: '',
+    changes: JSON.stringify([{ op: 'delete', id: 'stickyAAAAAAAAAAAAAA' }, { op: 'delete', id: 'stickyBBBBBBBBBBBBBB' }]) });
+  ab('open', `${base}?as=admin`);
+  await until(`${listReady} && ${card('Retro')} && ${img('Retro')}`);
+  evalJs(`${card('Retro')}.querySelector('.list-more').click(), true`);
+  await until(refreshItem);
+  evalJs(`${refreshItem}.click(), true`);
+  await until(`!${img('Retro')} && ${placeholder('Retro')}`);
+  assert.equal((await as('admin', 'query', 'list_boards')).boards.find((b) => b.name === 'Retro').thumb_version, null);
+  console.log('ok 4d: Refresh on an emptied board clears the picture');
   console.log('cards: all passed');
 } finally {
   try { ab('close'); } catch { /* already closed */ }

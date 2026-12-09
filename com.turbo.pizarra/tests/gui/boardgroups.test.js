@@ -43,7 +43,7 @@ test('a Group manager: New board, People and Trash, and the owner\'s menu on the
   assert.deepEqual(listActions(mia), { create: true, trash: true, people: true });
   assert.equal(managesAGroup(mia), true);
   const items = values(cardMenuItems(t, board('b', DESIGN, 'group_manager'), { isAdmin: false, groups: mia.groups }));
-  assert.deepEqual(items, ['rename', 'duplicate', 'delete']);
+  assert.deepEqual(items, ['rename', 'duplicate', 'refreshThumb', 'delete']);
   assert.equal(t('role.group_manager'), 'Can manage');
   assert.equal(es('role.group_manager'), 'Puede gestionar');
 });
@@ -57,7 +57,7 @@ test('a Group member: New board, but no People; Trash only with a board in it', 
 
 test('a person in no Group: no New board, no People, no duplicate', () => {
   assert.deepEqual(listActions(eve), { create: false, trash: false, people: false });
-  assert.deepEqual(values(cardMenuItems(t, board('b', DESIGN, 'owner'), { isAdmin: false, groups: [] })), ['rename', 'delete']);
+  assert.deepEqual(values(cardMenuItems(t, board('b', DESIGN, 'owner'), { isAdmin: false, groups: [] })), ['rename', 'refreshThumb', 'delete']);
   assert.equal(copyGroup(board('b', DESIGN, 'owner'), eve), null);
 });
 

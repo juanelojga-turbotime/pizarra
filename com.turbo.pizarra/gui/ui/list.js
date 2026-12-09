@@ -8,7 +8,9 @@
 // because it creates a board. A person in no Group reads the access message
 // (ui/access.js, issue #81) and can ask from here; the admin and the Group
 // managers see the request in People. Each card shows the board's
-// other Members as a small AvatarGroup (issue #115).
+// other Members as a small AvatarGroup (issue #115), and starts with a 96x54
+// tile: the board's thumbnail, a Skeleton while it loads, or a placeholder
+// (issue #117; the pictures load after the list, in thumbs.js).
 import { h } from './dom.js';
 import { loadFailure } from './notices.js';
 import { accessBanner, accessEmpty, accessState } from './access.js';
@@ -16,6 +18,7 @@ import { icon } from '../icons.js';
 import { ago } from '../format.js';
 import { MAX_NAME } from '../limits.js';
 import { versionNote } from '../version.js';
+import { tileState } from '../thumbs.js';
 
 export function renderListLoading(view, t) {
   view.replaceChildren(
@@ -64,10 +67,12 @@ export function copyGroup(board, data) {
 // The card menu's items for one board. No DOM: tests import it. A phone is
 // view only (product 6.11, issue #44), so it gets none. `groups`: the caller's
 // Groups; with none there is no Group to copy into, so no duplicate.
+// "Refresh thumbnail" (issue #117): the same people as Rename.
 export function cardMenuItems(t, board, { isAdmin, groups = [], phone = false }) {
   if (phone || (board.role !== 'owner' && board.role !== 'group_manager' && board.role !== 'admin')) return [];
   const items = [{ label: t('board.rename'), value: 'rename' }];
   if (isAdmin || groups.length) items.push({ label: t('list.duplicate'), value: 'duplicate' });
+  items.push({ label: t('list.refreshThumb'), value: 'refreshThumb' });
   items.push({ type: 'divider' }, { label: t('list.delete'), value: 'delete', destructive: true });
   return items;
 }
@@ -117,16 +122,47 @@ export function groupBoards(boards) {
 
 // The card's Member row (issue #115): the board's other Members from
 // list_boards (Owner first, then Editors, then Viewers), three avatars, then
-// "+N" with the remaining names. Each avatar is the person's initial in their
-// presence colour, as in "Who is here". Null when the board is shared with
-// nobody else. No DOM: tests import it.
+// "+N" with the remaining names: at most TIP_NAMES of them, then "and N more",
+// so a board with 100 Members gets a short tooltip. Each avatar is the
+// person's initial in their presence colour, as in "Who is here". Null when
+// the board is shared with nobody else. No DOM: tests import it.
 export const MEMBERS_SHOWN = 3;
+export const TIP_NAMES = 10;
 export function memberRow(t, members = []) {
   if (!members.length) return null;
   const named = members.map((m) => ({ name: m.name || t('who.someone'), color: m.color }));
   const avatars = named.slice(0, MEMBERS_SHOWN).map((m) => ({ ...m, initial: ([...m.name.trim()][0] || '?').toUpperCase() }));
-  const rest = named.slice(MEMBERS_SHOWN);
-  return { avatars, more: rest.length ? { text: `+${rest.length}`, names: rest.map((m) => m.name).join(', ') } : null };
+  const rest = named.slice(MEMBERS_SHOWN).map((m) => m.name);
+  const tipped = rest.slice(0, TIP_NAMES).join(', ');
+  const names = rest.length > TIP_NAMES ? t('list.namesMore', { names: tipped, n: rest.length - TIP_NAMES }) : tipped;
+  return { avatars, more: rest.length ? { text: `+${rest.length}`, names } : null };
+}
+
+// The card's tile (issue #117), 96x54 at the start of the row: the picture,
+// a Skeleton while it loads, or the placeholder with the board icon. Hidden
+// from screen readers: the card link names the board.
+export function thumbTile(board, cache) {
+  const tile = h('div', { className: 'list-card__thumb', 'aria-hidden': 'true', 'data-board': board.id });
+  const state = tileState(board, cache);
+  if (state === 'image') showTile(tile, cache.get(board));
+  else if (state === 'loading') tile.append(h('div', { className: 'pana-skeleton list-card__thumb-skeleton' }));
+  else showTile(tile, null);
+  return tile;
+}
+
+// Puts the picture in a tile, or the placeholder when url is null.
+export function showTile(tile, url) {
+  if (url) {
+    tile.replaceChildren(h('img', { className: 'list-card__thumb-img', src: url, alt: '', draggable: 'false' }));
+  } else {
+    tile.replaceChildren(icon('grid-view', 'pana-icon pana-icon--lg pana-icon--secondary'));
+  }
+}
+
+// The tile of board `id` in the list on screen, or null.
+export function tileOf(view, id) {
+  for (const el of view.querySelectorAll('.list-card__thumb')) if (el.dataset.board === id) return el;
+  return null;
 }
 
 // The card link's label: the board's name, then "shared with" the first three
@@ -146,7 +182,8 @@ export function cardLabel(t, board) {
 // <body>, so each render drops the ones before it.
 let cardMenus = [];
 
-export function renderList({ view, t, lang, data, phone = false, onOpen, onNew, onRename, onDuplicate, onDelete, onTrash, onPeople, onAsk }) {
+export function renderList({ view, t, lang, data, phone = false, thumbs, onOpen, onNew, onRename, onDuplicate, onDelete,
+  onRefreshThumb, onTrash, onPeople, onAsk }) {
   for (const el of cardMenus) el.remove();
   cardMenus = [];
   const { boards, is_admin: isAdmin, admin_name: adminName } = data;
@@ -202,12 +239,13 @@ export function renderList({ view, t, lang, data, phone = false, onOpen, onNew, 
       more = h('button', { type: 'button', className: 'pana-button pana-button--ghost pana-icon-button list-more',
         'aria-label': t('list.moreFor', { name: board.name }) }, icon('more-horizontal', 'pana-icon pana-icon--sm'));
       more.addEventListener('click', (e) => e.stopPropagation());
-      const actions = { rename: onRename, duplicate: onDuplicate, delete: onDelete };
+      const actions = { rename: onRename, duplicate: onDuplicate, delete: onDelete, refreshThumb: onRefreshThumb };
       const menu = window.PanaMenu?.attach(more, items, (value) => actions[value]?.(board), { align: 'end' });
       if (menu?.el) cardMenus.push(menu.el);
     }
     return h('div', { className: 'pana-card pana-card--clickable pana-card--low list-card' },
       target,
+      thumbs ? thumbTile(board, thumbs) : null,
       h('div', { className: 'list-card__main' },
         h(headed ? 'h3' : 'h2', { className: 'pana-card__title list-card__title' }, board.name),
         h('p', { className: 'list-card__meta' }, `${who} · ${t('list.edited', { when: ago(board.updated_at, lang) })}`)),

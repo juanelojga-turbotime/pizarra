@@ -36,6 +36,10 @@ MAX_SIZE = 100000            # an element's w and h, in board units
 MAX_POS = 10000000           # an element's x and y, plus or minus, in board units
 MAX_ZKEY = 64                # a z key, in characters
 
+# Board card thumbnails (issue #117)
+MAX_THUMB_BYTES = 32768      # one thumbnail's image, before base64
+THUMB_BATCH = 20             # boards in one get_thumbnails call
+
 # Voting (section 10, "Voting")
 MAX_PROMPT = 200             # a vote prompt, in characters
 VOTES_EACH = 3               # votes per person unless the starter picks another number

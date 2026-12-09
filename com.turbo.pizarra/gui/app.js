@@ -5,7 +5,8 @@ import { makeApi } from './api.js';
 import { pickLanguage, makeT } from './i18n.js';
 import { startProbe } from './probe.js';
 import { boardSearch, pickStart } from './nav.js';
-import { copyGroup, copyName, renderList, renderListFailure, renderListLoading } from './ui/list.js';
+import { copyGroup, copyName, renderList, renderListFailure, renderListLoading, showTile, tileOf } from './ui/list.js';
+import { loadThumbs, makeThumbCache, refreshThumbnail } from './thumbs.js';
 import { askForAccess } from './ui/access.js';
 import { openNewBoard, openRename } from './ui/newboard.js';
 import { openBoard } from './ui/board.js';
@@ -55,6 +56,7 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
   });
   let listToken = 0;
   let lastList = null; // the list on screen, drawn again when the device changes
+  const thumbs = makeThumbCache(); // the board card pictures this tab has (issue #117)
 
   function closeBoard() {
     lastList = null;
@@ -91,7 +93,7 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
     if (!data) { showListFailure(); return; }
     lastList = data;
     renderList({
-      view, t, lang, data, phone,
+      view, t, lang, data, phone, thumbs,
       onOpen: (board) => {
         history.pushState({ board: board.id }, '', boardSearch(location.search, board.id));
         showBoard(board.id);
@@ -103,6 +105,7 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
       onRename: (board) => openRename({ t, api, board, onRenamed: () => showList() }),
       onDuplicate: (board) => duplicateBoard(board, copyGroup(board, data)),
       onDelete: (board) => deleteBoard(board),
+      onRefreshThumb: (board) => refreshThumb(board),
       onTrash: () => openTrash({ t, api, onRestored: () => showList() }),
       // A Group manager's People is the Groups view alone (issue #77).
       onPeople: () => openPeople({ t, api, lang, adminName: data.admin_name, isAdmin: !!data.is_admin,
@@ -111,6 +114,24 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
     });
     view.focus({ preventScroll: true });
     askNameOnce(data);
+    // The pictures after the list, so it appears as fast as before.
+    loadThumbs({ api, boards: data.boards || [], cache: thumbs,
+      stillWanted: () => token === listToken && !screen,
+      show: (id, url) => { const tile = tileOf(view, id); if (tile) showTile(tile, url); } });
+  }
+
+  // "Refresh thumbnail" from the card menu (issue #117): never on a phone (the
+  // menu has no item there). Draws the whole board here and sends it.
+  async function refreshThumb(board) {
+    if (phone) return;
+    try {
+      await refreshThumbnail({ api, boardId: board.id, t });
+      toast(t('list.thumbRefreshed'));
+    } catch (err) {
+      if (err && err.code) toastError(t, err);
+      else toast(t('list.thumbFailed'));
+    }
+    showList();
   }
 
   // Duplicate from the card menu: the copy is named "<name> (copy)" and can be

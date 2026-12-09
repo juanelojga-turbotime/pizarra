@@ -118,6 +118,8 @@ class BoardCase(TrickCase):
             "delete_board": lambda: ev("delete_board", {"board_id": b}),
             "restore_board": lambda: ev("restore_board", {"board_id": b}),
             "list_trash": lambda: self.call("list_trash", **who),
+            "save_thumbnail": lambda: ev("save_thumbnail", {"board_id": b, "board_version": 0, "image": ""}),
+            "get_thumbnails": lambda: self.call("get_thumbnails", params={"board_ids": b}, **who),
             "housekeeping": lambda: ev("housekeeping", {}),
             "start_vote": lambda: ev("start_vote", {"board_id": b, "prompt": "Which first?", "votes_each": 3,
                                                  "minutes": 0}),
@@ -163,6 +165,9 @@ class MinimumRoleTest(BoardCase):
         "delete_board":   (None, None, "role_refused", "role_refused", "not_member"),
         "restore_board":  (None, None, "role_refused", "role_refused", "not_member"),
         "list_trash":     (None, None, None, None, None),
+        "save_thumbnail": (None, None, None, "role_refused", "not_member"),
+        # Never an error: a board the caller may not see is left out (issue #117).
+        "get_thumbnails": (None, None, None, None, None),
         "housekeeping":   (None, "admin_only", "admin_only", "admin_only", "admin_only"),
         "start_vote":     (None, None, None, "role_refused", "not_member"),
         "clear_vote_results": (None, None, None, "role_refused", "not_member"),
@@ -187,7 +192,7 @@ class MinimumRoleTest(BoardCase):
                         with self.db() as conn:
                             conn.execute("UPDATE boards SET deleted_at = ? WHERE id = ?",
                                          (None if name == "delete_board" else int(time.time()), self.board))
-                    if name in ("start_vote", "end_vote", "vote", "clear_vote_results"):
+                    if name in ("start_vote", "end_vote", "vote", "clear_vote_results", "save_thumbnail"):
                         # The board back out of Trash (restore_board's row put it
                         # there), and no round, so start_vote can start one each time.
                         with self.db() as conn:
@@ -425,7 +430,7 @@ class ListBoardsTest(BoardCase):
         boards = r["boards"]
         self.assertEqual([b["id"] for b in boards], [newer, self.board])
         self.assertEqual(set(boards[0]), {"id", "name", "role", "updated_at", "element_count", "group_id",
-                                          "group_name", "members"})
+                                          "group_name", "members", "thumb_version"})
         with self.db() as conn:
             conn.execute("INSERT INTO elements (board_id, id, type, data, z, version, updated_by, updated_at) "
                          "VALUES (?, 'aaaaaaaaaaaaaaaa', 'sticky', '{}', 'a0', 1, 'admin', 300)", (self.board,))

@@ -53,6 +53,14 @@ body {
 .list-card__title { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .list-card__meta { margin: var(--pana-space-1) 0 0; color: var(--pana-color-text-secondary); font-size: var(--pana-font-size-secondary); }
 .list-card__end { display: flex; align-items: center; gap: var(--pana-space-2); position: relative; z-index: 1; }
+/* The board's thumbnail tile (issue #117): 96x54, rounded, surface colour. The
+   picture is always drawn in the light theme, so the dark theme gives the tile
+   a thin border instead of letting the light picture glare. */
+.list-card__thumb { flex: none; width: 96px; height: 54px; border-radius: var(--pana-radius-8); overflow: hidden;
+  background: var(--pana-color-background-surface); display: flex; align-items: center; justify-content: center; }
+:root[data-theme="dark"] .list-card__thumb { box-shadow: inset 0 0 0 1px var(--pana-color-border); }
+.list-card__thumb-img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.list-card__thumb-skeleton { --pana-skeleton-width: 96px; --pana-skeleton-height: 54px; border-radius: 0; }
 /* The access message for a person in no Group (issue #81). */
 .access { max-width: 480px; margin-inline: auto; }
 .access-actions { width: 100%; }

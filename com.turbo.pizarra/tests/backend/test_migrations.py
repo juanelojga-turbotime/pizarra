@@ -280,7 +280,9 @@ class Migration006Test(TrickCase):
             "people": conn.execute("SELECT id, manager FROM people ORDER BY id").fetchall(),
         }
 
-        self.assertEqual(db.migrate(conn), 6)
+        six = db.migration_files()[:6]
+        with mock.patch.object(db, "migration_files", lambda: six):
+            self.assertEqual(db.migrate(conn), 6)
 
         self.assertEqual(conn.execute("SELECT id, name, owner_id, deleted_at FROM boards ORDER BY id").fetchall(),
                          before["boards"])
@@ -306,7 +308,42 @@ class Migration006Test(TrickCase):
 
     def test_an_empty_database_gets_the_starting_group(self):
         conn = db.open_db()
-        self.assertEqual(db.migrate(conn), 6)
+        six = db.migration_files()[:6]
+        with mock.patch.object(db, "migration_files", lambda: six):
+            self.assertEqual(db.migrate(conn), 6)
         self.assertEqual(conn.execute("SELECT name FROM groups").fetchall(), [("Pana team",)])
         self.assertEqual(conn.execute("SELECT COUNT(*) FROM group_people").fetchone()[0], 0)
+        conn.close()
+
+
+class Migration007Test(TrickCase):
+    """A 0.14.x database (schema 6) gets the thumbnails table (issue #117), empty,
+    with nothing else changed; a rollback's code can still delete a board."""
+    install = False
+
+    def setUp(self):
+        super().setUp()
+        os.environ["TRICK_APP_SUPPORT"] = self.data
+        self.addCleanup(os.environ.pop, "TRICK_APP_SUPPORT", None)
+
+    def test_adds_an_empty_thumbnails_table(self):
+        conn = db.open_db()
+        six = db.migration_files()[:6]
+        with mock.patch.object(db, "migration_files", lambda: six):
+            self.assertEqual(db.migrate(conn), 6)
+        conn.execute("INSERT INTO boards (id, name, created_at, version) VALUES ('B000000000000001', 'Retro', 1, 3)")
+        self.assertEqual(db.migrate(conn), 7)
+        self.assertEqual(conn.execute("SELECT id, name, version FROM boards").fetchall(),
+                         [("B000000000000001", "Retro", 3)])
+        cols = [r[1] for r in conn.execute("PRAGMA table_info(thumbnails)")]
+        self.assertEqual(cols, ["board_id", "image", "type", "board_version", "saved_at"])
+        self.assertEqual(conn.execute("SELECT COUNT(*) FROM thumbnails").fetchone()[0], 0)
+        conn.execute("INSERT INTO thumbnails VALUES ('B000000000000001', x'00', 'image/webp', 3, 1)")
+        with self.assertRaises(sqlite3.IntegrityError):
+            conn.execute("INSERT INTO thumbnails VALUES ('B000000000000001', x'00', 'image/png', 3, 1)")
+        # 0.14.x's housekeeping deletes a board's rows by hand, then the board:
+        # the picture goes with it.
+        conn.execute("DELETE FROM boards WHERE id = 'B000000000000001'")
+        self.assertEqual(conn.execute("SELECT COUNT(*) FROM thumbnails").fetchone()[0], 0)
+        self.assertTrue(any(n.startswith("pre-migration-007-") for n in os.listdir(os.path.join(self.data, "backups"))))
         conn.close()

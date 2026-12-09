@@ -60,7 +60,8 @@ The full file list and the rules for each module are in `whiteboard-frontend.md`
 - `history.js`: undo and redo of my own changes.
 - `ui/`: toolbar, options popover, context menu, members, trash, voting, export, board list.
 - `phone.js`: the read-only phone view.
-- `png.js`: PNG export.
+- `png.js`: PNG export, and the board card thumbnail drawn with the same scene code.
+- `thumbs.js`: the board card thumbnails in the list: the cache by board id and `thumb_version`, loading in batches of 20, and "Refresh thumbnail" (issue #117).
 - `strings/en.js`, `strings/es.js`.
 
 ## 3. Design system
@@ -102,6 +103,7 @@ elements(board_id, id, type, data, z, version, updated_by, via, updated_at, dele
 templates(id, name, data, created_by, created_at)      -- from 001, unused in the MVP
 vote_rounds(id, board_id, prompt, votes_each, started_by, started_at, ended_at, cleared)
 votes(round_id, voter, element_id, count)
+thumbnails(board_id, image, type, board_version, saved_at)   -- one picture per board (issue #117)
 ```
 
 - `boards.version` is a counter. Each `sync` call that changes something takes the next number, shared by all its changes.
@@ -113,6 +115,7 @@ votes(round_id, voter, element_id, count)
 - `members` points at people by `person_id`, and a person must be in `people` before they can be added to a board. Every call between the screen and the handlers names a person by person id; only `add_person` carries an email, taken from the Circle. Owners pick people by name; nobody types an email, and only the admin's People list shows one. `members.email` and `boards.owner_email` are kept in step with the person ids so the release before can still read the data; `members.caller_id` and `members.display_name` are no longer used. The columns stay because migrations only add.
 - **The admin** is on every board but is not stored as a row in `members`. Any call with `TRICK_CALLER_ROLE=owner` is the admin (the platform's `owner` is the person who runs the host's Pana, not a board's owner). The admin can do everything on every board and cannot be removed. The admin's calls carry no id or email, so the admin's display name is kept in the one-row `host` table, typed once, and the admin's caller id in presence and `updated_by` is the fixed value `admin`.
 - **A board's owner** is `boards.owner_id`, the person id of a `members` row with role `editor`; null means the admin owns the board. A handover changes only this column. `members.role` keeps its two values because migrations only add.
+- **Thumbnails** (migration 007, issue #117). One small picture per board (WebP or JPEG, at most 32 KB), drawn in a browser and stored with the Board version it shows. Trash keeps it; the final delete removes it (`ON DELETE CASCADE`). A rollback to 0.14.x ignores the table.
 - **Votes** are stored with their voter, so votes left can be counted, but no call returns who voted for what. A board keeps at most one round: the running one, or the last ended one with its results.
 - `elements.version` is the board version at which the element last changed.
 - `elements.deleted` is a flag, not a row delete, so a deletion can travel through `sync`. These tombstones are removed after 24 hours; `boards.floor_version` then rises, and a client further behind is told to reload.
@@ -240,7 +243,8 @@ The full rights table is in `whiteboard-product.md`, section 3. Roles rank viewe
 | `list_people` | a Group manager, the owner of a live board, or the admin |
 | `add_group_person`, `remove_group_person`, `dismiss_access_request` | a manager of that Group, or the admin (`dismiss_access_request`: any Group manager; `remove_group_person` on another Group manager: the admin only) |
 | `create_group`, `rename_group`, `delete_group`, `set_group_manager` | admin only |
-| `sync` element changes, `start_vote`, `clear_vote_results` | editor |
+| `sync` element changes, `start_vote`, `clear_vote_results`, `save_thumbnail` | editor |
+| `get_thumbnails` | anyone; it answers only the boards the caller sees in `list_boards` |
 | `end_vote` | the round's starter, or owner |
 | `set_member`, `add_circle_member`, `remove_member`, `set_owner`, `rename_board`, `delete_board`, `restore_board` | owner |
 | `list_trash` | anyone; it lists only the boards the caller owns and, for a Group manager, those of the Groups they manage (all, for the admin) |
@@ -261,12 +265,14 @@ The full rights table is in `whiteboard-product.md`, section 3. Roles rank viewe
 |---|---|---|
 | `pull` (query) | board_id, since_version, presence | changes, version, role, presence, me, holding, vote, reload |
 | `sync` (event) | board_id, since_version, changes, presence | as `pull`, plus refused and ids |
-| `list_boards` | none | boards the caller belongs to or manages through a Group, with role and the board's Group (id and name); how many of the caller's boards are in Trash; whether the caller is the admin; the caller's Groups (id, name, whether they manage it); the admin's name (a person in no Group is told to ask the admin by that name, issue #81); whether the caller has asked for access, and for the admin and Group managers how many people are asking |
+| `list_boards` | none | boards the caller belongs to or manages through a Group, with role, the board's Group (id and name), its Members for the card (issue #115) and `thumb_version`, the Board version of its thumbnail or null (issue #117); how many of the caller's boards are in Trash; whether the caller is the admin; the caller's Groups (id, name, whether they manage it); the admin's name (a person in no Group is told to ask the admin by that name, issue #81); whether the caller has asked for access, and for the admin and Group managers how many people are asking |
 | `get_board` | board_id, cursor | a page of elements, plus the caller's role; repeated until done so each reply stays under about 1.5 MB |
 | `create_board` | name, group_id | board, with its Group (id and name); the caller owns it; in that Group. the GUI always sends the Group picked in New board (issue #78); an empty `group_id`, from Pana or an old tab, is the caller's first Group by name (their one Group, mostly; the admin: the first of all Groups), a Group the caller is not in is `not_in_group` |
 | `rename_board` | board_id, name | ok |
 | `duplicate_board` | board_id, name, group_id | new board; content only; the caller owns it; in `group_id`, or else the original's Group if the caller is in it |
 | `delete_board` | board_id | the board, with days left; it goes to Trash |
+| `save_thumbnail` | board_id, board_version, image | saved, thumb_version; stores the board's picture (base64 WebP or JPEG, at most 32 KB), or clears it when `image` is empty; a save older than the stored picture is ignored; editor (issue #117) |
+| `get_thumbnails` (query) | board_ids (up to 20, by commas) | the pictures of the boards the caller may see (board id, Board version, type, base64 image); the others are left out, never an error for the whole call (issue #117) |
 | `restore_board` | board_id | the board, back in the list |
 | `list_trash` | none | boards in Trash that the caller owns or manages through a Group (all, for the admin), with days left |
 | `set_member` | board_id, person_id, role | ok; the person must be in `people` |
@@ -298,7 +304,7 @@ The full rights table is in `whiteboard-product.md`, section 3. Roles rank viewe
 | `overview` (query) | none | schema version and counts, for Backstage's health check; admin only |
 | `housekeeping` | none | what it removed; admin only, called by a weekly routine |
 
-- Every call except `pull` and the read-only queries is an event; `list_boards`, `get_board`, `read_board_text`, `list_members`, `list_people`, `read_circle`, `list_trash` and `overview` are queries, and so is `list_groups`. `list_boards` also writes a little: it adds a guest to `people` on their first visit.
+- Every call except `pull` and the read-only queries is an event; `list_boards`, `get_board`, `read_board_text`, `list_members`, `list_people`, `read_circle`, `list_trash` and `overview` are queries, and so are `list_groups` and `get_thumbnails`. `list_boards` also writes a little: it adds a guest to `people` on their first visit.
 - `read_circle` calls the Circle trick's `get_circle` query on the host, over HTTP on the same machine (`pana-platform.md`, section 3). It is not documented for tricks, so a failure answers `circle_unavailable` and the People list still fills on first visits.
 - Lists and objects as inputs (`changes`, `presence`) are one `string` field holding JSON. Query inputs are strings; numbers are parsed in the handler. See section 5, "Field types".
 - There are no template calls in the MVP. Pana makes a retro or a brainstorm with ordinary changes through `sync`, from the two recipes in the skill doc.
