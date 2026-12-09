@@ -7,7 +7,8 @@
 // Group managers and the admin; duplicate also needs a Group for the copy,
 // because it creates a board. A person in no Group reads the access message
 // (ui/access.js, issue #81) and can ask from here; the admin and the Group
-// managers see the request in People.
+// managers see the request in People. Each card shows the board's
+// other Members as a small AvatarGroup (issue #115).
 import { h } from './dom.js';
 import { loadFailure } from './notices.js';
 import { accessBanner, accessEmpty, accessState } from './access.js';
@@ -114,6 +115,33 @@ export function groupBoards(boards) {
     || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.id.localeCompare(b.id));
 }
 
+// The card's Member row (issue #115): the board's other Members from
+// list_boards (Owner first, then Editors, then Viewers), three avatars, then
+// "+N" with the remaining names. Each avatar is the person's initial in their
+// presence colour, as in "Who is here". Null when the board is shared with
+// nobody else. No DOM: tests import it.
+export const MEMBERS_SHOWN = 3;
+export function memberRow(t, members = []) {
+  if (!members.length) return null;
+  const named = members.map((m) => ({ name: m.name || t('who.someone'), color: m.color }));
+  const avatars = named.slice(0, MEMBERS_SHOWN).map((m) => ({ ...m, initial: ([...m.name.trim()][0] || '?').toUpperCase() }));
+  const rest = named.slice(MEMBERS_SHOWN);
+  return { avatars, more: rest.length ? { text: `+${rest.length}`, names: rest.map((m) => m.name).join(', ') } : null };
+}
+
+// The card link's label: the board's name, then "shared with" the first three
+// names, "and N more" past them, so a screen reader hears what the row shows.
+export function cardLabel(t, board) {
+  const names = (board.members || []).map((m) => m.name || t('who.someone'));
+  if (!names.length) return board.name;
+  const first = names.slice(0, MEMBERS_SHOWN);
+  const rest = names.length - first.length;
+  const list = rest > 0 ? t('list.namesMore', { names: first.join(', '), n: rest })
+    : first.length === 1 ? first[0]
+      : t('list.namesLast', { names: first.slice(0, -1).join(', '), last: first[first.length - 1] });
+  return t('list.sharedWith', { name: board.name, names: list });
+}
+
 // The card menus of the last render: the design system adds their popups to
 // <body>, so each render drops the ones before it.
 let cardMenus = [];
@@ -165,7 +193,7 @@ export function renderList({ view, t, lang, data, phone = false, onOpen, onNew, 
   const headed = sections.length > 1; // one Group among the boards: no heading
   const card = (board) => {
     const target = h('a', { className: 'pana-card__target', href: board.id ? `?board=${encodeURIComponent(board.id)}` : '#',
-      'aria-label': board.name,
+      'aria-label': cardLabel(t, board),
       onClick: (e) => { e.preventDefault(); onOpen(board); } });
     const roleBadge = h('span', { className: `pana-badge${ROLE_BADGE[board.role] || ''}` }, t(`role.${board.role}`));
     let more = null;
@@ -183,7 +211,32 @@ export function renderList({ view, t, lang, data, phone = false, onOpen, onNew, 
       h('div', { className: 'list-card__main' },
         h(headed ? 'h3' : 'h2', { className: 'pana-card__title list-card__title' }, board.name),
         h('p', { className: 'list-card__meta' }, `${who} · ${t('list.edited', { when: ago(board.updated_at, lang) })}`)),
-      h('div', { className: 'list-card__end' }, roleBadge, more));
+      h('div', { className: 'list-card__end' }, avatarRow(board), roleBadge, more));
+  };
+  // The Member row: not focusable and hidden from screen readers (the card
+  // link's label says the same); a click opens the board, like the card.
+  const avatarRow = (board) => {
+    const row = memberRow(t, board.members);
+    if (!row) return null;
+    const tip = (el, text) => {
+      const api = window.PanaTooltip?.attach(el, text);
+      if (api?.el) cardMenus.push(api.el);
+      el.removeAttribute('tabindex');
+      el.removeAttribute('data-pana-tooltip-focus');
+    };
+    const items = row.avatars.map((m) => {
+      const a = h('span', { className: `pana-avatar board-who__avatar board-who__avatar--${m.color}` },
+        h('span', { className: 'pana-avatar__initials' }, m.initial));
+      tip(a, m.name);
+      return a;
+    });
+    if (row.more) {
+      const more = h('span', { className: 'pana-avatar-group__more' }, row.more.text);
+      tip(more, row.more.names);
+      items.push(more);
+    }
+    return h('div', { className: 'pana-avatar-group pana-avatar-group--sm list-card__members', 'aria-hidden': 'true',
+      onClick: () => onOpen(board) }, items);
   };
   const cardList = headed
     ? h('div', { className: 'list-groups' }, sections.map((g) => {

@@ -1,0 +1,122 @@
+// Browser flow for board cards 1/6 (issue #115; whiteboard-frontend.md,
+// section 22, flow 12), driven by agent-browser against dev/server.py:
+//   1. The admin: a board with four other Members shows three avatars and
+//      "+1"; the card label names them; a board shared with nobody shows no row.
+//   2. A viewer: the row leaves them out; a click on an avatar opens the board.
+//   3. On a phone the row shows too.
+//   node tests/e2e/cards.mjs
+import { spawn, execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import assert from 'node:assert/strict';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const repo = path.resolve(here, '../../..');
+const port = 9000 + Math.floor(Math.random() * 100);
+const session = `whiteboard-cards-${process.pid}`;
+
+const ab = (...args) => execFileSync('agent-browser', ['--session', session, ...args], { encoding: 'utf8', timeout: 120000 }).trim();
+function evalJs(js) {
+  const out = ab('eval', js);
+  try { return JSON.parse(out); } catch { return out.replace(/^"|"$/g, ''); }
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function until(js, ms = 20000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    let v = null;
+    try {
+      v = evalJs(`(() => { try { const v = (${js}); return v instanceof Node ? true : v; } catch { return null; } })()`);
+    } catch { /* the page is still loading */ }
+    if (v && v !== 'false' && v !== 'null' && v !== 'undefined') return v;
+    await sleep(250);
+  }
+  throw new Error(`timed out waiting for: ${js}`);
+}
+const q = (sel) => `document.querySelector(${JSON.stringify(sel)})`;
+const click = (sel) => evalJs(`(${q(sel)}).click(), true`);
+const byText = (sel, text) => `[...document.querySelectorAll(${JSON.stringify(sel)})].find(e => e.textContent.trim() === ${JSON.stringify(text)})`;
+const fill = (sel, value) => evalJs(`(() => { const i = ${q(sel)}; i.value = ${JSON.stringify(value)}; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+const submit = (sel) => evalJs(`(${q(sel)}).requestSubmit(), true`);
+const newButton = q('.list-actions .pana-button--primary');
+const peopleButton = `[...document.querySelectorAll('.list-actions button')].find(b => b.textContent.trim() === 'People')`;
+const listReady = `${q('.list-title')} && !${q('[aria-busy=true]')}`;
+const headings = `[...document.querySelectorAll('.list-group__title')].map(h => h.firstChild.textContent).join(',')`;
+const titles = `[...document.querySelectorAll('.list-card__title')].map(e => e.textContent).sort().join(',')`;
+const card = (name) => `[...document.querySelectorAll('.list-card')].find(c => c.querySelector('.list-card__title').textContent === ${JSON.stringify(name)})`;
+const rowWith = (text) => `[...document.querySelectorAll('dialog[open] .members-row')].find(r => r.querySelector('.pana-list__title').textContent === ${JSON.stringify(text)})`;
+const boardReady = `${q('.board-loading')}.hidden && ${q('.board-name')}`;
+
+let server;
+const data = mkdtempSync(path.join(tmpdir(), 'whiteboard-cards-'));
+try {
+  server = spawn('python3', [path.join(repo, 'dev/server.py'), '--port', String(port), '--data', data], { stdio: ['ignore', 'pipe', 'ignore'] });
+  await new Promise((resolve, reject) => {
+    server.stdout.on('data', (b) => { if (String(b).includes('dev server')) resolve(); });
+    server.on('exit', (code) => reject(new Error(`dev server exited ${code}`)));
+  });
+  const base = `http://127.0.0.1:${port}/tricks/com.turbo.pizarra/`;
+
+  async function as(who, kind, name, body = {}) {
+    const url = `${base}_api/${kind === 'event' ? 'events' : 'queries'}/${name}`;
+    const res = kind === 'event'
+      ? await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Dev-As': who }, body: JSON.stringify(body) })
+      : await fetch(`${url}?${new URLSearchParams(body)}`, { headers: { 'X-Dev-As': who } });
+    const reply = await res.json();
+    assert.ok(reply.ok, `${name}: ${JSON.stringify(reply)}`);
+    return reply;
+  }
+  const emails = ['mia@example.com', 'ana@example.com', 'ben@example.com', 'eve@example.com'];
+  for (const who of ['admin', ...emails]) await as(who, 'query', 'list_boards');
+  const people = (await as('admin', 'query', 'list_people')).people;
+  const id = (email) => people.find((p) => p.email === email).id;
+  const nameOf = (email) => people.find((p) => p.email === email).display_name;
+  const [mia, ana, ben, eve] = emails.map(nameOf);
+  const team = (await as('admin', 'event', 'create_group', { name: 'Team' })).group.id;
+  const board = (await as('admin', 'event', 'create_board', { name: 'Retro', group_id: team })).board.id;
+  await as('admin', 'event', 'create_board', { name: 'Alone', group_id: team });
+  for (const [email, role] of [['mia@example.com', 'editor'], ['ana@example.com', 'editor'], ['ben@example.com', 'viewer'], ['eve@example.com', 'viewer']]) {
+    await as('admin', 'event', 'set_member', { board_id: board, person_id: id(email), role });
+  }
+  const avatars = (name) => `[...${card(name)}.querySelectorAll('.list-card__members .pana-avatar')].map(a => a.textContent).join('')`;
+  const more = (name) => `${card(name)}.querySelector('.list-card__members .pana-avatar-group__more')?.textContent || ''`;
+  const label = (name) => `${card(name)}.querySelector('.pana-card__target').getAttribute('aria-label')`;
+  const editors = [ana, mia].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
+  const viewers = [ben, eve].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
+  const initials = (names) => names.map((n) => n.trim()[0].toUpperCase()).join('');
+
+  // 1. The admin: four other Members, so three avatars and "+1".
+  ab('open', `${base}?as=admin`);
+  await until(`${listReady} && ${card('Retro')}`);
+  assert.equal(evalJs(avatars('Retro')), initials([...editors, viewers[0]]));
+  assert.equal(evalJs(more('Retro')), '+1');
+  assert.equal(evalJs(label('Retro')), `Retro, shared with ${editors.join(', ')}, ${viewers[0]} and 1 more`);
+  assert.equal(evalJs(`${card('Retro')}.querySelectorAll('.list-card__members [tabindex]').length`), 0, 'avatars take no Tab stop');
+  assert.equal(evalJs(`!!${card('Alone')}.querySelector('.list-card__members')`), false, 'shared with nobody: no row');
+  assert.equal(evalJs(`${card('Alone')}.querySelector('.pana-card__target').getAttribute('aria-label')`), 'Alone');
+  console.log('ok 1: four other Members show as three avatars and "+1"; the card label names them');
+
+  // 2. Ben, a viewer: the others, without him, and a click on an avatar opens the board.
+  ab('open', `${base}?as=ben@example.com`);
+  await until(`${listReady} && ${card('Retro')}`);
+  assert.equal(evalJs(avatars('Retro')), initials([...editors, eve]));
+  assert.equal(evalJs(more('Retro')), '');
+  evalJs(`${card('Retro')}.querySelector('.list-card__members .pana-avatar').click(), true`);
+  await until(`${boardReady} && ${q('.board-name')}.textContent === 'Retro'`);
+  console.log('ok 2: the row leaves the caller out; a click on an avatar opens the board');
+
+  // 3. On a phone the row shows too.
+  ab('set', 'viewport', '390', '844');
+  ab('open', `${base}?as=admin&phone=1`);
+  await until(`${listReady} && ${card('Retro')}`);
+  assert.equal(evalJs(more('Retro')), '+1');
+  ab('set', 'viewport', '1280', '800');
+  console.log('ok 3: the phone list shows the Member row');
+  console.log('cards: all passed');
+} finally {
+  try { ab('close'); } catch { /* already closed */ }
+  server?.kill();
+  rmSync(data, { recursive: true, force: true });
+}

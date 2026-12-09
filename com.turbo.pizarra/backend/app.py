@@ -160,6 +160,32 @@ def board_row(id_, name, role, updated_at, element_count, group_id=None, group_n
             "element_count": element_count, "group_id": group_id, "group_name": group_name}
 
 
+# The Members of every board not in Trash, with each board's owner, for the
+# board cards' Member row (issue #115).
+CARD_MEMBERS = ("SELECT m.board_id, p.id, p.display_name, m.role, p.caller_id, b.owner_id "
+                "FROM members m JOIN people p ON p.id = m.person_id "
+                "JOIN boards b ON b.id = m.board_id WHERE b.deleted_at IS NULL")
+
+ROLE_ORDER = {"owner": 0, "editor": 1, "viewer": 2}
+
+
+def card_members(rows, me_id):
+    """{board id: [{"name", "color"}]}: each board's Members without the caller,
+    the Owner first, then Editors, then Viewers, each by name. The Admin and
+    Group managers are not in the members table unless added, so they never
+    show. The colour is the person's presence colour (presence.color_of of
+    their Pana user, as "Who is here" gives it); a person who has not called
+    yet has no Pana user, so their person id stands in until they do."""
+    by_board = {}
+    for board_id, pid, name, role, caller_id, owner_id in rows:
+        if pid == me_id:
+            continue
+        rank = ROLE_ORDER["owner" if pid == owner_id else role]
+        by_board.setdefault(board_id, []).append(
+            (rank, (name or "").lower(), pid, {"name": name or "", "color": presence.color_of(caller_id or pid)}))
+    return {b: [m for *_, m in sorted(ms, key=lambda x: x[:3])] for b, ms in by_board.items()}
+
+
 def or_none(name):
     return name or None
 
@@ -184,7 +210,8 @@ WAITING = ("SELECT COUNT(*) FROM people p WHERE p.access_requested_at IS NOT NUL
 def list_boards(caller):
     """Boards the caller sees, not in Trash: every board for the admin; for a
     guest, the boards they are a member of and every board of the Groups they
-    manage. Each with its Group. A guest's first call adds them to the People
+    manage. Each with its Group and its Members without the caller
+    (card_members). A guest's first call adds them to the People
     list (in run(), before this)."""
     with db.Opened() as conn:
         mine = me(conn, caller)
@@ -196,6 +223,7 @@ def list_boards(caller):
         groups_in = my_groups(conn, caller)
         manager = any(m for _, _, m in groups_in)
         name_of_admin = admin_name(conn)
+        members = card_members(conn.execute(CARD_MEMBERS).fetchall(), mine["id"])
         in_trash = conn.execute("SELECT COUNT(*) FROM boards b WHERE " + TRASH_OF[admin],
                                 trash_args(conn, caller)).fetchone()[0]
         requests = conn.execute(WAITING).fetchone()[0] if admin or manager else 0
@@ -203,7 +231,7 @@ def list_boards(caller):
         if not admin and not groups_in:
             requested = conn.execute("SELECT access_requested_at IS NOT NULL FROM people WHERE id = ?",
                                      (mine["id"],)).fetchone()[0] == 1
-    boards = [board_row(*r) for r in rows]
+    boards = [dict(board_row(*r), members=members.get(r[0], [])) for r in rows]
     boards.sort(key=lambda b: (-b["updated_at"], b["name"].lower(), b["id"]))
     return {"boards": boards, "is_admin": admin,
             "groups": [{"id": i, "name": n, "manager": m} for i, n, m in groups_in],
