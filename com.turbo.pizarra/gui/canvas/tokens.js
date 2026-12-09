@@ -52,13 +52,29 @@ export function readTokens(root = document.documentElement) {
 
 // The light theme's tokens, whatever theme the page shows (the board card
 // thumbnail, issue #116). Resolved against a light root: lightRoot() below.
+// `light` on the result is false when no plain `:root` rule could be read: the
+// tokens are then the page's own theme (maybe dark), and a warning is logged
+// once.
 export function readLightTokens() {
-  const root = lightRoot(document);
+  const vars = lightRootVars(document.styleSheets);
+  const root = lightRoot(document, vars);
   try {
-    return readTokens(root);
+    return { ...readTokens(root), light: lightVarsFound(vars) };
   } finally {
     root.remove();
   }
+}
+
+// Whether lightRootVars found the light theme's values. When it did not, warns
+// once per page, since the thumbnail then quietly takes the page's own theme.
+let warnedNoLight = false;
+export function lightVarsFound(vars, warn = console.warn) {
+  if (vars.length) return true;
+  if (!warnedNoLight) {
+    warnedNoLight = true;
+    warn('Whiteboard: the light theme tokens were not found; the thumbnail uses the page theme.');
+  }
+  return false;
 }
 
 // A hidden element that resolves --pana-* tokens as the light theme does,
@@ -66,12 +82,12 @@ export function readLightTokens() {
 // dark theme overrides some tokens on :root, so the plain `:root` rules' values
 // (the light ones) are set on the element itself; data-pana-ds-media="light"
 // makes the design system resolve light-dark() as light inside it.
-export function lightRoot(doc) {
+export function lightRoot(doc, vars = lightRootVars(doc.styleSheets)) {
   const el = doc.createElement('div');
   el.setAttribute('data-pana-ds-media', 'light');
   el.setAttribute('aria-hidden', 'true');
   el.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;visibility:hidden;pointer-events:none;color-scheme:light';
-  for (const [name, value] of lightRootVars(doc.styleSheets)) el.style.setProperty(name, value);
+  for (const [name, value] of vars) el.style.setProperty(name, value);
   (doc.body || doc.documentElement).append(el);
   return el;
 }
