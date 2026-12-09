@@ -1,7 +1,7 @@
 {
   "id": "com.turbo.pizarra",
   "name": "Pizarra",
-  "version": "0.13.14",
+  "version": "0.14.0",
   "icon": "hugeicons:pen-tool-03",
   "links": {
     "board": "the id of a board, from list_boards; read on boot and looked up before use",
@@ -129,6 +129,47 @@
       },
       "handler": "scripts/run.sh"
     },
+    "create_group": {
+      "schema": {
+        "name": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "rename_group": {
+      "schema": {
+        "group_id": "string",
+        "name": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "delete_group": {
+      "schema": {
+        "group_id": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "set_group_manager": {
+      "schema": {
+        "group_id": "string",
+        "person_id": "string",
+        "manager": "boolean"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "add_group_person": {
+      "schema": {
+        "group_id": "string",
+        "person_ids": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "remove_group_person": {
+      "schema": {
+        "group_id": "string",
+        "person_id": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
     "start_vote": {
       "schema": {
         "board_id": "string",
@@ -212,6 +253,11 @@
       "returns": "object"
     },
     "list_people": {
+      "params": {},
+      "handler": "scripts/run.sh",
+      "returns": "object"
+    },
+    "list_groups": {
       "params": {},
       "handler": "scripts/run.sh",
       "returns": "object"

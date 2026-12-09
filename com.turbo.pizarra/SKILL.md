@@ -33,8 +33,8 @@ What people do in the board itself, so you can point them to it: **Export as PNG
 6. **Never vote.** A vote is a person's opinion. You may start or end a round if your person asks and their role allows, and read the results once a round has ended.
 7. **Remember what you changed**, for the rest of the conversation, so "undo that" works (see "Undo").
 8. **Answer in chat** with a short summary of what you did (what you added, where, what was refused), and a card that opens Pizarra on the board with `?board=<board id>`.
-9. **Ask before anything that changes who can see a board.** Adding or removing a member, changing a role, handing a board over, a manager mark or the People list: do it only when your person asks, naming the person and the role.
-10. Reading calls (`list_boards`, `list_trash`, `read_board_text`, `get_board`, `pull`, `list_members`, `list_people`, `overview`) are always safe.
+9. **Ask before anything that changes who can see a board.** Adding or removing a member, changing a role, handing a board over, a manager mark, a Group or the People list: do it only when your person asks, naming the person and the role.
+10. Reading calls (`list_boards`, `list_trash`, `read_board_text`, `get_board`, `pull`, `list_members`, `list_people`, `list_groups`, `overview`) are always safe.
 
 ## Calls
 
@@ -76,6 +76,12 @@ Every call answers one JSON object. A failure is `{"ok": false, "error": "<code>
 - `remove_person` (`person_id`; admin only): takes the person off every board and out of the People list. Boards they owned go back to the admin.
 - `request_manager` (no inputs; any guest): asks the admin to let your person make boards. The admin sees it in People. Safe to repeat. Answers `requested`: false when your person is already a manager or the admin, so there was nothing to ask.
 - `dismiss_manager_request` (`person_id`; admin only): says no to a person's request to make boards. To say yes, use `set_person` with `manager` true. Answers `person`.
+- `list_groups` (no inputs; anyone): Groups, named sets of people on the host. The admin gets every Group; anyone else the Groups they are in. Each has `id`, `name`, `count` (people in it), `boards` (live boards in it), `managers` (each `id`, `display_name`) and `manager` (whether your person manages it; true for the admin). The admin and the Group's managers also get `people`, each with `id`, `display_name`, `manager`, `joined`.
+- `create_group` (`name`; admin only), `rename_group` (`group_id`, `name`; admin only): a Group name is 1 to 60 characters and unique ignoring case (`name_taken`). Answer `group`.
+- `delete_group` (`group_id`; admin only): deletes a Group with no boards, Trash included (`group_not_empty`). Answers `deleted`.
+- `set_group_manager` (`group_id`, `person_id`, `manager` as a boolean; admin only): marks or unmarks a person already in the Group as one of its managers (`not_in_group`). Answers `group`.
+- `add_group_person` (`group_id`, `person_ids`: a JSON list of person ids, sent as a string; the admin or that Group's managers): puts people from the People list in the Group as members. Safe to repeat. Answers `group`.
+- `remove_group_person` (`group_id`, `person_id`; the admin or that Group's managers): takes a person out of the Group. Their boards in it go to the admin. A Group manager can take themself out, but only the admin takes out another Group manager. Answers `group`.
 - `housekeeping` (no inputs; admin only): removes boards in Trash for more than 15 days, old deleted elements and old presence now. Answers what it removed and `done` (false when work was left for the next run). Pizarra also does this by itself at most once an hour.
 - `start_vote` (`board_id`, `prompt`, `votes_each` as an integer from 1 to 20, usually 3, `minutes` as an integer: the time limit, usually 3, from 1 to 60, or 0 for no time limit; editor): starts a voting round on the board. A round with a time limit ends by itself when the time is up. Answers `vote`.
 - `end_vote` (`board_id`; the person who started the round, the board's owner or the admin): ends the running round, so everyone sees the totals. Answers `vote`.
@@ -259,5 +265,8 @@ Pizarra also cleans by itself at most once an hour during normal use; the routin
 - `vote_running`: a round is already running on this board.
 - `no_vote`: no round is running on this board.
 - `no_votes_left`, `not_votable`: answers to a person's vote.
+- `not_in_group`: the person is not in that Group.
+- `group_not_empty`: a Group that still has boards, Trash included, cannot be deleted.
+- `name_taken`: another Group already has this name, ignoring case.
 - `bad_input`, `too_large`, `limit_reached`: the input is wrong, too long, or over a limit. Read the detail.
 - `internal`: something failed in Pizarra. Tell your person; if they are not the admin, they should tell the admin.

@@ -169,6 +169,9 @@ export default {
 
   // Step 3 catch-up: roles, managers and the People list
   'error.not_manager': "Solo los gestores pueden hacer esto. Pregunta a tu admin.",
+  'error.not_in_group': 'Ya no estás en ese grupo. Pregunta a tu admin.',
+  'error.group_not_empty': 'Este grupo todavía tiene pizarras. Bórralas primero, también las de la Papelera.',
+  'error.name_taken': 'Ya hay un grupo con ese nombre.',
   'error.not_in_people': "Esta persona ya no está en la lista de Personas.",
   'error.not_in_circle': "Esta persona ya no está en el Círculo.",
   'error.circle_unavailable': "No se puede leer tu Círculo ahora. Las personas aparecerán cuando abran Pizarra.",

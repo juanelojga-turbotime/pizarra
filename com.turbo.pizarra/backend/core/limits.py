@@ -13,6 +13,11 @@ MAX_NAME = 100               # board and section names, in characters
 MAX_DISPLAY_NAME = 60        # display names, in characters
 MAX_EMAIL = 254              # an email address, in characters
 
+# Groups (issue #75)
+MAX_GROUPS = 50              # Groups on the host
+MAX_GROUP_PEOPLE = 200       # people in one Group, managers included
+MAX_GROUP_NAME = 60          # a Group's name, in characters
+
 # Content
 MAX_TEXT = 10000             # each text, label and table cell, in UTF-16 units
 MAX_TABLE_ROWS = 50

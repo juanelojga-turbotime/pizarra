@@ -110,6 +110,17 @@ export function makeApi(trick, { setTimer = setTimeout, clearTimer = clearTimeou
     // Ask to make boards (issue #66): a guest asks, the admin dismisses or turns on Manager.
     requestManager: () => call('event', 'request_manager', {}),
     dismissManagerRequest: (personId) => call('event', 'dismiss_manager_request', { person_id: personId }),
+    // Groups (issue #75): the admin keeps them; the admin and a Group's managers add and remove people.
+    listGroups: () => call('query', 'list_groups', {}),
+    createGroup: (name) => call('event', 'create_group', { name }),
+    renameGroup: (groupId, name) => call('event', 'rename_group', { group_id: groupId, name }),
+    deleteGroup: (groupId) => call('event', 'delete_group', { group_id: groupId }),
+    setGroupManager: (groupId, personId, manager) =>
+      call('event', 'set_group_manager', { group_id: groupId, person_id: personId, manager: !!manager }),
+    addGroupPerson: (groupId, personIds) =>
+      call('event', 'add_group_person', { group_id: groupId, person_ids: JSON.stringify(personIds) }),
+    removeGroupPerson: (groupId, personId) =>
+      call('event', 'remove_group_person', { group_id: groupId, person_id: personId }),
 
     // Voting (backend section 10, "Voting"). Each answers the caller's `vote` object.
     // A person's click never sends via "pana": Panas do not vote.

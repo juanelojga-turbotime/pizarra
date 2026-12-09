@@ -169,6 +169,9 @@ export default {
 
   // Step 3 catch-up: roles, managers and the People list
   'error.not_manager': "Only managers can do this. Ask your admin.",
+  'error.not_in_group': "You're not in that Group any more. Ask your admin.",
+  'error.group_not_empty': 'This Group still has boards. Delete them first, Trash included.',
+  'error.name_taken': "There's already a Group with that name.",
   'error.not_in_people': "This person isn't in the People list any more.",
   'error.not_in_circle': "This person isn't in the Circle any more.",
   'error.circle_unavailable': "Can't read your Circle right now. People will appear when they open Pizarra.",

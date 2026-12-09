@@ -8,8 +8,8 @@ CODES = (
     "no_caller", "not_member", "identity_mismatch", "not_manager", "not_in_people",
     "not_in_circle", "circle_unavailable", "role_refused", "admin_only", "owner_fixed",
     "board_in_trash", "not_found", "locked", "held", "vote_running", "no_vote",
-    "no_votes_left", "not_votable", "bad_input", "too_large", "limit_reached",
-    "internal",
+    "no_votes_left", "not_votable", "not_in_group", "group_not_empty", "name_taken",
+    "bad_input", "too_large", "limit_reached", "internal",
 )
 
 

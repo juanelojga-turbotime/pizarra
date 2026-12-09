@@ -686,7 +686,7 @@ class ManagerRequestTest(BoardCase):
     def test_asking_again_keeps_the_first_time(self):
         self.ok(self.ev("request_manager", {}, ANA))
         with self.db() as conn:
-            conn.execute("UPDATE people SET manager_requested_at = 5 WHERE email = 'ana@example.com'")
+            conn.execute("UPDATE people SET access_requested_at = 5 WHERE email = 'ana@example.com'")
         self.ok(self.ev("request_manager", {}, ANA))
         self.assertEqual(self.people()[self.pid("ana@example.com")]["manager_requested_at"], 5)
 

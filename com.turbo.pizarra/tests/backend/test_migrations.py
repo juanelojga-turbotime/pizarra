@@ -230,8 +230,83 @@ class Migration005Test(TrickCase):
             self.assertEqual(db.migrate(conn), 4)
         conn.execute("INSERT INTO people (id, email, display_name, manager, source, added_at) "
                      "VALUES ('P', 'ana@example.com', 'Ana', 0, 'visit', 1)")
-        self.assertEqual(db.migrate(conn), 5)
+        five = db.migration_files()[:5]
+        with mock.patch.object(db, "migration_files", lambda: five):  # stop before 006
+            self.assertEqual(db.migrate(conn), 5)
         self.assertEqual(conn.execute("SELECT display_name, manager_requested_at FROM people").fetchall(),
                          [("Ana", None)])
         self.assertTrue(any(n.startswith("pre-migration-005-") for n in os.listdir(os.path.join(self.data, "backups"))))
+        conn.close()
+
+
+class Migration006Test(TrickCase):
+    """A 0.13.x database (schema 5) gets Groups (issue #75): one starting Group
+    holds every board; managers become its managers, everyone else its members;
+    no board, Member or owner is lost; waiting manager requests are not copied."""
+    install = False
+
+    def setUp(self):
+        super().setUp()
+        os.environ["TRICK_APP_SUPPORT"] = self.data
+        self.addCleanup(os.environ.pop, "TRICK_APP_SUPPORT", None)
+
+    def test_every_board_and_member_is_kept_in_the_starting_group(self):
+        conn = db.open_db()
+        five = db.migration_files()[:5]
+        with mock.patch.object(db, "migration_files", lambda: five):
+            self.assertEqual(db.migrate(conn), 5)
+        people = [("PMIA000000000000", "mia@example.com", "Mia", 1, None),
+                  ("PANA000000000000", "ana@example.com", "Ana", 0, 77),
+                  ("PCY0000000000000", "cy@example.com", "", 0, None)]
+        for pid, email, name, manager, asked in people:
+            conn.execute("INSERT INTO people (id, email, display_name, manager, source, added_at, "
+                         "manager_requested_at) VALUES (?, ?, ?, ?, 'visit', 1, ?)",
+                         (pid, email, name, manager, asked))
+        boards = [("B000000000000001", "Retro", "PMIA000000000000", None),
+                  ("B000000000000002", "Admin's", None, None),
+                  ("B000000000000003", "Old", "PMIA000000000000", 9)]
+        for bid, name, owner, deleted in boards:
+            conn.execute("INSERT INTO boards (id, name, created_at, owner_id, deleted_at) "
+                         "VALUES (?, ?, 1, ?, ?)", (bid, name, owner, deleted))
+        members = [("B000000000000001", "PMIA000000000000", "mia@example.com", "editor"),
+                   ("B000000000000001", "PANA000000000000", "ana@example.com", "viewer"),
+                   ("B000000000000002", "PCY0000000000000", "cy@example.com", "editor")]
+        for bid, pid, email, role in members:
+            conn.execute("INSERT INTO members (board_id, email, display_name, role, person_id) "
+                         "VALUES (?, ?, '', ?, ?)", (bid, email, role, pid))
+        before = {
+            "boards": conn.execute("SELECT id, name, owner_id, deleted_at FROM boards ORDER BY id").fetchall(),
+            "members": conn.execute("SELECT board_id, person_id, role FROM members ORDER BY 1, 2").fetchall(),
+            "people": conn.execute("SELECT id, manager FROM people ORDER BY id").fetchall(),
+        }
+
+        self.assertEqual(db.migrate(conn), 6)
+
+        self.assertEqual(conn.execute("SELECT id, name, owner_id, deleted_at FROM boards ORDER BY id").fetchall(),
+                         before["boards"])
+        self.assertEqual(conn.execute("SELECT board_id, person_id, role FROM members ORDER BY 1, 2").fetchall(),
+                         before["members"])
+        self.assertEqual(conn.execute("SELECT id, manager FROM people ORDER BY id").fetchall(),
+                         before["people"])  # people.manager stays, unused
+        groups = conn.execute("SELECT id, name FROM groups").fetchall()
+        self.assertEqual([g[1] for g in groups], ["Pana team"])
+        start = groups[0][0]
+        self.assertEqual(len(start), 16)
+        self.assertEqual(conn.execute("SELECT DISTINCT group_id FROM boards").fetchall(), [(start,)])
+        self.assertEqual(conn.execute("SELECT person_id, manager FROM group_people WHERE group_id = ? "
+                                      "ORDER BY person_id", (start,)).fetchall(),
+                         [("PANA000000000000", 0), ("PCY0000000000000", 0), ("PMIA000000000000", 1)])
+        self.assertEqual(conn.execute("SELECT id, access_requested_at, access_note FROM people "
+                                      "ORDER BY id").fetchall(),
+                         [("PANA000000000000", None, None), ("PCY0000000000000", None, None),
+                          ("PMIA000000000000", None, None)])
+        self.assertEqual(conn.execute("PRAGMA foreign_key_check").fetchall(), [])
+        self.assertTrue(any(n.startswith("pre-migration-006-") for n in os.listdir(os.path.join(self.data, "backups"))))
+        conn.close()
+
+    def test_an_empty_database_gets_the_starting_group(self):
+        conn = db.open_db()
+        self.assertEqual(db.migrate(conn), 6)
+        self.assertEqual(conn.execute("SELECT name FROM groups").fetchall(), [("Pana team",)])
+        self.assertEqual(conn.execute("SELECT COUNT(*) FROM group_people").fetchone()[0], 0)
         conn.close()
