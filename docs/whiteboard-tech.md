@@ -61,7 +61,7 @@ The full file list and the rules for each module are in `whiteboard-frontend.md`
 - `ui/`: toolbar, options popover, context menu, members, trash, voting, export, board list.
 - `phone.js`: the read-only phone view.
 - `png.js`: PNG export, and the board card thumbnail drawn with the same scene code.
-- `thumbs.js`: the board card thumbnails in the list: the cache by board id and `thumb_version`, loading in batches of 20, and "Refresh thumbnail" (issue #117).
+- `thumbs.js`: the board card thumbnails in the list: the cache by board id and `thumb_version`, loading in batches of 20, and "Refresh thumbnail" (issue #117); the redraw by a browser that changed the board, on leaving it or after 2 minutes idle (issue #118).
 - `strings/en.js`, `strings/es.js`.
 
 ## 3. Design system
@@ -267,7 +267,7 @@ The full rights table is in `whiteboard-product.md`, section 3. Roles rank viewe
 | `pull` (query) | board_id, since_version, presence | changes, version, role, presence, me, holding, vote, reload |
 | `sync` (event) | board_id, since_version, changes, presence | as `pull`, plus refused and ids |
 | `list_boards` | none | boards the caller belongs to or manages through a Group, with role, the board's Group (id and name), its Members for the card (issue #115) and `thumb_version`, the Board version of its thumbnail or null (issue #117); how many of the caller's boards are in Trash; whether the caller is an admin, and whether they are the Host owner; the caller's Groups (id, name, whether they manage it); the Host owner's name (a person in no Group is told to ask the admin by that name, issue #81); whether the caller has asked for access, and for the admin and Group managers how many people are asking |
-| `get_board` | board_id, cursor | a page of elements, plus the caller's role; repeated until done so each reply stays under about 1.5 MB |
+| `get_board` | board_id, cursor | a page of elements, plus the caller's role and `thumb_version` (the Board version of the stored thumbnail, or null; issue #118); repeated until done so each reply stays under about 1.5 MB |
 | `create_board` | name, group_id | board, with its Group (id and name); the caller owns it; in that Group. the GUI always sends the Group picked in New board (issue #78); an empty `group_id`, from Pana or an old tab, is the caller's first Group by name (their one Group, mostly; the admin: the first of all Groups), a Group the caller is not in is `not_in_group` |
 | `rename_board` | board_id, name | ok |
 | `duplicate_board` | board_id, name, group_id | new board; content only; the caller owns it; in `group_id`, or else the original's Group if the caller is in it |

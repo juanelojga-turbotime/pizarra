@@ -663,7 +663,7 @@ Inputs that are lists or objects travel as one `string` field holding JSON. Quer
 
 #### `get_board` paging
 
-- First call: `cursor` is empty. The answer carries `as_of` (the board version at that moment), `role`, and the board's name.
+- First call: `cursor` is empty. The answer carries `as_of` (the board version at that moment), `role`, the board's name, and `thumb_version`: the Board version of the board's stored thumbnail, or null (issue #118; the board screen redraws the picture only when it is out of date).
 - Pages walk live elements ordered by id. Each page stops before it would pass about 1.5 MB encoded, and carries `next_cursor` (the last id) or null at the end.
 - After the last page, the browser calls `pull` with `since_version = as_of`. That brings anything changed while the pages were loading, deletes included.
 - An element seen twice (in a page and in the catch-up pull) keeps the copy with the higher board version.
@@ -898,7 +898,7 @@ tests/
   backend/test_trash.py           unit: duplicate, delete, Trash and restore, days left, housekeeping and the floor
   backend/test_place.py           unit: Pana defaults, refs, grid placement, moves into a section, undo, SKILL.md's calls and examples
   backend/test_readtext.py        unit: read_board_text, its order, roles and votes
-  backend/test_thumbnails.py      unit: save_thumbnail rights, size and format refusals, older and clearing saves; get_thumbnails filtering; thumb_version (issue #117)
+  backend/test_thumbnails.py      unit: save_thumbnail rights, size and format refusals, older and clearing saves; get_thumbnails filtering; thumb_version on list_boards (issue #117) and get_board (issue #118)
   backend/test_migrations.py      unit: each migration from a fixture database of every earlier schema version
   backend/test_handlers.py        integration: every call through scripts/run.sh, as the server runs it
   backend/fixtures/               small databases of earlier schema versions

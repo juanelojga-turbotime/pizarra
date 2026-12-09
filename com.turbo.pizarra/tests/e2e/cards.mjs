@@ -8,6 +8,9 @@
 //      the admin uses "Refresh thumbnail" and the card shows the picture; a
 //      Viewer then sees the same picture on their list; the phone shows it
 //      and has no menu; an emptied board's Refresh brings the placeholder back.
+//   5. The picture keeps itself fresh (issue #118): Mia, an Editor, places a
+//      sticky and goes back with "All boards"; the card shows the picture with
+//      no Refresh. Ben, a Viewer, opens and leaves it: the picture stays.
 //   node tests/e2e/cards.mjs
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -167,6 +170,47 @@ try {
   await until(`!${img('Retro')} && ${placeholder('Retro')}`);
   assert.equal((await as('admin', 'query', 'list_boards')).boards.find((b) => b.name === 'Retro').thumb_version, null);
   console.log('ok 4d: Refresh on an emptied board clears the picture');
+
+  // 5. An Editor changes the board and leaves it: the card shows the picture.
+  const pressAt = (bx, by) => `(() => {
+    const cam = whiteboardDebug.camera(); const o = document.querySelector('.board-overlay'); const r = o.getBoundingClientRect();
+    const x = r.left + (${bx} - cam.x) * cam.zoom, y = r.top + (${by} - cam.y) * cam.zoom;
+    for (const type of ['pointerdown', 'pointerup']) o.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: x, clientY: y, pointerId: 1, button: 0, buttons: type === 'pointerdown' ? 1 : 0, isPrimary: true }));
+    return true; })()`;
+  const allBoards = `[...document.querySelectorAll('[role=menuitem]')].find(e => e.textContent.trim() === 'All boards' && e.getClientRects().length)`;
+  const synced = `${boardReady} && window.whiteboardDebug && whiteboardDebug.version() !== null`;
+  const openFromList = async (who) => {
+    ab('open', `${base}?as=${who}`);
+    await until(`${listReady} && ${card('Retro')}`);
+    evalJs(`${card('Retro')}.querySelector('.pana-card__target').click(), true`);
+    await until(synced);
+  };
+  // From the list, as a person does: "All boards" then goes back in this tab.
+  await openFromList('mia@example.com');
+  evalJs(`${q('button[aria-label="Sticky note"]')}.click(), true`);
+  evalJs(pressAt(0, 0));
+  await until(q('.board-editor'));
+  evalJs(`(document.querySelector('.board-editor').focus(), document.execCommand('insertText', false, 'Fresh'), true)`);
+  evalJs(`document.querySelector('.board-editor').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })), true`);
+  await until(`!${q('.board-editor')} && !whiteboardDebug.busy() && whiteboardDebug.elements().some(e => e.version > 0)`);
+  click('.board-menu');
+  await until(allBoards);
+  evalJs(`${allBoards}.click(), true`);
+  await until(`${listReady} && ${card('Retro')} && ${img('Retro')} && ${img('Retro')}.naturalWidth === 192`);
+  assert.equal(evalJs(`!!${card('Retro')}.querySelector('.list-more')`), false, 'an Editor has no Refresh: the picture came by itself');
+  const saved = (await as('admin', 'query', 'list_boards')).boards.find((b) => b.name === 'Retro').thumb_version;
+  assert.ok(saved > 0, 'the host has the picture');
+  console.log('ok 5a: an Editor who changed the board and left it sees the picture on the card');
+
+  await openFromList('ben@example.com');
+  click('.board-menu');
+  await until(allBoards);
+  evalJs(`${allBoards}.click(), true`);
+  await until(`${listReady} && ${card('Retro')} && ${img('Retro')}`);
+  await sleep(500);
+  assert.equal((await as('admin', 'query', 'list_boards')).boards.find((b) => b.name === 'Retro').thumb_version, saved,
+    'a Viewer who only looked changes nothing');
+  console.log('ok 5b: a Viewer who only looked triggers nothing');
   console.log('cards: all passed');
 } finally {
   try { ab('close'); } catch { /* already closed */ }

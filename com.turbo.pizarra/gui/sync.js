@@ -37,6 +37,7 @@ export function makeSync({
   onLeave = () => {},      // (err) the board must close
   onReload = () => {},     // () the board must be loaded again; call resume(version)
   onError = () => {},      // (err, ids) a whole call was refused; ids it dropped
+  onSent = () => {},       // (n) a sync call landed, n of its changes accepted
 }) {
   let version = since;
   let timer = null;
@@ -74,9 +75,11 @@ export function makeSync({
     let sending = false;
     try {
       let reply;
+      let sentCount = 0;
       if (store.hasPending()) {
         sending = true;
         const batch = store.takeBatch(MAX_CHANGES, BATCH_BYTES, sizeOf);
+        sentCount = batch.length;
         const tooBig = batch.filter((c) => sizeOf(c) > BATCH_BYTES);
         if (tooBig.length) {
           // One element over the cap can never be sent: refuse it on screen.
@@ -109,6 +112,7 @@ export function makeSync({
       if (sending) {
         store.confirm(reply.refused || []);
         if (reply.refused && reply.refused.length) onRefused(reply.refused);
+        onSent(sentCount - (reply.refused || []).length);
       }
       onReply(reply);
     } catch (err) {
