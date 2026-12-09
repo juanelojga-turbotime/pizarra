@@ -21,6 +21,12 @@ test('card menu: rename, duplicate and delete for the owner and the admin only',
   assert.ok(cardMenuItems(t, { role: 'owner' }, manager).find((i) => i.value === 'delete').destructive);
 });
 
+test('card menu and board menu: a Group manager gets the owner\'s items (issue #76)', () => {
+  const inGroup = { isAdmin: false, isManager: true };
+  assert.deepEqual(values(cardMenuItems(t, { role: 'group_manager' }, inGroup)), ['rename', 'duplicate', 'delete']);
+  assert.deepEqual(values(boardMenuItems(t, 'group_manager')), values(boardMenuItems(t, 'owner')));
+});
+
 test('card menu: an owner who lost the manager mark cannot duplicate', () => {
   assert.deepEqual(values(cardMenuItems(t, { role: 'owner' }, { isAdmin: false, isManager: false })),
     ['rename', 'delete']);
@@ -68,7 +74,7 @@ test('the Trash calls go out with their kinds and fields', async () => {
   await api.restoreBoard('B'.repeat(16));
   await api.listTrash();
   assert.deepEqual(calls, [
-    ['event', 'duplicate_board', { board_id: 'B'.repeat(16), name: 'Copy' }],
+    ['event', 'duplicate_board', { board_id: 'B'.repeat(16), name: 'Copy', group_id: '' }],
     ['event', 'delete_board', { board_id: 'B'.repeat(16) }],
     ['event', 'restore_board', { board_id: 'B'.repeat(16) }],
     ['query', 'list_trash', {}],

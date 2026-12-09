@@ -12,7 +12,8 @@ never asked for a name (issue #65): the row gets one when it is made or bound,
 from the host's Circle when app.py can read it, else from the email (email_name).
 Calls name a
 person by `people.id`. A board's owner is `boards.owner_id`; everyone else's
-role is their `members` row.
+role is their `members` row. A Group manager who is not the owner gets the role
+"group_manager" on every board of their Group (issue #76), ranked like owner.
 
 hot.py imports this module, so it imports only what hot.py may (section 3).
 """
@@ -26,7 +27,7 @@ from core.errors import Fail
 from core import limits
 
 ADMIN_ID = "admin"
-RANK = {"viewer": 1, "editor": 2, "owner": 3, "admin": 4}
+RANK = {"viewer": 1, "editor": 2, "owner": 3, "group_manager": 3, "admin": 4}
 SEEN_EVERY = 60  # seconds between seen_at writes
 
 
@@ -79,7 +80,7 @@ def admin_name(conn):
     return conn.execute("SELECT display_name FROM host WHERE id = 1").fetchone()[0]
 
 
-PERSON = "SELECT id, email, caller_id, display_name, manager, seen_at FROM people WHERE "
+PERSON = "SELECT id, email, caller_id, display_name, seen_at FROM people WHERE "
 
 
 def _mismatch():
@@ -127,8 +128,9 @@ def person(conn, caller, touch=True, name_for=None):
     admin added from the Circle, or a new visit row is added. After that the
     email is never read again, so a changed Pana email keeps the same person.
 
-    Answers {"id", "email", "caller_id", "display_name", "manager"}. The admin
-    gets a row of their own making: id and email None, manager True. With touch,
+    Answers {"id", "email", "caller_id", "display_name"}. The admin gets a row
+    of their own making: id and email None. `people.manager` is not read since
+    0.14.0: Groups decide who creates boards (issue #76). With touch,
     seen_at is written at most once a minute; pull and sync pass touch=False,
     so polling never writes to `people`.
 
@@ -138,14 +140,14 @@ def person(conn, caller, touch=True, name_for=None):
     """
     if is_admin(caller):
         return {"id": None, "email": None, "caller_id": ADMIN_ID,
-                "display_name": admin_name(conn), "manager": True}
+                "display_name": admin_name(conn)}
     email, caller_id = guest_key(caller)
     now = int(time.time())
     row = conn.execute(PERSON + "caller_id = ?", (caller_id,)).fetchone()
     if row is None:
         # Named before the write lock: the Circle is a network read.
         row = _bind(conn, email, caller_id, now, _name(name_for, email))
-    person_id, found_email, bound, name, manager, seen = row
+    person_id, found_email, bound, name, seen = row
     if not name and name_for is not None:
         # A guest who came before issue #65 and never typed a name.
         name = _name(name_for, found_email or email)
@@ -155,8 +157,7 @@ def person(conn, caller, touch=True, name_for=None):
     if touch and (seen is None or now - seen >= SEEN_EVERY):
         with db.Write(conn):
             conn.execute("UPDATE people SET seen_at = ? WHERE id = ?", (now, person_id))
-    return {"id": person_id, "email": found_email, "caller_id": bound, "display_name": name,
-            "manager": bool(manager)}
+    return {"id": person_id, "email": found_email, "caller_id": bound, "display_name": name}
 
 
 def _name(name_for, email):
@@ -170,26 +171,43 @@ def me(conn, caller, touch=True, name_for=None):
     return caller["person"]
 
 
-def board_role(conn, caller, board_id, allow_trash=False, touch=True):
-    """The caller's role on a board: "admin", "owner", "editor" or "viewer", or a Fail.
+# One indexed query per call: the board, the caller's members row and, when they
+# manage the board's Group, their group_people row (pizarra-backend.md, section 11).
+ROLE_OF = ("SELECT b.deleted_at, b.owner_id, m.role, gp.person_id IS NOT NULL FROM boards b "
+           "LEFT JOIN members m ON m.board_id = b.id AND m.person_id = ? "
+           "LEFT JOIN group_people gp ON gp.group_id = b.group_id AND gp.person_id = ? AND gp.manager = 1 "
+           "WHERE b.id = ?")
 
-    A guest asking about a board they are not on gets not_member, whether or not
-    the board exists, so a guest learns nothing about the host's other boards.
+
+def board_role(conn, caller, board_id, allow_trash=False, touch=True):
+    """The caller's role on a board: "admin", "owner", "group_manager", "editor"
+    or "viewer", or a Fail.
+
+    The owner is "owner". A manager of the board's Group is "group_manager", even
+    with a members row as editor or viewer: being added never takes rights away.
+    Anyone else is their members row. A guest who is none of these gets
+    not_member, whether or not the board exists, so a guest learns nothing about
+    the host's other boards.
     """
-    row = conn.execute("SELECT deleted_at, owner_id FROM boards WHERE id = ?",
-                       (board_id,)).fetchone()
     if is_admin(caller):
+        row = conn.execute("SELECT deleted_at FROM boards WHERE id = ?", (board_id,)).fetchone()
         if row is None:
             raise Fail("not_found", "There is no such board.")
         role = "admin"
     else:
         person_id = me(conn, caller, touch)["id"]
-        member = conn.execute(
-            "SELECT role FROM members WHERE board_id = ? AND person_id = ?",
-            (board_id, person_id)).fetchone() if row is not None else None
-        if member is None:
+        row = conn.execute(ROLE_OF, (person_id, person_id, board_id)).fetchone()
+        if row is None:
             raise Fail("not_member", "You are not a member of this board.")
-        role = "owner" if row[1] == person_id else member[0]
+        deleted_at, owner_id, member_role, manages = row
+        if owner_id is not None and owner_id == person_id:
+            role = "owner"
+        elif manages:
+            role = "group_manager"
+        elif member_role is not None:
+            role = member_role
+        else:
+            raise Fail("not_member", "You are not a member of this board.")
     if row[0] is not None and not allow_trash:
         raise Fail("board_in_trash", "This board is in Trash.")
     return role
@@ -200,7 +218,21 @@ def need(role, minimum):
         raise Fail("role_refused", "Your role on this board does not allow this.")
 
 
-def need_manager(conn, caller):
-    """Managers and the admin only."""
-    if not me(conn, caller)["manager"]:
-        raise Fail("not_manager", "Only a manager or the admin can do this.")
+def my_groups(conn, caller):
+    """The caller's Groups by name: [(id, name, manager)]. Every Group for the
+    admin, with manager True. Empty for a person in no Group."""
+    if is_admin(caller):
+        rows = conn.execute("SELECT id, name, 1 FROM groups ORDER BY name COLLATE NOCASE, id").fetchall()
+    else:
+        rows = conn.execute("SELECT g.id, g.name, gp.manager FROM groups g "
+                            "JOIN group_people gp ON gp.group_id = g.id AND gp.person_id = ? "
+                            "ORDER BY g.name COLLATE NOCASE, g.id", (me(conn, caller)["id"],)).fetchall()
+    return [(i, n, bool(m)) for i, n, m in rows]
+
+
+def manages_a_group(conn, caller):
+    """The admin, or a manager of at least one Group."""
+    if is_admin(caller):
+        return True
+    return conn.execute("SELECT 1 FROM group_people WHERE person_id = ? AND manager = 1 LIMIT 1",
+                        (me(conn, caller)["id"],)).fetchone() is not None

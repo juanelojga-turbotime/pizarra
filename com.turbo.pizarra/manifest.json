@@ -26,7 +26,8 @@
     },
     "create_board": {
       "schema": {
-        "name": "string"
+        "name": "string",
+        "group_id": "string"
       },
       "handler": "scripts/run.sh"
     },
@@ -40,7 +41,8 @@
     "duplicate_board": {
       "schema": {
         "board_id": "string",
-        "name": "string"
+        "name": "string",
+        "group_id": "string"
       },
       "handler": "scripts/run.sh"
     },
