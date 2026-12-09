@@ -150,8 +150,8 @@ class OldNameTest(TrickCase):
             conn.close()
 
     def test_a_takeover_another_handler_started_goes_on(self):
-        # Another handler has moved the -wal but not yet the main file: this
-        # one moves what is left, and nothing is lost.
+        # A takeover cut short (its handler died after moving the -wal, before
+        # the main file): the next one moves what is left, and nothing is lost.
         self.make_old_wal()
         old = os.path.join(self.data, "pizarra.db")
         new = os.path.join(self.data, "whiteboard.db")
@@ -170,4 +170,19 @@ class OldNameTest(TrickCase):
         os.replace(old, new)
         with mock.patch.object(db.os.path, "exists", side_effect=lambda p: seen.pop(p) if p in seen else real_exists(p)):
             self.assertFalse(db.adopt_old_name(self.data))
+        self.assertEqual(self.kept("whiteboard.db"), [(42,)])
+
+    def test_a_late_handler_never_moves_the_link_onto_the_database(self):
+        # The other handler finished, symlink included, after this one's first
+        # check: under the lock this one sees the link and leaves it alone.
+        self.make_old()
+        old = os.path.join(self.data, "pizarra.db")
+        new = os.path.join(self.data, "whiteboard.db")
+        self.assertTrue(db.adopt_old_name(self.data))
+        seen = {old: True, new: False}  # what this handler's first check saw
+        real_exists = os.path.exists
+        with mock.patch.object(db.os.path, "exists", side_effect=lambda p: seen.pop(p) if p in seen else real_exists(p)):
+            self.assertFalse(db.adopt_old_name(self.data))
+        self.assertFalse(os.path.islink(new))
+        self.assertEqual(os.readlink(old), "whiteboard.db")
         self.assertEqual(self.kept("whiteboard.db"), [(42,)])

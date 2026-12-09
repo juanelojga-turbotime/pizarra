@@ -46,23 +46,28 @@ def adopt_old_name(folder=None):
     new = os.path.join(folder, "whiteboard.db")
     if not os.path.exists(old) or os.path.exists(new):
         return False
-    # Two handlers may start together: the one that loses finds the files gone.
-    for suffix in ("-wal", "-shm"):
-        try:
-            os.replace(old + suffix, new + suffix)
-        except FileNotFoundError:
-            pass  # none, or the other handler moved it
+    # Two handlers may start together: one takes the file over, under a lock,
+    # and the other finds it done. Without the lock the second could move the
+    # first one's symlink onto whiteboard.db and lose the database.
+    import fcntl  # only on this path, so hot.py's start stays lean
+    lock = os.open(os.path.join(folder, ".takeover.lock"), os.O_CREAT | os.O_RDWR, 0o600)
     try:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if os.path.islink(old) or not os.path.exists(old) or os.path.exists(new):
+            return False
+        for suffix in ("-wal", "-shm"):
+            try:
+                os.replace(old + suffix, new + suffix)
+            except FileNotFoundError:
+                pass  # this database has none
         os.replace(old, new)
-    except FileNotFoundError:
-        if not os.path.exists(new):
-            raise
-        return False
-    try:
-        os.symlink(os.path.basename(new), old)
-    except OSError:
-        pass  # an old handler already made a new pizarra.db: whiteboard.db wins
-    return True
+        try:
+            os.symlink(os.path.basename(new), old)
+        except OSError:
+            pass  # an old handler already made a new pizarra.db: whiteboard.db wins
+        return True
+    finally:
+        os.close(lock)
 
 
 def open_db(path=None):
