@@ -58,7 +58,10 @@ export async function loadThumbs({ api, boards, cache, show, stillWanted = () =>
     if (!stillWanted()) return;
     const got = new Set();
     for (const th of reply.thumbnails || []) {
-      if (wanted.get(th.board_id) !== th.board_version) continue; // changed since list_boards
+      // A picture saved since list_boards is newer, and still the board's
+      // picture: show it. An older one than the list names is not.
+      const listed = wanted.get(th.board_id);
+      if (listed == null || th.board_version < listed) continue;
       const url = `data:${th.type};base64,${th.image}`;
       cache.put(th.board_id, th.board_version, url);
       got.add(th.board_id);

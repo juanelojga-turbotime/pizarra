@@ -68,9 +68,17 @@ test('load: fetches once, shows each picture, a left-out board gets the placehol
   await loadThumbs({ api, boards, cache, show: (id, url) => shown.push([id, url]) });
   assert.deepEqual(calls, [['A', 'B', 'C']]);
   assert.deepEqual(shown, [['A', 'data:image/webp;base64,QQ=='], ['B', null], ['C', null]],
-    'C changed since the list: not taken');
+    'C is older than the list names: not taken');
   await loadThumbs({ api, boards: [board('A', 3)], cache, show: () => assert.fail('cached') });
   assert.equal(calls.length, 1, 'an unchanged picture is not fetched again');
+});
+
+test('load: a picture saved since the list is newer, and is shown', async () => {
+  const api = { getThumbnails: async () => ({
+    thumbnails: [{ board_id: 'A', board_version: 5, type: 'image/webp', image: 'QQ==' }] }) };
+  const shown = [];
+  await loadThumbs({ api, boards: [board('A', 3)], cache: makeThumbCache(), show: (id, url) => shown.push([id, url]) });
+  assert.deepEqual(shown, [['A', 'data:image/webp;base64,QQ==']]);
 });
 
 test('load: a failed batch shows placeholders; a list that is gone stops', async () => {
