@@ -132,5 +132,10 @@ export const VOTE_WARN_S = 10;      // a timed round's bar turns to the warning 
 export const EXPORT_MARGIN = 32;    // around what a PNG shows, board units
 export const EXPORT_MAX_SIDE = 16384; // a PNG is made smaller to fit this many pixels on a side
 export const EXPORT_MAX_PIXELS = 268000000; // and this many pixels in all
+// Board card thumbnail (issue #116, spec #109): the whole board fitted into
+// 16:9, twice the 96x54 tile, WebP or JPEG at this quality.
+export const THUMB_W = 192;
+export const THUMB_H = 108;
+export const THUMB_QUALITY = 0.7;
 export const MIRROR_MAX = 300;      // the hidden list holds at most this many elements in view
 export const MIRROR_MS = 333;       // and is brought up to date at most this often

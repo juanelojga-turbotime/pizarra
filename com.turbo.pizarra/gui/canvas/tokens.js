@@ -9,12 +9,14 @@ export const TINTS = ['blue', 'cyan', 'green', 'orange', 'pink', 'purple', 'red'
 // The order of the colour swatches, as in the mockup (Board.dc.html).
 export const SWATCHES = ['yellow', 'orange', 'pink', 'red', 'purple', 'blue', 'cyan', 'teal', 'green'];
 
+// root: the element the tokens are resolved against; the page's own by
+// default, or a light root (lightRoot below) for the light theme's tokens.
 export function readTokens(root = document.documentElement) {
   const css = getComputedStyle(root);
   const raw = (name) => css.getPropertyValue(name).trim();
   const probe = document.createElement('span');
   probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none';
-  (document.body || root).append(probe);
+  (root === document.documentElement ? (document.body || root) : root).append(probe);
   const color = (name) => {
     probe.style.color = '';
     probe.style.color = `var(${name})`;
@@ -46,6 +48,61 @@ export function readTokens(root = document.documentElement) {
   out.dark = isDark(out.body);
   probe.remove();
   return out;
+}
+
+// The light theme's tokens, whatever theme the page shows (the board card
+// thumbnail, issue #116). Resolved against a light root: lightRoot() below.
+export function readLightTokens() {
+  const root = lightRoot(document);
+  try {
+    return readTokens(root);
+  } finally {
+    root.remove();
+  }
+}
+
+// A hidden element that resolves --pana-* tokens as the light theme does,
+// without touching the page's data-theme (which would redraw the board). The
+// dark theme overrides some tokens on :root, so the plain `:root` rules' values
+// (the light ones) are set on the element itself; data-pana-ds-media="light"
+// makes the design system resolve light-dark() as light inside it.
+export function lightRoot(doc) {
+  const el = doc.createElement('div');
+  el.setAttribute('data-pana-ds-media', 'light');
+  el.setAttribute('aria-hidden', 'true');
+  el.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;visibility:hidden;pointer-events:none;color-scheme:light';
+  for (const [name, value] of lightRootVars(doc.styleSheets)) el.style.setProperty(name, value);
+  (doc.body || doc.documentElement).append(el);
+  return el;
+}
+
+// The custom properties of every plain `:root` rule, in order (a later rule
+// wins), looking inside @layer blocks but not inside @media (the system's dark
+// scheme) or rules with [data-theme]. [[name, value]]. No DOM: the tests give
+// plain objects shaped like CSSOM rules.
+export function lightRootVars(sheets) {
+  const vars = new Map();
+  const walk = (rules) => {
+    for (const rule of rules || []) {
+      if (rule.media) continue; // @media
+      if (rule.selectorText === undefined) {
+        if (rule.cssRules) walk(rule.cssRules); // @layer, @supports
+        continue;
+      }
+      if (rule.selectorText.trim() !== ':root') continue;
+      const st = rule.style;
+      for (let i = 0; i < st.length; i++) {
+        const name = st[i];
+        if (name.startsWith('--')) vars.set(name, st.getPropertyValue(name).trim());
+      }
+    }
+  };
+  for (const sheet of sheets || []) {
+    let rules;
+    try { rules = sheet.cssRules; } catch { continue; } // another origin's sheet
+    walk(rules);
+  }
+  return [...vars];
 }
 
 // Whether a computed rgb() colour is a dark background: the dark theme's

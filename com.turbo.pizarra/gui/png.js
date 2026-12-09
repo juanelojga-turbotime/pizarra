@@ -5,7 +5,15 @@
 // glow. A voting round's results are drawn when they are on the board. There
 // is no call: nothing goes to the host. The parts with no DOM are exported for
 // the tests.
-import { EXPORT_MARGIN, EXPORT_MAX_SIDE, EXPORT_MAX_PIXELS, SECTION_NAME_PX, SECTION_NAME_GAP_PX } from './limits.js';
+//
+// The board card thumbnail (issue #116, spec #109) is drawn by the same path
+// (drawScene): the whole board fitted into 16:9 at THUMB_W x THUMB_H, always
+// with the light theme's tokens (readLightTokens in canvas/tokens.js, given by
+// the caller), encoded as WebP, or JPEG where the browser cannot make WebP.
+import {
+  EXPORT_MARGIN, EXPORT_MAX_SIDE, EXPORT_MAX_PIXELS, SECTION_NAME_PX, SECTION_NAME_GAP_PX,
+  THUMB_W, THUMB_H, THUMB_QUALITY,
+} from './limits.js';
 import { boundsOf } from './canvas/camera.js';
 import { drawElement, drawOrder } from './canvas/scene.js';
 import { drawVotes } from './canvas/draw/vote.js';
@@ -59,15 +67,47 @@ export function fileName(name) {
   return `${clean || 'Whiteboard'}.png`;
 }
 
+// The box of a thumbnail, in board units: the export box (exportBounds) made
+// wider or taller around its centre to the thumbnail's 16:9, so the whole
+// board fits with nothing stretched. scale: thumbnail pixels per board unit.
+// null when there is nothing.
+export function thumbFit(box, width = THUMB_W, height = THUMB_H) {
+  if (!box) return null;
+  const scale = Math.min(width / box.w, height / box.h);
+  const w = width / scale;
+  const h = height / scale;
+  return { x: box.x - (w - box.w) / 2, y: box.y - (h - box.h) / 2, w, h, scale, width, height };
+}
+
 // Draws the picture. els: the elements to draw (any order); opts: {tokens,
 // layout, authorLabel, arrowGeo(el), drawnBox(el), placeholder, votes, scale}.
 // votes: the totals of an ended round ({totals, top}) or null. Returns
 // {canvas, width, height, shrunk}, or null when there is nothing to draw.
 export function renderPng(els, opts) {
-  const boxOf = (el) => (el.type === 'arrow' ? opts.arrowGeo(el)?.box : opts.drawnBox(el));
-  const b = exportBounds(els, boxOf);
+  const b = exportBounds(els, boxOfFor(opts));
   if (!b) return null;
   const size = exportScale(b.w, b.h, opts.scale);
+  const canvas = drawScene(els, b, size, opts);
+  return { canvas, ...size };
+}
+
+// Draws the board card thumbnail: every element of `els` fitted into 16:9 at
+// THUMB_W x THUMB_H. opts as renderPng, without scale and votes; opts.tokens
+// should be the light theme's (readLightTokens). Returns {canvas, width,
+// height}, or null for an empty board: no picture, not an empty one.
+export function renderThumbnail(els, opts) {
+  const fit = thumbFit(exportBounds(els, boxOfFor(opts)));
+  if (!fit) return null;
+  const canvas = drawScene(els, fit, fit, { ...opts, votes: null });
+  return { canvas, width: fit.width, height: fit.height };
+}
+
+const boxOfFor = (opts) => (el) => (el.type === 'arrow' ? opts.arrowGeo(el)?.box : opts.drawnBox(el));
+
+// The drawing both pictures share: a canvas of size.width x size.height, the
+// body colour, then the elements of box `b` at size.scale pixels per board unit.
+// No grid, no selection, no holds, no Pana glow.
+function drawScene(els, b, size, opts) {
   const canvas = document.createElement('canvas');
   canvas.width = size.width;
   canvas.height = size.height;
@@ -92,7 +132,24 @@ export function renderPng(els, opts) {
     drawVotes(ctx, opts.tokens, { mine: null, totals: opts.votes.totals, top: opts.votes.top },
       (id) => (shown.has(id) ? opts.drawnBox(byId.get(id)) : null));
   }
-  return { canvas, ...size };
+  return canvas;
+}
+
+// Encodes a thumbnail: WebP at THUMB_QUALITY, or JPEG at the same quality
+// where the browser cannot make WebP (its toBlob then gives a PNG, or
+// nothing). Resolves {blob, type}, or null when neither could be made.
+export async function encodeThumbnail(canvas) {
+  for (const type of ['image/webp', 'image/jpeg']) {
+    const blob = await new Promise((resolve) => {
+      try {
+        canvas.toBlob(resolve, type, THUMB_QUALITY);
+      } catch {
+        resolve(null);
+      }
+    });
+    if (blob && blob.type === type) return { blob, type };
+  }
+  return null;
 }
 
 // Saves the canvas as a file, through a link with `download`.
