@@ -8,7 +8,12 @@ import { makeT } from '../../gui/i18n.js';
 
 test('GUI_VERSION is the manifest version (dev/bump_version.py keeps them in step)', () => {
   const manifest = JSON.parse(readFileSync(fileURLToPath(new URL('../../manifest.json', import.meta.url)), 'utf8'));
-  assert.equal(GUI_VERSION, manifest.version);
+  // On a pull request the base may have been bumped since the branch was cut, and
+  // only the bot's "Version" commit moves both numbers, so there compare the
+  // major and minor only. On release/next and locally the whole number must agree.
+  const cut = process.env.GITHUB_EVENT_NAME === 'pull_request' ? 2 : 3;
+  const part = (v) => v.split('.').slice(0, cut).join('.');
+  assert.equal(part(GUI_VERSION), part(manifest.version));
 });
 
 test('the same numbers are no mismatch', () => {
