@@ -61,11 +61,11 @@ class ReadTextTest(SyncCase):
         self.assertEqual(lines[0], "Board: Retro")
         want = [
             '## Section "Went well" [%s]' % self.well["id"],
-            "- [%s] sticky: Good demo / with clients (ana)" % self.b["id"],
-            "- [%s] sticky: Fast reviews (ana)" % self.a["id"],
+            "- [%s] sticky: Good demo / with clients (Ana)" % self.b["id"],
+            "- [%s] sticky: Fast reviews (Ana)" % self.a["id"],
             '## Section "To improve" [%s]' % self.bad["id"],
-            "- [%s] sticky: Flaky tests (ana) (locked)" % self.c["id"],
-            "- [%s] sticky: From chat (ana's Pana)" % self.d["id"],
+            "- [%s] sticky: Flaky tests (Ana) (locked)" % self.c["id"],
+            "- [%s] sticky: From chat (Ana's Pana)" % self.d["id"],
             "## Not in a section",
             "- [%s] text: Retro, 12 Dec" % self.title["id"],
             "- [%s] rectangle: Loose box" % self.box["id"],
@@ -107,7 +107,7 @@ class ReadTextTest(SyncCase):
                 "board_id": self.board, "element_id": el["id"], "delta": 1, "via": ""}, **who))
         self.ok(self.call("end_vote", "event", payload={"board_id": self.board}, **MIA))
         t = self.ok(self.read(BEN))["text"]
-        self.assertIn("- [%s] sticky: Fast reviews (ana) (votes: 2)" % self.a["id"], t)
+        self.assertIn("- [%s] sticky: Fast reviews (Ana) (votes: 2)" % self.a["id"], t)
         self.assertIn("(locked) (votes: 1)", t)
         self.assertIn('Results of the vote "What first?" (ended):', t)
         top = t.split("\n")[-1]
