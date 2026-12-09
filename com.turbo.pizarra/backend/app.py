@@ -182,11 +182,20 @@ def list_boards(caller):
         name_of_admin = admin_name(conn)
         in_trash = conn.execute("SELECT COUNT(*) FROM boards b WHERE " + TRASH_OF[is_admin(caller)],
                                 () if is_admin(caller) else (mine["id"],)).fetchone()[0]
+        if is_admin(caller):
+            requested = False
+            requests = conn.execute("SELECT COUNT(*) FROM people WHERE manager = 0 "
+                                    "AND manager_requested_at IS NOT NULL").fetchone()[0]
+        else:
+            requested = conn.execute("SELECT manager_requested_at IS NOT NULL FROM people WHERE id = ?",
+                                     (mine["id"],)).fetchone()[0] == 1 and not mine["manager"]
+            requests = 0
     boards = [board_row(*r) for r in rows]
     boards.sort(key=lambda b: (-b["updated_at"], b["name"].lower(), b["id"]))
     return {"boards": boards, "is_admin": is_admin(caller), "is_manager": mine["manager"],
             "admin_name": or_none(name_of_admin), "my_name": or_none(mine["display_name"]),
-            "in_trash": in_trash, "version": manifest_version()}
+            "in_trash": in_trash, "manager_requested": requested, "manager_requests": requests,
+            "version": manifest_version()}
 
 
 def get_board(caller):
@@ -544,15 +553,18 @@ def set_owner(caller):
 
 def person_out(row, full):
     """One person. Only the admin (full) gets the email, as a second line that
-    tells two people apart, and the manager mark, source and last visit."""
-    person_id, email, name, joined, manager, source, seen = row
+    tells two people apart, and the manager mark, source, last visit and when
+    they asked to make boards (issue #66; null when there is no open request)."""
+    person_id, email, name, joined, manager, source, seen, requested = row
     p = {"id": person_id, "display_name": name, "joined": bool(joined)}
     if full:
-        p.update({"email": email, "manager": bool(manager), "source": source, "seen_at": seen})
+        p.update({"email": email, "manager": bool(manager), "source": source, "seen_at": seen,
+                  "manager_requested_at": None if manager else requested})
     return p
 
 
-PEOPLE = "SELECT id, email, display_name, caller_id IS NOT NULL, manager, source, seen_at FROM people"
+PEOPLE = ("SELECT id, email, display_name, caller_id IS NOT NULL, manager, source, seen_at, "
+          "manager_requested_at FROM people")
 
 
 def list_people(caller):
@@ -626,7 +638,9 @@ def person_from_circle(conn, email, name):
 
 def set_person(caller):
     """Changes the name and manager mark of a person in the list. An empty name
-    keeps the stored one, so the Manager switch never changes a name."""
+    keeps the stored one, so the Manager switch never changes a name. Turning the
+    mark on answers an open request to make boards (issue #66), so the request
+    is cleared."""
     admin_only(caller)
     person_id = person_id_of(payload("person_id"))
     name = check_text(payload("display_name"), "display_name", limits.MAX_DISPLAY_NAME, empty_ok=True)
@@ -636,8 +650,43 @@ def set_person(caller):
             row = conn.execute("SELECT display_name FROM people WHERE id = ?", (person_id,)).fetchone()
             if row is None:
                 raise Fail("not_found", "There is no such person in the People list.")
-            conn.execute("UPDATE people SET display_name = ?, manager = ? WHERE id = ?",
-                         (name or row[0], int(manager), person_id))
+            conn.execute("UPDATE people SET display_name = ?, manager = ?, manager_requested_at = "
+                         "CASE WHEN ? THEN NULL ELSE manager_requested_at END WHERE id = ?",
+                         (name or row[0], int(manager), int(manager), person_id))
+            row = conn.execute(PEOPLE + " WHERE id = ?", (person_id,)).fetchone()
+    return {"person": person_out(row, True)}
+
+
+def request_manager(caller):
+    """A guest who is not a manager asks the admin to let them make boards
+    (issue #66). The request shows on their row in People until the admin turns
+    on Manager or dismisses it. Asking again keeps the first time. The admin and
+    managers already make boards, so for them nothing changes."""
+    with db.Opened() as conn:
+        mine = me(conn, caller)
+        if mine["manager"]:
+            return {"requested": False}
+        with db.Write(conn):
+            # The admin may have turned on Manager since `me` read the row: check again inside the lock.
+            row = conn.execute("SELECT manager FROM people WHERE id = ?", (mine["id"],)).fetchone()
+            if row is None or row[0]:
+                return {"requested": False}
+            conn.execute("UPDATE people SET manager_requested_at = ? "
+                         "WHERE id = ? AND manager = 0 AND manager_requested_at IS NULL",
+                         (int(time.time()), mine["id"]))
+    return {"requested": True}
+
+
+def dismiss_manager_request(caller):
+    """The admin says no to a request to make boards: the request is cleared and
+    the person can ask again later. Safe to repeat. Answers `person`."""
+    admin_only(caller)
+    person_id = person_id_of(payload("person_id"))
+    with db.Opened() as conn:
+        with db.Write(conn):
+            if conn.execute("SELECT 1 FROM people WHERE id = ?", (person_id,)).fetchone() is None:
+                raise Fail("not_found", "There is no such person in the People list.")
+            conn.execute("UPDATE people SET manager_requested_at = NULL WHERE id = ?", (person_id,))
             row = conn.execute(PEOPLE + " WHERE id = ?", (person_id,)).fetchone()
     return {"person": person_out(row, True)}
 
@@ -798,6 +847,8 @@ CALLS = {
     "add_circle_member": (add_circle_member, "event"),
     "set_person": (set_person, "event"),
     "remove_person": (remove_person, "event"),
+    "request_manager": (request_manager, "event"),
+    "dismiss_manager_request": (dismiss_manager_request, "event"),
     "start_vote": (start_vote, "event"),
     "end_vote": (end_vote, "event"),
     "vote": (vote, "event"),

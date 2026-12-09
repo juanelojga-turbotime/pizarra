@@ -107,6 +107,9 @@ export function makeApi(trick, { setTimer = setTimeout, clearTimer = clearTimeou
     setPerson: (personId, displayName, manager) =>
       call('event', 'set_person', { person_id: personId, display_name: displayName, manager: !!manager }),
     removePerson: (personId) => call('event', 'remove_person', { person_id: personId }),
+    // Ask to make boards (issue #66): a guest asks, the admin dismisses or turns on Manager.
+    requestManager: () => call('event', 'request_manager', {}),
+    dismissManagerRequest: (personId) => call('event', 'dismiss_manager_request', { person_id: personId }),
 
     // Voting (backend section 10, "Voting"). Each answers the caller's `vote` object.
     // A person's click never sends via "pana": Panas do not vote.

@@ -201,13 +201,37 @@ class Migration004Test(TrickCase):
 
     def test_rounds_get_ends_at_and_keep_no_limit(self):
         conn = db.open_db()
-        first = db.migration_files()[:3]
+        first, four = db.migration_files()[:3], db.migration_files()[:4]
         with mock.patch.object(db, "migration_files", lambda: first):
             self.assertEqual(db.migrate(conn), 3)
         conn.execute("INSERT INTO boards (id, name, created_at) VALUES (?, 'B', 1)", ("B" * 16,))
         conn.execute("INSERT INTO vote_rounds (id, board_id, prompt, votes_each, started_by, started_at) "
                      "VALUES ('R', ?, 'Which?', 3, 'admin', 1)", ("B" * 16,))
-        self.assertEqual(db.migrate(conn), 4)
+        with mock.patch.object(db, "migration_files", lambda: four):  # stop before 005
+            self.assertEqual(db.migrate(conn), 4)
         self.assertEqual(conn.execute("SELECT prompt, ends_at FROM vote_rounds").fetchall(), [("Which?", None)])
         self.assertTrue(any(n.startswith("pre-migration-004-") for n in os.listdir(os.path.join(self.data, "backups"))))
+        conn.close()
+
+
+class Migration005Test(TrickCase):
+    """A 0.13.x database (schema 4) gets the request column; nobody has an open request (issue #66)."""
+    install = False
+
+    def setUp(self):
+        super().setUp()
+        os.environ["TRICK_APP_SUPPORT"] = self.data
+        self.addCleanup(os.environ.pop, "TRICK_APP_SUPPORT", None)
+
+    def test_people_get_manager_requested_at_and_no_request(self):
+        conn = db.open_db()
+        first = db.migration_files()[:4]
+        with mock.patch.object(db, "migration_files", lambda: first):
+            self.assertEqual(db.migrate(conn), 4)
+        conn.execute("INSERT INTO people (id, email, display_name, manager, source, added_at) "
+                     "VALUES ('P', 'ana@example.com', 'Ana', 0, 'visit', 1)")
+        self.assertEqual(db.migrate(conn), 5)
+        self.assertEqual(conn.execute("SELECT display_name, manager_requested_at FROM people").fetchall(),
+                         [("Ana", None)])
+        self.assertTrue(any(n.startswith("pre-migration-005-") for n in os.listdir(os.path.join(self.data, "backups"))))
         conn.close()

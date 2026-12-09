@@ -119,6 +119,16 @@
       },
       "handler": "scripts/run.sh"
     },
+    "request_manager": {
+      "schema": {},
+      "handler": "scripts/run.sh"
+    },
+    "dismiss_manager_request": {
+      "schema": {
+        "person_id": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
     "start_vote": {
       "schema": {
         "board_id": "string",
