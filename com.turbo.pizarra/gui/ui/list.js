@@ -11,6 +11,7 @@ import { banner, loadFailure } from './notices.js';
 import { icon } from '../icons.js';
 import { ago } from '../format.js';
 import { MAX_NAME } from '../limits.js';
+import { versionNote } from '../version.js';
 
 export function renderListLoading(view, t) {
   view.replaceChildren(
@@ -30,7 +31,16 @@ export function renderListFailure(view, t, err, onRetry) {
         h('p', { className: 'pana-empty-state__description' }, t(key))),
       retry ? h('div', { className: 'pana-empty-state__actions' },
         h('button', { type: 'button', className: 'pana-button pana-button--secondary', onClick: onRetry },
-          t('common.retry'))) : null));
+          t('common.retry'))) : null),
+    versionFooter(t));
+}
+
+// The quiet footer: the GUI bundle's version, and the host's when it is known
+// and differs (issue #67). Quiet as a note, a plain line when they differ.
+export function versionFooter(t, backendVersion = null) {
+  const v = versionNote(undefined, backendVersion);
+  return h('p', { className: 'list-version' + (v.mismatch ? ' list-version--mismatch' : ''), role: v.mismatch ? 'status' : null },
+    v.mismatch ? t('list.versionMismatch', { version: v.gui, host: v.backend }) : t('list.version', { version: v.gui }));
 }
 
 export const ROLE_BADGE = { admin: ' pana-badge--purple', owner: ' pana-badge--green', editor: ' pana-badge--blue', viewer: '' };
@@ -125,7 +135,8 @@ export function renderList({ view, t, lang, data, phone = false, onOpen, onNew, 
         ask ? h('p', { className: 'pana-empty-state__description list-ask' }, ask) : null),
       canCreate ? h('div', { className: 'pana-empty-state__actions' },
         h('button', { type: 'button', className: 'pana-button pana-button--primary', onClick: onNew }, t('list.new')))
-        : asking ? h('div', { className: 'pana-empty-state__actions' }, asking) : null));
+        : asking ? h('div', { className: 'pana-empty-state__actions' }, asking) : null),
+      versionFooter(t, data.version));
     return;
   }
 
@@ -153,12 +164,13 @@ export function renderList({ view, t, lang, data, phone = false, onOpen, onNew, 
       h('div', { className: 'list-card__end' }, roleBadge, more));
   });
   const cardList = h('div', { className: 'list-cards' }, cards);
+  const footer = versionFooter(t, data.version);
   if (!ask) {
-    view.replaceChildren(header, cardList);
+    view.replaceChildren(header, cardList, footer);
     return;
   }
   const note = banner(ask, 'info');
   const button = askButton(' pana-button--sm');
   if (button) note.querySelector('.pana-banner').append(h('div', { className: 'pana-banner__end' }, button));
-  view.replaceChildren(header, note, cardList);
+  view.replaceChildren(header, note, cardList, footer);
 }

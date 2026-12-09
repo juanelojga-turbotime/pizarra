@@ -390,7 +390,7 @@ class ListBoardsTest(BoardCase):
             conn.execute("UPDATE boards SET created_at = 200 WHERE id = ?", (newer,))
         r = self.ok(self.call("list_boards"))
         self.assertEqual(set(r), {"ok", "boards", "is_admin", "is_manager", "admin_name", "my_name", "in_trash",
-                                  "manager_requested", "manager_requests"})
+                                  "manager_requested", "manager_requests", "version"})
         boards = r["boards"]
         self.assertEqual([b["id"] for b in boards], [newer, self.board])
         self.assertEqual(set(boards[0]), {"id", "name", "role", "updated_at", "element_count"})

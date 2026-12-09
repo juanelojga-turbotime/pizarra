@@ -118,6 +118,8 @@ export default {
   'list.title': "Boards",
   'list.count': "{n} boards",
   'list.countOne': "1 board",
+  'list.version': "Pizarra {version}",
+  'list.versionMismatch': "Pizarra {version}. The host runs {host}: reload the page.",
   'list.new': "New board",
   'list.emptyGuestTitle': "No boards for you yet",
   'list.emptyGuest': "Boards show here once a board's owner adds you to them.",

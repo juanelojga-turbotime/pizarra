@@ -15,7 +15,10 @@ The decision is made on the checkout's HEAD, not on the push alone:
   because only that folder reaches installs. This also covers a merge that set
   the version by hand, which is then its own base.
 - Otherwise the patch number of the manifest at HEAD is raised. Only the
-  "version" value is rewritten, so the file's formatting is kept.
+  "version" value is rewritten, so the file's formatting is kept. The GUI's
+  own constant, GUI_VERSION in com.turbo.pizarra/gui/version.js, is rewritten
+  to the same number, so the footer can tell a cached old bundle from the host
+  (issue #67). The workflow commits both files.
 
 So a run that GitHub cancelled, or a merge that landed while another run was
 working, is still counted by the next run: it looks at everything since the
@@ -34,6 +37,8 @@ from pathlib import Path
 
 TRICK = "com.turbo.pizarra/"
 MANIFEST = TRICK + "manifest.json"
+GUI_VERSION_FILE = TRICK + "gui/version.js"
+GUI_VERSION = re.compile(r"(export const GUI_VERSION = ')[^']*(')")
 VERSION_FIELD = re.compile(r'("version"\s*:\s*")(\d+)\.(\d+)\.(\d+)(")')
 # The same field for `git log -G` (POSIX basic regex). It skips other
 # "version" keys in the manifest, such as `"version": "integer"`.
@@ -96,6 +101,14 @@ def bump(root, before, after=None):
     path.write_text(VERSION_FIELD.sub(
         lambda m: f"{m.group(1)}{version}{m.group(5)}", text, count=1,
     ))
+    gui = Path(root) / GUI_VERSION_FILE
+    try:
+        gui_text = gui.read_text()
+    except OSError as error:
+        raise Failure(f"cannot read {gui}: {error}")
+    if len(GUI_VERSION.findall(gui_text)) != 1:
+        raise Failure(f"expected one GUI_VERSION constant in {GUI_VERSION_FILE}")
+    gui.write_text(GUI_VERSION.sub(lambda m: f"{m.group(1)}{version}{m.group(2)}", gui_text, count=1))
     say(f"{major}.{minor}.{patch} -> {version} (changes since {base[:7]})")
     return version
 

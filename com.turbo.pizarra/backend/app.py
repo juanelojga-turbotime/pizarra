@@ -194,7 +194,8 @@ def list_boards(caller):
     boards.sort(key=lambda b: (-b["updated_at"], b["name"].lower(), b["id"]))
     return {"boards": boards, "is_admin": is_admin(caller), "is_manager": mine["manager"],
             "admin_name": or_none(name_of_admin), "my_name": or_none(mine["display_name"]),
-            "in_trash": in_trash, "manager_requested": requested, "manager_requests": requests}
+            "in_trash": in_trash, "manager_requested": requested, "manager_requests": requests,
+            "version": manifest_version()}
 
 
 def get_board(caller):
