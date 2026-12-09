@@ -21,6 +21,12 @@ test('card menu: rename, duplicate and delete for the owner and the admin only',
   assert.ok(cardMenuItems(t, { role: 'owner' }, manager).find((i) => i.value === 'delete').destructive);
 });
 
+test('card menu and board menu: a Group manager gets the owner\'s items (issue #76)', () => {
+  const inGroup = { isAdmin: false, isManager: true };
+  assert.deepEqual(values(cardMenuItems(t, { role: 'group_manager' }, inGroup)), ['rename', 'duplicate', 'delete']);
+  assert.deepEqual(values(boardMenuItems(t, 'group_manager')), values(boardMenuItems(t, 'owner')));
+});
+
 test('card menu: an owner who lost the manager mark cannot duplicate', () => {
   assert.deepEqual(values(cardMenuItems(t, { role: 'owner' }, { isAdmin: false, isManager: false })),
     ['rename', 'delete']);
