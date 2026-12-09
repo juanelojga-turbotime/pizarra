@@ -1,0 +1,335 @@
+"""Voting (pizarra-backend.md, section 10, "Voting"; pizarra-product.md, 6.14),
+through scripts/run.sh: rounds, who may start and end them, votes and votes left,
+hidden totals, votes given back on delete, a refused Pana, and that no answer
+ever names a voter. The minimum role of each call is in test_rules too."""
+import json
+
+from synchelp import SyncCase, arrow, create, delete, shape, sticky, textbox
+from test_rules import ANA, BEN, EVE, MIA
+
+ADMIN = {}
+VOTERS = ("user_mia", "user_ana", "user_ben", "admin")
+
+
+class VoteCase(SyncCase):
+    def setUp(self):
+        super().setUp()
+        self.a, self.b, self.c = sticky(), shape(), textbox()
+        self.ok(self.sync([create(self.a), create(self.b), create(self.c)], who=MIA))
+
+    def start(self, who=ANA, prompt="Which ideas first?", each=3, minutes=0):
+        return self.ev("start_vote", {"board_id": self.board, "prompt": prompt, "votes_each": each,
+                                      "minutes": minutes}, who)
+
+    def vote(self, el, who, delta=1, via=""):
+        return self.ev("vote", {"board_id": self.board, "element_id": el, "delta": delta, "via": via}, who)
+
+    def end(self, who=ANA):
+        return self.ev("end_vote", {"board_id": self.board}, who)
+
+    def clear(self, who=ANA):
+        return self.ev("clear_vote_results", {"board_id": self.board}, who)
+
+    def state(self, who):
+        return self.ok(self.pull(0, who=who))["vote"]
+
+
+class RoundTest(VoteCase):
+    def test_no_round_means_no_vote_object(self):
+        self.assertIsNone(self.state(BEN))
+        self.assertIsNone(self.ok(self.sync([], who=ANA))["vote"])
+
+    def test_a_round_runs_for_everyone_with_their_own_votes(self):
+        r = self.ok(self.start(ANA, " Which ideas first? ", 5))["vote"]
+        self.assertEqual(r["prompt"], "Which ideas first?")
+        self.assertEqual((r["votes_each"], r["left"], r["mine"], r["can_end"]), (5, 5, {}, True))
+        for who in (MIA, BEN, ADMIN):
+            v = self.state(who)
+            self.assertEqual((v["id"], v["votes_each"], v["left"], v["mine"]), (r["id"], 5, 5, {}))
+        # Someone who opens the board late gets all their votes.
+        self.assertEqual(self.state(BEN)["left"], 5)
+
+    def test_the_starter_is_named(self):
+        self.ok(self.ev("set_my_name", {"display_name": "Ana"}, ANA))
+        self.ok(self.start(ANA))
+        self.assertEqual(self.state(BEN)["started_by_name"], "Ana")
+        self.ok(self.end(ANA))
+        self.ok(self.ev("set_admin_name", {"display_name": "Juan"}))
+        self.ok(self.start(ADMIN))
+        self.assertEqual(self.state(BEN)["started_by_name"], "Juan")
+
+    def test_one_round_at_a_time(self):
+        self.ok(self.start(ANA))
+        self.assertEqual(self.start(MIA)["error"], "vote_running")
+
+    def test_inputs_are_checked(self):
+        for prompt, each, code in (("", 3, "bad_input"), ("   ", 3, "bad_input"), ("x" * 201, 3, "too_large"),
+                                   ("Ok", 0, "bad_input"), ("Ok", 21, "bad_input"), ("Ok", True, "bad_input"),
+                                   ("Ok", 2.5, "bad_input"), ("Ok", "3", "bad_input")):
+            with self.subTest(prompt=prompt[:10], each=each):
+                self.assertEqual(self.start(ANA, prompt, each).get("error"), code)
+        self.ok(self.start(ANA, "x" * 200, 20))
+
+    def test_a_viewer_cannot_start_or_clear(self):
+        self.assertEqual(self.start(BEN)["error"], "role_refused")
+        self.ok(self.start(ANA))
+        self.ok(self.end(ANA))
+        self.assertEqual(self.clear(BEN)["error"], "role_refused")
+
+    def test_who_may_end_a_round(self):
+        # Ana (an editor) started it: Ana, Mia (the owner) and the admin may end it.
+        for who in (ANA, MIA, ADMIN):
+            with self.subTest(who=who.get("email", "admin")):
+                self.ok(self.start(ANA))
+                self.assertFalse(self.state(BEN)["can_end"])
+                self.assertTrue(self.state(who)["can_end"])
+                self.assertEqual(self.end(BEN)["error"], "role_refused")
+                self.ok(self.end(who))
+        # Another editor who did not start it may not.
+        self.add("cy@example.com", "editor")
+        cy = {"role": "guest", "email": "cy@example.com", "caller_id": "user_cy"}
+        self.ok(self.start(ANA))
+        self.assertFalse(self.state(cy)["can_end"])
+        self.assertEqual(self.end(cy)["error"], "role_refused")
+        self.assertEqual(self.end(EVE)["error"], "not_member")
+
+    def test_ending_twice_is_no_vote(self):
+        self.ok(self.start(ANA))
+        self.ok(self.end(ANA))
+        self.assertEqual(self.end(ANA)["error"], "no_vote")
+
+    def test_a_new_round_removes_the_old_one_and_its_votes(self):
+        first = self.ok(self.start(ANA))["vote"]["id"]
+        self.ok(self.vote(self.a["id"], BEN))
+        self.ok(self.end(ANA))
+        second = self.ok(self.start(MIA))["vote"]
+        self.assertNotEqual(second["id"], first)
+        self.assertEqual(self.state(BEN)["mine"], {})
+        with self.db() as conn:
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM vote_rounds").fetchone()[0], 1)
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM votes").fetchone()[0], 0)
+
+    def test_voting_does_not_move_the_board_version(self):
+        before = self.version()
+        self.ok(self.start(ANA))
+        self.ok(self.vote(self.a["id"], BEN))
+        self.ok(self.end(ANA))
+        self.ok(self.clear(ANA))
+        self.assertEqual(self.version(), before)
+
+    def test_a_board_in_trash_refuses_voting(self):
+        self.ok(self.start(ANA))
+        self.ok(self.ev("delete_board", {"board_id": self.board}, MIA))
+        self.assertEqual(self.vote(self.a["id"], BEN)["error"], "board_in_trash")
+
+    def test_duplicating_does_not_copy_the_round(self):
+        self.ok(self.start(ANA))
+        copy = self.ok(self.ev("duplicate_board", {"board_id": self.board, "name": "Copy"}, MIA))["board"]
+        self.assertIsNone(self.ok(self.pull(0, who=MIA, board=copy["id"]))["vote"])
+
+
+class TimerTest(VoteCase):
+    """A round with a time limit ends by itself (step 14)."""
+
+    def run_out(self):
+        # The time runs out: move the round's end into the past.
+        with self.db() as conn:
+            conn.execute("UPDATE vote_rounds SET ends_at = ends_at - 1000")
+
+    def test_no_time_limit_by_zero(self):
+        r = self.ok(self.start(ANA))["vote"]
+        self.assertIsNone(r["ends_in"])
+        with self.db() as conn:
+            self.assertIsNone(conn.execute("SELECT ends_at FROM vote_rounds").fetchone()[0])
+
+    def test_a_timed_round_says_how_long_it_has(self):
+        r = self.ok(self.start(ANA, minutes=3))["vote"]
+        self.assertTrue(175 <= r["ends_in"] <= 180, r["ends_in"])
+        for who in (MIA, BEN, ADMIN):
+            self.assertTrue(175 <= self.state(who)["ends_in"] <= 180)
+
+    def test_minutes_are_checked(self):
+        for minutes in (-1, 61, 2.5, True, "3", None):
+            with self.subTest(minutes=minutes):
+                self.assertEqual(self.start(ANA, minutes=minutes).get("error"), "bad_input")
+        self.ok(self.start(ANA, minutes=60))
+
+    def test_the_round_ends_by_itself_and_shows_totals(self):
+        self.ok(self.start(ANA, minutes=1))
+        self.ok(self.vote(self.a["id"], BEN))
+        self.ok(self.vote(self.a["id"], MIA))
+        self.run_out()
+        for who in (ANA, BEN, ADMIN):
+            v = self.state(who)
+            self.assertEqual((v["ended"], v["totals"]), (True, {self.a["id"]: 2}))
+        self.assertEqual(self.vote(self.b["id"], BEN)["error"], "no_vote")
+        self.assertEqual(self.end(ANA)["error"], "no_vote")
+        self.ok(self.clear(ANA))
+        self.assertIsNone(self.state(BEN))
+
+    def test_pull_writes_nothing_when_time_runs_out(self):
+        self.ok(self.start(ANA, minutes=1))
+        self.run_out()
+        self.state(BEN)
+        with self.db() as conn:
+            self.assertIsNone(conn.execute("SELECT ended_at FROM vote_rounds").fetchone()[0])
+
+    def test_a_new_round_can_start_after_time_runs_out(self):
+        first = self.ok(self.start(ANA, minutes=1))["vote"]["id"]
+        self.run_out()
+        second = self.ok(self.start(MIA, minutes=2))["vote"]
+        self.assertNotEqual(second["id"], first)
+        self.assertFalse(second.get("ended"))
+
+    def test_a_timed_round_can_be_ended_early(self):
+        self.ok(self.start(ANA, minutes=5))
+        self.assertTrue(self.ok(self.end(MIA))["vote"]["ended"])
+
+
+class VotingTest(VoteCase):
+    def test_votes_and_votes_left(self):
+        self.ok(self.start(ANA, each=3))
+        v = self.ok(self.vote(self.a["id"], BEN))["vote"]
+        self.assertEqual((v["mine"], v["left"]), ({self.a["id"]: 1}, 2))
+        v = self.ok(self.vote(self.a["id"], BEN))["vote"]
+        self.assertEqual((v["mine"], v["left"]), ({self.a["id"]: 2}, 1))
+        v = self.ok(self.vote(self.c["id"], BEN))["vote"]
+        self.assertEqual(v["left"], 0)
+        self.assertEqual(self.vote(self.b["id"], BEN)["error"], "no_votes_left")
+        # Taking one back frees it.
+        v = self.ok(self.vote(self.a["id"], BEN, -1))["vote"]
+        self.assertEqual((v["mine"], v["left"]), ({self.a["id"]: 1, self.c["id"]: 1}, 1))
+        v = self.ok(self.vote(self.a["id"], BEN, -1))["vote"]
+        self.assertEqual(v["mine"], {self.c["id"]: 1})
+        # Taking back where there is none does nothing.
+        v = self.ok(self.vote(self.a["id"], BEN, -1))["vote"]
+        self.assertEqual((v["mine"], v["left"]), ({self.c["id"]: 1}, 2))
+
+    def test_every_role_votes_viewers_included(self):
+        self.ok(self.start(ANA))
+        for who in (MIA, ANA, BEN, ADMIN):
+            with self.subTest(who=who.get("email", "admin")):
+                self.ok(self.vote(self.b["id"], who))
+        self.assertEqual(self.vote(self.b["id"], EVE)["error"], "not_member")
+
+    def test_a_pana_vote_is_refused(self):
+        self.ok(self.start(ANA))
+        r = self.vote(self.a["id"], ANA, via="pana")
+        self.assertEqual(r["error"], "role_refused")
+        self.assertEqual(self.state(ANA)["mine"], {})
+        self.assertEqual(self.vote(self.a["id"], ANA, via="robot")["error"], "bad_input")
+
+    def test_a_pana_may_start_and_end_a_round(self):
+        # Start and end are not votes: a Pana does them as its person (6.9).
+        self.ok(self.start(ANA))
+        self.ok(self.end(ANA))
+
+    def test_what_can_get_votes(self):
+        ar = arrow()
+        gone = sticky()
+        self.ok(self.sync([create(ar), create(gone)], since=1, who=MIA))
+        self.ok(self.sync([delete(gone["id"])], since=2, who=MIA))
+        self.ok(self.start(ANA, each=20))
+        for type_ in ("rect", "ellipse", "diamond"):
+            s = shape(type_=type_)
+            self.ok(self.sync([create(s)], who=MIA))
+            self.ok(self.vote(s["id"], BEN))
+        self.ok(self.vote(self.a["id"], BEN))
+        self.ok(self.vote(self.c["id"], BEN))
+        for el in (ar["id"], gone["id"], "st" + "9" * 18):
+            with self.subTest(el=el):
+                self.assertEqual(self.vote(el, BEN)["error"], "not_votable")
+
+    def test_locked_and_held_elements_get_votes(self):
+        self.ok(self.sync([{"op": "set", "id": self.a["id"], "fields": {"locked": True}}], who=MIA))
+        self.ok(self.sync([], who=ANA, presence={"holding": [self.b["id"]], "via": ""}))
+        self.ok(self.start(ANA))
+        self.ok(self.vote(self.a["id"], BEN))
+        self.ok(self.vote(self.b["id"], BEN))
+
+    def test_inputs_are_checked(self):
+        self.ok(self.start(ANA))
+        for el, delta, code in (("short", 1, "bad_input"), (self.a["id"], 2, "bad_input"),
+                                (self.a["id"], 0, "bad_input"), (self.a["id"], True, "bad_input"),
+                                (self.a["id"], "1", "bad_input"), (7, 1, "bad_input")):
+            with self.subTest(el=el, delta=delta):
+                self.assertEqual(self.vote(el, BEN, delta).get("error"), code)
+
+    def test_no_vote_without_a_running_round(self):
+        self.assertEqual(self.vote(self.a["id"], BEN)["error"], "no_vote")
+        self.ok(self.start(ANA))
+        self.ok(self.end(ANA))
+        self.assertEqual(self.vote(self.a["id"], BEN)["error"], "no_vote")
+
+
+class HiddenTotalsTest(VoteCase):
+    def test_totals_only_after_the_end(self):
+        self.ok(self.start(ANA, each=3))
+        for who, el in ((BEN, self.a), (BEN, self.a), (MIA, self.a), (MIA, self.b), (ADMIN, self.c)):
+            self.ok(self.vote(el["id"], who))
+        # While it runs, each person sees only their own votes; nobody sees totals.
+        self.assertEqual(self.state(BEN)["mine"], {self.a["id"]: 2})
+        self.assertEqual(self.state(MIA)["mine"], {self.a["id"]: 1, self.b["id"]: 1})
+        self.assertEqual(self.state(ANA)["mine"], {})
+        self.assertNotIn("totals", self.state(ADMIN))
+        v = self.ok(self.end(ANA))["vote"]
+        totals = {self.a["id"]: 3, self.b["id"]: 1, self.c["id"]: 1}
+        self.assertEqual(v, {"id": v["id"], "prompt": "Which ideas first?", "ended": True, "totals": totals})
+        for who in (MIA, ANA, BEN, ADMIN):
+            self.assertEqual(self.state(who), v)
+        self.assertEqual(self.ok(self.sync([], who=ANA))["vote"], v)
+
+    def test_results_stay_until_cleared(self):
+        self.ok(self.start(ANA))
+        self.ok(self.vote(self.a["id"], BEN))
+        self.ok(self.end(ANA))
+        self.assertEqual(self.ok(self.clear(MIA))["vote"], None)
+        self.assertIsNone(self.state(BEN))
+        self.ok(self.clear(MIA))  # again: nothing to clear, still fine
+        # A running round is not cleared.
+        self.ok(self.start(ANA))
+        self.assertIsNotNone(self.ok(self.clear(ANA))["vote"])
+
+    def test_no_answer_ever_names_a_voter(self):
+        self.ok(self.ev("set_my_name", {"display_name": "Benito"}, BEN))
+        self.ok(self.start(MIA))
+        replies = [self.ok(self.vote(self.a["id"], who)) for who in (BEN, MIA, ADMIN)]
+        replies += [self.ok(self.pull(0, who=who)) for who in (MIA, ANA, BEN, ADMIN)]
+        replies.append(self.ok(self.sync([], who=ANA)))
+        replies.append(self.ok(self.end(MIA)))
+        replies += [self.ok(self.pull(0, who=who)) for who in (MIA, ANA, BEN, ADMIN)]
+        for r in replies:
+            text = json.dumps(r["vote"])
+            for secret in VOTERS + ("Benito",):
+                self.assertNotIn(secret, text)
+
+    def test_the_owner_and_admin_see_only_their_own_while_it_runs(self):
+        self.ok(self.start(ANA))
+        self.ok(self.vote(self.a["id"], BEN))
+        self.assertEqual(self.state(MIA)["mine"], {})
+        self.assertEqual(self.state(ADMIN)["mine"], {})
+
+
+class DeleteTest(VoteCase):
+    def test_a_deleted_element_gives_its_votes_back(self):
+        self.ok(self.start(ANA, each=2))
+        self.ok(self.vote(self.a["id"], BEN))
+        self.ok(self.vote(self.a["id"], BEN))
+        self.assertEqual(self.vote(self.b["id"], BEN)["error"], "no_votes_left")
+        self.ok(self.sync([delete(self.a["id"])], since=1, who=MIA))
+        v = self.state(BEN)
+        self.assertEqual((v["mine"], v["left"]), ({}, 2))
+        self.ok(self.vote(self.b["id"], BEN))
+        # An undo that brings the element back does not bring the votes back.
+        self.ok(self.sync([create(self.a)], since=2, who=MIA))
+        self.assertEqual(self.state(BEN)["mine"], {self.b["id"]: 1})
+        self.ok(self.end(ANA))
+        self.assertEqual(self.state(BEN)["totals"], {self.b["id"]: 1})
+
+    def test_totals_count_live_elements_only(self):
+        self.ok(self.start(ANA))
+        self.ok(self.vote(self.a["id"], BEN))
+        self.ok(self.vote(self.b["id"], BEN))
+        self.ok(self.end(ANA))
+        self.ok(self.sync([delete(self.a["id"])], since=1, who=MIA))
+        self.assertEqual(self.state(BEN)["totals"], {self.b["id"]: 1})

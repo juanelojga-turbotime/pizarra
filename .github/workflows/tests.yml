@@ -1,0 +1,24 @@
+name: tests
+
+on:
+  pull_request:
+    branches: [release/next, main]
+  push:
+    branches: [release/next]
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      # The same versions as the Pana host (pana-platform.md, section 2).
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Unit and integration tests
+        run: bash com.turbo.pizarra/tests/run.sh
+      - name: Tests for the dev tools
+        run: python3 -m unittest discover -s dev -p 'test_*.py'

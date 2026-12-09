@@ -1,0 +1,170 @@
+// The options bar for the selection, and the menu that mirrors the right-click
+// menu (pizarra-frontend.md, section 15; mockup Board.dc.html). For stickies:
+// the nine colour swatches and Show author; for shapes: the nine swatches and
+// "No fill"; for text boxes: Small, Medium and Large; for arrows: Straight and
+// Elbow (and, in "More", Edit label for one arrow); for sections: the nine
+// swatches; for all: "More" with Bring to front, Send to back, Lock or Unlock,
+// Create section and Delete, with Duplicate and Copy first (issue #45). A
+// selection with a locked element shows "More" only, and when all of it is
+// locked, "More" holds Unlock, Duplicate and Copy (step 6). A sticky's width switches only with its side handle
+// (select.js). It shows only what applies to every selected element, and each
+// choice sends one change for the whole selection. Over stickies it keeps clear
+// of the quick-add pluses, so the top and bottom plus stay clickable, and over a
+// section it sits above the section's name.
+import { h, newId as domId, popupBag } from './dom.js';
+import { icon } from '../icons.js';
+import { SWATCHES } from '../canvas/tokens.js';
+import { toScreen } from '../canvas/camera.js';
+import { boundsOf } from '../canvas/camera.js';
+import { plusReach } from '../canvas/overlay.js';
+import { isShape } from '../canvas/draw/frame.js';
+import { isMac } from './help.js';
+
+// `els` are the selected elements: arrows add their own entries first. When
+// all of them are locked, only Unlock is left. "Create section" shows when no
+// section is selected: sections do not sit inside each other in the MVP.
+// Duplicate and Copy carry their keys in the label, because the design system's
+// menu has no place for a shortcut (issue #45). `mod` is "Ctrl" or "Cmd".
+// A viewer (`edit` false) gets Copy alone: the other items change the board.
+export function menuItems(t, els = [], mod = isMac() ? 'Cmd' : 'Ctrl', edit = true) {
+  const copyItem = { label: t('menu.copy', { key: `${mod}+C` }), value: 'copy' };
+  if (!edit) return [copyItem];
+  const clip = [
+    { label: t('menu.duplicate', { key: `${mod}+D` }), value: 'duplicate' },
+    copyItem,
+  ];
+  if (els.length > 0 && els.every((e) => e.locked)) return [{ label: t('menu.unlock'), value: 'unlock' }, { type: 'divider' }, ...clip];
+  const arrows = els.length > 0 && els.every((e) => e.type === 'arrow');
+  const noSection = els.length > 0 && !els.some((e) => e.type === 'section');
+  return [
+    ...(arrows && els.length === 1 ? [{ label: t('menu.label'), value: 'label' }] : []),
+    ...(arrows ? [{ label: t('style.straight'), value: 'straight' }, { label: t('style.elbow'), value: 'elbow' }, { type: 'divider' }] : []),
+    ...clip,
+    { type: 'divider' },
+    { label: t('menu.front'), value: 'front' },
+    { label: t('menu.back'), value: 'back' },
+    { type: 'divider' },
+    { label: t('menu.lock'), value: 'lock' },
+    ...(noSection ? [{ label: t('menu.section'), value: 'section' }] : []),
+    { type: 'divider' },
+    { label: t('menu.delete'), value: 'delete', destructive: true },
+  ];
+}
+
+// boxOf(el) answers the box an element is drawn in (an arrow's is its route's).
+// The menu of a right-click on empty board: Paste, when Pizarra's own
+// clipboard holds something (a menu cannot read the system clipboard).
+export function emptyMenuItems(t, { canPaste = false } = {}) {
+  return canPaste ? [{ label: t('menu.paste'), value: 'paste' }] : [];
+}
+
+// The board box the bar keeps clear of: the elements' boxes and, for a section,
+// its name above the frame, so the bar never covers the name (issue #41).
+export function clearBox(els, boxOf = (e) => e, nameBox = null) {
+  return boundsOf(els.flatMap((el) => {
+    const name = el.type === 'section' && nameBox ? nameBox(el) : null;
+    return name ? [boxOf(el), name] : [boxOf(el)];
+  }));
+}
+
+export function makeOptions({ t, view, onColor, onAuthor, onFill, onSize, onStyle, onSectionColor, onMenu, boxOf = (e) => e, nameBox = null }) {
+  const root = h('div', { className: 'board-options', role: 'toolbar', 'aria-label': t('options.label') });
+  root.hidden = true;
+  view.domLayer.append(root);
+  let els = [];
+  let key = '';
+  const popups = popupBag();
+
+  function swatchGroup(label, current, pick, extra = []) {
+    return h('div', { className: 'board-swatches', role: 'group', 'aria-label': label },
+      SWATCHES.map((c) => named(h('button', {
+        type: 'button', className: `board-swatch board-swatch--${c}`, 'aria-label': t(`color.${c}`),
+        'aria-pressed': String(c === current), onClick: () => pick(c),
+      }), t(`color.${c}`))), extra);
+  }
+
+  // Each swatch shows its colour's name on hover and focus (issue #43).
+  function named(button, name) {
+    popups.tip(button, name);
+    return button;
+  }
+
+  function segmented(label, values, current, strings, pick) {
+    const group = h('div', { className: 'pana-segmented pana-segmented--sm', role: 'radiogroup', 'aria-label': label },
+      values.map((v) => h('button', {
+        type: 'button', role: 'radio', className: 'pana-segmented__item', 'data-value': v,
+        'aria-checked': String(v === current), tabindex: v === (current || values[0]) ? '0' : '-1',
+      }, h('span', { className: 'pana-segmented__label' }, t(`${strings}.${v}`)))));
+    group.addEventListener('change', (e) => pick(e.detail.value));
+    requestAnimationFrame(() => window.PanaSegmented?.bind(group));
+    return group;
+  }
+
+  function render() {
+    popups.clear();
+    const same = (key) => (els.length && els.every((e) => e[key] === els[0][key]) ? els[0][key] : null);
+    const parts = [];
+    if (els.some((e) => e.locked)) {
+      // Nothing to change on a locked element but unlocking it, in "More".
+    } else if (els.every((e) => e.type === 'sticky')) {
+      parts.push(swatchGroup(t('options.color'), same('color'), onColor));
+      const id = domId('author');
+      const sw = h('input', { type: 'checkbox', role: 'switch', className: 'pana-switch pana-switch--sm', id,
+        checked: els.every((e) => e.show_author), onChange: (e) => onAuthor(e.target.checked) });
+      parts.push(h('label', { className: 'pana-switch-field board-options__author', for: id }, sw,
+        h('span', { className: 'pana-switch-field__labels' }, h('span', { className: 'pana-switch-field__label' }, t('options.author')))));
+    } else if (els.every((e) => isShape(e))) {
+      const fill = same('fill');
+      const none = named(h('button', { type: 'button', className: 'board-swatch board-swatch--none', 'aria-label': t('options.noFill'),
+        'aria-pressed': String(fill === 'none'), onClick: () => onFill('none') }), t('options.noFill'));
+      parts.push(swatchGroup(t('options.fill'), fill, onFill, [none]));
+    } else if (els.every((e) => e.type === 'text')) {
+      parts.push(segmented(t('options.size'), ['small', 'medium', 'large'], same('size'), 'size', onSize));
+    } else if (els.every((e) => e.type === 'arrow')) {
+      parts.push(segmented(t('options.style'), ['straight', 'elbow'], same('style'), 'style', onStyle));
+    } else if (els.every((e) => e.type === 'section')) {
+      parts.push(swatchGroup(t('options.color'), same('color'), onSectionColor));
+    }
+    const more = h('button', { type: 'button', className: 'pana-button pana-button--ghost pana-icon-button',
+      'aria-label': t('options.more') }, icon('more-horizontal', 'pana-icon'));
+    popups.tip(more, t('options.more'));
+    popups.menu(more, menuItems(t, els), (value) => onMenu(value));
+    parts.push(more);
+    root.replaceChildren(...parts);
+  }
+
+  function place() {
+    if (root.hidden || !els.length) return;
+    const b = clearBox(els, boxOf, nameBox);
+    const cam = view.camera;
+    const [x, y] = toScreen(cam, b.x + b.w / 2, b.y);
+    const w = root.offsetWidth;
+    const left = Math.max(8, Math.min(view.width - w - 8, x - w / 2));
+    // Over stickies it keeps clear of the quick-add pluses; over a table, of
+    // its column handles and their pluses.
+    const gap = els.every((e) => e.type === 'sticky') ? Math.max(14, plusReach(cam.zoom) + 4)
+      : els.length === 1 && els[0].type === 'table' ? 44 : 14;
+    const top = y - root.offsetHeight - gap < 56 ? toScreen(cam, 0, b.y + b.h)[1] + gap : y - root.offsetHeight - gap;
+    root.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+  }
+
+  const off = view.onCamera(() => place());
+  return {
+    // Show the bar for these elements, or hide it with an empty list.
+    show(next) {
+      // Re-render only when what the bar shows changes, not on every move.
+      const nextKey = JSON.stringify(next.map((e) => [e.id, e.type, e.color, e.wide, e.show_author, e.fill, e.size, e.style, e.locked]));
+      els = next;
+      root.hidden = !next.length;
+      if (nextKey !== key && next.length) {
+        key = nextKey;
+        // Keep the keyboard where it was across the render.
+        const focused = root.contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') || document.activeElement.textContent : null;
+        render();
+        if (focused) [...root.querySelectorAll('button, input')].find((b) => (b.getAttribute('aria-label') || b.textContent) === focused)?.focus();
+      }
+      place();
+    },
+    destroy() { off(); popups.clear(); root.remove(); },
+  };
+}

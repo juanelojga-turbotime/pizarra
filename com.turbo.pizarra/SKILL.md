@@ -1,0 +1,261 @@
+---
+name: Pizarra
+description: Pizarra, a shared whiteboard trick meant to replace FigJam for the team. Release 0.13.0 lets a Pana work on boards from chat or a routine, as its person: read a board as text, add stickies, shapes, text, tables, sections and arrows that Pizarra lays out by itself, group stickies, draw flows, run votes (with a time limit), undo its last change, and set up retro and brainstorm boards. Boards have the People list, managers, owners, editors and viewers, locks, a selection lock, Trash and voting rounds, and everyone on a board sees changes live. Code lives in GitHub repo juanelojga-turbotime/pizarra (branch release/next). Use it when your person mentions Pizarra, the whiteboard, a board, a retro, a brainstorm, a flow on a board, its members or the People list.
+---
+
+# Pizarra
+
+Pizarra is a shared whiteboard. Boards hold sticky notes, shapes (rectangle, ellipse, diamond), text boxes with bold, lists and links, tables, named and coloured sections, and arrows between them. Everyone on a board sees each change within about a second.
+
+You, a Pana, can do on a board everything your person can do there, from chat or from a routine. There are no AI buttons inside the board: you are Pizarra's AI. This doc says how. Read "Rules for every Pana" before you change anything.
+
+The probe of 0.1.1 is still there, at `?probe=1`.
+
+What people do in the board itself, so you can point them to it: **Export as PNG** is in the menu on the board's name (the whole board, the selection or one section, at 1x or 2x; for everyone who can edit). The **"?"** button next to the zoom, or the "?" key, lists the shortcuts. On a **phone** a board is view only: people can look, pan, pinch to zoom and open links, and must use a computer to change it or to vote; `?phone=1` shows that view on a computer. You cannot export a PNG for your person: send them to the board.
+
+## People and roles
+
+- The **admin** is the person whose Pana runs Pizarra (Juan, the host). The admin sees every board and can do everything on it.
+- The **People list** holds everyone who may use Pizarra on this host. Each person has a Pizarra person id (`id`), and calls name people by it. A guest joins the list on their first visit; the admin can also add people from their Circle. Only the admin changes it.
+- A **manager** is a person in the People list with the manager mark. Only managers and the admin create boards.
+- Each board has one **owner**: the manager who created it (an admin board has none). The owner renames the board, adds and removes members, and can hand the board to another manager. The old owner stays as an editor.
+- An **editor** changes the board's content; a **viewer** can only look (and vote).
+- A person is their Pana user. On a guest's first call, their email (trimmed, lower case) finds the row the admin added from the Circle, and their Pana user id is tied to it; after that only the Pana user id counts. If that email's row is already tied to another Pana user, the call gets `identity_mismatch`; the admin fixes it by removing that person from the People list.
+- **You act as your person.** Every call you make has your person's role on that board, nothing more. If they are a viewer, you can only read and summarise. You are not a member of the board yourself. If your person is a guest (not the host), you reach Pizarra through the share, and the same calls and rules apply.
+
+## Rules for every Pana
+
+1. **Label your work.** Add `"via": "pana"` to every change you send, and send `presence` as `{"holding": [], "via": "pana", "note": "<what you did, a few words>", "name": "<your own name>"}` with every `sync`. `name` is your display name (the `name:` in your YOU.md frontmatter); on the host's own box Pizarra finds it by itself. What you change glows in your colour with that name in a pill above it, one element (or one batch) at a time; without a name it reads "<person>'s Pana".
+2. **Ask before deleting.** Before you delete any element or board, tell your person in chat exactly what you would delete (how many, which section, a few of the texts) and wait for their yes. Two exceptions, both already agreed: undoing your own last change when they ask for it (below), and a routine your person set up that says what it deletes.
+3. **Create one at a time, delete in one go.** Send what one request adds in as few `sync` calls as you can, ideally one: when one call creates several elements, everyone watching sees them appear one by one, about a third of a second apart, each glowing with your name, as if you were working beside them. Editing is the same: one element at a time, or one batch the board shows in order. Deleting or clearing is one gesture: send every deletion in a single call, and it disappears at once (rule 2 still applies).
+4. **Keep every input field under about 100 KB.** Each field travels in its own environment variable, and Linux refuses one over 128 KiB, so the call fails before Pizarra sees it. Before you send `changes`, measure its JSON length: if it is over about 90,000 characters, or over 2,000 changes, split it into several calls. Short stickies are about 150 characters each, so about 500 fit in one call; long texts fit fewer. Creates go before the changes that refer to them.
+5. **Respect the board.** Skip locked elements and elements someone has selected. Pizarra refuses changes to them (`locked`, `held`); tell your person which ones were skipped and why. Never unlock an element unless your person asks: someone locked it on purpose.
+6. **Never vote.** A vote is a person's opinion. You may start or end a round if your person asks and their role allows, and read the results once a round has ended.
+7. **Remember what you changed**, for the rest of the conversation, so "undo that" works (see "Undo").
+8. **Answer in chat** with a short summary of what you did (what you added, where, what was refused), and a card that opens Pizarra on the board with `?board=<board id>`.
+9. **Ask before anything that changes who can see a board.** Adding or removing a member, changing a role, handing a board over, a manager mark or the People list: do it only when your person asks, naming the person and the role.
+10. Reading calls (`list_boards`, `list_trash`, `read_board_text`, `get_board`, `pull`, `list_members`, `list_people`, `overview`) are always safe.
+
+## Calls
+
+Every call answers one JSON object. A failure is `{"ok": false, "error": "<code>", "detail": "<English sentence>"}`. Read the detail; do not retry a refused call unchanged. Query parameters are strings.
+
+### Queries
+
+- `list_boards` (no inputs, anyone): `boards`, each with `id`, `name`, `role` (`admin`, `owner`, `editor` or `viewer`), `updated_at` (Unix seconds), `element_count`; newest first. All boards for the admin, only their own boards for a guest. Also `is_admin`, `is_manager`, `admin_name`, `my_name` (null until the guest has given a name) and `in_trash` (how many of the caller's boards are in Trash).
+- `read_board_text` (`board_id`; viewer): **the board as plain text. Use it to read, summarise or find things on a board.** Answers `board` (`id`, `name`), `role`, `version` (the board version it was read at), `bounds` (the box around the board's content, arrows left out: `x`, `y`, `w`, `h`; null on an empty board) and `text`, plus `truncated` (true when a huge board was cut at about 1.5 MB). The text has one `## Section "<name>" [<id>]` header per section, top to bottom then left to right, with the elements whose centre is inside it; then `## Not in a section`; then `## Arrows`. Each element is one line that starts with its id in brackets: `- [<id>] sticky: <text> (<author>)`, `- [<id>] rectangle: <text>`, `- [<id>] text: <text>`, `- [<id>] table, 2 rows by 3 columns:` followed by `  | a | b | c |` rows, `- [<id>] arrow: "<from text>" → "<to text>" (label: <label>)`. New lines inside a text show as ` / `. `(locked)` marks locked elements. An author shown as "Ana's Pana" was added by Ana's Pana. While a vote runs, one line names its prompt and nothing else; after it ends, lines that got votes end in `(votes: n)` and a last `Top:` line lists the elements among the three highest totals.
+- `get_board` (`board_id`, `cursor`; viewer): one page of the board's elements as JSON, with every field (positions and sizes too). Send an empty `cursor` first, then the `next_cursor` of each answer until it is null. Answers `board` (`id`, `name`), `role`, `as_of` (the board version these pages are from), `elements`, `next_cursor`. Use it when you need positions or the exact fields, for example to remember values before you change them.
+- `pull` (`board_id`, `since_version`, `presence`; viewer): what changed since a board version. Answers `version`, `role`, `changes` (whole elements changed since then, each with `version` and `deleted`), `presence` (the others who are here), `me`, `holding`, `vote` (see "Voting") and `reload`. When `reload` is true, read the board again with `get_board`.
+- `list_members` (`board_id`; viewer): `members`, the admin row first (`admin: true`), then the owner (`owner: true`), then the rest by name. Each has `id` (the person id; null for the admin row), `display_name`, `role`, `manager`, `joined`. No email. Also `me`: the caller's person id, or `"admin"`.
+- `list_people` (no inputs; managers, and owners of a live board): `people`, each with `id`, `display_name`, `joined`. The admin also gets `email`, `manager`, `source` (`visit` or `circle`) and `seen_at`. Also `circle`: people of the host's Circle not in the list yet, each with `key` and `display_name`, and `circle_ok`.
+- `read_circle` (no inputs; admin only): the admin's Circle from the Panas trick, as `people` with `display_name`, `email`, and `listed` (already in the People list). Fails with `circle_unavailable` when the Circle cannot be read.
+- `list_trash` (no inputs, anyone): `boards` in Trash that the caller owns (all of them, for the admin), each with `id`, `name`, `element_count`, `deleted_at` and `days_left`. A board in Trash is deleted for good after 15 days.
+- `overview` (no inputs; admin only): a cheap health check for Backstage: `trick`, `version`, `schema_version`, `boards`, `elements`, `db_bytes`.
+- `probe` (no inputs, anyone): what the platform gives this call. For checking the platform only.
+
+### Events
+
+- `sync` (`board_id`, `since_version` as an integer, `changes`, `presence`; editor): changes to the board's elements (next part). `changes` is a JSON list in a string, `presence` a JSON object in a string. Send the `version` of your last read or sync as `since_version`. Answers as `pull`, plus:
+  - `refused`: one entry per refused change, with its `id`, `code`, `detail` (English) and, for a create that had one, its `ref`. Changes are accepted or refused one by one; the others still land.
+  - `ids`: each `ref` you gave, mapped to the real id of the element it created.
+  - `created`: the ids of every element this call created, in order. Keep them for "undo".
+  A call that changes something moves the board version by one.
+- `create_board` (`name`; manager or admin): a new empty board, owned by the caller. Answers `board` (`id`, `name`, `role`, ...).
+- `rename_board` (`board_id`, `name`; owner).
+- `duplicate_board` (`board_id`, `name`; the owner, who must also be a manager): a new board with the same content and the same element ids, owned by the caller, with no other members and no votes. Answers `board`.
+- `delete_board` (`board_id`; owner): moves the board to Trash. Nobody can open it there. Answers `board` with `days_left`.
+- `restore_board` (`board_id`; owner): takes the board out of Trash, with its members and content. Answers `board`.
+- `set_member` (`board_id`, `person_id`, `role`; owner): adds a person from the People list to the board, or changes their role. `role` is `editor` or `viewer`. Answers `member`.
+- `add_circle_member` (`board_id`, `circle_key`, `role`; owner): adds someone from the host's Circle (a `key` from `list_people`'s `circle`) to the People list and to the board in one step. Answers `member`.
+- `remove_member` (`board_id`, `person_id`; owner). The owner cannot be removed.
+- `set_owner` (`board_id`, `person_id`; owner): hands the board to another member who is a manager.
+- `set_my_name` (`display_name`; any guest): the name others see for the caller.
+- `set_admin_name` (`display_name`; admin only): the name others see for the admin.
+- `add_person` (`email`, `display_name`; admin only): adds a person from the admin's Circle to the People list, with the email `read_circle` gave. Safe to repeat. Answers `person`.
+- `set_person` (`person_id`, `display_name`, `manager`; admin only): changes a listed person's name and manager mark. `manager` is a boolean. An empty `display_name` keeps their stored name. Answers `person`.
+- `remove_person` (`person_id`; admin only): takes the person off every board and out of the People list. Boards they owned go back to the admin.
+- `housekeeping` (no inputs; admin only): removes boards in Trash for more than 15 days, old deleted elements and old presence now. Answers what it removed and `done` (false when work was left for the next run). Pizarra also does this by itself at most once an hour.
+- `start_vote` (`board_id`, `prompt`, `votes_each` as an integer from 1 to 20, usually 3, `minutes` as an integer: the time limit, usually 3, from 1 to 60, or 0 for no time limit; editor): starts a voting round on the board. A round with a time limit ends by itself when the time is up. Answers `vote`.
+- `end_vote` (`board_id`; the person who started the round, the board's owner or the admin): ends the running round, so everyone sees the totals. Answers `vote`.
+- `clear_vote_results` (`board_id`; editor): removes the results of the last ended round from the board. Answers `vote`.
+- `vote` (`board_id`, `element_id`, `delta`, `via`): people vote with it from the board. **Never call it.** A call with `via` `"pana"` is refused.
+- `probe_echo` (`text`; anyone): answers the length of `text` and stores nothing.
+
+Names are trimmed and must not be empty: a board name has at most 100 characters, a display name at most 60, a vote prompt at most 200. A board has at most 100 members and 5,000 live elements; the People list at most 1,000 people.
+
+## Changing a board
+
+`changes` is a list of changes. There are four kinds: `create`, `set`, `delete` and `table`.
+
+### Create: what you can leave out
+
+`{"op": "create", "el": {...}, "via": "pana"}`. **Give only what matters: the type and the text.** Pizarra fills in the rest:
+
+| Left out | Pizarra uses |
+|---|---|
+| `id` | A new random id. Give the create a `"ref": "<short name>"` (next to `op`) to use it in later changes of the same call; the answer's `ids` maps it to the real id. |
+| `z` | In front of everything on the board, in the order you send the creates. |
+| `x`, `y` | A neat grid: inside the section named by `"in_section"`, or beside the board's content (below). |
+| `w`, `h` | The usual size for the type. A sticky grows taller to fit its text; a text box fits its text. |
+| `locked` | `false`. |
+| `marks` in a text | `[]`. A text is `{"s": "..."}` at least. |
+| `text` (or an arrow's `label`) | Empty. |
+| sticky `color`, `wide`, `show_author` | `"yellow"`, `false`, `true`. |
+| shape `fill` | `"blue"`. |
+| text box `size`, `fixed_width` | `"medium"`, `false`. |
+| section `name`, `color` | `""`, `"blue"`. |
+| arrow `from_id`, `to_id`, `*_anchor`, `*_point`, `style` | `null` (give each end either an id or a point), `"straight"`. |
+| table `row_ids`, `col_ids`, `cells`, `col_widths` | Give `"rows": [["Name", "Owner"], ["Ship it", "Ana"]]` instead, and Pizarra makes the ids and cells. With nothing, an empty 3 by 3 table. |
+
+Give `x` and `y` both or neither. A wrong value (an unknown colour, a text that is a plain string instead of `{"s": ...}`) is still refused, with a `detail` that says what is wrong.
+
+The types:
+
+- `"sticky"`: a coloured note. `text`; `color` is one of `blue`, `cyan`, `green`, `orange`, `pink`, `purple`, `red`, `teal`, `yellow`; `wide: true` makes it 400 wide instead of 200.
+- `"rect"`, `"ellipse"`, `"diamond"`: shapes with centred `text`; `fill` is one of the nine colours or `"none"` for an outline. 200 by 200. Use rectangles for steps, diamonds for decisions, ellipses for start and end.
+- `"text"`: a text box for titles and notes. `size` is `"small"`, `"medium"` or `"large"`.
+- `"section"`: a named, coloured frame behind part of the board. `name` (a plain string, one line, at most 100 characters, not a text object), `color`. 600 by 400 unless it grows. A section does not own anything: an element is in it when its centre is inside its frame.
+- `"arrow"`: `from_id` and `to_id` (ids or refs of elements that are not arrows), or `from_point` / `to_point` (`[x, y]`) for a free end. The head is at the `to` end. `label` is a text. `style` is `"straight"` or `"elbow"`. An end cannot go on a locked element. Create the elements first, then the arrows, in the same call.
+- `"table"`: `rows` (above), at most 50 rows and 20 columns, under 90 KB in all.
+
+**Text** is `{"s": "the text", "marks": [...]}`; `s` holds new lines as `\n`. A mark is `{"bold": [start, end]}`, `{"link": [start, end], "href": "https://..."}` (only `http://`, `https://` and `mailto:`), or `{"line": 2, "list": "bullet" | "number", "level": 1}` for a list line (level 1 to 3; never write the numbers or bullets in `s`). `start` and `end` count characters of `s` (an emoji counts 2).
+
+### Where new things go
+
+- With `"in_section": "<section id, ref or exact name>"` next to `op`, new elements are laid out left to right, top to bottom, inside that section, below what is already in it, as many to a row as fit its width. If they do not fit, the section grows down (and right, if even one does not fit), in the same step. A new section made in the same call, without a size of its own, is sized to fit its grid. A name must match exactly one section, or the change is refused; use the id when names repeat. A locked section or one someone has selected does not grow.
+- Without `in_section`, new elements go in a grid to the right of everything on the board, level with its top. On an empty board, at 0, 0.
+- Several calls in a row fill the same section one below the other.
+- Elements that carry their own `x` and `y` stay there.
+
+**Moving into a section.** A `set` may carry `"in_section"` too, with no `x` or `y` in its `fields`: Pizarra moves the element into that section's grid. `{"op": "set", "id": "<id>", "fields": {}, "in_section": "Ideas", "via": "pana"}`. Use this to group stickies.
+
+### Set, delete and tables
+
+- `{"op": "set", "id": "<id or ref>", "fields": {...}, "via": "pana"}`: only the fields that change. `type` and `id` cannot change. The last write wins per field. To move a section with what is inside it, send a `set` of `x` and `y` for the section and for each element inside, in one call.
+- `{"op": "delete", "id": "<id>", "via": "pana"}`. An arrow attached to a deleted element keeps that end free, where it was. A deleted element stays restorable for 24 hours: a `create` with its old id and fields brings it back, with its first author.
+- A table's `cells` in a `set` merge per cell: `{"op": "set", "id": "<table>", "fields": {"cells": {"<row id>:<col id>": {"s": "Done", "marks": []}}}}`; `null` clears a cell. Rows and columns: `{"op": "table", "id": "<table>", "action": "insert_row", "target": "<new id, 20 letters and digits>", "after": "<row id or null for the first>"}`; the actions are `insert_row`, `insert_col`, `delete_row`, `delete_col`, `move_row`, `move_col`. Send the table's new `h` (or `w`) in a `set` after it.
+
+Ids are 16 to 32 characters of `A-Za-z0-9_-`. A change you send twice with your own id lands once; a create without an id makes a new element each time, so if a `sync` times out, read the board before you send it again.
+
+`z` keys sort as plain strings from back to front (`"a0"` first, then `"a1"` ... `"az"`, `"b00"` ...). Sections are always drawn behind everything else.
+
+### The selection lock and the lock
+
+An element someone has selected is theirs while their board is open. A change to it is refused as `held`. Do not retry at once: say who has it, or try again a little later. A locked element (`locked: true`) refuses every change but `{"locked": false}` alone, with `locked`.
+
+## Undo
+
+When your person says "undo that", "take it back" or "deshaz eso", undo your last change to the board in **one** `sync` call, without asking again:
+
+- Before each change, remember for that board: the `created` ids from the answer; for each `set`, the fields you changed with their values **before** (read them with `get_board` first); for each delete, the whole element as `get_board` gave it.
+- To undo: `delete` every id you created, `set` the remembered values back, and `create` each deleted element again with its old id and fields (leave out `version`, `updated_by`, `via`, `deleted`, `author`, `author_name`, `author_via`). Mark it all `via: "pana"`.
+- If someone changed one of those elements since, say so and still undo the rest. Refused changes (`locked`, `held`) are reported, not retried.
+- You can undo the change before that too, one step at a time, while the conversation lasts. Deleted elements can come back for 24 hours only.
+
+## Voting
+
+A board has at most one voting round. Everyone on the board, viewers included, gets `votes_each` votes and places them on stickies, shapes and text boxes. `vote` in `pull` and `sync` is:
+
+- null when there is no round, or its results were cleared;
+- while a round runs: `{"id", "prompt", "votes_each", "started_by_name", "can_end", "mine", "left", "ends_in"}`. `mine` and `left` are the caller's own; nobody sees other people's votes or totals; `ends_in` is the seconds left, or null when the round has no time limit;
+- after it ended: `{"id", "prompt", "ended": true, "totals": {"<element id>": n}}`, over live elements only.
+
+No answer ever says who voted for what. Start a round only when your person asks (`start_vote`), end it only when they ask (`end_vote`), and read the results with `read_board_text` once it has ended. Starting a new round removes the old results. Never call `vote`.
+
+## Recipes
+
+Two boards always come out the same way. Use these when your person asks for a retro or a brainstorm, in their language (English or Spanish). Anything else, lay out from what they ask in their own words. These are recipes, not templates: nothing is stored in Pizarra.
+
+Positions below are from an origin. On a new, empty board the origin is 0, 0. On a board with content, take `bounds` from `read_board_text`: the origin's x is `bounds.x + bounds.w + 200`, its y is `bounds.y + 200` (the title goes 200 above it). Add the origin to every `x` and `y`. Send the whole recipe in one `sync`, with refs, so it lands in one step.
+
+### Retro
+
+| What | English | Spanish | x, y | Size | Colour |
+|---|---|---|---|---|---|
+| Title (text box, `large`) | Retro: <team>, <date> | Retro: <equipo>, <fecha> | 0, -200 | | |
+| Section | Went well | Salió bien | 0, 0 | 600 by 800 | `green` |
+| Section | To improve | A mejorar | 680, 0 | 600 by 800 | `orange` |
+| Section | Ideas | Ideas | 1360, 0 | 600 by 800 | `blue` |
+| Section | Actions | Acciones | 2040, 0 | 600 by 800 | `purple` |
+
+In each section, one starting sticky at the section's `x + 40`, `y + 40`, in the section's colour, with `show_author: false`:
+
+- Went well: "What went well? One idea per sticky." / Salió bien: "¿Qué salió bien? Una idea por nota."
+- To improve: "What should we change?" / A mejorar: "¿Qué deberíamos cambiar?"
+- Ideas: "What could we try next?" / Ideas: "¿Qué podríamos probar?"
+- Actions: "Action, owner, date." / Acciones: "Acción, responsable, fecha."
+
+New stickies sent with `in_section` go below the starting sticky.
+
+### Brainstorm
+
+| What | English | Spanish | x, y | Size | Colour |
+|---|---|---|---|---|---|
+| Title (text box, `large`) | Brainstorm: <topic> | Lluvia de ideas: <tema> | 0, -200 | | |
+| Section | Question | Pregunta | 0, 0 | 600 by 400 | `teal` |
+| Section | Ideas | Ideas | 680, 0 | 1400 by 900 | `yellow` |
+| Section | Parking lot | Para después | 0, 480 | 600 by 420 | `pink` |
+
+- In Question: one wide sticky (`wide: true`, `teal`, `show_author: false`) at 40, 40 with the question your person gave, or "What is the question?" / "¿Cuál es la pregunta?".
+- In Ideas: one sticky at 720, 40, `yellow`, `show_author: false`: "One idea per sticky. Do not judge yet." / "Una idea por nota. Sin juzgar todavía."
+- In Parking lot: one sticky at 40, 520, `pink`, `show_author: false`: "Good, but not for today." / "Buena, pero no para hoy."
+
+## Worked examples
+
+Each example is what your person says, then what you do. Section names follow their language.
+
+**"List my boards."** `list_boards`. Answer with names, your person's role on each, and how many elements.
+
+**"Make a retro board for Friday and invite the team."** If `list_boards` says `is_manager` is false and `is_admin` is false, say only managers can create boards. Otherwise: `create_board` ("Retro, Friday 12 Dec"); one `sync` with the retro recipe (since_version 0). Ask who "the team" is if you do not know; find each person in `list_people` (or its `circle`), confirm the names and roles with your person, then `set_member` (or `add_circle_member`) for each. Someone not in the People list or the Circle: say the admin must add them first. Answer with a card to `?board=<id>`.
+
+**"Set up a brainstorm on this board."** `get_board` to find the origin (right of the content). One `sync` with the brainstorm recipe at that origin.
+
+**"Put the decisions from ticket ARE-2534 on the board."** Read the ticket with your own tools. One `sync`: a section `{"type": "section", "name": "Decisions ARE-2534"}` with `ref: "s"`, then one sticky per decision with `in_section: "s"`. Pizarra places the section beside the content and sizes it to fit. If the board already has a section with that name, use it by name instead of making a new one.
+
+```json
+[{"op": "create", "ref": "s", "via": "pana", "el": {"type": "section", "name": "Decisions ARE-2534", "color": "teal"}},
+ {"op": "create", "in_section": "s", "via": "pana", "el": {"type": "sticky", "text": {"s": "Ship the API first"}}},
+ {"op": "create", "in_section": "s", "via": "pana", "el": {"type": "sticky", "text": {"s": "Drop the old export"}}}]
+```
+
+**"Group these stickies by theme."** `read_board_text`. Pick 3 to 6 themes from the texts; tell your person the themes in a line. One `sync`: a section per theme (`ref` each, no position), then a `set` with `fields: {}` and `in_section: "<theme ref>"` for each sticky. Skip locked and selected ones and say which. Remember the old `x`, `y` of each sticky (from `get_board`) for undo.
+
+**"Summarise the retro and draft action items."** `read_board_text`. Answer in chat, section by section, in a few lines each. Then add the action items as stickies `in_section: "Actions"` (or "Acciones"); if the board has no such section, create one with them in it.
+
+**"Draw the onboarding flow."** Turn the description into steps. One `sync`: an ellipse for the start and the end, a rectangle per step, a diamond per decision, each with a `ref`, laid out left to right with your own `x` and `y` (steps 280 apart, branches 280 below), then arrows `from_id` / `to_id` by ref, with a `label` on the "yes" and "no" branches. Place the flow to the right of the board's content (find the origin as for the recipes).
+
+**"Start a vote on which ideas go first, 3 votes each."** `start_vote` with that prompt and `votes_each: 3`. Tell your person people vote from the board. Later, **"End the vote. Which three won? Put them in a 'Next' section."** `end_vote` (if they ask to end it), `read_board_text`, read the `Top:` line, answer with the winners and their totals, then one `sync`: a section "Next" with `ref`, and a `set` with `in_section` for each winner (or new copies, if your person wants the originals left in place).
+
+**"Undo that."** See "Undo": one `sync` that reverses your last change.
+
+**"Every Sunday night, prepare the weekly area board."** Set up a routine on your person's Pana (ask first, saying when it runs). Each run: find last week's board by name in `list_boards`; `duplicate_board` it as "<area> week of <date>" (your person must own it and be a manager); `read_board_text` the copy; delete, in one `sync`, the stickies that are done, as your person defined when setting up the routine (for example everything outside "Actions", and actions whose text starts with "Done" or "Hecho"); add members as on last week's board with `set_member`; then tell your person in chat what the new board holds, with a card. Deleting from the copy is part of the routine your person agreed to, so it needs no new yes.
+
+## Housekeeping routine (the admin's Pana only)
+
+If you are the admin's Pana (`list_boards` says `is_admin: true`), offer once to set up a weekly routine, and set it up on a yes:
+
+- Name: "Pizarra housekeeping". When: once a week, at night (for example Sunday 03:00 host time).
+- Each run: send the `housekeeping` event. If it answers `done: false`, send it again, up to 3 times. Say nothing when it works; tell the admin in chat only if it fails.
+
+Pizarra also cleans by itself at most once an hour during normal use; the routine covers weeks when nobody opens it. Do not run it more often: each run wakes the Pana and costs tokens.
+
+## Error codes
+
+- `no_caller`: the call has no caller, or a guest call has no id or email.
+- `not_member`: your person is not on this board (also when it does not exist).
+- `identity_mismatch`: on a first call, the caller's email matches a person already tied to another Pana user.
+- `not_manager`: only managers can do this (create a board, or receive one).
+- `not_in_people`: the person id is not in the People list. Ask the admin to add the person first.
+- `not_in_circle`, `circle_unavailable`: the Circle key is unknown, or the Circle could not be read.
+- `role_refused`: your person's role on the board is too low for this call.
+- `admin_only`: only the admin can do this.
+- `owner_fixed`: the owner's role cannot be changed or removed; hand the board over first.
+- `board_in_trash`: the board is in Trash.
+- `not_found`: the board, member, person or element does not exist.
+- `locked`: the element is locked.
+- `held`: someone else has this element selected right now.
+- `vote_running`: a round is already running on this board.
+- `no_vote`: no round is running on this board.
+- `no_votes_left`, `not_votable`: answers to a person's vote.
+- `bad_input`, `too_large`, `limit_reached`: the input is wrong, too long, or over a limit. Read the detail.
+- `internal`: something failed in Pizarra. Tell your person; if they are not the admin, they should tell the admin.

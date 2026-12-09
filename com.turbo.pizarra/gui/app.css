@@ -1,0 +1,245 @@
+/* Layout only. Colours, type and components come from design/pana.css (the Pana
+   design system); every value here is a --pana-* token or plain layout. */
+/* The page fills the whole frame on every screen, not just the board, so a
+   dialog's backdrop and the page colour reach the frame's bottom edge even when
+   the board list is short (issue #37). */
+html { height: 100%; background: var(--pana-color-background-body); }
+body { margin: 0; min-height: 100%; }
+[hidden] { display: none !important; }
+body {
+  background: var(--pana-color-background-body);
+  color: var(--pana-color-text-primary);
+}
+/* The page column (design system docs/design.md, Page layout). */
+#view { box-sizing: border-box; max-width: 624px; margin: 0 auto; padding: 24px 16px 112px; outline: none; }
+@media (min-width: 600px) { #view { padding-inline: 32px; } }
+#view > * + * { margin-top: 24px; }
+
+.probe-intro { margin: 0; color: var(--pana-color-text-secondary); }
+.probe-row-text { min-width: 0; overflow-wrap: anywhere; }
+.probe-value { overflow-wrap: anywhere; text-align: end; }
+.probe-actions { display: flex; flex-wrap: wrap; gap: var(--pana-space-2); padding: var(--pana-space-3) var(--pana-space-4); }
+.probe-log { margin: 0; padding: var(--pana-space-3) var(--pana-space-4); font-family: var(--pana-font-family-code); font-size: var(--pana-font-size-secondary); line-height: var(--pana-font-line-height-secondary); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--pana-color-text-secondary); }
+.probe-keys {
+  margin: var(--pana-space-3) var(--pana-space-4);
+  padding: var(--pana-space-4);
+  border: 1px dashed var(--pana-color-border);
+  border-radius: var(--pana-radius-control);
+  color: var(--pana-color-text-secondary);
+  outline: none;
+}
+.probe-keys:focus-visible, .probe-keys:focus { border-color: var(--pana-color-focus-ring); color: var(--pana-color-text-primary); }
+.probe-field { padding: var(--pana-space-3) var(--pana-space-4); }
+.probe-label { display: inline-flex; align-items: center; gap: var(--pana-space-2); }
+
+/* ---- Board list (mockup Main.dc.html) ---- */
+.list-header { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--pana-space-3); flex-wrap: wrap; }
+.list-heading { min-width: 0; }
+.list-title { margin: 0; }
+.list-count { margin: var(--pana-space-1) 0 0; color: var(--pana-color-text-secondary); }
+.list-cards { display: flex; flex-direction: column; gap: var(--pana-space-3); }
+.list-skeleton { --pana-skeleton-height: 76px; }
+.list-card { display: flex; align-items: center; gap: var(--pana-space-3); }
+.list-card__main { flex: 1; min-width: 0; }
+.list-card__title { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list-card__meta { margin: var(--pana-space-1) 0 0; color: var(--pana-color-text-secondary); font-size: var(--pana-font-size-secondary); }
+.list-card__end { display: flex; align-items: center; gap: var(--pana-space-2); position: relative; z-index: 1; }
+
+/* ---- Panels ---- */
+.panel-form > * + * { margin-top: var(--pana-space-4); }
+
+/* ---- Members (mockup Members.dc.html) ---- */
+.members > * + * { margin-top: var(--pana-space-5); }
+.members-loading { display: flex; justify-content: center; padding: var(--pana-space-6); }
+.members-heading { display: flex; align-items: center; gap: var(--pana-space-2); margin: 0 0 var(--pana-space-3); font-size: var(--pana-font-size-body); }
+.members-add { display: grid; grid-template-columns: 1fr auto auto; gap: var(--pana-space-3); align-items: end; }
+@media (max-width: 600px) { .members-add { grid-template-columns: 1fr; } }
+.members-row .pana-list__content { min-width: 0; }
+.members-row__end { display: flex; align-items: center; gap: var(--pana-space-2); }
+.members-role .pana-selector { min-width: 112px; }
+.members-pick { width: 100%; }
+.members-hint { margin: var(--pana-space-2) 0 0; color: var(--pana-color-text-secondary); font-size: var(--pana-font-size-secondary); }
+.members-hint--top { margin: 0 0 var(--pana-space-3); }
+.panel-text { margin: 0; color: var(--pana-color-text-secondary); }
+.list-actions { display: flex; gap: var(--pana-space-2); flex-wrap: wrap; }
+
+/* The People list (admin) */
+.people > * + * { margin-top: var(--pana-space-5); }
+.people-admin .pana-list__content { min-width: 0; }
+.people-steps { margin: 0; padding-left: var(--pana-space-5); list-style: decimal; display: grid; gap: var(--pana-space-1); color: var(--pana-color-text-secondary); font-size: var(--pana-font-size-secondary); }
+.people-back { align-self: flex-start; }
+.people-manager { display: inline-flex; align-items: center; gap: var(--pana-space-2); font-size: var(--pana-font-size-secondary); color: var(--pana-color-text-secondary); }
+.people-circle__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--pana-space-3); }
+
+/* ---- Board (mockup Board.dc.html): the full width, not the list column ---- */
+body.screen-board { overflow: hidden; }
+body.screen-board #view { max-width: none; padding: 0; height: 100dvh; }
+.board { position: relative; height: 100%; overflow: hidden; background: var(--pana-color-background-body); }
+.board-area { position: absolute; inset: 0; outline: none; touch-action: none; }
+.board-area:focus-visible { box-shadow: inset 0 0 0 2px var(--pana-color-focus-ring); }
+.board-scene, .board-overlay { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.board-dom { position: absolute; inset: 0; pointer-events: none; }
+.board-top {
+  position: absolute; z-index: 2; top: var(--pana-space-3); left: var(--pana-space-3); right: var(--pana-space-3);
+  display: flex; align-items: center; justify-content: space-between; gap: var(--pana-space-3); pointer-events: none;
+}
+.board-top > * { pointer-events: auto; }
+.board-title { min-width: 0; }
+.board-menu { max-width: 100%; }
+.board-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-name--static { margin: 0; padding: 0 var(--pana-space-2); font-size: var(--pana-font-size-body); font-weight: 600; }
+.board-top__end { display: flex; gap: var(--pana-space-2); }
+.board-notices { position: absolute; z-index: 2; top: 64px; left: 50%; transform: translateX(-50%); width: min(560px, calc(100% - 32px)); }
+.board-notices:empty { display: none; }
+.board-loading { position: absolute; z-index: 3; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.board-loading > * { pointer-events: auto; }
+.board-failure { text-align: center; }
+.board-bottom {
+  position: absolute; z-index: 2; left: var(--pana-space-3); right: var(--pana-space-3); bottom: var(--pana-space-3);
+  display: flex; flex-direction: column; align-items: center; gap: var(--pana-space-2); pointer-events: none;
+}
+.board-bottom > * { pointer-events: auto; }
+.board-bottom__row { width: 100%; display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; pointer-events: none; }
+.board-bottom__row > * { pointer-events: auto; }
+.board-zoom { justify-self: end; }
+.board-zoom__value { min-width: 64px; font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) {
+  .board-bottom__row { grid-template-columns: auto 1fr; }
+  .board-bottom__row > span:first-child { display: none; }
+}
+
+/* Step 3: the text editor, the options bar, who is here (pizarra-frontend.md, sections 11, 14, 15) */
+.board-editor {
+  position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: auto;
+  outline: none; white-space: pre-wrap; overflow-wrap: anywhere; word-break: normal;
+  background: transparent; caret-color: currentColor; padding: 0; margin: 0;
+}
+.board-editor b { font-weight: 700; }
+.board-editor a { color: inherit; text-decoration: underline; cursor: text; }
+.board-editor > div[data-list] { position: relative; padding-left: calc(var(--lvl, 1) * 1.5em); }
+.board-editor > div[data-list]::before {
+  content: attr(data-label); position: absolute; left: calc((var(--lvl, 1) - 1) * 1.5em); font-weight: 400;
+}
+/* Shapes centre their text: a list line is as wide as its text and indent, centred. */
+.board-editor--center { text-align: center; }
+.board-editor--center > div[data-list] { width: fit-content; max-width: 100%; margin: 0 auto; text-align: left; }
+.board-area--link canvas { cursor: pointer !important; }
+.board-link-anchor { position: absolute; left: 0; top: 0; width: 1px; height: 1px; pointer-events: none; }
+.board-format {
+  position: absolute; left: 0; top: 0; pointer-events: auto; z-index: 2;
+  display: flex; flex-direction: column; gap: var(--pana-space-1);
+  padding: var(--pana-space-1);
+  background: var(--pana-color-background-surface); border: 1px solid var(--pana-color-border);
+  border-radius: var(--pana-radius-12); box-shadow: var(--pana-shadow-low);
+}
+.board-format__tools { display: flex; gap: 2px; }
+.board-format__tools .pana-button[aria-pressed="true"] { background: var(--pana-color-state-selected); }
+.board-format__link { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pana-space-1); }
+.board-format__link[hidden] { display: none; }
+.board-format__field { width: 220px; }
+.board-format__error { flex-basis: 100%; color: var(--pana-color-status-error); font-size: var(--pana-font-size-caption); }
+.board-format__error:empty { display: none; }
+.board-options {
+  position: absolute; left: 0; top: 0; pointer-events: auto; z-index: 1;
+  display: flex; align-items: center; gap: var(--pana-space-2);
+  padding: var(--pana-space-1) var(--pana-space-2);
+  background: var(--pana-color-background-surface); border: 1px solid var(--pana-color-border);
+  border-radius: var(--pana-radius-12); box-shadow: var(--pana-shadow-low);
+}
+.board-options[hidden] { display: none; }
+.board-swatches { display: flex; gap: 2px; }
+.board-swatch {
+  width: 24px; height: 24px; border-radius: var(--pana-radius-full); cursor: pointer; padding: 0;
+  border: 1px solid var(--pana-color-border); background: var(--_tint);
+  box-shadow: inset 0 0 0 12px var(--pana-color-background-surface);
+  background-clip: padding-box;
+}
+.board-swatch { background-image: linear-gradient(var(--_tint), var(--_tint)); box-shadow: none; }
+.board-swatch--none {
+  --_tint: var(--pana-color-background-surface);
+  background-image: linear-gradient(135deg, transparent calc(50% - 1px), var(--pana-color-status-error) calc(50% - 1px), var(--pana-color-status-error) calc(50% + 1px), transparent calc(50% + 1px));
+}
+.board-swatch[aria-pressed="true"] { outline: 2px solid var(--pana-color-accent); outline-offset: 1px; }
+.board-swatch:focus-visible { outline: 2px solid var(--pana-color-focus-ring); outline-offset: 2px; }
+.board-options__author { white-space: nowrap; }
+.board-who:empty, .board-who[hidden] { display: none; }
+.board-who__avatar { cursor: default; }
+.board-swatch--blue, .board-who__avatar--blue { --_tint: var(--pana-tint-blue); --_ink: var(--pana-tint-on-blue); }
+.board-swatch--cyan, .board-who__avatar--cyan { --_tint: var(--pana-tint-cyan); --_ink: var(--pana-tint-on-cyan); }
+.board-swatch--green, .board-who__avatar--green { --_tint: var(--pana-tint-green); --_ink: var(--pana-tint-on-green); }
+.board-swatch--orange, .board-who__avatar--orange { --_tint: var(--pana-tint-orange); --_ink: var(--pana-tint-on-orange); }
+.board-swatch--pink, .board-who__avatar--pink { --_tint: var(--pana-tint-pink); --_ink: var(--pana-tint-on-pink); }
+.board-swatch--purple, .board-who__avatar--purple { --_tint: var(--pana-tint-purple); --_ink: var(--pana-tint-on-purple); }
+.board-swatch--red, .board-who__avatar--red { --_tint: var(--pana-tint-red); --_ink: var(--pana-tint-on-red); }
+.board-swatch--teal, .board-who__avatar--teal { --_tint: var(--pana-tint-teal); --_ink: var(--pana-tint-on-teal); }
+.board-swatch--yellow, .board-who__avatar--yellow { --_tint: var(--pana-tint-yellow); --_ink: var(--pana-tint-on-yellow); }
+.board-who__avatar { background: var(--_tint); color: var(--_ink); }
+/* Step 6: a section's name field, over the name above its frame. */
+.board-section-name {
+  position: absolute; left: 0; top: 0; width: 240px; pointer-events: auto; z-index: 2;
+}
+
+/* Step 7: the table tool's Popover (rows and columns). */
+.board-table-picker { width: 220px; }
+.board-table-picker__fields { display: grid; grid-template-columns: 1fr 1fr; gap: var(--pana-space-2); }
+.board-table-picker__hint { margin: var(--pana-space-2) 0 0; color: var(--pana-color-text-secondary); font-size: var(--pana-font-size-secondary); }
+/* The visually hidden close button sits at the top, so it adds no scrolling. */
+.board-table-picker .pana-popover__close:not(:focus) { top: 0; left: 0; }
+
+/* Voting (step 10): the Vote button sits next to the toolbar; the bar is a Banner in .board-notices. */
+.board-tools { display: flex; align-items: center; gap: var(--pana-space-2); justify-self: center; }
+.board-vote-button--on { border-color: var(--pana-color-accent); }
+/* Issue #42: the button keeps its place (and the toolbar its position) when it
+   is not offered, and a running round shows as a small dot, not a longer label. */
+.board-vote-button { position: relative; }
+.board-vote-button--away { visibility: hidden; }
+.board-vote-button__live {
+  position: absolute; top: 4px; right: 4px; width: 8px; height: 8px;
+  border-radius: 50%; background: var(--pana-color-success);
+  box-shadow: 0 0 0 2px var(--pana-color-background-surface);
+}
+.board-vote-bar .pana-banner__description { overflow-wrap: anywhere; }
+.board-vote-bar .board-vote-bar__how { color: var(--pana-color-text-secondary); }
+
+/* Step 12: the hint on an empty board, the shortcuts panel, the tips, the
+   hidden list, the export dialog and the phone view. */
+.board-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 96px var(--pana-space-5) 120px; pointer-events: none; }
+.board-empty[hidden] { display: none; }
+.board-empty .pana-empty-state { max-width: 420px; }
+/* Key caps at the secondary size and bold: at the caption size a capital S
+   next to body text read as "s" (issue #45). */
+.board-empty kbd, .help-keys kbd, .board-tip kbd {
+  font-family: var(--pana-font-family-code); font-size: var(--pana-font-size-secondary); font-weight: 600; padding: 1px 6px;
+  border-radius: 6px; background: var(--pana-color-state-selected); color: var(--pana-color-text-primary); white-space: nowrap;
+}
+.board-zoom__help { font-weight: 600; font-size: var(--pana-font-size-body); }
+.help-body > * + * { margin-top: var(--pana-space-3); }
+.help-list { list-style: none; margin: 0; padding: 0; }
+.help-row { display: flex; justify-content: space-between; align-items: center; gap: var(--pana-space-3); padding: var(--pana-space-2) 0; border-top: 1px solid var(--pana-color-border); }
+.help-keys { text-align: end; }
+.help-note { color: var(--pana-color-text-secondary); font-size: var(--pana-font-size-secondary); }
+.board-tip { width: min(300px, calc(100vw - 32px)); display: grid; gap: var(--pana-space-2); padding: var(--pana-space-4); }
+.board-tip p { margin: 0; }
+.board-tip__count { font-family: var(--pana-font-family-code); font-size: var(--pana-font-size-caption); color: var(--pana-color-text-secondary); text-transform: uppercase; }
+.board-tip__title { font-weight: 600; }
+.board-tip__actions { display: flex; justify-content: flex-end; gap: var(--pana-space-2); margin-top: var(--pana-space-1); }
+.mirror__hint { margin: 0; }
+.export-body > * + * { margin-top: var(--pana-space-5); }
+.export-section[hidden] { display: none; }
+.board-phone-hint { margin: 0; align-self: center; color: var(--pana-color-text-secondary); font-size: var(--pana-font-size-secondary); }
+.board--phone .board-title { display: flex; align-items: center; gap: var(--pana-space-2); min-width: 0; }
+.board-name--phone { margin: 0; font-family: var(--pana-font-family); font-size: var(--pana-font-size-body); font-weight: 600; line-height: inherit; }
+.board--phone .board-bottom__row { grid-template-columns: 1fr auto; }
+.board--phone .board-bottom__row > span:first-child { display: none; }
+
+/* Issue #41: nothing floats over the toolbar, a section's name or a handle.
+   On the board, toasts rise above the bottom bar (ui/clear.js measures it).
+   A control with a selection handle under it fades and lets clicks through. */
+body.screen-board .pana-toast-region {
+  bottom: calc(max(var(--pana-space-4), env(safe-area-inset-bottom)) + var(--board-toast-lift, 0px) + var(--pana-space-2));
+}
+/* The wrappers let clicks through; only the controls in them catch them. */
+.board-top__end, .board-tools { pointer-events: none; }
+.board-top__end > *, .board-tools > * { pointer-events: auto; }
+.board-yield { opacity: 0.25; pointer-events: none !important; transition: opacity var(--pana-motion-duration-fast, 120ms) linear; }
+@media (prefers-reduced-motion: reduce) { .board-yield { transition: none; } }

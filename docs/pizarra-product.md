@@ -1,6 +1,6 @@
 # Pizarra: what the trick will do
 
-Status: draft for Juan, 4 Dec 2026. No code yet.
+Status: draft for Juan, 4 Dec 2026. Collaboration, hosting, roles, voting and templates updated on 7 Dec 2026, after the FigJam design review with Camila. Access by Pana user, the People list and managers added the same day.
 
 This is the source of truth for what Pizarra will do. It was first agreed with Juan in a question-by-question session on 4 Dec 2026. The same evening the MVP was cut down and the scope settled again, after the planning meeting with Ramírez's side at 2:30pm and a second question-by-question session. It replaces the old spec, the old build prompts and the old features overview, which were removed from this repo on 4 Dec 2026 so they cannot cause confusion. Section 12 says what they held and what still has to be written. How the MVP is built is in `pizarra-tech.md`.
 
@@ -26,9 +26,9 @@ It is written for people: the team and Ramírez's side. It says how Pizarra beha
 
 Pizarra is a collaborative whiteboard trick for Pana. It replaces our FigJam subscription for internal work and client workshops.
 
-Its core is two things that only work together: a whiteboard that does the basics well, and real collaboration on it. What sets it apart from FigJam is Pana: your Pana can build, fill, tidy and summarise boards for you from chat, and on a schedule.
+Its core is two things that only work together: a whiteboard that does the basics well, and real collaboration on it. What sets it apart from FigJam is Pana: your Pana can build, fill, tidy and summarise boards for you from chat, and on a schedule. That is also why the MVP has no templates: you ask your Pana for the board you need (decided 7 Dec 2026).
 
-- Each person who creates boards hosts them on their own Pana.
+- A team's boards live on one company Pana, the host. Someone working alone hosts their own.
 - People who have Pana join a board through the host's shared Pizarra. They do not install anything.
 - Everyone else watches a shared screen.
 - It is an internal tool. There is no billing, no signup and no public link.
@@ -51,7 +51,7 @@ The aim is the full range of what FigJam does, reached in phases. The first phas
 - **What it is.** One or two sentences.
 - **How you use it.** The steps, in order.
 - **Rules.** Limits and edge cases.
-- **Who.** Which role can do it: editor or viewer.
+- **Who.** Which role can do it. "Editor" there means everyone who can change content: the admin, the board's owner and its editors. Rights only the owner and the admin have say "Owner".
 - **Different from FigJam.** Only when it differs.
 - **Depends on.** Only when it relies on something not yet tested on Pana.
 
@@ -66,60 +66,95 @@ Phase 2 and Phase 3 features get a shorter block.
 
 ## 3. People, access and roles
 
+### The host and the admin
+
+- **One company host.** A team runs Pizarra on one company Pana, the host. It holds every shared board of the company. It belongs to the company, not to an employee, so the boards stay when a person leaves. Decided 7 Dec 2026.
+- **The admin** is the person who runs the host's Pana. Because the data sits on that Pana, the admin can always see every board. Pizarra says this openly instead of pretending boards are private from the admin.
+- **Working alone.** A person who is not part of a team installs Pizarra on their own Pana. They are their own host and admin.
+- **The cost.** If the host's Pana is offline, everyone loses every board at once until it is back (see 4).
+
 ### Who can join
 
-- The host is the person whose Pana holds the board. Only people who create boards install Pizarra.
-- A guest needs their own Pana, but does not install Pizarra. Two things must be true: the host shared the Pizarra trick with them in Pana, and an editor of the board added their email to it.
+- Access goes from Pana to Pana. A person joins through their own Pana, never through a typed email or a link.
+- A guest is anyone other than the admin who reaches the host's Pizarra from their own Pana. A guest does not install Pizarra.
+- Two things must be true for a guest to open a board: the admin shared the host's Pizarra with the person's Pana, and the board's owner added the person to the board from the members panel (the People list or the host's Circle).
 - A person without Pana cannot join. They watch someone's shared screen.
 - There are no public links, no anonymous visitors and no "anyone with the link" option. This holds in every phase.
 
+### The admin, managers and the People list
+
+- **The admin is the superuser.** The admin sees and manages every board, and decides who may manage boards. Decided 7 Dec 2026.
+- **The People list** is the host's list of the people whose Pana can use its Pizarra. Each person is known by their Pana user. A person joins the list on their first visit to the host's Pizarra. The admin can also add someone earlier from the host's Circle, the people the host's Pana is connected with. That person is then linked to their Pana user on their first visit. Only the admin sees and changes the full list.
+- **Managers.** In the People list, the admin marks some people as managers. Only managers and the admin can create boards. A manager owns the boards they create and adds people to them.
+- **What each person sees.** The admin sees every board on the host. A manager sees the boards they own and the boards they are a member of. Everyone else sees only the boards they are a member of. Nobody sees the host's other boards.
+- **A trick cannot share itself.** Pana lets only the host share a trick, from the share panel or from chat. So the admin always shares Pizarra in Pana, and Pizarra cannot do it for them.
+
 ### How someone gets in, step by step
 
-1. The host shares the Pizarra trick with the person in Pana. The person sees the host's Pizarra in their sidebar with "Pending invitation" and accepts it once.
-2. An editor of the board opens the members panel and adds the person's email with a role.
-3. The person opens the host's Pizarra from their sidebar. They see only the boards they were added to, with their role. They never see the host's other boards.
-4. The members panel reminds editors of step 1, because adding an email alone is not enough.
+1. The admin shares the host's Pizarra with the person's Pana, once, in Pana's share panel. The person sees the host's Pizarra in their sidebar with "Pending invitation" and accepts it once.
+2. The person opens the host's Pizarra once. Pizarra adds them to the People list, linked to their Pana user, and asks the name others will see. If the admin added them from the Circle before, they are already on the list with their Circle name.
+3. To let the person create boards, the admin marks them as a manager in the People list.
+4. To bring the person onto a board, the board's owner opens the members panel, picks them by name and gives them a role. The panel offers the People list and the people in the host's Circle who are not on the list yet; picking one of those adds them to the People list too.
+5. The person opens the host's Pizarra from their sidebar. They see only their boards, with their role.
 
-If the person also hosts boards, their sidebar shows their own Pizarra and one more entry for each host who shared with them. These are separate: in the MVP your own Pizarra does not list boards that live on someone else's Pana. One list of your own and shared boards is planned for Phase 2, after a test (see 7.1).
+Someone the admin added from the Circle can be put on boards before their first visit. They show as "Hasn't opened Pizarra" until they accept the share and open Pizarra. The members panel reminds owners that a person missing from the list needs the admin ("Ask <admin's name>").
+
+If the person also hosts boards of their own, their sidebar shows their own Pizarra and one more entry for each host who shared with them. These are separate: in the MVP your own Pizarra does not list boards that live on someone else's Pana. With one company host this is rare. One list of your own and shared boards is planned for Phase 2, after a test (see 7.1).
+
+### Two ways to share Pizarra
+
+Pana shares a trick in two ways. Pizarra uses both, for different things.
+
+- **Collaborate** is how people join boards. The admin shares the host's Pizarra with a person's Pana. That person then uses the host's live copy: they see their boards and work on them, but they cannot change Pizarra's code, skills or routines. Steps 1 to 5 above are this.
+- **Publish** is how a person working alone, or another company, gets their own Pizarra. They receive an empty copy: the code only, with no boards and no members. They install it and become its host and admin. Publish never carries a board's content. Moving a board from one host to another is "Copy between hosts", in Phase 2 (see 7.1).
 
 ### Roles
 
-Roles are set per board. The same person can be an editor on one board and a viewer on another. There are two roles.
+Each board has one owner, any number of editors and any number of viewers. Roles are set per board: the same person can be the owner of one board, an editor on another and a viewer on a third. The admin is above the roles and is on every board. Being a manager is not a role on a board: it is the admin's permission to create and own boards.
 
-| What you can do | Editor | Viewer |
-|---|---|---|
-| See the board live and who is here | yes | yes |
-| Open links in text | yes | yes |
-| Add, edit, move and delete content | yes | no |
-| Lock and unlock elements and sections | yes | no |
-| Add and remove members, change roles | yes | no |
-| Rename and duplicate the board | yes | no |
-| Delete the board (to Trash) and restore it | yes | no |
-| Save, insert and delete templates | yes | no |
-| Export to PNG | yes | no |
+| What you can do | Admin | Owner | Editor | Viewer |
+|---|---|---|---|---|
+| See the board live and who is here | yes | yes | yes | yes |
+| Open links in text | yes | yes | yes | yes |
+| Add, edit, move and delete content | yes | yes | yes | no |
+| Lock and unlock elements and sections | yes | yes | yes | no |
+| Export to PNG | yes | yes | yes | no |
+| Add and remove members, change roles | yes | yes | no | no |
+| Hand the board to another member | yes | yes | no | no |
+| Rename and duplicate the board | yes | yes | no | no |
+| Delete the board (to Trash) and restore it | yes | yes | no | no |
+| Share Pizarra with a person's Pana, in Pana | yes | no | no | no |
+| Keep the People list and choose managers | yes | no | no | no |
+| See and manage every board on the host | yes | no | no | no |
 
-- **The host** is always an editor on their own boards. Nobody can remove the host or change the host's role. Only the host creates new boards on their Pana.
-- **Every editor has the same rights.** Any editor can invite people, change roles, lock elements and delete the board. A deleted board goes to Trash for 15 days, so a mistake can be undone (see 6.7).
-- **Every call is checked.** The platform tells the host's Pizarra who is calling: the host, or a guest with their Pana user id and email. The server sets this, so it cannot be faked. Pizarra checks that against the board's member list and role on every call. The interface also hides what your role cannot do.
+- **Only managers and the admin create boards.** The person who creates a board becomes its owner. If the admin creates one, the admin is its owner. Creating and duplicating boards is the manager's permission, so it is not in the table above.
+- **One owner per board.** The owner runs the board. The owner cannot be removed from it; the role changes only through a handover.
+- **Handing a board over.** The owner can make another member the owner, after a confirmation, if that member is a manager. The old owner becomes an editor. The admin can also make any member the owner, for example when the owner has left the company; the admin first marks them as a manager if they are not one.
+- **Taking the manager mark away.** The person keeps owning the boards they own, but can no longer create boards. The admin can hand those boards to someone else (proposed).
+- **Removing a person from the People list.** The admin removes them from every board. Their boards go to the admin, who can hand them on. Pizarra cannot stop the Pana share; the admin also stops it in Pana's share panel. If the share is still there and the person opens Pizarra again, they are back on the list, with no boards and not a manager (proposed).
+- **The admin** is shown in every members list, cannot be removed and cannot be given a role. The admin can open any board, fix its members and restore anything from Trash.
+- **Everyone else sees only their boards.** The board list shows only the boards you are a member of, and Pizarra refuses any call about another board.
+- **Every call is checked.** The platform tells the host's Pizarra who is calling: the admin, or a guest with their Pana user id and email. The server sets this, so it cannot be faked. Pizarra finds the person in the People list by their Pana user, then checks the board's member list and role on every call. The interface also hides what your role cannot do.
 - **A Pana is not a member.** Your Pana acts as you, with your role on that board, and nothing more (see 6.9).
+- **A phone is always view-only**, whatever your role (see 6.11).
 
-**Different from FigJam.** Same two levels as FigJam's "can edit" and "can view". FigJam's facilitator tools (voting, timer, hide) are in Phase 2.
+**Different from FigJam.** FigJam has an owner and "can edit" and "can view", like Pizarra, and an organisation admin above them. Voting is in the MVP (see 6.14), with a time limit on each round. FigJam's other facilitator tools (the shared timer, hide) are in Phase 2.
 
 ## 4. How it works on Pana
 
 This section explains the limits that shape the features. The detail is in `pana-platform.md`.
 
-- **Boards live on the host's Pana.** If the host's Pana is offline, its boards are offline. Nobody can open them until it is back.
+- **Boards live on the host's Pana.** If the host's Pana is offline, its boards are offline. Nobody can open them until it is back. With one company host, that means every board of the company at once.
 - **Your own changes show at once.** What you do appears in your browser straight away and is saved in the background. You never wait for the server to see your own change.
 - **Other people's changes arrive by asking, not by pushing.** Pana has no live channel for tricks. Each open board asks the host's Pana for news about once per second. So other people's changes appear after about one second, not instantly.
-- **Last write wins, per property of an element.** If two people change the same thing on the same sticky in the same second, for example its text, the later change stays. If one moves a sticky while another changes its colour, both changes stay. Two people changing different elements never conflict. In a table, each cell is merged on its own, so two people typing in different cells both keep their text, and two people adding rows at once both keep theirs.
-- **A text lock.** While someone types in a sticky, shape, text box or table cell, others see "<name> is editing" and cannot change that text. This avoids the most common conflict.
+- **A selection lock.** While someone has an element selected, others see a border in that person's colour with their name, and cannot select, move, change or delete it. Selecting anything in a table holds the whole table. This is what makes the collaboration visible, and it avoids almost every conflict (see 6.7).
+- **Last write wins, per property of an element, as a backstop.** Two people can only change the same element in the rare case where both select it in the same second. Then the later change stays, one property at a time. Two people changing different elements never conflict.
 - **Everything saves by itself.** There is no save button.
 - **Pana shares the whole trick, Pizarra limits each board.** A share in Pana gives access to the trick, always with "edit" rights. Which boards a guest sees, and whether they may edit, is Pizarra's own check.
-- **Development and releases go through Backstage and GitHub.** Pana builds the trick. Each finished step is saved with the Backstage trick, which opens a pull request on a private GitHub repo. Juan merges it there. The Development channel follows the `release/next` branch and the Production channel follows `main`. Going back means pinning an earlier release in Backstage. The full loop is in `pizarra-tech.md`, section 12.
-- **Guests always see the host's release.** They use the host's live copy, so there is nothing for them to install or update. Teammates who host their own boards install Pizarra from the repo through Backstage.
+- **Development and releases go through Backstage and GitHub.** Claude Code writes the trick in this repo, `juanelojga-turbotime/pizarra`, and opens a pull request for each finished step. Juan merges it there, and Backstage installs it. The Development channel follows the `release/next` branch and the Production channel follows `main`. Going back means pinning an earlier release in Backstage. The full loop is in `pizarra-tech.md`, section 12.
+- **Guests always see the host's release.** They use the host's live copy, so there is nothing for them to install or update. The company host installs Pizarra from the repo through Backstage. A person working alone, or another company, gets an empty copy through Publish (see 3).
 - **Code and data are separate.** Backstage versions the code only. Board data stays in the trick's data folder on the host's Pana across releases and must be backed up separately.
-- **Size limits.** One call carries about 2 MB and must finish in 30 seconds. Very large boards are loaded in parts.
+- **Size limits.** One call carries about 100 KB of changes and must finish in 30 seconds. Big batches are sent in several calls, and very large boards are loaded in parts.
 
 ## 5. Look and feel: the Pana design system
 
@@ -133,7 +168,7 @@ These come from the design system's own `DESIGN.md`.
 - Every colour, space, corner radius, font size, shadow and motion value comes from a design system token. No hand-picked colour values.
 - Icons are Hugeicons only.
 - Light and dark themes, and every state of every control, are designed.
-- Pana already draws the frame around a trick: the title, back, share, refresh, expand and close. So Pizarra shows no title bar, no back button and no close button of its own. It starts straight with the board list or the board.
+- Pana already draws the frame around a trick: the title, back, share, refresh, expand and close. So Pizarra shows no title bar, no back button and no close button of its own. It starts straight with the board list or the board. Inside a board, "All boards" in the board's name menu goes back to the list (issue #45, 8 Dec 2026).
 - The design system is a starting point, not a ceiling. Where it has no component, the new part is built from its tokens. In Pizarra that part is the canvas and the elements on it.
 
 ### Polish
@@ -158,12 +193,13 @@ The meeting of 4 Dec asked for a board that people who care about design enjoy l
 | Board actions: rename, duplicate, delete | Dropdown on the card |
 | Confirm deleting a board | AlertDialog |
 | Trash | Dialog or BottomSheet with a List of deleted boards, each with "Restore" |
-| New board and template picker | Dialog on wide screens, BottomSheet on narrow ones |
 | New table: rows and columns | Popover with NumberInput |
-| Members panel | Dialog or BottomSheet, with TextInput for the email, Selector for the role, List for the members, Avatar and Badge for name and role |
+| Members panel | Dialog or BottomSheet, with a searchable Selector to pick a person from the People list or the host's Circle, Selector for the role, List for the members, Avatar and Badge for name and role |
+| People list (admin) | Dialog or BottomSheet, with List of people (the admin's own row first, with a Badge "Admin · you"), Switch for "Manager", Badge for "Hasn't opened Pizarra", Dropdown for rename and remove, and for "Add from Circle" a second step in the same Dialog: a back Button and checkboxes |
 | "Who is here" | AvatarGroup, with "+N" when there are many |
 | "Copied", "Board duplicated", "Undo" after delete | Toast |
-| "Host is offline", "View only", "Not saved, retrying", "Best on a computer" | Banner |
+| "Host is offline", "View only", "Best on a computer" | Banner |
+| "Not saved, retrying" on an element | A small mark drawn on the canvas next to the element (see 6.10) |
 | Loading a board | Skeleton for the board list, Spinner on the board |
 | Zoom control | ButtonGroup: minus, percentage, plus, fit |
 | Export dialog | Dialog with RadioList (whole board, selection, one section) and Switch (2× size) |
@@ -171,6 +207,8 @@ The meeting of 4 Dec asked for a board that people who care about design enjoy l
 | Shortcuts panel ("?" button) | Dialog on wide screens, BottomSheet on narrow ones, with a List of tools and keys |
 | Hint on an empty board | EmptyState, centred on the board |
 | First-use tips | Popover pointing at the toolbar, with "Next" and "Got it" |
+
+Nothing that floats over the board covers a control, a section's name or a selection handle (issue #41, 0.12.3). A Toast on the board shows above the bottom toolbar, not on it. The options of a selected section sit above the section's name. When a handle of the selected element lies under a control at the top or the bottom of the board (for example "Members"), that control fades and lets clicks through until the handle moves away, so the handle can always be grabbed.
 
 ### What is drawn by Pizarra itself
 
@@ -215,14 +253,14 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 - **What it is.** Choosing what your next action applies to.
 - **How you use it.** Click an element. Shift-click adds or removes one. Drag on empty board to draw a box; everything the box touches is selected. Ctrl or Cmd plus A selects everything.
-- **Rules.** Box select skips locked elements. Selecting a section does not select what is inside it. Other people's changes arriving never clear your selection.
+- **Rules.** Selecting an element puts a selection lock on it for everyone else (see 6.7). You cannot select an element someone else has selected. Box select and select all skip locked elements and elements other people have selected. Selecting a section does not select what is inside it. Other people's changes arriving never clear your selection.
 - **Who.** Editor. Viewers cannot select.
 
 #### Move and nudge
 
 - **What it is.** Changing where an element is.
 - **How you use it.** Drag the selection. Or press the arrow keys to move it a little; Shift plus an arrow moves it further.
-- **Rules.** Arrows attached to a moved element follow it. Dragging a section also moves what is inside it at that moment (see 6.6). A locked element cannot be moved until an editor unlocks it.
+- **Rules.** Arrows attached to a moved element follow it. Dragging a section also moves what is inside it at that moment (see 6.6). A locked element cannot be moved until an editor unlocks it. Trying to drag it shows a short message, "Locked. Unlock it to move it.", once per drag.
 - **Who.** Editor.
 
 #### Resize
@@ -242,8 +280,8 @@ The board looks clean and flat. It does not imitate hand drawing.
 #### Copy, paste and duplicate
 
 - **What it is.** Making more of what you already have.
-- **How you use it.** Ctrl or Cmd plus C, then V. Ctrl or Cmd plus D duplicates in one step. Alt-drag also drags out a copy.
-- **Rules.** A copy lands next to the original, or at the pointer when you paste. Copying also puts the text of the copied elements on your computer's clipboard, so you can paste it into chat, email or a document. Copying a section copies what is inside it at that moment. Arrows between copied elements are copied with them. Pasting plain text from another app makes one text box.
+- **How you use it.** Ctrl or Cmd plus C, then V. Ctrl or Cmd plus D duplicates in one step. Alt-drag also drags out a copy. With the mouse: Duplicate and Copy are in the element's right-click menu and in its "More" menu, with their keys next to the name. A right-click on empty board offers Paste, which lands where you clicked (issue #45, 8 Dec 2026).
+- **Rules.** A copy lands next to the original, or at the pointer when you paste. Paste from the menu uses what you copied in Pizarra; text from another app comes in with Ctrl or Cmd plus V only, because a menu cannot read your computer's clipboard. Copying also puts the text of the copied elements on your computer's clipboard, so you can paste it into chat, email or a document. Copying a section copies what is inside it at that moment. Arrows between copied elements are copied with them. Pasting plain text from another app makes one text box.
 - **Between boards.** You can copy on one board, go back to the board list, open another board of the same host and paste there. This is how you reuse what you already made without a template. It works inside one host's Pizarra, in the same browser tab. Copying between two hosts' Pizarras comes in Phase 2.
 - **Who.** Editor.
 - **Depends on.** Reading the clipboard on paste (section 11, item 3). If Pana blocks it, copy and paste still work inside Pizarra, but not from other apps.
@@ -265,7 +303,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 #### Toolbar and shortcuts
 
 - **What it is.** One bar at the bottom of the board holds every tool. Each tool also has a key.
-- **How you use it.** Click a tool or press its key. Planned keys: V select, H hand, S sticky, T text, R rectangle, O ellipse, D diamond, A arrow, F section, Shift plus 1 fit. The table tool has a button only (proposed). Escape returns to select.
+- **How you use it.** Click a tool or press its key. Planned keys: V select, H hand, S sticky, T text, R rectangle, O ellipse, D diamond, A arrow, F section, Shift plus 1 fit. The table tool has a button only (proposed). Escape returns to select. While you type in a sticky, one Escape ends the typing and returns to select (issue #45, 8 Dec 2026).
 - **Rules.** Hovering a tool shows its name and key. The bar shows only what your role can use. The toolbar and all dialogs can be used with the keyboard alone. The "?" button lists every shortcut (see 6.13).
 - **Who.** Everyone sees the tools their role allows.
 - **Depends on.** Which keys reach the trick (section 11, item 2).
@@ -275,7 +313,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 #### Sticky note
 
 - **What it is.** A coloured note with text. The main element in every brainstorm and retro.
-- **How you use it.** Press S or pick the sticky tool, then click the board. The note appears and you type straight away. Click away to finish. Double-click a sticky to edit it again.
+- **How you use it.** Press S or pick the sticky tool, then click the board. The note appears and you type straight away. Click away to finish; the sticky tool stays on, so the next click makes the next sticky. Press Escape to finish and go back to select in one step. Double-click a sticky to edit it again.
 - **Rules.** A sticky holds text only. The text keeps one readable size; it does not shrink to fit.
 - **Who.** Editor.
 - **Different from FigJam.** In FigJam, dragging a corner shrinks the note and its text. In the MVP the text size never changes.
@@ -290,7 +328,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 #### Two widths and growing height
 
 - **What it is.** A sticky is either square or wide. Its height grows as you type.
-- **How you use it.** Drag the side handle to switch between square and wide, or choose the width in the options.
+- **How you use it.** Select the sticky and click its side handle, the circle on the middle of its right edge, to switch between square and wide. The side handle is the only way to change the width.
 - **Rules.** There are only these two widths. A long paragraph makes the note taller, never wider.
 - **Who.** Editor.
 
@@ -298,7 +336,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 - **What it is.** The name of the person who made the sticky, shown small in its bottom corner.
 - **How you use it.** It appears by itself. A switch in the options hides or shows it, for one sticky or for a whole selection.
-- **Rules.** The name is the display name typed in the members panel, because Pana gives Pizarra the caller's email and id but not a name. A sticky made by a Pana shows "<person>'s Pana". Hiding the name does not remove who wrote it from the data; an editor can show it again.
+- **Rules.** The name is the person's name in the People list, because Pana gives Pizarra the caller's email and id but not a name. A sticky made by a Pana shows "<person>'s Pana". Hiding the name does not remove who wrote it from the data; an editor can show it again.
 - **Who.** Editor can toggle it.
 
 #### Quick-add a neighbour sticky
@@ -313,8 +351,8 @@ The board looks clean and flat. It does not imitate hand drawing.
 #### Shapes
 
 - **What it is.** Rectangle, ellipse and diamond. Used for flows and diagrams.
-- **How you use it.** Press R, O or D, or pick the shape tool, then click or drag on the board.
-- **Rules.** Shapes resize freely. They never show an author name.
+- **How you use it.** Press R, O or D, or pick the shape tool, then click or drag on the board. A click makes a shape 200 by 200; a drag draws its box, and Shift keeps it square (proposed). The tool then goes back to Select.
+- **Rules.** Shapes resize freely from their corners and sides; Shift keeps the proportions. They never show an author name.
 - **Who.** Editor.
 - **Different from FigJam.** FigJam has 14 basic shapes and 16 flowchart shapes. The MVP has three. The rest come in Phase 2.
 
@@ -329,14 +367,14 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 - **What it is.** The colour inside a shape.
 - **How you use it.** Select the shape and pick a colour from the palette, or choose "No fill" to keep only the outline.
-- **Rules.** Colours come from the same fixed palette as stickies. The outline takes its colour from the fill.
+- **Rules.** Colours come from the same fixed palette as stickies. The outline takes its colour from the fill. A new shape takes the last fill picked for a shape, blue at first (decided by Juan, 7 Dec 2026).
 - **Who.** Editor.
 
 #### Text box
 
 - **What it is.** Text on the board that is not inside a shape. Used for titles and instructions.
 - **How you use it.** Press T, click the board and type. Choose one of three sizes: small, medium, large.
-- **Rules.** Click for a box that grows sideways as you type. Drag for a box with a fixed width that wraps.
+- **Rules.** Click for a box that grows sideways as you type. Drag for a box with a fixed width that wraps. Dragging a side handle sets a fixed width. The sizes are 16, 24 and 40 board units; a new text box is medium (proposed). A text box left empty is removed when you stop editing.
 - **Who.** Editor.
 - **Different from FigJam.** FigJam has four fonts, five preset sizes and custom sizes. The MVP has one font and three sizes.
 
@@ -344,7 +382,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 - **What it is.** Simple formatting inside stickies, shapes, text boxes and table cells.
 - **How you use it.** While editing text, select some of it and press Ctrl or Cmd plus B for bold, or use the small formatting bar: bold, bullet list, numbered list, indent, outdent, link. For a link, paste or type the address.
-- **Rules.** A link opens in a new browser tab. It works for viewers too. A numbered list counts by itself as you add or remove lines.
+- **Rules.** A link opens in a new browser tab. It works for viewers too: a viewer clicks the link. An editor's click selects the element as usual, and Ctrl or Cmd plus click opens the link; hovering a link shows its address (decided by Juan, 7 Dec 2026). With nothing selected, the link button adds the address itself as a link. A numbered list counts by itself as you add or remove lines. Enter on an empty list line ends the list.
 - **Nested lists.** A list line can be indented up to three levels, so a card can hold an outline such as "1. Whiteboard, a. Section, i. no grouping". Tab indents the line and Shift plus Tab moves it back. A numbered list counts 1, 2, 3 at the first level, a, b, c at the second and i, ii, iii at the third. Bullets and numbers can be mixed across levels. In a table cell, Tab still moves to the next cell, so indent there with the formatting bar (proposed).
 - **Who.** Editor. Everyone can open links.
 
@@ -353,8 +391,8 @@ The board looks clean and flat. It does not imitate hand drawing.
 #### Arrow tool
 
 - **What it is.** A line with an arrowhead that connects two elements and stays connected.
-- **How you use it.** Press A. Drag from one element to another. While you drag over an element, dots show where the arrow can attach. Drop on a dot and the end is attached.
-- **Rules.** An arrow can attach to shapes, stickies, text boxes, tables and sections. Moving or resizing an attached element moves the arrow with it. An end dropped on empty board stays free and does not follow anything. Deleting an element leaves its arrows with a free end.
+- **How you use it.** Press A. Drag from one element to another. While you drag over an element, dots show where the arrow can attach. Drop on a dot and the end is attached to that side. Drop anywhere else on the element and the end is attached too, on whichever side faces the other end, so it turns as the elements move (built in step 5). To change an end later, select the arrow and drag the handle on that end.
+- **Rules.** An arrow can attach to shapes, stickies, text boxes, tables and sections, not to another arrow, and not with both ends on the same element. Moving or resizing an attached element moves the arrow with it. An end dropped on empty board stays free and does not follow anything. Dragging a selected arrow moves its free ends only. Deleting an element leaves its arrows with a free end where they were. A new end cannot go on a locked element. A new arrow is straight, or takes the style last picked for an arrow.
 - **Who.** Editor.
 
 #### Straight or elbow
@@ -367,8 +405,8 @@ The board looks clean and flat. It does not imitate hand drawing.
 #### Label
 
 - **What it is.** An optional short text on the arrow, such as "yes" or "no".
-- **How you use it.** Double-click the arrow and type.
-- **Rules.** The label sits in the middle of the arrow and moves with it.
+- **How you use it.** Double-click the arrow and type. Enter on a selected arrow, or "Edit label" in its menu, does the same.
+- **Rules.** The label sits half way along the arrow and moves with it. A click on the label selects the arrow. The label has the same bold, lists and links as other text (built in step 5).
 - **Who.** Editor.
 
 ### 6.5 Tables
@@ -376,8 +414,8 @@ The board looks clean and flat. It does not imitate hand drawing.
 #### Basic table
 
 - **What it is.** Rows and columns of text cells, for lists, comparisons and plans.
-- **How you use it.** Pick the table tool, choose the number of rows and columns, and click the board. Click a cell and type. Tab moves to the next cell. Hover a row or column edge and click the plus to add one; select a row or column and press Delete to remove it. Drag the line between two column headers to resize a column.
-- **Rules.** Each cell holds text with the same formatting as a sticky. A row grows in height to fit its tallest cell. Only one person types in a cell at a time, but two people can type in different cells of the same table at once. The whole table moves, copies and deletes as one element.
+- **How you use it.** Pick the table tool, choose the number of rows and columns, and click the board. Click a cell of the selected table (or double-click any table) and type. Tab moves to the next cell; Tab in the last cell adds a row. A selected table shows a handle above each column and beside each row. Hover near the handles and click the plus on a row or column edge to add one there; click a handle to select that row or column and press Delete to remove it. Drag the line between two columns, in the table or between their handles, to resize a column.
+- **Rules.** Each cell holds text with the same formatting as a sticky. A row grows in height to fit its tallest cell. A table has at least one row and one column, and at most 50 rows and 20 columns. A table too big to save in one call (about 90 KB of text) is refused, and the person sees why. The first row is drawn as a header: a light tint behind it and a stronger line under it. Every table has it; it is drawing only, so nothing is stored for it (issue #45, 8 Dec 2026). A switch to turn it off comes with "More for tables" in Phase 2. The whole table moves, copies and deletes as one element. Selecting the table or anything in it, typing in a cell included, holds the whole table: one person works on a table at a time (see 6.7).
 - **Who.** Editor.
 - **Different from FigJam.** No cell colour, no merged cells, no paste from a spreadsheet and no CSV in the MVP. They come in Phase 2.
 
@@ -393,7 +431,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 #### Section colour
 
-- **What it is.** A background colour for the section, for colour coding.
+- **What it is.** A background colour for the section, for colour coding. The colour is light, with a clear border in the same colour, and stays visible on the dark board too.
 - **How you use it.** Select the section and pick a palette colour.
 - **Who.** Editor.
 
@@ -401,7 +439,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 - **What it is.** Protecting an element or a section's frame from being moved or changed by accident.
 - **How you use it.** Select it, then right-click and choose Lock, or press Ctrl or Cmd plus Shift plus L. Do the same to unlock.
-- **Rules.** A locked element cannot be moved, edited, deleted or connected to until someone unlocks it. It shows a small lock when selected. Locking a section locks its frame only; to lock what is inside, select it too (proposed).
+- **Rules.** A locked element cannot be moved, edited, deleted or connected to until someone unlocks it. It shows a small lock when selected. Dragging it says "Locked. Unlock it to move it." (issue #45, 8 Dec 2026). Locking a section locks its frame only; to lock what is inside, select it too (proposed).
 - **Who.** Editor.
 - **Different from FigJam.** Same as FigJam: any editor can lock and unlock.
 
@@ -424,26 +462,27 @@ The board looks clean and flat. It does not imitate hand drawing.
 - **Who.** Everyone.
 - **Different from FigJam.** No live cursors in the MVP. They come in Phase 2.
 
-#### Text lock
+#### Selection lock
 
-- **What it is.** Only one person can type in a given text at a time.
-- **How you use it.** Start editing. Others see "<name> is editing" on that element or table cell.
-- **Rules.** The text lock covers the text only. Others can still move the element. The text lock ends when you click away, or 5 seconds after you stop renewing it, for example if your connection drops. What you type reaches others about once a second while you type. If two people start editing the same text in the same second, the first one keeps it; the other's editor closes, what they typed is dropped, and they see who is editing.
-- **Who.** Applies to everyone who can edit, and to Panas.
+- **What it is.** What you have selected is yours until you let go. Others see who has it and cannot touch it. This is how people see each other working in the MVP.
+- **How you use it.** Select an element, or several. Others see a border in your colour around each one, with your name. Typing in an element is part of having it selected.
+- **Rules.** While you hold an element, nobody else can select, move, resize, restyle, delete or type in it. Selecting anything in a table holds the whole table. The lock ends when you click away, or 5 seconds after your browser stops renewing it, for example if your connection drops. What you type reaches others about once a second while you type. If two people select the same element in the same second, the first one keeps it; the other's selection is dropped, along with anything they typed, and they see who has it. While a Pana changes an element, it holds it in the same way, shown as "<person>'s Pana". Decided 7 Dec 2026; it replaces the earlier text lock, which covered only the text.
+- **Who.** Applies to everyone who can edit, and to Panas. Viewers see the borders.
+- **Different from FigJam.** FigJam shows who has selected what, but lets two people change the same element at once. Pizarra holds it, because changes from others arrive about a second late.
 
 #### Board list
 
 - **What it is.** The home screen of Pizarra: the boards on this Pizarra that you are a member of.
-- **How you use it.** Open Pizarra. Click a board to open it. "New board" creates one, blank or from a template. Each board's menu has rename, duplicate and delete.
-- **Rules.** Duplicate copies the content, not the members. The person who duplicates becomes an editor of the copy, so a guest's copy is not visible only to the host (proposed). Boards hosted by other people are in their shared Pizarra in your sidebar, not in this list.
-- **Who.** Everyone sees their boards. Only the host creates boards. Editors rename, duplicate and delete.
+- **How you use it.** Open Pizarra. Click a board to open it. "New board" creates an empty board; only managers and the admin see it. Each board's menu has rename, duplicate and delete. For a ready layout, ask your Pana (see 6.9). From an open board, "All boards" at the top of the board's name menu comes back here; so does the back button of Pana's frame.
+- **Rules.** The list shows only the boards you are a member of, which for a manager includes the boards they own; the admin sees every board on the host. Creating a board makes you its owner. Duplicate copies the content, not the members, and the person who duplicates becomes the owner of the copy. Boards hosted by other people are in their shared Pizarra in your sidebar, not in this list.
+- **Who.** Everyone sees their boards. Managers and the admin create boards. The owner and the admin rename and delete; duplicating also needs the manager mark, because it creates a board.
 
 #### Trash
 
 - **What it is.** Where deleted boards wait for 15 days before they are gone for good.
-- **How you use it.** Delete a board from its menu and confirm. To bring it back, open "Trash" in the board list and click "Restore".
-- **Rules.** Any editor of a board can delete it and any editor of it can restore it. A board in Trash cannot be opened. After 15 days it is deleted for good, with no way back.
-- **Who.** Editor.
+- **How you use it.** Delete a board from its menu and confirm. Right after, a message offers "Undo". To bring it back later, open "Trash" in the board list and click "Restore". Trash shows how many days each board has left. Once they are over, the board can no longer be restored.
+- **Rules.** The owner of a board or the admin can delete it and restore it. A board in Trash cannot be opened. After 15 days it is deleted for good, with no way back.
+- **Who.** Owner.
 - **Different from FigJam.** FigJam keeps deleted files for 30 days. Pizarra keeps them for 15.
 
 #### Autosave
@@ -454,34 +493,22 @@ The board looks clean and flat. It does not imitate hand drawing.
 #### Members panel
 
 - **What it is.** The list of people on one board, with their roles.
-- **How you use it.** Click "Members" on the board. Type an email and a display name, choose Editor or Viewer, click Add. Change a role with the selector next to a name. Remove a person with the button on their row. The host shows as the first row, with a display name they type once (proposed).
-- **Rules.** A role change applies at once, without the person reloading. Removing someone closes the board for them. The host cannot be removed and is always an editor. The panel reminds you that the person also needs the trick shared with them in Pana; only the host can do that.
-- **Who.** Editor.
+- **How you use it.** Click "Members" on the board. Pick a person by name, choose Editor or Viewer, click Add. The list holds the People list first, then the people in the host's Circle who are not on it yet, marked "From your Circle" (for an owner who is not the admin, "From the admin's Circle"). Adding one of those also adds them to the People list, as "Add from Circle" does. Decided by Juan, 7 Dec 2026. Change a role with the selector next to a name. Remove a person with the button on their row. To hand the board over, choose "Make owner" on a manager's row and confirm. The admin shows as the first row and the owner as the second.
+- **Rules.** You pick people by name; you never type an email, and the panel shows names, not emails. Someone added from the Circle shows their Circle name; everyone else shows the name they typed on their first visit. A role change applies at once, without the person reloading. Removing someone closes the board for them. The admin cannot be removed. The owner cannot be removed; after a handover the old owner becomes an editor. Only a manager can be made owner. A person added from the Circle who has not opened Pizarra yet shows "Hasn't opened Pizarra". The name search ignores case and accents, so "Ramirez" finds "Ramírez". Only the Circle's live connections with an email are offered. If the Circle cannot be read, the panel shows the People list and says so. A hint above the field explains who is missing: it tells an owner to ask the admin, by name, to connect with the person in Pana and share Pizarra with them; it tells the admin to connect with them in their Circle in Pana, share Pizarra with them with the frame's share button, and then pick them. Its InfoTip says only the admin can share Pizarra with someone new, with the frame's share button or in Pana's chat (issue #24, 8 Dec 2026).
+- **Who.** Everyone on the board can open the list. The owner and the admin change it.
 
-### 6.8 Templates and output
+#### People list
 
-#### Built-in templates
+- **What it is.** The admin's list of the people whose Pana can use this host's Pizarra, and who among them is a manager.
+- **How you use it.** The admin opens "People" from the board list. At the top, three short steps say how someone new gets in: "1. Connect with them in your Circle in Pana. 2. Share Pizarra with them: use the share button of this frame, or ask Pana in chat. 3. Add them here from your Circle, or wait: they appear when they open Pizarra." Pizarra cannot open Pana's share panel, so it points to the frame's share button. The first row is the admin: their name, a Badge "Admin · you", the line "Others see this name on boards.", and only Rename in the row's menu. With no name yet, the row says "Add your name" and opens the same Rename dialog. Pizarra asks for this name because a trick cannot learn the host's name. Each other row shows a name, the email under it in small text, and a "Manager" switch. This is the only place Pizarra shows an email: it tells two people with the same name apart. A person who has not opened Pizarra yet has a Badge "Hasn't opened Pizarra", and their second line adds "Share Pizarra with them in Pana if you haven't yet." The row's menu has rename and remove. "Add from Circle" changes the same dialog to a second step: a back button ("People"), the host's Circle with a checkbox per person not yet listed, and one "Add". After adding, the dialog goes back to the list. There is never a dialog on top of the People dialog for this. Decided by Juan, 8 Dec 2026 (issue #24).
+- **Rules.** A person joins the list on their first visit, linked to their Pana user, and types the name others will see; or the admin adds them earlier from the Circle with their Circle name, and they are linked on their first visit. Each person is known by their Pana user. The email is only a hidden key for the first visit: a Circle entry has no Pana user, only a name and an email, so Pizarra matches a person the admin added from the Circle by email once, then knows them by their Pana user. If that email's person is already linked to another Pana user, the visit is refused with "Ask your admin". A person whose Pana email changes later stays the same person. Decided by Juan, 7 Dec 2026 (issue #14). Turning on "Manager" lets the person create and own boards; turning it off keeps the boards they own. Removing a person takes them off every board, and the admin owns their boards. Adding someone to the list does not share Pizarra with them in Pana. Decided 7 Dec 2026.
+- **Who.** The admin. Managers see the list only as the picker in the members panel, where they also see the host's Circle by name (never the email).
+- **Different from FigJam.** FigJam invites by email and has an organisation admin with seats. Pizarra uses Pana users: no emails are typed and there are no seats.
+- **Depends on.** Reading the host's Circle (section 11, item 14). If it fails, people join the list only on their first visit.
 
-- **What it is.** Three ready starts.
-  - **Blank:** an empty board.
-  - **Brainstorm:** a prompt area at the top, free space for stickies, an empty "Clusters" section.
-  - **Retro:** went well, to improve, actions.
-- **How you use it.** Click "New board" and pick one.
-- **Rules.** Template text follows your Pana language, English or Spanish. Everything in a template can be moved and edited after it is placed. For any other layout, ask Pana (see 6.9).
-- **Who.** The host, when creating a board.
+### 6.8 Output
 
-#### Your own templates
-
-- **What it is.** Saving a layout you built so you can reuse it, instead of rebuilding the same board every week.
-- **How you use it.** Select some elements, or nothing for the whole board, and choose "Save as template". Give it a name. It then appears in the template picker next to the built-in ones. You can delete templates there.
-- **Rules.** A template is a copy. Changing it later does not change boards made from it. Templates are kept on the host's Pana. Every member of that host's boards can use them; an editor of any of the host's boards can save and delete them (proposed).
-- **Who.** Editor.
-
-#### Insert a template onto a board
-
-- **What it is.** Adding a template to a board that already has content.
-- **How you use it.** Choose "Insert template" in the board menu, pick one, and click where it should go.
-- **Who.** Editor.
+The MVP has no templates. Built-in templates, your own templates and inserting a template moved to Phase 2 on 7 Dec 2026 (see 7.7): Pana makes any layout on request (see 6.9), and you reuse your own boards by duplicating them or by copying between boards (see 6.1).
 
 #### PNG export
 
@@ -496,19 +523,23 @@ The board looks clean and flat. It does not imitate hand drawing.
 - **What it is.** Your Pana can do on a board everything you can do there, when you ask in chat or on a schedule. This is Pizarra's answer to FigJam's AI. There are no AI buttons inside the board.
 - **How you use it.** Write to your Pana in plain words. For example:
   - "Make a retro board for Friday and invite the team." Pana creates the board with its sections and adds the members.
+  - "Set up a brainstorm on this board." Pana adds the brainstorm layout where there is room.
   - "Put the decisions from ticket ARE-2534 on the board." Pana reads the ticket with its own tools and adds one sticky per decision in a section.
   - "Group these stickies by theme." Pana moves them into themed sections.
   - "Summarise the retro and draft action items." Pana answers in chat and adds an "Actions" section.
   - "Every Sunday night, prepare the weekly area board." A Pana routine copies last week's board, clears the stickies and carries over what is still open.
   - "Draw the onboarding flow." Pana draws shapes and arrows from a description.
+  - "Start a vote on which ideas go first, 3 votes each." Pana starts a round (see 6.14). Later: "Which three won? Put them in a 'Next' section."
 - **Rules.**
-  - **Pana acts as you.** It has your role on that board and nothing more. If you are a viewer, it can only read and summarise. It is not a member of the board.
+  - **Pana acts as you.** It has your role on that board and nothing more. If you are a viewer, it can only read and summarise. It creates boards only if you are a manager, and adds only people from the People list. It is not a member of the board.
   - **Pana asks before deleting.** It tells you in chat what it would delete and waits for your yes.
-  - **Pana does not need to place things itself.** It can say which section new items go in, or leave it out; Pizarra lays them out in a neat grid inside that section, growing it if needed, or beside the board's content.
+  - **Pana does not need to place things itself.** It can say which section new items go in, or leave it out; Pizarra lays them out in a neat grid inside that section, below what is already there, growing it if needed, or beside the board's content. It can move existing items into a section the same way, which is how it groups stickies.
   - **Changes land all at once.** What Pana adds appears in one step. Everyone sees it about one second later, with a soft glow on the new items that fades after about 2 seconds. To take it back, ask your Pana to undo its last change: it remembers what it added and removes it in one step, without asking again.
   - **Its changes are labelled.** "Who is here" and the author name show "<person>'s Pana" (best effort: a Pana that does not label its changes shows as its person, with the same rights).
   - **It answers in chat** with a short summary of what it did and a card that opens the board at the right place.
-  - **It respects the board.** It skips locked elements and text someone is typing in, and says so.
+  - **It respects the board.** It skips locked elements and elements someone has selected, and says so.
+  - **Two recipes.** For a retro and a brainstorm, Pana follows a fixed layout kept in its skill doc, in English and Spanish, so those two boards come out the same every time. Any other layout comes from what you ask for in your own words. These recipes are not templates: there is no picker and nothing stored in Pizarra.
+  - **It does not vote.** A vote is a person's opinion. Pana can start or end a round, if your role allows, and read the results once a round has ended (see 6.14).
   - **Other people's Panas can join the same way.** If Ramírez is an editor on your board, his Pana (Spock) can work on it from Ramírez's chat or routines, as Ramírez.
   - **Integrations come from Pana.** Pizarra has none of its own. Pana brings content from its other tools and puts it on the board as stickies, text or tables.
 - **Who.** Anyone, within their own role.
@@ -529,7 +560,8 @@ The meeting of 4 Dec made this a requirement: Pizarra must feel smooth, not like
 - **What it is.** On a phone you can look at a board, not change it.
 - **How you use it.** Open Pizarra on your phone. Pizarra shows the phone view by itself when it detects a touch screen without a mouse. A banner says "Best on a computer".
 - **What you can do.** Open the board list and a board, pan with one or two fingers, pinch to zoom, use "Fit", and open links.
-- **What you cannot do.** Anything that changes the board. The full phone view comes in Phase 2.
+- **Opening a board.** A board opens where its text can be read: never below 50%. If the whole board fits at 50% or closer, it opens fitted, as on a computer. If not, it opens at 50% on the top-left part of the board, and you pinch out or press "Fit" to see the rest.
+- **What you cannot do.** Anything that changes the board. The board list offers no changes either: no "New board", no Trash, no People, and no rename, duplicate or delete on a card. An admin or a manager with no boards is told to open Pizarra on a computer to make one. The full phone view comes in Phase 2.
 - **Rules.** A tablet with a mouse or trackpad gets the full editor.
 
 ### 6.12 Languages, themes and access for everyone
@@ -537,7 +569,7 @@ The meeting of 4 Dec made this a requirement: Pizarra must feel smooth, not like
 - **Languages.** The whole interface is in English and Spanish and follows your Pana language setting. Board content is not translated.
 - **Themes.** Light and dark, following Pana.
 - **Keyboard.** The toolbar and every dialog can be reached and used with the keyboard alone.
-- **Contrast.** Every preset colour for stickies, shapes and sections is checked for contrast with its text in both themes.
+- **Contrast.** Every preset colour for stickies, shapes and sections is checked for contrast with its text in both themes. In the dark theme, stickies are drawn a little stronger than the design system's tints, so close colours such as cyan, teal and green stay apart, and each colour swatch shows its colour's name on hover (issue #43).
 
 ### 6.13 Easy to start
 
@@ -547,7 +579,7 @@ Ramírez's board of 4 Dec lists "anti intuitivo" as one of FigJam's problems. Pi
 
 - **What it is.** A short hint in the middle of a new, empty board.
 - **How you use it.** It shows by itself. It says, for example: "Press S for a sticky. Hold Space and drag to move around. Or ask your Pana to fill this board."
-- **Rules.** It disappears as soon as the board has one element, and comes back if the board is empty again. Viewers see a shorter text without the tools.
+- **Rules.** It disappears as soon as the board has one element, and comes back if the board is empty again. Viewers see a shorter text without the tools. Keys show as a capital letter in a key cap, the same in the hint, the tips, the shortcuts panel and the tool tooltips (issue #45).
 - **Who.** Everyone.
 
 #### Shortcuts panel
@@ -564,6 +596,50 @@ Ramírez's board of 4 Dec lists "anti intuitivo" as one of FigJam's problems. Pi
 - **Rules.** They show once per person. Closing them is remembered (proposed: in the browser, so a new browser shows them once more). They never show on a phone.
 - **Who.** Everyone. Viewers get only the "move around" tip.
 - **Different from FigJam.** FigJam shows similar tips. Ours are fewer and point at Pana.
+
+### 6.14 Voting
+
+Moved from Phase 2 into the MVP on 7 Dec 2026. In the FigJam design review Camila called it core: voting is what the team uses FigJam for most, and what makes it work is that nobody sees who voted for what.
+
+#### Voting round
+
+- **What it is.** A round in which everyone on the board places a few votes on the ideas they prefer. Votes stay hidden until the round ends; then the totals show.
+- **How you use it.** Click "Vote" in the toolbar, type a prompt (for example "Which ideas first?"), the number of votes each person gets and the time limit, and click "Start". Everyone on the board enters voting mode. The round ends by itself when the time is up; to finish earlier, click "End vote".
+- **Rules.**
+  - **One round at a time per board.** While a round runs, the "Vote" button shows a small dot and its tooltip says "A vote is running". Its label stays "Vote", so the toolbar does not move. Other boards are not affected.
+  - **Votes per person.** 3 unless the starter changes it, from 1 to 20.
+  - **Time limit.** 3 minutes unless the starter changes it, from 1 to 60 minutes, or "No time limit". Everyone sees the time left in the voting bar, for example "2:41 left". In the last 10 seconds the bar turns to the warning colour. At zero the bar says "Time is up", the round ends by itself and the results show for everyone within a few seconds. There is no sound, because a trick cannot play one yet (see 11, fact 4). Added on 8 Dec 2026 (step 14). The time cannot be paused or extended during a round; that comes with the shared timer in Phase 2.
+  - **Who ends it.** The person who started the round, the board's owner or the admin can end it before the time is up. A round with no time limit stays open until one of them ends it.
+  - **Who votes.** Everyone on the board, viewers included. Panas do not vote.
+  - **Phones.** View-only, as everywhere in the MVP. Voting on a phone comes in Phase 2.
+- **Who.** Editor starts a round. The starter, the owner or the admin ends it. Everyone votes.
+- **Different from FigJam.** Same idea as FigJam's voting session, with a time limit too, but without voting with stamps.
+
+#### Voting mode
+
+- **What it is.** How the board behaves for you while a round runs.
+- **How you use it.** A bar at the top shows the prompt, the time left when the round has a time limit, "You have 3 of 5 votes left" and one short line on how to vote, and "End vote" for whoever can end it. Click a sticky, shape or text box to put one of your votes on it: a dot in your colour that only you see. Click the same element again to add another vote. Click one of your dots to take that vote back. Dots are big enough to see and click at any zoom. "Leave vote" takes you back to normal editing; "Vote" brings you back while the round is still open.
+- **Rules.**
+  - **What can get votes.** Stickies, shapes and text boxes. Not arrows, sections or tables; clicking them does nothing and shows a short hint. Locked elements can get votes, because a vote does not change the element. Someone else's selection lock does not block a vote, because voting is not selecting.
+  - **Several votes on one idea** are allowed, as long as you have votes left. With none left, a click adds nothing: a short message says "You have no votes left." and the bar says "No votes left".
+  - **You can change your mind** until the round ends.
+  - **While you are in voting mode, a click votes instead of selecting.** Other people's changes keep arriving as usual.
+  - **Joining late.** Someone who opens the board during a round enters voting mode with all their votes.
+  - **A voted element is deleted** during the round: its votes go back to the voters.
+- **Who.** Everyone on the board.
+
+#### Results
+
+- **What it is.** What everyone sees when a round ends.
+- **How you use it.** When the round ends, each element shows its total, and the ones with the most votes are highlighted: a dashed green frame and a star next to the total, so they cannot be taken for a selection. Click "Clear results" to remove them.
+- **Rules.**
+  - **Hidden while the round runs.** Nobody sees other people's votes or any running totals, so nobody follows the crowd.
+  - **Names are never shown.** Nobody, not even the owner or the admin, sees in Pizarra who voted for what. Pizarra stores each vote with its voter, to count votes left and to stop double counting. As with everything on the board, the admin could read that from the host's data (see 3).
+  - **Results stay on the board** until someone who can edit clears them, or a new round starts. Undo does not touch votes.
+  - **A PNG export** taken after the round shows the totals.
+  - **Pana** can read the results once the round has ended, for example to put the winners in a section (see 6.9).
+- **Who.** Everyone sees the results. Editor clears them.
+- **Different from FigJam.** FigJam can show who voted for what and keeps past rounds. Both are in Phase 2.
 
 ## 7. Phase 2: daily use
 
@@ -645,19 +721,21 @@ These are planned after the MVP. Each is described briefly. Details will be sett
 
 | Feature | What it will do |
 |---|---|
-| Dot voting | A round in which each person places a number of votes on the ideas they prefer, hidden until revealed. |
-| Shared timer | One countdown that everyone on the board sees. |
+| Shared timer | One countdown that everyone on the board sees, not tied to a vote, with pause and "add a minute". A voting round's time limit moved to the MVP on 8 Dec 2026 (6.14). |
 | Stamps | Small marks on anything: thumbs up, thumbs down, star, question mark, check, your initial. |
 | Emoji stamps | Any emoji as a stamp, plus recent ones. |
 | Vote with any stamp | Voters choose which stamp marks their votes. |
 | Stamp sizes | Hold to make a stamp bigger. |
-| Voting results | Keep past rounds, and show who voted for what after the reveal. |
+| Voting results | Keep past rounds, and show who voted for what after the reveal. The basic round is in the MVP (6.14). |
 | A facilitator role | Only if the workshop tools need someone who controls them. To be decided with this phase. |
 
 ### 7.7 Templates and output
 
 | Feature | What it will do |
 |---|---|
+| Built-in templates and a template picker | Blank, Brainstorm and Retro offered under "New board". Moved out of the MVP on 7 Dec 2026: Pana makes boards on request. |
+| Your own templates | Select some elements, or the whole board, and "Save as template". It then appears in the picker. Kept on the host's Pana. |
+| Insert a template onto a board | Add a template to a board that already has content, where you click. |
 | PDF export | One page per section, for sending a session record. |
 | JPG export | A picture of the board in JPG. |
 | Stickies to CSV | One row per sticky: its text and its author. |
@@ -669,7 +747,7 @@ These are planned after the MVP. Each is described briefly. Details will be sett
 | Feature | What it will do | Depends on |
 |---|---|---|
 | Images | Paste, drop or pick an image. Crop it, resize it, add alt text. | Whether a trick can store and serve image files, and the size limits |
-| More for tables | Cell colour, merged cells, moving rows and columns, paste from a spreadsheet, CSV import and export. | Nothing new |
+| More for tables | Cell colour, merged cells, moving rows and columns, paste from a spreadsheet, CSV import and export, a switch to turn the header row off. | Nothing new |
 | Mind maps | A root node with "add child" and "add sibling" buttons; branches arrange themselves. | Nothing new |
 | Link preview cards | Pasting a web address makes a card with the page's title, description and picture. It opens in a new tab. | Whether a trick's back end can fetch outside pages |
 
@@ -878,7 +956,7 @@ This is the full inventory from the six tutorial videos and from Figma's help pa
 
 | FigJam feature | Phase |
 |---|---|
-| Tables: create, rows, columns, cell text, add and delete, resize columns | MVP |
+| Tables: create, rows, columns, cell text, add and delete, resize columns, header row look | MVP |
 | Tables: cell colour, merge, move rows and columns | 2 |
 | Paste from a spreadsheet, CSV import and export | 2 |
 | Mind map: nodes, add child, add sibling, styles | 2 |
@@ -914,9 +992,10 @@ This is the full inventory from the six tutorial videos and from Figma's help pa
 
 | FigJam feature | Phase |
 |---|---|
-| Voting session: prompt, votes per person, hidden until ended | 2 |
-| Votes-left counter | 2 |
-| Votes only on elements | 2 |
+| Voting session: prompt, votes per person, hidden until ended | MVP |
+| Votes-left counter | MVP |
+| Voting time limit, counted down in the voting bar, round ends by itself | MVP |
+| Votes only on elements | MVP (stickies, shapes, text boxes) |
 | Timer: set, start, pause, add a minute, stop | 2 |
 | End-of-timer signal | 2 |
 | Spotlight (present, follow with opt-out) | 2 |
@@ -939,14 +1018,14 @@ This is the full inventory from the six tutorial videos and from Figma's help pa
 
 | FigJam feature | Phase |
 |---|---|
-| Template picker on a new board | MVP (Blank, Brainstorm, Retro) |
-| Insert a template onto a board | MVP |
-| Your own templates | MVP |
+| Template picker on a new board | 2 (Pana makes boards on request in the MVP) |
+| Insert a template onto a board | 2 |
+| Your own templates | 2 |
 | Duplicate a board | MVP |
 | Export to PNG: board, selection, one section, 2× | MVP |
 | Export to PDF, one page per section | 2 |
 | Template search and categories | 2 |
-| More built-in templates | 2 (Pana makes any layout on request in the MVP) |
+| More built-in templates | 2 (Pana makes any layout on request) |
 | Export to JPG | 2 |
 | Stickies to CSV, tables to CSV | 2 |
 | Paste several lines or a CSV as stickies | 3 |
@@ -960,8 +1039,9 @@ This is the full inventory from the six tutorial videos and from Figma's help pa
 
 | FigJam feature | Phase |
 |---|---|
-| Invite by email | MVP |
-| View and edit permissions | MVP (editor and viewer) |
+| Invite by email | MVP, by Pana user: the admin shares Pizarra in Pana, owners pick people from the People list |
+| View and edit permissions | MVP (owner, editor and viewer, plus the admin) |
+| Transfer ownership of a board | MVP (owner or admin) |
 | Trash for deleted boards | MVP (15 days) |
 | File list, rename, new board | MVP |
 | Ask to edit | 2 † |
@@ -970,7 +1050,8 @@ This is the full inventory from the six tutorial videos and from Figma's help pa
 | One list of own and shared boards | 2, after a test |
 | Anyone with the link, passwords | No |
 | Embed a board elsewhere | No |
-| Seats, plans, admin controls | No |
+| Seats, plans | No |
+| Admin controls | MVP (People list and managers) |
 
 ### AI
 
@@ -1013,7 +1094,7 @@ This is the full inventory from the six tutorial videos and from Figma's help pa
 | 3 | A trick can read the clipboard on paste | Paste from other apps; Phase 3 "import a list as stickies" | Paste only works inside Pizarra; lists go through Pana in chat. |
 | 4 | A trick can play a sound | Timer sound at zero (Phase 2) | The timer flashes only. |
 | 5 | The caller's identity holds in real use | Every role check, the member list, "who is here" | Pana confirmed from its server code that the host's Pizarra gets the caller's Pana user id and email, set by the server. Still to see live: a guest who also has their own Pizarra, and the values staying the same over several days. First build step. |
-| 6 | Asking for news once a second holds with about 20 people on the host's Pana | Live changes, who is here, text lock | Updates slow down for everyone. Project gate. |
+| 6 | Asking for news once a second holds with about 20 people on the host's Pana | Live changes, who is here, selection lock | Updates slow down for everyone. Project gate. |
 | 7 | A trick can store and serve image files, and how large | Images, image as section background | Images stay out. |
 | 8 | A trick's back end can fetch outside web pages | Link preview cards | A pasted address stays a plain link. |
 | 9 | How a trick can notify a person | Mentions, comment notifications | People only see mentions when they open the board. |
@@ -1021,8 +1102,9 @@ This is the full inventory from the six tutorial videos and from Figma's help pa
 | 11 | Pana rebuilds a FigJam board well from its PDF and CSV | Phase 3 import | Pana imports stickies and tables from CSV only; layout is rebuilt by hand. |
 | 12 | Whether a guest's change also wakes the host's Pana, which would cost the host tokens | Cost of busy boards | Ask the platform team. |
 | 13 | A trick's back end can list the shares its person accepted and call a shared Pizarra through Pana's local share route | One list of own and shared boards (Phase 2) | Shared boards stay in their own sidebar entries. Ask the platform team for a documented call. |
+| 14 | The host's Pizarra can read the host's Circle with `get_circle` on the Circle trick | "Add from Circle" in the People list, and the Circle people offered in the members panel | People join the list only on their first visit, and the members panel offers only the People list. Pana confirmed the call from code on 7 Dec 2026; it is local only and not documented for tricks, so it can change. |
 
-The caller's name is settled: Pana gives a trick the caller's id and email, not a name or an avatar. Names are the display names typed in the members panel.
+The caller's name is settled: Pana gives a trick the caller's id and email, not a name or an avatar. Names come from the People list: the Circle name, or the name a person types on their first visit.
 
 ### Details the writer filled in (marked "proposed")
 
@@ -1030,13 +1112,14 @@ Juan did not decide these in the session. Each is a default that can be changed.
 
 - Zoom range is 10% to 400%.
 - Deleting a section deletes only its frame. Locking a section locks only its frame.
+- A section placed with a click is 600 by 400; a new section is blue until another colour is picked, and has no name until one is typed ("Section" shows faded). An arrow attaches to a section when let go near its border (step 6).
 - A shape grows in height when its text does not fit.
 - The table tool has a button but no key.
 - Duplicating a board does not copy its members.
 - Changes made while the host is offline wait in the browser and are sent later.
-- Templates are kept on the host's Pana, usable by every member of the host's boards, saved and deleted by any editor of one of them.
-- A person who duplicates a board becomes an editor of the copy.
-- The host types their own display name once, in the members panel, where the host shows as the first row.
+- The admin types their own display name once, in the People list. Everyone else's name is their Circle name or the name they type on their first visit.
+- Taking the manager mark away keeps the boards the person owns.
+- Removing a person from the People list gives their boards to the admin. If their Pana share is still there and they open Pizarra again, they are back on the list with no boards.
 - "Ask your Pana to undo its last change" removes what it added without asking again, because you asked for it.
 - "Import a CSV or a list as stickies" lays the stickies out in a grid.
 - In a table cell, Tab moves to the next cell; list lines there are indented with the formatting bar.
@@ -1049,6 +1132,7 @@ Juan did not decide these in the session. Each is a default that can be changed.
 - The exact fonts. Earlier notes name Zodiak, Inter and JetBrains Mono; the design system's Type tokens are the source and have not been read in detail.
 - Whether Ramírez's side agrees with importing through Pana from PDF and CSV, instead of the Figma API import they proposed and offered to own.
 - Who builds what, if the build is shared with Ramírez's side.
+- Which Pana is the company host: a new company Pana, or Adolfo's for now (FigJam design review, 7 Dec 2026).
 - The name Pizarra must be checked for trademarks before it is shared outside the team.
 
 ## 12. Removed documents and what is still to write
@@ -1070,13 +1154,12 @@ They are still in the repo's git history, in commit `0e01ff9` and earlier.
 This document says what Pizarra does for the person using it. The removed files also said how to build it. Where that part stands now:
 
 - **Technical design and build rules.** Written again for the MVP in `pizarra-tech.md`: build rules, the data model, the `pull` and `sync` calls, roles per call, the list of queries and events, and the gates.
-- **Build prompts.** Not written yet. Juan asked to wait. One prompt per step for Pana, each with a "Done when" line. The old ones do not match the MVP in section 6. New ones are needed for the MVP, Phase 2 and Phase 3, and each one with a screen should name the design system components from section 5.
+- **Build prompts.** Not needed any more: Claude Code writes the code directly (decided 7 Dec 2026). The order of the MVP's build steps, each with a "Done when" line, is in `pizarra-plan.md`. Phase 2 and Phase 3 will get their own plans.
 - **The gates.** The load test (section 11, item 6) and the live check of the caller's identity (item 5). Fullscreen is no longer a gate, because presenting moved to Phase 2.
 
 ### Pana's Notepad
 
-- Pana's Notepad still holds `notes/pizarra-spec.md` and `notes/pizarra-prompts.md`, the old versions. Removing the files here does not remove them there. Until Juan replaces or deletes them, Pana would build the old v1 from them.
-- This document is not in the Notepad yet.
+- Pana's Notepad still holds `notes/pizarra-spec.md` and `notes/pizarra-prompts.md`, the old versions. Juan replaces them with one pointer note (`pizarra-plan.md`, section 7). The docs here are not synced to the Notepad any more.
 
 ## 13. Sources
 
@@ -1086,4 +1169,5 @@ This document says what Pizarra does for the person using it. The removed files 
 - `pana-platform.md` for every platform fact, including Pana's answers of 4 Dec 2026 on sharing, caller identity and Panas acting on tricks.
 - The planning meeting with Ramírez's side on 4 Dec 2026, 2:30pm (Granola notes, "Whiteboard project planning").
 - Juan's decisions in the two sessions of 4 Dec 2026.
+- The FigJam design review with Camila, Adolfo and Ramírez on 7 Dec 2026, 2:45pm (Granola notes, "UnSaaScribe design review: FigJam"), and Juan's decisions on it in a question-by-question session the same day: the selection lock, one company host, the admin and owner roles, Publish and Collaborate, voting in the MVP, and templates out of the MVP.
 - Ramírez's FigJam board "Figjam on Pana", read on 4 Dec 2026, and Juan's decisions on what it showed: nested lists, copy between boards, the three helps in 6.13 and Shift plus 1 moved into the MVP; pen and `.jam` reading unchanged.

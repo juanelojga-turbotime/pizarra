@@ -1,0 +1,215 @@
+// Boot, language, theme and routing (pizarra-frontend.md, section 4).
+// The board list is the start screen; ?board=<id> opens a board once it is found
+// in the caller's own list; ?probe=1 opens the probe screen of step 1.
+import { makeApi } from './api.js';
+import { pickLanguage, makeT } from './i18n.js';
+import { startProbe } from './probe.js';
+import { boardSearch, pickStart } from './nav.js';
+import { copyName, renderList, renderListFailure, renderListLoading } from './ui/list.js';
+import { openNewBoard, openRename } from './ui/newboard.js';
+import { openBoard } from './ui/board.js';
+import { askMyName } from './ui/name.js';
+import { openPeople } from './ui/people.js';
+import { openTrash } from './ui/trash.js';
+import { confirmAction } from './ui/confirm.js';
+import { toast, toastError } from './ui/notices.js';
+import { makeClipboard } from './clipboard.js';
+import { isPhone, watchPhone } from './phone.js';
+
+// Every address parameter the GUI reads goes through here and is declared under
+// "links" in manifest.json. Values are untrusted: only shown as text, or looked up.
+export function params() {
+  const q = new URLSearchParams(location.search);
+  return { board: q.get('board'), probe: q.get('probe'), phone: q.get('phone') };
+}
+
+export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
+  const lang = pickLanguage(navigator.languages || [navigator.language]);
+  document.documentElement.lang = lang;
+  const t = makeT(lang);
+  const api = makeApi(trick);
+  const view = document.getElementById('view');
+  const p = params();
+  if (p.probe === '1') {
+    startProbe({ view, api, t, lang, params: p, sdkUrl, sdkError });
+    return;
+  }
+
+  const cameras = new Map(); // board id -> camera, kept while this tab is open
+  // The in-memory clipboard: kept while this tab is open, so a copy on one
+  // board pastes on another board of this host (pizarra-frontend.md, section 13).
+  const clipboard = makeClipboard();
+  let screen = null;         // the open board, if any
+  let screenId = null;       // its id
+  // The phone view (phone.js): a change of device opens the board again in
+  // the other view, at the same place.
+  let phone = isPhone();
+  document.body.classList.toggle('pizarra-phone', phone);
+  watchPhone((next) => {
+    if (next === phone) return;
+    phone = next;
+    document.body.classList.toggle('pizarra-phone', phone);
+    if (screen && screenId) showBoard(screenId);
+    else if (lastList) showList(lastList);
+  });
+  let listToken = 0;
+  let lastList = null; // the list on screen, drawn again when the device changes
+
+  function closeBoard() {
+    lastList = null;
+    screen?.destroy();
+    screen = null;
+    screenId = null;
+    document.body.classList.remove('screen-board');
+  }
+
+  let loadError = null; // why the last list_boards failed
+  async function loadBoards() {
+    try {
+      return await api.listBoards();
+    } catch (err) {
+      loadError = err;
+      toastError(t, err);
+      return null;
+    }
+  }
+
+  function showListFailure(onRetry = () => showList()) {
+    lastList = null;
+    renderListFailure(view, t, loadError, onRetry);
+  }
+
+  async function showList(data) {
+    closeBoard();
+    const token = ++listToken;
+    if (!data) {
+      renderListLoading(view, t);
+      data = await loadBoards();
+    }
+    if (token !== listToken || screen) return;
+    if (!data) { showListFailure(); return; }
+    lastList = data;
+    renderList({
+      view, t, lang, data, phone,
+      onOpen: (board) => {
+        history.pushState({ board: board.id }, '', boardSearch(location.search, board.id));
+        showBoard(board.id);
+      },
+      onNew: () => openNewBoard({ t, api, onCreated: (board) => {
+        history.pushState({ board: board.id }, '', boardSearch(location.search, board.id));
+        showBoard(board.id);
+      } }),
+      onRename: (board) => openRename({ t, api, board, onRenamed: () => showList() }),
+      onDuplicate: (board) => duplicateBoard(board),
+      onDelete: (board) => deleteBoard(board),
+      onTrash: () => openTrash({ t, api, onRestored: () => showList() }),
+      onPeople: () => openPeople({ t, api, adminName: data.admin_name, onChanged: () => showList() }),
+    });
+    view.focus({ preventScroll: true });
+    askNameOnce(data);
+  }
+
+  // Duplicate from the card menu: the copy is named "<name> (copy)" and can be
+  // renamed like any board. Content only; the caller owns the copy.
+  async function duplicateBoard(board) {
+    const name = copyName(t, board.name);
+    try {
+      await api.duplicateBoard(board.id, name);
+      toast(t('list.duplicated'));
+    } catch (err) {
+      toastError(t, err);
+    }
+    showList();
+  }
+
+  // Delete from the card menu, after an AlertDialog. The board goes to Trash;
+  // the Toast's Undo restores it at once.
+  async function deleteBoard(board) {
+    const yes = await confirmAction({ t, title: t('list.deleteTitle', { name: board.name }),
+      text: t('list.deleteText'), confirmLabel: t('list.deleteConfirm'), destructive: true });
+    if (!yes) return;
+    try {
+      await api.deleteBoard(board.id);
+      toast(t('list.deleted', { name: board.name }), { action: t('common.undo'), onAction: async () => {
+        try {
+          await api.restoreBoard(board.id);
+        } catch (err) {
+          toastError(t, err);
+        }
+        showList();
+      } });
+    } catch (err) {
+      toastError(t, err);
+    }
+    showList();
+  }
+
+  // A guest's first visit: the People list has no name for them yet, so ask
+  // before anything else (pizarra-frontend.md, section 4, "Your name").
+  let asking = false;
+  function askNameOnce(data) {
+    if (!data || data.is_admin || data.my_name !== null || asking) return;
+    asking = true;
+    askMyName({ t, api, onDone: () => { asking = false; if (!screen) showList(); } });
+  }
+
+  function showBoard(id) {
+    closeBoard();
+    listToken++;
+    document.body.classList.add('screen-board');
+    screenId = id;
+    screen = openBoard({
+      view, api, t, lang, boardId: id,
+      savedCamera: cameras.get(id),
+      clipboard,
+      phone,
+      onCamera: (cam) => cameras.set(id, cam),
+      onLeave: (err) => leaveBoard(err),
+    });
+  }
+
+  // The board closed itself (removed, in Trash, ...): back to the list, with a Toast.
+  function leaveBoard(err) {
+    closeBoard();
+    if (err) toastError(t, err);
+    if (history.state && history.state.board && window.navigation && navigation.canGoBack) {
+      navigation.back(); // popstate shows the list
+    } else {
+      history.replaceState({}, '', boardSearch(location.search, null));
+      showList();
+    }
+  }
+
+  window.addEventListener('popstate', (e) => {
+    const id = e.state && e.state.board;
+    if (id) showBoard(id);
+    else showList();
+  });
+
+  // The start decision. Retry after a failed start runs it again, so a
+  // ?board= link still opens once the list loads.
+  async function boot() {
+    const token = ++listToken;
+    renderListLoading(view, t);
+    const data = await loadBoards();
+    if (token !== listToken || screen) return;
+    const first = pickStart(params(), data ? data.boards : null);
+    if (first.screen === 'failed') {
+      // The list did not load (offline, ...): ?board= stays in the address.
+      showListFailure(boot);
+      return;
+    }
+    if (first.screen === 'board') {
+      history.replaceState({ board: first.board }, '', boardSearch(location.search, first.board));
+      showBoard(first.board);
+      askNameOnce(data);
+      return;
+    }
+    history.replaceState({}, '', boardSearch(location.search, null));
+    if (first.notice) toast(t(first.notice));
+    showList(data);
+  }
+
+  await document.fonts?.ready;
+  await boot();
+}

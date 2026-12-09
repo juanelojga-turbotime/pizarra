@@ -1,0 +1,220 @@
+{
+  "id": "com.turbo.pizarra",
+  "name": "Pizarra",
+  "version": "0.13.10",
+  "icon": "hugeicons:pen-tool-03",
+  "links": {
+    "board": "the id of a board, from list_boards; read on boot and looked up before use",
+    "probe": "1 opens the probe screen, which checks what the platform gives the trick",
+    "phone": "1 shows the read-only phone view on any device, to check it on a computer"
+  },
+  "events": {
+    "sync": {
+      "schema": {
+        "board_id": "string",
+        "since_version": "integer",
+        "changes": "string",
+        "presence": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "probe_echo": {
+      "schema": {
+        "text": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "create_board": {
+      "schema": {
+        "name": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "rename_board": {
+      "schema": {
+        "board_id": "string",
+        "name": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "duplicate_board": {
+      "schema": {
+        "board_id": "string",
+        "name": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "delete_board": {
+      "schema": {
+        "board_id": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "restore_board": {
+      "schema": {
+        "board_id": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "set_member": {
+      "schema": {
+        "board_id": "string",
+        "person_id": "string",
+        "role": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "add_circle_member": {
+      "schema": {
+        "board_id": "string",
+        "circle_key": "string",
+        "role": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "remove_member": {
+      "schema": {
+        "board_id": "string",
+        "person_id": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "set_owner": {
+      "schema": {
+        "board_id": "string",
+        "person_id": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "set_admin_name": {
+      "schema": {
+        "display_name": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "set_my_name": {
+      "schema": {
+        "display_name": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "add_person": {
+      "schema": {
+        "email": "string",
+        "display_name": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "set_person": {
+      "schema": {
+        "person_id": "string",
+        "display_name": "string",
+        "manager": "boolean"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "remove_person": {
+      "schema": {
+        "person_id": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "start_vote": {
+      "schema": {
+        "board_id": "string",
+        "prompt": "string",
+        "votes_each": "integer",
+        "minutes": "integer"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "end_vote": {
+      "schema": {
+        "board_id": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "vote": {
+      "schema": {
+        "board_id": "string",
+        "element_id": "string",
+        "delta": "integer",
+        "via": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "clear_vote_results": {
+      "schema": {
+        "board_id": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "housekeeping": {
+      "schema": {},
+      "handler": "scripts/run.sh"
+    }
+  },
+  "queries": {
+    "pull": {
+      "params": {
+        "board_id": "string",
+        "since_version": "string",
+        "presence": "string"
+      },
+      "handler": "scripts/run.sh",
+      "returns": "object"
+    },
+    "overview": {
+      "params": {},
+      "handler": "scripts/run.sh",
+      "returns": "object"
+    },
+    "probe": {
+      "params": {},
+      "handler": "scripts/run.sh",
+      "returns": "object"
+    },
+    "list_boards": {
+      "params": {},
+      "handler": "scripts/run.sh",
+      "returns": "object"
+    },
+    "get_board": {
+      "params": {
+        "board_id": "string",
+        "cursor": "string"
+      },
+      "handler": "scripts/run.sh",
+      "returns": "object"
+    },
+    "read_board_text": {
+      "params": {
+        "board_id": "string"
+      },
+      "handler": "scripts/run.sh",
+      "returns": "object"
+    },
+    "list_members": {
+      "params": {
+        "board_id": "string"
+      },
+      "handler": "scripts/run.sh",
+      "returns": "object"
+    },
+    "list_people": {
+      "params": {},
+      "handler": "scripts/run.sh",
+      "returns": "object"
+    },
+    "read_circle": {
+      "params": {},
+      "handler": "scripts/run.sh",
+      "returns": "object"
+    },
+    "list_trash": {
+      "params": {},
+      "handler": "scripts/run.sh",
+      "returns": "object"
+    }
+  }
+}

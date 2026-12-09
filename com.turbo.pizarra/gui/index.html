@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Pizarra</title>
+  <script>
+    // Theme boot (design system docs/design.md): the frame does not inherit the app theme.
+    function applyTheme(theme) {
+      document.documentElement.dataset.theme = theme === 'dark' ? 'dark' : 'light';
+    }
+    (function bootTheme() {
+      let theme = new URLSearchParams(location.search).get('theme');
+      if (theme !== 'light' && theme !== 'dark') {
+        theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      applyTheme(theme);
+      window.addEventListener('message', event => {
+        if (event.source === parent && event.data && event.data.type === 'pana:theme') {
+          applyTheme(event.data.theme);
+        }
+      });
+      parent.postMessage({ type: 'pana:theme-request' }, '*');
+    })();
+  </script>
+  <link rel="stylesheet" href="design/pana.css">
+  <link rel="stylesheet" href="app.css">
+  <script src="design/pana.js"></script>
+</head>
+<body>
+  <main id="view" tabindex="-1"></main>
+  <script type="module">
+    // {{CP_BASE_URL}} is replaced only in .html files, so the SDK import lives here.
+    // It is imported dynamically so the probe can still show a page, and say so, if it fails.
+    import { start } from './app.js';
+    const sdkUrl = '{{CP_BASE_URL}}/sdk/trick.v3.js';
+    let trick = null;
+    let sdkError = null;
+    try {
+      const { Trick } = await import(sdkUrl);
+      trick = Trick({ id: location.pathname.split('/')[2] });
+    } catch (err) {
+      sdkError = String((err && err.message) || err);
+    }
+    start(trick, { sdkUrl, sdkError });
+  </script>
+</body>
+</html>
