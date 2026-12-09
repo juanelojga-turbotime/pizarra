@@ -626,8 +626,7 @@ def person_from_circle(conn, email, name):
 
 def set_person(caller):
     """Changes the name and manager mark of a person in the list. An empty name
-    keeps the stored one, so the Manager switch never names someone who has not
-    typed their own name yet."""
+    keeps the stored one, so the Manager switch never changes a name."""
     admin_only(caller)
     person_id = person_id_of(payload("person_id"))
     name = check_text(payload("display_name"), "display_name", limits.MAX_DISPLAY_NAME, empty_ok=True)
@@ -713,6 +712,17 @@ def fetch_circle(timeout=CIRCLE_TIMEOUT):
             seen.add(email)
             out.append((name, email))
     return out
+
+
+def circle_name_of(email):
+    """The Circle's name for an email, or "" when the Circle has none or cannot
+    be read: a guest's first visit never fails or waits long on the Circle."""
+    try:
+        circle = fetch_circle(LIST_CIRCLE_TIMEOUT)
+    except Fail:
+        return ""
+    email = norm_email(email)
+    return next((n for n, e in circle if e == email), "")
 
 
 def circle_name(name, email):
@@ -811,9 +821,10 @@ def run(name):
         raise Fail("bad_input", "%s is a %s, not a %s." % (name, kind, given))
     caller = read_caller()
     if name not in NO_PERSON and not is_admin(caller):
-        # Every call adds or binds the guest's People row (section 11).
+        # Every call adds or binds the guest's People row (section 11), named
+        # from the Circle or the email (issue #65).
         with db.Opened() as conn:
-            me(conn, caller)
+            me(conn, caller, name_for=circle_name_of)
     out = {"ok": True}
     out.update(fn(caller))
     return out

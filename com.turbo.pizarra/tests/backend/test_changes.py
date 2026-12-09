@@ -16,7 +16,7 @@ class CreateTest(SyncCase):
         got = {c["id"]: c for c in r["changes"]}
         self.assertEqual(set(got), {a["id"], b["id"]})
         c = got[a["id"]]
-        self.assertEqual((c["author"], c["author_name"], c["author_via"]), ("user_ana", "ana", ""))
+        self.assertEqual((c["author"], c["author_name"], c["author_via"]), ("user_ana", "Ana", ""))
         self.assertEqual((c["version"], c["updated_by"], c["via"], c["deleted"]), (1, "user_ana", "", False))
         self.assertEqual(self.version(), (1, 2))
 
