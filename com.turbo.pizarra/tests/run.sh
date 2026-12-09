@@ -15,4 +15,5 @@ if [ "${1:-}" = "e2e" ]; then
   echo "== browser flows"
   node "$TESTS/e2e/probe.mjs"
   node "$TESTS/e2e/flows.mjs"
+  node "$TESTS/e2e/groups.mjs"
 fi

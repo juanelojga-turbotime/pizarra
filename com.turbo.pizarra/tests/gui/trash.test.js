@@ -11,32 +11,35 @@ import { boardMenuItems } from '../../gui/ui/menu.js';
 const t = makeT('en');
 const values = (items) => items.filter((i) => i.value).map((i) => i.value);
 
+const DESIGN = { id: 'D'.repeat(16), name: 'Design', manager: false };
+
 test('card menu: rename, duplicate and delete for the owner and the admin only', () => {
-  const manager = { isAdmin: false, isManager: true };
-  assert.deepEqual(values(cardMenuItems(t, { role: 'owner' }, manager)), ['rename', 'duplicate', 'delete']);
-  assert.deepEqual(values(cardMenuItems(t, { role: 'admin' }, { isAdmin: true, isManager: true })),
+  const member = { isAdmin: false, groups: [DESIGN] };
+  assert.deepEqual(values(cardMenuItems(t, { role: 'owner' }, member)), ['rename', 'duplicate', 'delete']);
+  assert.deepEqual(values(cardMenuItems(t, { role: 'admin' }, { isAdmin: true, groups: [] })),
     ['rename', 'duplicate', 'delete']);
-  assert.deepEqual(values(cardMenuItems(t, { role: 'editor' }, manager)), []);
-  assert.deepEqual(values(cardMenuItems(t, { role: 'viewer' }, manager)), []);
-  assert.ok(cardMenuItems(t, { role: 'owner' }, manager).find((i) => i.value === 'delete').destructive);
+  assert.deepEqual(values(cardMenuItems(t, { role: 'editor' }, member)), []);
+  assert.deepEqual(values(cardMenuItems(t, { role: 'viewer' }, member)), []);
+  assert.ok(cardMenuItems(t, { role: 'owner' }, member).find((i) => i.value === 'delete').destructive);
 });
 
 test('card menu and board menu: a Group manager gets the owner\'s items (issue #76)', () => {
-  const inGroup = { isAdmin: false, isManager: true };
+  const inGroup = { isAdmin: false, groups: [{ ...DESIGN, manager: true }] };
   assert.deepEqual(values(cardMenuItems(t, { role: 'group_manager' }, inGroup)), ['rename', 'duplicate', 'delete']);
   assert.deepEqual(values(boardMenuItems(t, 'group_manager')), values(boardMenuItems(t, 'owner')));
 });
 
-test('card menu: an owner who lost the manager mark cannot duplicate', () => {
-  assert.deepEqual(values(cardMenuItems(t, { role: 'owner' }, { isAdmin: false, isManager: false })),
+test('card menu: an owner in no Group any more cannot duplicate', () => {
+  assert.deepEqual(values(cardMenuItems(t, { role: 'owner' }, { isAdmin: false, groups: [] })),
     ['rename', 'delete']);
 });
 
-test('Trash shows for the admin, managers, and anyone with a board in Trash', () => {
-  assert.equal(showsTrash({ is_admin: true, is_manager: true, in_trash: 0 }), true);
-  assert.equal(showsTrash({ is_admin: false, is_manager: true, in_trash: 0 }), true);
-  assert.equal(showsTrash({ is_admin: false, is_manager: false, in_trash: 1 }), true);
-  assert.equal(showsTrash({ is_admin: false, is_manager: false, in_trash: 0 }), false);
+test('Trash shows for the admin, Group managers, and anyone with a board in Trash', () => {
+  assert.equal(showsTrash({ is_admin: true, groups: [], in_trash: 0 }), true);
+  assert.equal(showsTrash({ is_admin: false, groups: [{ ...DESIGN, manager: true }], in_trash: 0 }), true);
+  assert.equal(showsTrash({ is_admin: false, groups: [DESIGN], in_trash: 0 }), false);
+  assert.equal(showsTrash({ is_admin: false, groups: [], in_trash: 1 }), true);
+  assert.equal(showsTrash({ is_admin: false, groups: [], in_trash: 0 }), false);
 });
 
 test('a copy name keeps its suffix within MAX_NAME', () => {
