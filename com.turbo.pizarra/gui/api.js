@@ -109,9 +109,10 @@ export function makeApi(trick, { setTimer = setTimeout, clearTimer = clearTimeou
     setPerson: (personId, displayName, manager) =>
       call('event', 'set_person', { person_id: personId, display_name: displayName, manager: !!manager }),
     removePerson: (personId) => call('event', 'remove_person', { person_id: personId }),
-    // Ask to make boards (issue #66): a guest asks, the admin dismisses or turns on Manager.
-    requestManager: () => call('event', 'request_manager', {}),
-    dismissManagerRequest: (personId) => call('event', 'dismiss_manager_request', { person_id: personId }),
+    // Asking for access (issue #81): a person in no Group asks, with an optional
+    // note; the admin or any Group manager dismisses, or adds them to a Group.
+    requestAccess: (note = '') => call('event', 'request_access', { note }),
+    dismissAccessRequest: (personId) => call('event', 'dismiss_access_request', { person_id: personId }),
     // Groups (issue #75): the admin keeps them; the admin and a Group's managers add and remove people.
     listGroups: () => call('query', 'list_groups', {}),
     createGroup: (name) => call('event', 'create_group', { name }),

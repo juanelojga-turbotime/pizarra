@@ -17,6 +17,7 @@ MAX_EMAIL = 254              # an email address, in characters
 MAX_GROUPS = 50              # Groups on the host
 MAX_GROUP_PEOPLE = 200       # people in one Group, managers included
 MAX_GROUP_NAME = 60          # a Group's name, in characters
+MAX_ACCESS_NOTE = 200        # the note with an access request, in characters
 
 # Content
 MAX_TEXT = 10000             # each text, label and table cell, in UTF-16 units

@@ -6,6 +6,7 @@ import { pickLanguage, makeT } from './i18n.js';
 import { startProbe } from './probe.js';
 import { boardSearch, pickStart } from './nav.js';
 import { copyName, renderList, renderListFailure, renderListLoading } from './ui/list.js';
+import { askForAccess } from './ui/access.js';
 import { openNewBoard, openRename } from './ui/newboard.js';
 import { openBoard } from './ui/board.js';
 import { askMyName } from './ui/name.js';
@@ -103,23 +104,12 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
       onDuplicate: (board) => duplicateBoard(board),
       onDelete: (board) => deleteBoard(board),
       onTrash: () => openTrash({ t, api, onRestored: () => showList() }),
-      onPeople: () => openPeople({ t, api, adminName: data.admin_name, onChanged: () => showList() }),
-      onAskAdmin: () => askAdmin(data),
+      onPeople: () => openPeople({ t, api, lang, adminName: data.admin_name, isAdmin: data.is_admin,
+        onChanged: () => showList() }),
+      onAsk: async (note) => { await askForAccess({ t, api, note }); showList(); },
     });
     view.focus({ preventScroll: true });
     askNameOnce(data);
-  }
-
-  // "Ask to make boards" (issue #66): the admin sees the request in People.
-  async function askAdmin(data) {
-    try {
-      // requested false: already a manager (the reloaded list shows "New board"), nothing was sent.
-      const reply = await api.requestManager();
-      if (reply.requested) toast(data.admin_name ? t('list.askSent', { name: data.admin_name }) : t('list.askSentNoName'));
-    } catch (err) {
-      toastError(t, err);
-    }
-    showList();
   }
 
   // Duplicate from the card menu: the copy is named "<name> (copy)" and can be

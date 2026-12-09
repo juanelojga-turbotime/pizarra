@@ -3,20 +3,23 @@
 // - the list: the three sharing steps, then the admin's own row ("Admin · you",
 //   Rename only), then one row per person: name, the email as a second line (the
 //   one place the email shows, to tell two people apart), "Hasn't opened Whiteboard"
-//   with a share hint, a Manager Switch, and a Dropdown with rename and remove.
+//   with a share hint, the person's Groups, and a Dropdown with rename and remove.
+// - "{n} asking" (issue #81): above the list, the access requests, oldest first,
+//   each with "Add to Group" and "Dismiss request". A Group manager's People
+//   opens on them when there are any.
 // - "Add from Circle": the body is swapped (never a second Dialog) for the host's
 //   Circle, a checkbox per person not yet listed, a back Button and one Add.
 // - "Groups" (issue #77): the body is swapped for the Groups view (ui/groups.js).
-//   A Group manager's People is that view alone: they keep no names or emails.
+//   A Group manager's People is that view and the requests: they keep no names or emails.
 // Calls name people by their person id. Nobody types an email.
-import { h, spinner } from './dom.js';
+import { h, newId, spinner } from './dom.js';
 import { icon } from '../icons.js';
-import { initials } from '../format.js';
+import { ago, initials } from '../format.js';
 import { askName, openPanel } from './panel.js';
 import { confirmAction } from './confirm.js';
 import { errorText, toast, toastError } from './notices.js';
 import { MAX_DISPLAY_NAME } from '../limits.js';
-import { openGroupsView } from './groups.js';
+import { openGroupsView, visibleGroups } from './groups.js';
 
 function avatar(name) {
   return h('span', { className: 'pana-avatar pana-avatar--sm', 'aria-hidden': 'true' },
@@ -30,11 +33,18 @@ function banner(text) {
         h('div', { className: 'pana-banner__description' }, text))));
 }
 
-// People who ask to make boards first, oldest request first; then the rest in
-// the order list_people gave (issue #66). No DOM: tests import it.
+// The people who ask for access, oldest request first (issue #81). list_people
+// gives a request only while the person is in no Group. No DOM: tests import it.
 export function askingFirst(people) {
-  const asking = people.filter((p) => p.manager_requested_at).sort((a, b) => a.manager_requested_at - b.manager_requested_at);
-  return [...asking, ...people.filter((p) => !p.manager_requested_at)];
+  return (people || []).filter((p) => p.access_requested_at)
+    .sort((a, b) => a.access_requested_at - b.access_requested_at);
+}
+
+// What "Add to Group" does on a request row: nothing to add to, one Group (go
+// straight to its "Add people" step), or a menu of Groups. No DOM: tests import it.
+export function addTargets(groups, isAdmin) {
+  const list = visibleGroups(groups, isAdmin);
+  return { kind: list.length === 0 ? 'none' : list.length === 1 ? 'one' : 'menu', groups: list };
 }
 
 // The Groups each person is in, from list_groups (the admin gets every Group with
@@ -49,9 +59,9 @@ export function groupsByPerson(groups) {
 
 // onChanged: the admin's name changed, a request was answered or a Group changed
 // (the board list shows all three). isAdmin false: a Group manager, who gets the
-// Groups view only. myId: the caller's person id, if known (a Group manager may
-// take themself out of a Group).
-export function openPeople({ t, api, adminName, onChanged, isAdmin = true, myId = null }) {
+// requests and the Groups view only. myId: the caller's person id, if known (a
+// Group manager may take themself out of a Group). lang: for "asked {time}".
+export function openPeople({ t, api, lang = 'en', adminName, onChanged, isAdmin = true, myId = null }) {
   const nameOf = (p) => p.display_name || t('members.noName');
   const body = h('div', { className: 'people' });
   const add = h('button', { type: 'button', className: 'pana-button pana-button--secondary people-from-circle' },
@@ -61,6 +71,7 @@ export function openPeople({ t, api, adminName, onChanged, isAdmin = true, myId 
   const panel = openPanel({ title: t('people.title'), body, footer: [groupsBtn, add], t, form: false, width: 560 });
   const footer = add.parentElement;
   let people = [];
+  let groups = [];
   let groupsOf = {};
   let layers = [];
   let name = adminName || '';
@@ -74,13 +85,16 @@ export function openPeople({ t, api, adminName, onChanged, isAdmin = true, myId 
 
   async function load() {
     try {
-      const [list, groups] = await Promise.all([api.listPeople(),
+      const [list, reply] = await Promise.all([api.listPeople(),
         api.listGroups().catch(() => ({ groups: [] }))]); // the badges are a help, not a must
       people = list.people;
-      groupsOf = groupsByPerson(groups.groups);
+      groups = reply.groups || [];
+      groupsOf = groupsByPerson(groups);
       if (step === 'list') render();
+      else if (step === 'requests') renderRequests();
     } catch (err) {
       toastError(t, err);
+      if (step === 'requests' && !people.length) showGroups();
     }
   }
 
@@ -121,11 +135,11 @@ export function openPeople({ t, api, adminName, onChanged, isAdmin = true, myId 
     await load();
   }
 
-  // "Dismiss request" on a row that asks to make boards (issue #66). Turning on
-  // Manager answers a request too: the back end clears it.
+  // "Dismiss request" (issue #81): the admin or any Group manager. Adding the
+  // person to a Group answers a request too: the back end clears it.
   async function dismiss(p) {
     try {
-      await api.dismissManagerRequest(p.id);
+      await api.dismissAccessRequest(p.id);
       toast(t('people.dismissed', { name: nameOf(p) }));
     } catch (err) {
       toastError(t, err);
@@ -169,13 +183,61 @@ export function openPeople({ t, api, adminName, onChanged, isAdmin = true, myId 
     h('span', { 'aria-hidden': g.manager ? 'true' : null }, g.name))));
   }
 
+  // "Add to Group" on a request: the Groups view's "Add people" step, with the
+  // person ticked. With several Groups, a menu picks one first.
+  function addToGroupButton(p) {
+    const { kind, groups: targets } = addTargets(groups, isAdmin);
+    const btn = h('button', { type: 'button', className: 'pana-button pana-button--secondary pana-button--sm people-add-to-group' },
+      icon('user-add-01', 'pana-icon pana-icon--sm'), t('people.addToGroup'));
+    if (kind === 'none') {
+      btn.setAttribute('aria-disabled', 'true');
+      btn.title = t('people.noGroupYet');
+      return btn;
+    }
+    const go = (groupId) => showGroups({ groupId, personId: p.id });
+    if (kind === 'one') {
+      btn.setAttribute('aria-label', t('people.addToGroupIn', { group: targets[0].name }));
+      btn.addEventListener('click', () => go(targets[0].id));
+      return btn;
+    }
+    const menu = window.PanaMenu?.attach(btn, targets.map((g) => ({ label: g.name, value: g.id })), go, { align: 'end' });
+    if (menu?.el) { panel.el.append(menu.el); layers.push(menu.el); }
+    return btn;
+  }
+
+  function askingRow(p) {
+    const who = nameOf(p);
+    const dismissBtn = h('button', { type: 'button', className: 'pana-button pana-button--ghost pana-button--sm people-dismiss' },
+      t('people.dismiss'));
+    dismissBtn.addEventListener('click', () => dismiss(p));
+    return h('li', { className: 'pana-list__item pana-list__item--wrap members-row people-asking__row' },
+      h('span', { className: 'pana-list__start' }, avatar(who)),
+      h('span', { className: 'pana-list__content' },
+        h('span', { className: 'pana-list__title' }, who),
+        p.access_note ? h('span', { className: 'pana-list__description people-asking__note' },
+          t('people.askNote', { note: p.access_note })) : null,
+        h('span', { className: 'pana-list__description' },
+          t('people.askedWhen', { when: ago(p.access_requested_at, lang) }))),
+      h('span', { className: 'pana-list__end members-row__end people-asking__actions' },
+        addToGroupButton(p), dismissBtn));
+  }
+
+  // The "{n} asking" section, or null when nobody asks.
+  function askingSection() {
+    const asking = askingFirst(people);
+    if (!asking.length) return null;
+    const title = t(asking.length === 1 ? 'people.askingOne' : 'people.asking', { n: asking.length });
+    return h('section', { className: 'people-asking', 'aria-label': title },
+      h('h3', { className: 'members-heading' }, title),
+      h('ul', { className: 'pana-list pana-list--divided members-list', role: 'list', 'aria-label': title },
+        asking.map(askingRow)));
+  }
+
   function row(p) {
     const who = nameOf(p);
     // No Manager switch since 0.14.0: Groups decide who creates boards (issue #76).
-    const asks = !!p.manager_requested_at;
-    const actions = { rename: () => rename(p), remove: () => remove(p), dismiss: () => dismiss(p) };
+    const actions = { rename: () => rename(p), remove: () => remove(p) };
     const more = moreButton(t('members.moreFor', { name: who }), [
-      ...(asks ? [{ label: t('people.dismiss'), value: 'dismiss' }] : []),
       { label: t('people.rename'), value: 'rename' },
       { label: t('people.remove'), value: 'remove', destructive: true },
     ], (value) => actions[value]?.());
@@ -187,7 +249,6 @@ export function openPeople({ t, api, adminName, onChanged, isAdmin = true, myId 
           p.joined ? p.email : t('people.notOpenedHint', { email: p.email })),
         groupBadges(groupsOf[p.id])),
       h('span', { className: 'pana-list__end members-row__end' },
-        asks ? h('span', { className: 'pana-badge pana-badge--orange pana-badge--sm' }, t('people.asks')) : null,
         p.joined ? null : h('span', { className: 'pana-badge pana-badge--sm' }, t('people.notJoined')),
         more));
   }
@@ -197,10 +258,11 @@ export function openPeople({ t, api, adminName, onChanged, isAdmin = true, myId 
     body.replaceChildren(
       h('ol', { className: 'people-steps', 'aria-label': t('people.stepsLabel') },
         h('li', {}, t('people.step1')), h('li', {}, t('people.step2')), h('li', {}, t('people.step3'))),
+      askingSection(),
       h('div', {},
         h('h3', { className: 'members-heading' }, t('people.listTitle', { n: people.length })),
         h('ul', { className: 'pana-list pana-list--divided members-list', role: 'list', 'aria-label': t('people.title') },
-          adminRow(), askingFirst(people).map(row)),
+          adminRow(), people.map(row)),
         people.length ? null : h('p', { className: 'members-hint' }, t('people.empty'))));
   }
 
@@ -214,12 +276,34 @@ export function openPeople({ t, api, adminName, onChanged, isAdmin = true, myId 
     add.focus();
   }
 
+  // A Group manager's requests: the "{n} asking" section alone, with "Groups"
+  // in the footer. When the last request is answered, the Groups view.
+  function renderRequests() {
+    clearLayers();
+    const section = askingSection();
+    if (!section) { showGroups(); return; }
+    body.replaceChildren(section);
+  }
+
+  function showRequests() {
+    groupsView?.leave();
+    groupsView = null;
+    step = 'requests';
+    delete panel.el.dataset.purpose;
+    footer.replaceChildren(groupsBtn);
+    renderRequests();
+    groupsBtn.focus();
+  }
+
   // "Groups": the Groups view in the same body and footer (ui/groups.js).
-  function showGroups() {
+  // start: {groupId, personId} opens that Group's "Add people" with the person ticked.
+  function showGroups(start = null) {
+    groupsView?.leave();
     step = 'groups';
     clearLayers();
-    groupsView = openGroupsView({ t, api, panel, body, footer, isAdmin, myId,
-      onBack: isAdmin ? showList : null, onChanged: () => { if (isAdmin) load(); onChanged?.(); } });
+    const back = isAdmin ? showList : askingFirst(people).length ? showRequests : null;
+    groupsView = openGroupsView({ t, api, panel, body, footer, isAdmin, myId, start,
+      onBack: back, onChanged: () => { load(); onChanged?.(); } });
   }
 
   // "Add from Circle", the second step: the host's Circle, a checkbox for each
@@ -294,10 +378,14 @@ export function openPeople({ t, api, adminName, onChanged, isAdmin = true, myId 
   }
 
   add.addEventListener('click', showCircle);
-  groupsBtn.addEventListener('click', showGroups);
+  groupsBtn.addEventListener('click', () => showGroups());
 
   if (!isAdmin) {
-    showGroups();
+    // Opens on the requests when there are any, else on the Groups view.
+    step = 'requests';
+    footer.replaceChildren(groupsBtn);
+    body.append(h('div', { className: 'members-loading' }, spinner(t('common.loading'))));
+    load();
     return panel;
   }
   body.append(h('div', { className: 'members-loading' }, spinner(t('common.loading'))));

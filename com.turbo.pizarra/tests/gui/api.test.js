@@ -116,5 +116,8 @@ test('every manifest call has a wrapper', async () => {
   const trick = { query: (n) => { seen.add(n); return Promise.resolve({ ok: true }); }, sendEvent: (n) => { seen.add(n); return Promise.resolve({ ok: true }); } };
   const api = makeApi(trick, { log: quiet });
   for (const fn of Object.values(api)) await fn('AAAAAAAAAAAAAAAA', 'x', 'y', 'editor');
-  assert.deepEqual([...seen].sort(), [...Object.keys(manifest.queries), ...Object.keys(manifest.events)].sort());
+  // Kept one Release in the manifest for a GUI still open on 0.13.x; this GUI never sends them (issue #81).
+  const kept = new Set(['request_manager', 'dismiss_manager_request']);
+  assert.deepEqual([...seen].sort(),
+    [...Object.keys(manifest.queries), ...Object.keys(manifest.events)].filter((n) => !kept.has(n)).sort());
 });

@@ -89,10 +89,12 @@ function avatar(name) {
     h('span', { className: 'pana-avatar__initials' }, initials(name)));
 }
 
-// openGroupsView({t, api, panel, body, footer, isAdmin, myId, onBack, onChanged})
-// -> {leave()}. `onBack`: back to the People list (null for a Group manager, whose
-// People is this view). `onChanged`: a Group changed (the board list may follow).
-export function openGroupsView({ t, api, panel, body, footer, isAdmin, myId = null, onBack = null, onChanged }) {
+// openGroupsView({t, api, panel, body, footer, isAdmin, myId, start, onBack, onChanged})
+// -> {leave()}. `onBack`: back to People (null for a Group manager with no
+// requests, whose People is this view). `onChanged`: a Group changed (the board
+// list may follow). `start`: {groupId, personId} opens that Group's "Add people"
+// step with the person ticked ("Add to Group" on an access request, issue #81).
+export function openGroupsView({ t, api, panel, body, footer, isAdmin, myId = null, start = null, onBack = null, onChanged }) {
   const nameOf = (p) => p.display_name || t('members.noName');
   const ctx = { isAdmin, myId };
   let groups = [];
@@ -127,10 +129,19 @@ export function openGroupsView({ t, api, panel, body, footer, isAdmin, myId = nu
     try {
       groups = visibleGroups((await api.listGroups()).groups, isAdmin);
     } catch (err) {
-      if (!left && step !== 'add') body.replaceChildren(...head(), errorBanner(err));
+      if (left) return;
+      // Only the Groups step is drawn from this list. On a Group or on "Add
+      // people" the person stays where they are, and the error shows in a Toast.
+      if (step === 'groups') body.replaceChildren(...head(), errorBanner(err));
+      else toastError(t, err);
       return;
     }
     if (left) return;
+    if (start) {
+      const { groupId, personId } = start;
+      start = null;
+      if (groups.some((g) => g.id === groupId)) { showGroup(groupId); showAdd(personId); return; }
+    }
     // Deleted, or taken out of it: back to the Groups, with their footer.
     if (step === 'group' && !current()) { showGroups(); return; }
     if (step === 'groups') renderGroups();
@@ -354,7 +365,7 @@ export function openGroupsView({ t, api, panel, body, footer, isAdmin, myId = nu
     delete panel.el.dataset.purpose;
     const add = h('button', { type: 'button', className: 'pana-button pana-button--primary groups-add' },
       icon('user-add-01', 'pana-icon pana-icon--sm'), t('groups.addPeople'));
-    add.addEventListener('click', showAdd);
+    add.addEventListener('click', () => showAdd());
     footer.replaceChildren(add);
     footer.hidden = false;
     renderGroup();
@@ -363,13 +374,14 @@ export function openGroupsView({ t, api, panel, body, footer, isAdmin, myId = nu
 
   // ---- Add people -----------------------------------------------------------
 
-  function showAdd() {
+  // preset: a person id to tick at once (from an access request).
+  function showAdd(preset = null) {
     const g = current();
     if (!g) return;
     step = 'add';
     clearLayers();
     panel.el.dataset.purpose = 'form'; // ticks must not be lost on a scrim click
-    const picked = new Set();
+    const picked = new Set(typeof preset === 'string' ? [preset] : []);
     let people = null;
     const searchId = newId('search');
     const search = h('input', { className: 'pana-text-input__input', id: searchId, type: 'search', autocomplete: 'off',
@@ -389,6 +401,7 @@ export function openGroupsView({ t, api, panel, body, footer, isAdmin, myId = nu
       if (picked.size) addBtn.removeAttribute('aria-disabled');
       else addBtn.setAttribute('aria-disabled', 'true');
     };
+    sync();
 
     const draw = () => {
       if (!people) return;

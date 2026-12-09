@@ -12,6 +12,7 @@ export const MAX_EMAIL = 254;
 export const MAX_GROUPS = 50;
 export const MAX_GROUP_PEOPLE = 200;
 export const MAX_GROUP_NAME = 60;
+export const MAX_ACCESS_NOTE = 200;
 export const MAX_TEXT = 10000;
 export const MAX_TABLE_ROWS = 50;
 export const MAX_TABLE_COLS = 20;

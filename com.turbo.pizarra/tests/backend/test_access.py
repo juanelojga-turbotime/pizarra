@@ -291,8 +291,8 @@ class ListBoardsTest(AccessCase):
         self.assertTrue(all(g["manager"] for g in self.ok(self.q("list_boards"))["groups"]))
 
     def test_access_requests_count_for_the_admin_and_group_managers(self):
-        self.ok(self.ev("request_manager", {}, EVE))
-        self.assertFalse(self.ok(self.ev("request_manager", {}, ANA))["requested"], "Ana is in a Group")
+        self.ok(self.ev("request_access", {"note": "Client X"}, EVE))
+        self.assertFalse(self.ok(self.ev("request_access", {"note": ""}, ANA))["requested"], "Ana is in a Group")
         for who, want in ((ADMIN, 1), (MIA, 1), (BEN, 1), (ANA, 0), (OLGA, 0), (EVE, 0)):
             with self.subTest(who=who_name(who)):
                 r = self.ok(self.q("list_boards", who=who))
@@ -342,7 +342,7 @@ class CreateBoardTest(AccessCase):
         self.assertEqual(self.q("list_people", who=EVE)["error"], "not_manager")
         r = self.ok(self.q("list_boards", who=EVE))
         self.assertEqual((r["is_manager"], r["groups"]), (False, []))
-        self.assertTrue(self.ok(self.ev("request_manager", {}, EVE))["requested"])
+        self.assertTrue(self.ok(self.ev("request_access", {"note": ""}, EVE))["requested"])
 
 
 class AdminWithNoGroupTest(TrickCase):
@@ -411,7 +411,7 @@ class ListPeopleTest(AccessCase):
                     self.assertEqual(r["error"], "not_manager")
 
     def test_what_each_one_sees(self):
-        self.ok(self.ev("request_manager", {}, EVE))
+        self.ok(self.ev("request_access", {"note": "Ops team"}, EVE))
         eve = self.pid(EVE)
         admin = {p["id"]: p for p in self.ok(self.q("list_people"))["people"]}
         self.assertEqual(admin[eve]["groups"], [])
@@ -421,7 +421,45 @@ class ListPeopleTest(AccessCase):
         mia = {p["id"]: p for p in self.ok(self.q("list_people", who=MIA))["people"]}
         self.assertEqual(set(mia[eve]), {"id", "display_name", "joined", "access_requested_at", "access_note"})
         self.assertIsNotNone(mia[eve]["access_requested_at"])
+        self.assertEqual(mia[eve]["access_note"], "Ops team")
         olga = {p["id"]: p for p in self.ok(self.q("list_people", who=OLGA))["people"]}
         self.assertEqual(set(olga[eve]), {"id", "display_name", "joined"})
         self.assertNotIn("@", json.dumps(mia) + json.dumps(olga))
 
+
+
+class DismissAccessRequestTest(AccessCase):
+    """The admin and every Group manager may dismiss an access request: they could
+    answer the same request by adding the person to a Group (issue #81)."""
+
+    def asking(self, who):
+        return self.ok(self.q("list_boards", who=who))["access_requests"]
+
+    def test_a_group_manager_dismisses(self):
+        for manager in (MIA, BEN):
+            with self.subTest(who=who_name(manager)):
+                self.ok(self.ev("request_access", {"note": "hi"}, EVE))
+                self.assertEqual(self.asking(manager), 1)
+                r = self.ok(self.ev("dismiss_access_request", {"person_id": self.pid(EVE)}, manager))["person"]
+                self.assertEqual(set(r), {"id", "display_name", "joined", "access_requested_at", "access_note"},
+                                 "no email for a Group manager")
+                self.assertEqual((r["access_requested_at"], r["access_note"]), (None, ""))
+                self.assertEqual((self.asking(manager), self.asking(ADMIN)), (0, 0))
+                self.assertFalse(self.ok(self.q("list_boards", who=EVE))["access_requested"])
+
+    def test_people_who_manage_no_group_cannot_dismiss(self):
+        self.ok(self.ev("request_access", {"note": ""}, EVE))
+        for who in (ANA, OLGA, ED, EVE):
+            with self.subTest(who=who_name(who)):
+                self.assertEqual(self.ev("dismiss_access_request", {"person_id": self.pid(EVE)}, who)["error"],
+                                 "not_manager")
+        self.assertEqual(self.asking(ADMIN), 1)
+
+    def test_a_group_manager_answers_by_adding_to_their_group(self):
+        self.ok(self.ev("request_access", {"note": ""}, EVE))
+        self.ok(self.ev("add_group_person", {"group_id": self.ops, "person_ids": json.dumps([self.pid(EVE)])}, BEN))
+        self.assertEqual((self.asking(ADMIN), self.asking(MIA)), (0, 0))
+        r = self.ok(self.q("list_boards", who=EVE))
+        self.assertEqual((r["access_requested"], [g["name"] for g in r["groups"]]), (False, ["Ops"]))
+        self.assertFalse(self.ok(self.ev("request_access", {"note": ""}, EVE))["requested"],
+                         "a Group member cannot ask to become a Group manager here")

@@ -121,6 +121,18 @@
       },
       "handler": "scripts/run.sh"
     },
+    "request_access": {
+      "schema": {
+        "note": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "dismiss_access_request": {
+      "schema": {
+        "person_id": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
     "request_manager": {
       "schema": {},
       "handler": "scripts/run.sh"
