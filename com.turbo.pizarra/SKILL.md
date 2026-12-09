@@ -91,6 +91,7 @@ Every call answers one JSON object. A failure is `{"ok": false, "error": "<code>
 - `end_vote` (`board_id`; the person who started the round, the board's owner or the admin): ends the running round, so everyone sees the totals. Answers `vote`.
 - `clear_vote_results` (`board_id`; editor): removes the results of the last ended round from the board. Answers `vote`.
 - `vote` (`board_id`, `element_id`, `delta`, `via`): people vote with it from the board. **Never call it.** A call with `via` `"pana"` is refused.
+- `save_thumbnail` (`board_id`, `board_version`, `image`; editor) and `get_thumbnails` (`board_ids`; anyone): the board list's small pictures of each board. The browser draws them. **Never call `save_thumbnail`**: a Pana cannot draw a board's picture.
 - `probe_echo` (`text`; anyone): answers the length of `text` and stores nothing.
 
 Names are trimmed and must not be empty: a board name has at most 100 characters, a display name at most 60, a vote prompt at most 200. A board has at most 100 members and 5,000 live elements; the People list at most 1,000 people.

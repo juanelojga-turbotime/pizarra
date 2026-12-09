@@ -93,6 +93,10 @@ export function makeApi(trick, { setTimer = setTimeout, clearTimer = clearTimeou
     deleteBoard: (boardId) => call('event', 'delete_board', { board_id: boardId }),
     restoreBoard: (boardId) => call('event', 'restore_board', { board_id: boardId }),
     listTrash: () => call('query', 'list_trash', {}),
+    // Board card thumbnails (issue #117). image: base64 WebP or JPEG, or '' to clear.
+    getThumbnails: (boardIds) => call('query', 'get_thumbnails', { board_ids: [].concat(boardIds).join(',') }),
+    saveThumbnail: (boardId, boardVersion, image) =>
+      call('event', 'save_thumbnail', { board_id: boardId, board_version: boardVersion, image }),
     // Admin only; the weekly routine on the host's Pana calls it, the screen never does.
     housekeeping: () => call('event', 'housekeeping', {}),
     setAdminName: (displayName) => call('event', 'set_admin_name', { display_name: displayName }),

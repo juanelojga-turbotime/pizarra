@@ -224,6 +224,14 @@
     "housekeeping": {
       "schema": {},
       "handler": "scripts/run.sh"
+    },
+    "save_thumbnail": {
+      "schema": {
+        "board_id": "string",
+        "board_version": "integer",
+        "image": "string"
+      },
+      "handler": "scripts/run.sh"
     }
   },
   "queries": {
@@ -290,6 +298,13 @@
     },
     "list_trash": {
       "params": {},
+      "handler": "scripts/run.sh",
+      "returns": "object"
+    },
+    "get_thumbnails": {
+      "params": {
+        "board_ids": "string"
+      },
       "handler": "scripts/run.sh",
       "returns": "object"
     }
