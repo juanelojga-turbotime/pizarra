@@ -19,6 +19,7 @@ Status: building. The plan is agreed (7 Dec 2026). Step 1 (probe, 0.1.1, PR #9) 
 - `docs/mockups/`: a copy of the "Pizarra mockups" Design canvas on claude.ai, which shows the six MVP screens. Edit the canvas, not these files, and then copy the files here again. Keep the mockups in step with the product document.
 - `docs/flows/`: one PNG per flow of the built trick (0.2.0, step 2): screenshots of the dev server with the queries and events each step makes. Sample data only. Taken 7 Dec 2026; they show the trick as built, not the plan.
 - `docs/research/figjam-videos/`: transcripts of six FigJam tutorial videos (five English, one Spanish). The raw material behind the feature list. Reference only: do not edit them.
+- `docs/research/figjam-docs.md`: links to Figma's official FigJam docs (the Help Center guide and category, and the plugin API's FigJam page). Reference only, for how a FigJam feature behaves.
 
 ## How Pizarra gets built
 
