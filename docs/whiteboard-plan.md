@@ -374,6 +374,18 @@ The parts are sub-issues of #73. Each waits for the one before it; parts 4 and 5
 - **Open.** Whether an access request also wakes the host's Pana (`/_api/notify`; product document, section 11, item 12); off in the first version. Whether a Group member can ask to become a Group manager through Whiteboard; proposed no.
 - **Merged:** not yet.
 
+### Step 16. Board cards: thumbnails and Members (0.15.0, M)
+
+Added on 9 Dec 2026 from the team retro (issues #100 and #105), specced together in issue #109. Juan decided both go into the MVP and are built now. It waits for Groups part 5 (#78), which changes the same board list. It opens a new minor version, so the pull request that first changes `com.turbo.pizarra/` sets `version` to 0.15.0 by hand.
+
+- **Back end.** An additive migration adds a `thumbnails` table (board id, image, Board version, saved at). `list_boards` gives each board `members` (the other Members, Owner first, then Editors and Viewers by name, with their presence colour) and `thumb_version`. New calls `save_thumbnail` (event; anyone who may change the content; WebP or JPEG, 32 KB at most; an older Board version is ignored; no image clears it) and `get_thumbnails` (query; up to 20 board ids; leaves out boards the caller may not see). Trash keeps a thumbnail, the final delete removes it, Duplicate copies it.
+- **Front end.** The card's tile (96 by 54, the placeholder with `grid-view`, a Skeleton while loading, a border in the dark theme) and the AvatarGroup (three, then "+N", names in a tooltip and in the card's label) in `ui/list.js`; "Refresh thumbnail" in the card menu for the owner, a Group manager of the board's Group and the admin; drawing the light-theme picture with the PNG export's scene code; sending it on leaving a changed board or after 2 minutes idle; a cache by board id and `thumb_version`. Strings in English and Spanish.
+- **Mockups.** The new card on the board list and the phone list in the "Whiteboard mockups" canvas, then copied into `docs/mockups/`.
+- **Product features.** Board thumbnails and Members on the card (6.7, board list).
+- **Done when.** An Editor changes a board on the dev server and goes back to the list, and the card shows the picture for them and for a second person; a Viewer's visit sends nothing; "Refresh thumbnail" works for the owner, a Group manager and the admin and is not offered to others or on a phone; an emptied board shows the placeholder; a card with four other Members shows three avatars and "+1", with the names in the tooltip and the card's label; the picture is light in the dark theme. Back-end tests cover the rights, the limits and the Trash and Duplicate rules; front-end tests cover the avatar row, the menu and the "draw or not" rule; a flow covers draw, list and refresh. `whiteboard-tech.md`, `whiteboard-backend.md`, `whiteboard-frontend.md` and the mockups match what was built. A `.beta` check on the host with a real guest before Juan merges.
+- **Rollback.** The migration only adds a table. 0.14.x ignores it, so the cards go back to how they were.
+- **Merged:** not yet.
+
 ### Step 13. Pilot and first Production release (1.0.0)
 
 - An internal team session on Juan's Pana, run from `release/next`, with at least three people and their Panas.
@@ -402,6 +414,7 @@ From `whiteboard-product.md`, section 6. A feature added there needs a row here.
 | 6.7 | Ask to make boards (the board list's hint; requests in People) | issue #66, after 14; replaced by asking for access in 15 |
 | 3, 6.7 | Groups (Group members create boards, Group managers see every board in their Group; board list by Group, New board Group picker, members panel rows, Groups view in People) | 15 |
 | 3, 6.7 | Asking for access (the message to a person in no Group, the note, the ready message, requests in People) | 15 |
+| 6.7 | Board thumbnails; Members on the board card | 16 |
 | 6.7 | Trash | 9 |
 | 6.8 | PNG export | 12 |
 | 6.9 | Pana from chat | 11 |
