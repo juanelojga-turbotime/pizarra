@@ -175,7 +175,7 @@ export function openPeople({ t, api, adminName, onChanged, isAdmin = true, myId 
   // The person's Groups as small Badges; a star before a Group they manage.
   function groupBadges(groups) {
     if (!groups?.length) return null;
-    return h('span', { className: 'people-groups' }, groups.map((g) => h('span', {
+    return h('span', { className: 'people-group-badges' }, groups.map((g) => h('span', {
       className: 'pana-badge pana-badge--sm', title: g.manager ? t('people.groupBadge', { group: g.name }) : null },
     g.manager ? icon('star', 'pana-icon pana-icon--xsm') : null,
     g.manager ? h('span', { className: 'pana-visually-hidden' }, t('people.groupBadge', { group: g.name })) : null,

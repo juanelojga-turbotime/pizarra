@@ -26,7 +26,8 @@ export function visibleGroups(groups, isAdmin) {
 }
 
 // The Dropdown on a Group row: the admin's only. Delete is disabled while the
-// Group has boards (the back end refuses with group_not_empty, Trash included).
+// Group has boards. `boards` leaves Trash out, but the back end counts it, so
+// group_not_empty can still come; it shows in a Toast.
 export function groupMenuItems(t, group, isAdmin) {
   if (!isAdmin) return [];
   return [
@@ -130,7 +131,8 @@ export function openGroupsView({ t, api, panel, body, footer, isAdmin, myId = nu
       return;
     }
     if (left) return;
-    if (step === 'group' && !current()) step = 'groups'; // deleted, or taken out of it
+    // Deleted, or taken out of it: back to the Groups, with their footer.
+    if (step === 'group' && !current()) { showGroups(); return; }
     if (step === 'groups') renderGroups();
     else if (step === 'group') renderGroup();
   }
@@ -180,7 +182,12 @@ export function openGroupsView({ t, api, panel, body, footer, isAdmin, myId = nu
     footer.replaceChildren(form);
     footer.hidden = false;
     panel.el.dataset.purpose = 'form'; // a click on the scrim must not lose the name
-    const done = () => { delete panel.el.dataset.purpose; groupsFooter(); };
+    // Only while still on the Groups: a slow save must not undo a Group's footer.
+    const done = () => {
+      if (left || step !== 'groups') return;
+      delete panel.el.dataset.purpose;
+      groupsFooter();
+    };
     cancel.addEventListener('click', done);
     input.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(); }
