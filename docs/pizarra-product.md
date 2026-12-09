@@ -88,7 +88,7 @@ Phase 2 and Phase 3 features get a shorter block.
 - **Groups.** A Group is a named set of people from the People list, for example "Design" or "Client X workshop". Only the admin creates, renames and deletes Groups and picks their managers. The admin and a Group's managers put people from the People list in the Group and take them out. A person can be in several Groups, or in none. Every Group, internal or client, lives on the one company host: Groups keep client boards apart inside it, and the admin still sees everything. Decided 9 Dec 2026 (issue #73).
 - **Every board belongs to one Group**, the one it was created in. It stays there; handing it over does not move it.
 - **Everyone in a Group creates boards.** Every Group member can create a board in that Group and becomes its owner. A person in several Groups picks the Group when they create a board. A person in no Group cannot create boards, but can still be added to boards. Decided 9 Dec 2026.
-- **Group managers.** Each Group has one or more managers. A Group manager sees every board in their Group and can open and manage it without being added, as its owner can. A Group manager cannot create Groups or pick other managers. "Manager" in Pizarra always means a Group manager. Decided 9 Dec 2026.
+- **Group managers.** Each Group has one or more managers. A Group manager sees every board in their Group and can open and manage it without being added, as its owner can. A Group manager cannot create Groups or pick other managers, and cannot take another manager out of the Group; only the admin can. "Manager" in Pizarra always means a Group manager. Decided 9 Dec 2026.
 - **What each person sees.** The admin sees every board on the host. A Group manager sees every board in the Groups they manage, plus the boards they are a member of. Everyone else sees only the boards they are a member of: being in a Group does not show its boards. Nobody sees the host's other boards.
 - **Why a manager sees only their Group.** Client workshop boards stay apart from internal boards, and a manager's list stays short. To have a manager who sees everything, the admin makes that person a manager of every Group.
 - **A trick cannot share itself.** Pana lets only the host share a trick, from the share panel or from chat. So the admin always shares Pizarra in Pana, and Pizarra cannot do it for them.
@@ -495,8 +495,8 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 - **What it is.** Where deleted boards wait for 15 days before they are gone for good.
 - **How you use it.** Delete a board from its menu and confirm. Right after, a message offers "Undo". To bring it back later, open "Trash" in the board list and click "Restore". Trash shows how many days each board has left. Once they are over, the board can no longer be restored.
-- **Rules.** The owner of a board or the admin can delete it and restore it. A board in Trash cannot be opened. After 15 days it is deleted for good, with no way back.
-- **Who.** Owner.
+- **Rules.** The owner of a board, a Group manager of the board's Group, or the admin can delete it and restore it. Trash shows each person the boards they can restore: their own, every board of the Groups they manage, and every board for the admin. A board in Trash cannot be opened. After 15 days it is deleted for good, with no way back.
+- **Who.** Owner, Group manager, admin.
 - **Different from FigJam.** FigJam keeps deleted files for 30 days. Pizarra keeps them for 15.
 
 #### Autosave
@@ -527,7 +527,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 - **What it is.** Named sets of people on the host. Each board belongs to one Group. Every Group member can create boards in it; its Group managers see and manage every board in it. Decided 9 Dec 2026 (issue #73). Built in step 15 (0.14.0).
 - **How you use it.** The admin opens People, then "Groups". "New Group" asks for a name. Opening a Group shows its people. "Add people" picks people from the People list with checkboxes; each row's menu has "Make manager" or "Remove manager" (the admin only) and "Remove from Group". The Group's menu has rename and delete (the admin only). A Group manager opens People, then "Groups", and sees only the Groups they manage, where they add and remove people.
 - **Rules.** A Group name is 1 to 60 characters and unique on the host, ignoring case (proposed). A person can be in many Groups. Only people on the People list can be in a Group; adding a person from the Circle to a Group first adds them to the People list. A Group needs no manager: the admin manages every Group anyway. Taking a person out of a Group gives their boards in it to the admin. A Group can be deleted only when it has no boards left, Trash included (proposed). Limits (proposed): 50 Groups per host, 200 people per Group. Adding a whole Group to a board in one step is not in this version (issue #80): owners add people one by one.
-- **Who.** The admin creates, renames and deletes Groups and picks Group managers. The admin and a Group's managers add and remove people in it.
+- **Who.** The admin creates, renames and deletes Groups and picks Group managers. The admin and a Group's managers add and remove people in it; taking another manager out of the Group is the admin's alone.
 - **Different from FigJam.** FigJam has teams inside an organisation, each with its own files and members, and paid seats. Pizarra's Groups live on the one host, with no seats and no team files: a board belongs to one Group, and its owner still picks its members.
 
 #### Asking for access

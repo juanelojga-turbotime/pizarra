@@ -57,7 +57,7 @@ A person who is in a **Group**. A Group member may create **Boards** in that Gro
 _Avoid_: Member (alone, which means a person with a **Role** on a Board), participant
 
 **Group manager** (also just **Manager**):
-A **Group member** whom the **Admin** marked as a manager of that **Group**. A Group manager sees every **Board** in the Group and can open and manage it without being added, as the Owner can, and adds people from the **People** list to the Group and takes them out. A Group manager cannot create Groups or pick other Group managers; only the Admin does. A Group can have several Group managers. "Manager" alone always means a Group manager; the host-wide manager mark (0.2.x to 0.13.x) was replaced by Groups on 9 Dec 2026.
+A **Group member** whom the **Admin** marked as a manager of that **Group**. A Group manager sees every **Board** in the Group and can open and manage it without being added, as the Owner can, and adds people from the **People** list to the Group and takes them out. A Group manager cannot create Groups, pick other Group managers or take another Group manager out of the Group; only the Admin does. A Group can have several Group managers. "Manager" alone always means a Group manager; the host-wide manager mark (0.2.x to 0.13.x) was replaced by Groups on 9 Dec 2026.
 _Avoid_: Creator, editor, admin, board admin, team lead
 
 **Access request**:
