@@ -5,7 +5,7 @@ import { makeApi } from './api.js';
 import { pickLanguage, makeT } from './i18n.js';
 import { startProbe } from './probe.js';
 import { boardSearch, pickStart } from './nav.js';
-import { copyName, renderList, renderListFailure, renderListLoading } from './ui/list.js';
+import { copyGroup, copyName, renderList, renderListFailure, renderListLoading } from './ui/list.js';
 import { askForAccess } from './ui/access.js';
 import { openNewBoard, openRename } from './ui/newboard.js';
 import { openBoard } from './ui/board.js';
@@ -96,16 +96,17 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
         history.pushState({ board: board.id }, '', boardSearch(location.search, board.id));
         showBoard(board.id);
       },
-      onNew: () => openNewBoard({ t, api, onCreated: (board) => {
+      onNew: () => openNewBoard({ t, api, groups: data.groups || [], onCreated: (board) => {
         history.pushState({ board: board.id }, '', boardSearch(location.search, board.id));
         showBoard(board.id);
-      }, onNotManager: () => showList() }),
+      }, onRefused: () => showList() }),
       onRename: (board) => openRename({ t, api, board, onRenamed: () => showList() }),
-      onDuplicate: (board) => duplicateBoard(board),
+      onDuplicate: (board) => duplicateBoard(board, copyGroup(board, data)),
       onDelete: (board) => deleteBoard(board),
       onTrash: () => openTrash({ t, api, onRestored: () => showList() }),
-      onPeople: () => openPeople({ t, api, lang, adminName: data.admin_name, isAdmin: data.is_admin,
-        onChanged: () => showList() }),
+      // A Group manager's People is the Groups view alone (issue #77).
+      onPeople: () => openPeople({ t, api, lang, adminName: data.admin_name, isAdmin: !!data.is_admin,
+        myId: data.my_id || null, onChanged: () => showList() }),
       onAsk: async (note) => { await askForAccess({ t, api, note }); showList(); },
     });
     view.focus({ preventScroll: true });
@@ -113,11 +114,12 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
   }
 
   // Duplicate from the card menu: the copy is named "<name> (copy)" and can be
-  // renamed like any board. Content only; the caller owns the copy.
-  async function duplicateBoard(board) {
+  // renamed like any board. Content only; the caller owns the copy, in
+  // `groupId` (the board's own Group when the caller is in it).
+  async function duplicateBoard(board, groupId) {
     const name = copyName(t, board.name);
     try {
-      await api.duplicateBoard(board.id, name);
+      await api.duplicateBoard(board.id, name, groupId || '');
       toast(t('list.duplicated'));
     } catch (err) {
       toastError(t, err);

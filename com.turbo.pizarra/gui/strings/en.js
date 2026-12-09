@@ -185,6 +185,10 @@ export default {
   'role.admin': "Admin",
   'role.owner': "Owner",
   'role.group_manager': "Can manage",
+  // Boards by Group (issue #78)
+  'list.noGroup': "No Group",
+  'newboard.group': "Group",
+  'members.groupManager': "Can manage ({group})",
   'list.people': "People",
   'list.emptyManagerTitle': "No boards yet",
   'list.emptyManager': "Make a board, then add people to it from its members panel.",

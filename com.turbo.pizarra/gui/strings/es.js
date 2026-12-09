@@ -185,6 +185,10 @@ export default {
   'role.admin': "Admin",
   'role.owner': "Propietario",
   'role.group_manager': "Puede gestionar",
+  // Tableros por grupo (issue #78)
+  'list.noGroup': "Sin grupo",
+  'newboard.group': "Grupo",
+  'members.groupManager': "Puede gestionar ({group})",
   'list.people': "Personas",
   'list.emptyManagerTitle': "Aún no hay tableros",
   'list.emptyManager': "Crea un tablero y luego añade personas desde su panel de miembros.",

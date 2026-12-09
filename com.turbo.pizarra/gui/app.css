@@ -40,6 +40,13 @@ body {
 .list-version { margin: var(--pana-space-6) 0 0; text-align: center; color: var(--pana-color-text-secondary); font-size: var(--pana-font-size-xs, 12px); }
 .list-version--mismatch { color: var(--pana-color-text-primary); }
 .list-cards { display: flex; flex-direction: column; gap: var(--pana-space-3); }
+/* Boards by Group (issue #78): a heading per Group, its cards under it. */
+.list-groups { display: flex; flex-direction: column; gap: var(--pana-space-6); }
+.list-group { display: flex; flex-direction: column; gap: var(--pana-space-3); }
+.list-group__title { margin: 0; display: flex; align-items: baseline; gap: var(--pana-space-2); font-size: var(--pana-font-size-large);
+  line-height: var(--pana-font-line-height-large); font-weight: var(--pana-font-weight-semibold); overflow-wrap: anywhere; }
+.list-group__count { color: var(--pana-color-text-secondary); font-size: var(--pana-font-size-secondary); font-weight: var(--pana-font-weight-regular); white-space: nowrap; }
+.newboard-group { margin-top: var(--pana-space-4); }
 .list-skeleton { --pana-skeleton-height: 76px; }
 .list-card { display: flex; align-items: center; gap: var(--pana-space-3); }
 .list-card__main { flex: 1; min-width: 0; }
