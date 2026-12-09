@@ -8,7 +8,15 @@ Pizarra is a collaborative whiteboard trick for Pana. Teams use it for internal 
 
 **Board**:
 One whiteboard: an endless canvas that holds **Elements**. It lives on its **Host**'s Pana.
-_Avoid_: Canvas (for the whole board), file, document, page
+_Avoid_: Canvas (for the whole board), file, document
+
+**Page**:
+One endless canvas inside a **Board**, with its own **Elements**. A Board holds one or more **Pages**; its name, **Owner** and **Members** apply to every Page in it. A Page may have a name and a date. Planned for Phase 2 (proposal of 9 Dec 2026).
+_Avoid_: Meeting, tab, sheet, version (alone)
+
+**Layout**:
+The locked **Elements** of a **Page**: what a new Page copies when it starts from that Page's layout. An unlocked **Arrow** comes along when it is attached to a copied Element and its other end is attached to one too or left free.
+_Avoid_: Template, skeleton, structure, frame
 
 **Element**:
 One thing placed on a **Board**, such as a sticky, a shape, a text box, an **Arrow**, a table or a section. A table is one Element; its cells are not Elements of their own.
