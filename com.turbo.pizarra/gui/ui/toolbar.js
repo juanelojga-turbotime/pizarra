@@ -1,4 +1,4 @@
-// The bottom toolbar (pizarra-frontend.md, section 10, "Tools"). Select, Hand and
+// The bottom toolbar (whiteboard-frontend.md, section 10, "Tools"). Select, Hand and
 // Sticky note since step 3; Text and the three shapes since step 4, Arrow since
 // step 5, Section since step 6, Table since step 7 (a button only, no key), in
 // the mockup's order; each later step adds its tool here. The toolbar shows

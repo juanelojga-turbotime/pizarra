@@ -1,4 +1,4 @@
-"""Arrows (pizarra-backend.md, sections 6 to 8): the two ends, their checks,
+"""Arrows (whiteboard-backend.md, sections 6 to 8): the two ends, their checks,
 attaching to locked and held elements, and the free end an arrow keeps when the
 element at one of its ends is deleted."""
 from synchelp import SyncCase, arrow, create, delete, set_, shape, sid, sticky

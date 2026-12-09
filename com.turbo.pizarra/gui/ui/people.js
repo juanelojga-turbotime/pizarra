@@ -1,8 +1,8 @@
-// The People list, the admin's own screen (pizarra-frontend.md, section 15).
+// The People list, the admin's own screen (whiteboard-frontend.md, section 15).
 // Dialog or BottomSheet from the board list, with two steps in one Dialog:
 // - the list: the three sharing steps, then the admin's own row ("Admin · you",
 //   Rename only), then one row per person: name, the email as a second line (the
-//   one place the email shows, to tell two people apart), "Hasn't opened Pizarra"
+//   one place the email shows, to tell two people apart), "Hasn't opened Whiteboard"
 //   with a share hint, a Manager Switch, and a Dropdown with rename and remove.
 // - "Add from Circle": the body is swapped (never a second Dialog) for the host's
 //   Circle, a checkbox per person not yet listed, a back Button and one Add.

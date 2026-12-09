@@ -1,5 +1,5 @@
 """create, set and delete of stickies, retries and the element checks
-(pizarra-backend.md, sections 6 and 7), through sync."""
+(whiteboard-backend.md, sections 6 and 7), through sync."""
 import json
 
 from synchelp import SyncCase, create, delete, set_, shape, sid, sticky, textbox
@@ -163,7 +163,7 @@ class SetAndDeleteTest(SyncCase):
 
 
 class ShapesAndTextTest(SyncCase):
-    """Step 4: rect, ellipse, diamond and the text box (pizarra-backend.md, section 6)."""
+    """Step 4: rect, ellipse, diamond and the text box (whiteboard-backend.md, section 6)."""
 
     def test_every_shape_and_a_text_box_are_stored(self):
         els = [shape(type_=t) for t in ("rect", "ellipse", "diamond")]

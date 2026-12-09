@@ -1,4 +1,4 @@
-// The sticky tool (pizarra-frontend.md, section 10; key S). A click places a
+// The sticky tool (whiteboard-frontend.md, section 10; key S). A click places a
 // sticky in the last colour used and opens its editor. The tool stays on, so
 // a run of stickies is quick; Escape goes back to Select, and one Escape in a
 // sticky's editor does it too (issue #45).

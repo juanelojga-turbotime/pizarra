@@ -1,4 +1,4 @@
-// The shape tools (pizarra-frontend.md, section 10; keys R, O and D). A click
+// The shape tools (whiteboard-frontend.md, section 10; keys R, O and D). A click
 // places a 200 by 200 shape centred on the pointer; a drag draws its box (Shift
 // keeps a square). The new shape takes the last fill picked for a shape, first
 // blue, and its editor opens. Then the tool goes back to Select.

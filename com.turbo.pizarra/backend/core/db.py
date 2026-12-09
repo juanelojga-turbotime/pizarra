@@ -1,4 +1,4 @@
-"""Open the database, and apply migrations (pizarra-backend.md, sections 4 and 5).
+"""Open the database, and apply migrations (whiteboard-backend.md, sections 4 and 5).
 
 Migrations are numbered SQL files in backend/migrations/. PRAGMA user_version
 holds the number of the last one applied. install.sh applies them, and every
@@ -27,11 +27,51 @@ def data_dir():
 
 
 def db_path():
-    return os.path.join(data_dir(), "pizarra.db")
+    return os.path.join(data_dir(), "whiteboard.db")
+
+
+# The trick was called Pizarra until 0.14.x. Its database had the old name.
+OLD_NAME = "pizarra.db"
+
+
+def adopt_old_name(folder=None):
+    """Rename an old pizarra.db (and its -wal and -shm files) to whiteboard.db,
+    once, so boards made before the rename stay. Does nothing when whiteboard.db
+    is already there or there is no old file. Then leaves pizarra.db as a
+    symlink to whiteboard.db, so code from before the rename (a rollback, or an
+    old handler still running during the update) opens the same boards: SQLite
+    follows the link and keeps one -wal and -shm, beside whiteboard.db."""
+    folder = folder or data_dir()
+    old = os.path.join(folder, OLD_NAME)
+    new = os.path.join(folder, "whiteboard.db")
+    if not os.path.exists(old) or os.path.exists(new):
+        return False
+    # Two handlers may start together: one takes the file over, under a lock,
+    # and the other finds it done. Without the lock the second could move the
+    # first one's symlink onto whiteboard.db and lose the database.
+    import fcntl  # only on this path, so hot.py's start stays lean
+    lock = os.open(os.path.join(folder, ".takeover.lock"), os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if os.path.islink(old) or not os.path.exists(old) or os.path.exists(new):
+            return False
+        for suffix in ("-wal", "-shm"):
+            try:
+                os.replace(old + suffix, new + suffix)
+            except FileNotFoundError:
+                pass  # this database has none
+        os.replace(old, new)
+        try:
+            os.symlink(os.path.basename(new), old)
+        except OSError:
+            pass  # an old handler already made a new pizarra.db: whiteboard.db wins
+        return True
+    finally:
+        os.close(lock)
 
 
 def open_db(path=None):
-    """A connection with Pizarra's settings. No implicit transactions."""
+    """A connection with Whiteboard's settings. No implicit transactions."""
     conn = sqlite3.connect(path or db_path(), timeout=5, isolation_level=None)
     conn.execute("PRAGMA busy_timeout = 5000")
     conn.execute("PRAGMA synchronous = NORMAL")
@@ -44,6 +84,7 @@ def connect():
     Makes the data folder if it is missing, so a handler that runs before
     install.sh has made it (or after install.sh used another folder) still works."""
     os.makedirs(data_dir(), exist_ok=True)
+    adopt_old_name()
     conn = open_db()
     version = user_version(conn)
     if version == 0:

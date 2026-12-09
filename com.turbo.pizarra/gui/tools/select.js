@@ -1,4 +1,4 @@
-// Selecting, moving, nudging, resizing and deleting (pizarra-frontend.md,
+// Selecting, moving, nudging, resizing and deleting (whiteboard-frontend.md,
 // section 10), and the clicks and drags of the sticky, text and shape tools.
 // Click, Shift-click, a box, or Ctrl/Cmd+A selects; elements someone else
 // holds, or that are locked, are skipped. Dragging sends one `set` of x and y

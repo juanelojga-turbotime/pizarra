@@ -1,5 +1,5 @@
 """`read_board_text`: the board as plain text, for a Pana that reads or
-summarises it (pizarra-backend.md, section 10, "read_board_text").
+summarises it (whiteboard-backend.md, section 10, "read_board_text").
 
 Each section by name, with the elements whose centre is inside its frame, top
 to bottom then left to right; then the elements in no section; then the
@@ -103,7 +103,7 @@ def _reading_order(els):
 
 def top_ones(totals):
     """The elements among the three highest totals, ties included, as the GUI
-    highlights them (pizarra-frontend.md, section 10, "Voting mode")."""
+    highlights them (whiteboard-frontend.md, section 10, "Voting mode")."""
     best = sorted(set(n for n in totals.values() if n > 0), reverse=True)[:3]
     return [eid for eid, n in sorted(totals.items(), key=lambda kv: (-kv[1], kv[0])) if n in best]
 

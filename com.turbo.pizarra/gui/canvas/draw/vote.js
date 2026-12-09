@@ -1,4 +1,4 @@
-// Votes on the overlay (pizarra-frontend.md, section 10, "Voting mode"): my own
+// Votes on the overlay (whiteboard-frontend.md, section 10, "Voting mode"): my own
 // dots while a round runs, and each element's total after it ends, the highest
 // ones highlighted. No DOM here, so node --test can check the maths.
 // Nobody else's votes exist in the browser: the server never sends them.

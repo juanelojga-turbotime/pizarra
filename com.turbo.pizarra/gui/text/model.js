@@ -1,7 +1,7 @@
-// The text object of an element (pizarra-backend.md, section 6): {s, marks}.
+// The text object of an element (whiteboard-backend.md, section 6): {s, marks}.
 // A mark is {bold: [start, end]}, {link: [start, end], href} or
 // {line, list: 'bullet' | 'number', level: 1..3}. Every function here is pure and
-// answers a new text object; nothing touches the DOM (pizarra-frontend.md,
+// answers a new text object; nothing touches the DOM (whiteboard-frontend.md,
 // section 11). The numbers of a numbered list are worked out, never stored.
 import { MAX_TEXT, MAX_HREF } from '../limits.js';
 

@@ -1,4 +1,4 @@
-// The board in memory (pizarra-frontend.md, section 6). No DOM here.
+// The board in memory (whiteboard-frontend.md, section 6). No DOM here.
 //
 // Three layers:
 //   server   the last copy the host sent of each element, tombstones included;
@@ -12,7 +12,7 @@ import { mergeCells, tableAction } from './tools/table.js';
 const clone = (v) => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
 
 // A set's fields over an element. A table's `cells` merge per cell, as on the
-// server (pizarra-backend.md, section 7).
+// server (whiteboard-backend.md, section 7).
 function setFields(base, fields) {
   const next = { ...base, ...clone(fields) };
   if (base.type === 'table' && fields.cells) next.cells = mergeCells({ ...next, cells: base.cells }, fields.cells);

@@ -1,4 +1,4 @@
-"""Sections and the lock (pizarra-backend.md, sections 6 and 8; step 6): the
+"""Sections and the lock (whiteboard-backend.md, sections 6 and 8; step 6): the
 section type and its checks, moving a section with what is inside it in one
 call, and the `locked` rule, which refuses every change to a locked element
 but unlocking it."""

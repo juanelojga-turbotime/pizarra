@@ -1,4 +1,4 @@
-// The board list, Pizarra's home screen (pizarra-frontend.md, section 15;
+// The board list, Whiteboard's home screen (whiteboard-frontend.md, section 15;
 // mockup Main.dc.html). One 624 px column, a Card per board, an EmptyState when
 // there are none, a Skeleton while loading. "New board" for managers and the
 // admin; "People" for the admin; "Trash" for owners and the admin. Each card's

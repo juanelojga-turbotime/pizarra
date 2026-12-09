@@ -1,4 +1,4 @@
-// The Groups view inside People (pizarra-frontend.md, section 15; issue #77).
+// The Groups view inside People (whiteboard-frontend.md, section 15; issue #77).
 // It swaps the People Dialog's body and footer, never a Dialog on top (issue #24):
 // - Groups: a back Button ("People", the admin only), "Groups" and a List of the
 //   Groups by name: name, "{n} people · {b} boards" and the managers. The admin

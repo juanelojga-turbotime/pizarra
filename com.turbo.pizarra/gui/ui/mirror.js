@@ -1,4 +1,4 @@
-// The hidden list (pizarra-frontend.md, section 18; product 6.12): a visually
+// The hidden list (whiteboard-frontend.md, section 18; product 6.12): a visually
 // hidden region, named after the board, that mirrors the elements in view as a
 // list of buttons, top to bottom and then left to right, at most MIRROR_MAX.
 // A screen reader, the keyboard and Pana's screen read (mano-trick-context)

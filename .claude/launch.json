@@ -2,7 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "pizarra-dev",
+      "name": "whiteboard-dev",
       "runtimeExecutable": "python3",
       "runtimeArgs": ["dev/server.py", "--port", "8765"],
       "port": 8765

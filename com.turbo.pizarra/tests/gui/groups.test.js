@@ -82,7 +82,7 @@ test('"Add people" offers the People list minus the Group, searched by name with
 test('a Group row says its people, boards and managers, in both languages', () => {
   assert.deepEqual(groupLines(t, design, nameOf), ['3 people · 2 boards', 'Managers: Ana']);
   assert.deepEqual(groupLines(t, { ...client, count: 1, boards: 1 }, nameOf), ['1 person · 1 board', 'No manager yet']);
-  assert.deepEqual(groupLines(es, design, nameOf), ['3 personas · 2 pizarras', 'Responsables: Ana']);
+  assert.deepEqual(groupLines(es, design, nameOf), ['3 personas · 2 tableros', 'Responsables: Ana']);
 });
 
 test('the People list knows each person\'s Groups from list_groups', () => {

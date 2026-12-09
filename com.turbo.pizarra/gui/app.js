@@ -1,4 +1,4 @@
-// Boot, language, theme and routing (pizarra-frontend.md, section 4).
+// Boot, language, theme and routing (whiteboard-frontend.md, section 4).
 // The board list is the start screen; ?board=<id> opens a board once it is found
 // in the caller's own list; ?probe=1 opens the probe screen of step 1.
 import { makeApi } from './api.js';
@@ -37,18 +37,18 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
 
   const cameras = new Map(); // board id -> camera, kept while this tab is open
   // The in-memory clipboard: kept while this tab is open, so a copy on one
-  // board pastes on another board of this host (pizarra-frontend.md, section 13).
+  // board pastes on another board of this host (whiteboard-frontend.md, section 13).
   const clipboard = makeClipboard();
   let screen = null;         // the open board, if any
   let screenId = null;       // its id
   // The phone view (phone.js): a change of device opens the board again in
   // the other view, at the same place.
   let phone = isPhone();
-  document.body.classList.toggle('pizarra-phone', phone);
+  document.body.classList.toggle('whiteboard-phone', phone);
   watchPhone((next) => {
     if (next === phone) return;
     phone = next;
-    document.body.classList.toggle('pizarra-phone', phone);
+    document.body.classList.toggle('whiteboard-phone', phone);
     if (screen && screenId) showBoard(screenId);
     else if (lastList) showList(lastList);
   });
@@ -159,7 +159,7 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
 
   // A fallback only: the back end names every guest from the host's Circle or
   // their email (issue #65), so list_boards no longer answers my_name: null for
-  // a guest. If it ever does, ask before anything else (pizarra-frontend.md,
+  // a guest. If it ever does, ask before anything else (whiteboard-frontend.md,
   // section 4, "Your name").
   let asking = false;
   function askNameOnce(data) {

@@ -1,4 +1,4 @@
-// Line breaking and measuring (pizarra-frontend.md, section 11, "Line
+// Line breaking and measuring (whiteboard-frontend.md, section 11, "Line
 // breaking"). The same rules as the editor's CSS (white-space: pre-wrap;
 // overflow-wrap: anywhere): break at spaces, keep explicit new lines, and break
 // a word longer than the line anywhere. Bold runs are measured in bold; a list

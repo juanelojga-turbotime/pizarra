@@ -1,5 +1,5 @@
 // Bold, lists and links in the text object, and their layout (step 4;
-// pizarra-frontend.md, section 11).
+// whiteboard-frontend.md, section 11).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {

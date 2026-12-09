@@ -1,4 +1,4 @@
-"""read_board_text (pizarra-backend.md, section 10; step 11): the board as plain
+"""read_board_text (whiteboard-backend.md, section 10; step 11): the board as plain
 text for a Pana, grouped by section in reading order, every line with its id,
 votes hidden while a round runs and totals once it has ended, and the cut at
 about 1.5 MB."""

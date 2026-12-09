@@ -11,7 +11,7 @@ const guest = { is_admin: false, is_manager: false, admin_name: 'Juan' };
 
 test('a guest who is not a manager is told to ask the admin, by name', () => {
   assert.equal(askAdminHint(makeT('en'), guest), 'Want to make boards? Ask Juan to add you to a Group.');
-  assert.equal(askAdminHint(makeT('es'), guest), '¿Quieres crear pizarras? Pide a Juan que te añada a un grupo.');
+  assert.equal(askAdminHint(makeT('es'), guest), '¿Quieres crear tableros? Pide a Juan que te añada a un grupo.');
 });
 
 test('with no admin name yet, the hint says "your admin"', () => {
@@ -19,7 +19,7 @@ test('with no admin name yet, the hint says "your admin"', () => {
     assert.equal(askAdminHint(makeT('en'), { ...guest, admin_name: name }),
       'Want to make boards? Ask your admin to add you to a Group.');
     assert.equal(askAdminHint(makeT('es'), { ...guest, admin_name: name }),
-      '¿Quieres crear pizarras? Pide a tu admin que te añada a un grupo.');
+      '¿Quieres crear tableros? Pide a tu admin que te añada a un grupo.');
   }
 });
 

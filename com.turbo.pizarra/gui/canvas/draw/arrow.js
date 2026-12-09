@@ -1,4 +1,4 @@
-// Drawing an arrow (pizarra-frontend.md, section 9): a line in the secondary
+// Drawing an arrow (whiteboard-frontend.md, section 9): a line in the secondary
 // text colour (the strong border colour was too faint in the dark theme) along its route (canvas/route.js), an arrowhead at the `to`
 // end, and its label in the middle on a small surface-coloured box. Below
 // FAR_ZOOM the line stays and the label is left out.

@@ -3,7 +3,7 @@
 Run by .github/workflows/version-bump.yml on a push to release/next, in a
 checkout of release/next as it stands when the job starts. Pull requests leave
 `version` in com.turbo.pizarra/manifest.json alone, except a step that opens a
-new minor version, which may set it by hand (pizarra-plan.md, section 3).
+new minor version, which may set it by hand (whiteboard-plan.md, section 3).
 
 The decision is made on the checkout's HEAD, not on the push alone:
 

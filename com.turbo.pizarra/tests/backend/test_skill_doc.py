@@ -1,4 +1,4 @@
-"""SKILL.md is a contract (step 11): a Pana learns Pizarra only from it, so what
+"""SKILL.md is a contract (step 11): a Pana learns Whiteboard only from it, so what
 it shows must work against the real handlers. These tests read the doc itself,
 so a change to SKILL.md that no longer matches the code fails here:
 

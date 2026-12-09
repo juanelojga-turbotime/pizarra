@@ -1,4 +1,4 @@
-"""Z keys (pizarra-backend.md, section 6), and the vectors gui/ids.js must match."""
+"""Z keys (whiteboard-backend.md, section 6), and the vectors gui/ids.js must match."""
 import json
 import os
 import random

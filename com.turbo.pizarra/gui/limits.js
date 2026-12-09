@@ -1,4 +1,4 @@
-// Limits and default sizes (pizarra-frontend.md, section 3). The first group is a
+// Limits and default sizes (whiteboard-frontend.md, section 3). The first group is a
 // copy of backend/core/limits.py; tests/gui/limits.test.js checks the two agree.
 // Keep one `export const NAME = number;` per line, so that test can read it.
 

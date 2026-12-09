@@ -1,4 +1,4 @@
-"""Presence files and the selection lock (pizarra-backend.md, section 9).
+"""Presence files and the selection lock (whiteboard-backend.md, section 9).
 
 One JSON file per person per board, written only by that person's own calls,
 through a temporary file and a rename, so no lock is needed and the database

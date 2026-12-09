@@ -1,4 +1,4 @@
-// The members panel (pizarra-frontend.md, section 15; mockup Members.dc.html).
+// The members panel (whiteboard-frontend.md, section 15; mockup Members.dc.html).
 // Dialog or BottomSheet. Everyone on the board can open it; only the owner and
 // the admin see the controls. The admin row first, then the owner, then the rest.
 // People are picked by name from the People list and the host's Circle (a
@@ -142,7 +142,7 @@ export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
     }
   }
 
-  // Someone who opened Pizarra but has not typed a name yet has none to show.
+  // Someone who opened Whiteboard but has not typed a name yet has none to show.
   const nameOf = (m) => m.display_name || t('members.noName');
 
   function adminRow(m) {

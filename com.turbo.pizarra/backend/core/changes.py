@@ -1,4 +1,4 @@
-"""Applying one change of a sync call (pizarra-backend.md, sections 7 and 8).
+"""Applying one change of a sync call (whiteboard-backend.md, sections 7 and 8).
 
 Each change is checked against the rules and applied on its own: a refused
 change does not stop the others. Every kind of change is safe to repeat; a

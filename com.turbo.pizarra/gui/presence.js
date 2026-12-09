@@ -1,4 +1,4 @@
-// Who holds what (pizarra-backend.md, section 9; pizarra-frontend.md, section 14).
+// Who holds what (whiteboard-backend.md, section 9; whiteboard-frontend.md, section 14).
 // No DOM here. A reply carries the others' presence, each with `holding` as
 // {element id: first-held time}, plus `me` and my own `holding`. Of two holders,
 // the earlier time wins; on a tie, the lower caller id.

@@ -1,5 +1,5 @@
 // Step 9: the board list card's menu, the Trash button, Trash's days left and
-// the board menu (pizarra-frontend.md, section 15).
+// the board menu (whiteboard-frontend.md, section 15).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeT } from '../../gui/i18n.js';

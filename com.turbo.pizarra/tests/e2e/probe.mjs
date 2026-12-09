@@ -1,4 +1,4 @@
-// Browser flow for the probe screen (pizarra-plan.md, step 1), driven by agent-browser.
+// Browser flow for the probe screen (whiteboard-plan.md, step 1), driven by agent-browser.
 // Starts dev/server.py on a free port with its own data folder, then checks:
 // host sees role owner and the health check; a guest sees their email and admin_only;
 // the payload test finds the edge near 128 KiB; data-changed signals arrive.
@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '../../..');
 const port = 8800 + Math.floor(Math.random() * 100);
-const session = `pizarra-e2e-${process.pid}`;
+const session = `whiteboard-e2e-${process.pid}`;
 
 function ab(...args) {
   return execFileSync('agent-browser', ['--session', session, ...args], { encoding: 'utf8', timeout: 120000 }).trim();
@@ -37,7 +37,7 @@ async function until(js, ms = 30000) {
 const rowValue = (label) => `[...document.querySelectorAll('.pana-group__row')].find(r => r.firstChild.textContent === ${JSON.stringify(label)})?.querySelector('.pana-group__value')?.textContent.replace(/^…$/, '') || ''`;
 
 let server;
-const data = mkdtempSync(path.join(tmpdir(), 'pizarra-e2e-'));
+const data = mkdtempSync(path.join(tmpdir(), 'whiteboard-e2e-'));
 try {
   {
     server = spawn('python3', [path.join(repo, 'dev/server.py'), '--port', String(port), '--data', data], { stdio: ['ignore', 'pipe', 'inherit'] });

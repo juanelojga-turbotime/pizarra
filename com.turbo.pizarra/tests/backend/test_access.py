@@ -1,4 +1,4 @@
-"""Groups 3/6, the access rules (issue #76; pizarra-backend.md, sections 10 and
+"""Groups 3/6, the access rules (issue #76; whiteboard-backend.md, sections 10 and
 11): Group managers get the role group_manager on every board of their Group,
 Group members create boards in it, any member can be handed a board, and
 `people.manager` is read by nothing. Through scripts/run.sh.
@@ -6,7 +6,7 @@ Group members create boards in it, any member can be handed a board, and
 AccessTableTest is the proposal's "Who can do what" table, one test per row, as
 the admin, a Group manager, a Group member, and the board's owner, editor and
 viewer. Two more people check every row is closed to them: a guest outside the
-Group and the manager of another Group. The table's last row, sharing Pizarra
+Group and the manager of another Group. The table's last row, sharing Whiteboard
 with a person's Pana, happens in Pana's share panel and has no call.
 """
 import json
@@ -70,7 +70,7 @@ class AccessCase(TrickCase):
         return self.call(name, params=params, **(who or {}))
 
     def sql(self, query, args=()):
-        conn = sqlite3.connect(os.path.join(self.data, "pizarra.db"), isolation_level=None)
+        conn = sqlite3.connect(os.path.join(self.data, "whiteboard.db"), isolation_level=None)
         try:
             return conn.execute(query, args).fetchall()
         finally:

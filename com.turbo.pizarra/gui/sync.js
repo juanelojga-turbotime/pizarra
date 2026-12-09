@@ -1,4 +1,4 @@
-// The sync loop (pizarra-frontend.md, section 7). No DOM here: the clock, the
+// The sync loop (whiteboard-frontend.md, section 7). No DOM here: the clock, the
 // API, whether the tab is hidden and the callbacks are passed in, so tests drive
 // it under node.
 //

@@ -1,4 +1,4 @@
-"""Voting (pizarra-backend.md, section 10, "Voting"; pizarra-product.md, 6.14),
+"""Voting (whiteboard-backend.md, section 10, "Voting"; whiteboard-product.md, 6.14),
 through scripts/run.sh: rounds, who may start and end them, votes and votes left,
 hidden totals, votes given back on delete, a refused Pana, and that no answer
 ever names a voter. The minimum role of each call is in test_rules too."""

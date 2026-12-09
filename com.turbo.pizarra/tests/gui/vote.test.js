@@ -1,4 +1,4 @@
-// Step 10: voting on the overlay (pizarra-frontend.md, section 10, "Voting mode"):
+// Step 10: voting on the overlay (whiteboard-frontend.md, section 10, "Voting mode"):
 // my tint, where my dots sit and which one is hit, the highlighted results, and
 // the vote calls.
 import { test } from 'node:test';

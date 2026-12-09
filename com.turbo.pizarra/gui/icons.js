@@ -1,4 +1,4 @@
-// Icons: Hugeicons only (pizarra-product.md, section 5). Most come from the design
+// Icons: Hugeicons only (whiteboard-product.md, section 5). Most come from the design
 // system's own set (design/pana.js, PanaIcons). The few it lacks are added here,
 // copied as is from the Hugeicons free stroke-rounded set (@hugeicons/core-free-icons
 // 4.4.0, MIT licence, see design/fonts/LICENSES.md for the design system's own).
@@ -34,7 +34,7 @@ export function iconSvg(name, cls = 'pana-icon pana-icon--sm') {
   return window.PanaIcons.svg(name, cls);
 }
 
-// An icon as a DOM node. Names are always constants in Pizarra's code, never input.
+// An icon as a DOM node. Names are always constants in Whiteboard's code, never input.
 export function icon(name, cls) {
   const tpl = document.createElement('template');
   tpl.innerHTML = iconSvg(name, cls);

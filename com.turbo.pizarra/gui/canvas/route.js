@@ -1,4 +1,4 @@
-// Where an arrow runs (pizarra-frontend.md, section 9, "Arrows"): its two ends,
+// Where an arrow runs (whiteboard-frontend.md, section 9, "Arrows"): its two ends,
 // the anchors on the sides of an element, and the route of a straight or an
 // elbow arrow. Pure geometry in board units; no DOM, so `node --test` runs it.
 //
@@ -132,7 +132,7 @@ function cost(points, boxes) {
 
 // An elbow route: out of each attached end by `gap`, then 1 to 3 right-angle
 // segments between the two, the cheapest that does not cut through either end
-// element (pizarra-frontend.md, decision 11: other elements may be crossed).
+// element (whiteboard-frontend.md, decision 11: other elements may be crossed).
 export function elbowRoute(from, to, gap = ARROW_GAP) {
   const step = (e) => (e.dir ? [e.pt[0] + e.dir[0] * gap, e.pt[1] + e.dir[1] * gap] : e.pt);
   const s = step(from);

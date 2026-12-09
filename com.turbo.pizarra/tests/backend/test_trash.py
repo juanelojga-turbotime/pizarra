@@ -1,4 +1,4 @@
-"""Duplicate, Trash and housekeeping (pizarra-backend.md, sections 10 and 14),
+"""Duplicate, Trash and housekeeping (whiteboard-backend.md, sections 10 and 14),
 through scripts/run.sh. Each role per call is in test_rules.MinimumRoleTest."""
 import os
 import sys

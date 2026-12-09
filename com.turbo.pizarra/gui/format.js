@@ -1,4 +1,4 @@
-// Numbers and dates in the chosen language (pizarra-frontend.md, section 18).
+// Numbers and dates in the chosen language (whiteboard-frontend.md, section 18).
 // No DOM: tests import it under node.
 
 // "5 minutes ago", "yesterday", or a short date after a week.

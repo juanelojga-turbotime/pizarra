@@ -1,5 +1,5 @@
 // The --pana-* tokens the canvas needs, read into one plain object
-// (pizarra-frontend.md, section 9, "Tokens"). Read on boot and again when the
+// (whiteboard-frontend.md, section 9, "Tokens"). Read on boot and again when the
 // theme changes. Elements store token names, never colour values.
 //
 // Some tokens are written with light-dark() or var(), which a canvas cannot

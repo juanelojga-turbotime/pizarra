@@ -1,4 +1,4 @@
-"""Groups (issue #75, pizarra-backend.md, sections 4 and 10).
+"""Groups (issue #75, whiteboard-backend.md, sections 4 and 10).
 
 A Group is a named set of people from the People list (`groups`,
 `group_people`). Every board belongs to one (`boards.group_id`). The calls

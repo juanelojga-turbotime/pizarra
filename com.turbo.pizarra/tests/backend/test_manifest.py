@@ -45,8 +45,8 @@ class ManifestTest(unittest.TestCase):
                 self.assertEqual(typ, "string", "query params arrive as strings: %s.%s" % (name, key))
 
     def test_every_call_is_declared_and_handled(self):
-        app = load_module("pizarra_app_manifest", os.path.join(BACKEND, "app.py"))
-        hot = load_module("pizarra_hot_manifest", os.path.join(BACKEND, "hot.py"))
+        app = load_module("whiteboard_app_manifest", os.path.join(BACKEND, "app.py"))
+        hot = load_module("whiteboard_hot_manifest", os.path.join(BACKEND, "hot.py"))
         declared = {n: "query" for n in self.m.get("queries", {})}
         declared.update({n: "event" for n in self.m.get("events", {})})
         handled = {n: kind for n, (_, kind) in app.CALLS.items()}

@@ -1,4 +1,4 @@
-// Drawing text (pizarra-frontend.md, sections 9 and 11): the painter that
+// Drawing text (whiteboard-frontend.md, sections 9 and 11): the painter that
 // stickies, shapes and text boxes share (bold runs, underlined links, list
 // markers), and the text box itself. ctx is already in board units.
 import { FAR_ZOOM } from '../../limits.js';

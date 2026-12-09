@@ -1,4 +1,4 @@
-// The text tool (pizarra-frontend.md, section 10; key T). A click makes a text
+// The text tool (whiteboard-frontend.md, section 10; key T). A click makes a text
 // box that grows sideways as you type; a drag makes one with a fixed width that
 // wraps. New text boxes are medium. The editor opens at once; a text box left
 // empty is removed when its editor closes. Then the tool goes back to Select.

@@ -1,4 +1,4 @@
--- The full MVP schema (pizarra-backend.md, section 4).
+-- The full MVP schema (whiteboard-backend.md, section 4).
 -- Migrations are additive only: never drop a table or column, never rewrite board data.
 
 CREATE TABLE meta (

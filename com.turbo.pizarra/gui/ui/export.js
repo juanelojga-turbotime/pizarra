@@ -1,4 +1,4 @@
-// The export dialog (pizarra-frontend.md, section 17; product 6.8): what to
+// The export dialog (whiteboard-frontend.md, section 17; product 6.8): what to
 // export (the whole board, the selection, or one section, picked with a
 // Selector), and "2x size". A Dialog, or a BottomSheet on a narrow board. The
 // picture is drawn by png.js; this file only asks.

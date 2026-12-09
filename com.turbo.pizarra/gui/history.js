@@ -1,4 +1,4 @@
-// Undo and redo (pizarra-frontend.md, section 12). No DOM here.
+// Undo and redo (whiteboard-frontend.md, section 12). No DOM here.
 //
 // A step is what one action sent: for each element it touched, the element as
 // drawn before and after, and the table changes it made. Undo works the inverse

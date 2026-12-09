@@ -1,4 +1,4 @@
-"""Creates from a Pana (pizarra-backend.md, section 7, "Creates from a Pana" and
+"""Creates from a Pana (whiteboard-backend.md, section 7, "Creates from a Pana" and
 "Grid placement"; step 11): what the server fills in, refs, z above everything,
 grid placement beside the content and inside a section, sections that grow,
 moves into a section, and undo of a Pana's last change."""
@@ -400,7 +400,7 @@ class UndoTest(PanaCase):
 
 
 class SkillDocTest(PanaCase):
-    """SKILL.md is how a Pana learns Pizarra (step 11): it names every call, and
+    """SKILL.md is how a Pana learns Whiteboard (step 11): it names every call, and
     its examples work."""
 
     def skill(self):

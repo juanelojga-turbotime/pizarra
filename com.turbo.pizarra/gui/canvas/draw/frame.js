@@ -1,5 +1,5 @@
 // Where each element's text sits and how big the element is drawn
-// (pizarra-frontend.md, sections 9 and 11). Pure geometry, shared by the
+// (whiteboard-frontend.md, sections 9 and 11). Pure geometry, shared by the
 // canvas, the editor, hit testing and the tools; no DOM, so `node --test` runs it.
 //
 // A frame is {x, y, w, h, fonts, size, lineH, align, valign} in board units: the
@@ -30,7 +30,7 @@ export function shapeArea(type, w, h) {
 }
 
 // The smallest height a shape needs for `textH` of text: a shape grows in
-// height when its text does not fit (pizarra-product.md, section 6.3).
+// height when its text does not fit (whiteboard-product.md, section 6.3).
 export function shapeNeed(type, textH) {
   const k = SHAPE_SHARE[type] || 1;
   return Math.ceil((textH + 2 * shapePad(type)) / k);

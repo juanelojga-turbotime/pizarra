@@ -1,5 +1,5 @@
 // A uniform grid over board space, for culling and hit testing
-// (pizarra-frontend.md, section 9). Each id sits in every cell its box touches.
+// (whiteboard-frontend.md, section 9). Each id sits in every cell its box touches.
 // No DOM here.
 import { GRID_CELL } from '../limits.js';
 

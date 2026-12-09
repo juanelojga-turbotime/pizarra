@@ -5,7 +5,7 @@
   open http://localhost:8765/tricks/com.turbo.pizarra/?as=admin
        http://localhost:8765/tricks/com.turbo.pizarra/?as=ana@example.com&theme=dark
 
-What it does (pizarra-plan.md, section 4):
+What it does (whiteboard-plan.md, section 4):
 - serves com.turbo.pizarra/gui/ at /tricks/com.turbo.pizarra/, and rewrites
   {{CP_BASE_URL}} in .html files to /_dev, where dev/sdk/trick.v3.js stands in
   for the real SDK;
@@ -18,7 +18,7 @@ What it does (pizarra-plan.md, section 4):
 - fakes the caller from the page's ?as=: "admin" (or "host") is the platform's
   owner, an email is a guest;
 - answers the Circle trick's get_circle with a small sample Circle (or a 500 with
-  --circle-fail), and points the handlers at it with PIZARRA_CIRCLE_URL;
+  --circle-fail), and points the handlers at it with WHITEBOARD_CIRCLE_URL;
 - after each successful event, tells open pages over /_dev/events, which the
   stand-in SDK posts into the page as mano-trick-data-changed.
 
@@ -83,7 +83,7 @@ def base_env():
     env = {k: os.environ[k] for k in KEEP_ENV if k in os.environ}
     env.update({"TRICK_ID": TRICK_ID, "TRICK_APP_SUPPORT": DATA})
     if circle_url:
-        env["PIZARRA_CIRCLE_URL"] = circle_url
+        env["WHITEBOARD_CIRCLE_URL"] = circle_url
     return env
 
 
@@ -124,7 +124,7 @@ def notify_changed():
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "pizarra-dev/1"
+    server_version = "whiteboard-dev/1"
 
     def log_message(self, fmt, *args):
         sys.stderr.write("[dev] %s\n" % (fmt % args))
@@ -265,7 +265,7 @@ def main():
     install()
     server = ThreadingHTTPServer((args.host, args.port), Handler)
     server.daemon_threads = True
-    print("Pizarra dev server: http://%s:%d%s?as=admin" % (args.host, args.port, PREFIX), flush=True)
+    print("Whiteboard dev server: http://%s:%d%s?as=admin" % (args.host, args.port, PREFIX), flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

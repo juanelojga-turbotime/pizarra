@@ -1,4 +1,4 @@
-// Where the board's keys may come from (pizarra-frontend.md, section 10, "Keys"; issue
+// Where the board's keys may come from (whiteboard-frontend.md, section 10, "Keys"; issue
 // #36). The board listens on the document, not only on its area: a clicked
 // button keeps the focus, and a closed tip or Popover leaves it on <body>, and
 // the keys must still reach the board then. No DOM here beyond what the event

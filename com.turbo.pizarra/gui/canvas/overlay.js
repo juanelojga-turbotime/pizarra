@@ -1,4 +1,4 @@
-// The overlay layer (pizarra-frontend.md, section 9): my selection and its
+// The overlay layer (whiteboard-frontend.md, section 9): my selection and its
 // handles, the box being dragged out, other people's holds (a 2 px border in
 // their colour and a name tag), the quick-add buttons, elements being dragged,
 // the "Not saved, retrying" mark, and the Pana glow. An arrow is marked along

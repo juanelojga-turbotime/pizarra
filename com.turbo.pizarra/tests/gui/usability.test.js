@@ -72,7 +72,7 @@ test('"All boards" is the first item of the board menu, for every role', () => {
     assert.deepEqual(items[0], { label: 'All boards', value: 'list' }, role);
     assert.equal(items[1].type, 'divider', role);
   }
-  assert.equal(boardMenuItems(tEs, 'viewer')[0].label, 'Todas las pizarras');
+  assert.equal(boardMenuItems(tEs, 'viewer')[0].label, 'Todos los tableros');
 });
 
 // ---- 4. the "Locked" message ----
@@ -96,7 +96,7 @@ test('the first tip shows the sticky key in a key cap, like the empty-board hint
   assert.deepEqual(tipParts(t(tip.text), tip.key),
     ['Click the sticky tool, or press ', { kbd: 'S' }, ', then click the board and type.']);
   assert.deepEqual(tipParts(tEs(tip.text), tip.key),
-    ['Haz clic en la herramienta de nota, o pulsa ', { kbd: 'S' }, ', luego haz clic en la pizarra y escribe.']);
+    ['Haz clic en la herramienta de nota, o pulsa ', { kbd: 'S' }, ', luego haz clic en el tablero y escribe.']);
   // A tip with no key is its text alone.
   assert.deepEqual(tipParts('Hold Space and drag.', undefined), ['Hold Space and drag.']);
   // No string writes the key in lower case.

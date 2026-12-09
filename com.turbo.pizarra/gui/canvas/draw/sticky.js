@@ -1,4 +1,4 @@
-// Drawing a sticky note (pizarra-frontend.md, section 9). The tint fills a small
+// Drawing a sticky note (whiteboard-frontend.md, section 9). The tint fills a small
 // rounded square with a soft shadow; the text is Inter in the tint's "on" colour;
 // the author's name sits small in the bottom corner. Below FAR_ZOOM, stickies are
 // flat boxes with grey lines where the text is.

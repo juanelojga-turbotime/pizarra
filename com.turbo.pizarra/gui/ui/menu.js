@@ -1,4 +1,4 @@
-// The board menu (pizarra-frontend.md, section 15): a Dropdown on the board's
+// The board menu (whiteboard-frontend.md, section 15): a Dropdown on the board's
 // name, at the top left of the board. "All boards" for everyone, the way back
 // to the board list inside the trick (issue #45); rename for the owner and the
 // admin; export for everyone who can edit; members for everyone. Duplicate and delete

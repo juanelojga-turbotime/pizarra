@@ -9,7 +9,7 @@ import es from '../../gui/strings/es.js';
 
 test('no Pana session (401) has its own text and no Try again', () => {
   assert.deepEqual(loadFailure({ code: 'no_session' }, 'list.offline'), { key: 'error.no_session', retry: false });
-  assert.equal(en['error.no_session'], 'Open Pizarra from your Pana.');
+  assert.equal(en['error.no_session'], 'Open Whiteboard from your Pana.');
   assert.ok(es['error.no_session']);
 });
 

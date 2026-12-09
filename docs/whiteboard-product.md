@@ -1,14 +1,14 @@
-# Pizarra: what the trick will do
+# Whiteboard: what the trick will do
 
 Status: draft for Juan, 4 Dec 2026. Collaboration, hosting, roles, voting and templates updated on 7 Dec 2026, after the FigJam design review with Camila. Access by Pana user, the People list and managers added the same day. Groups (issue #73) replaced the host-wide manager mark on 9 Dec 2026.
 
-This is the source of truth for what Pizarra will do. It was first agreed with Juan in a question-by-question session on 4 Dec 2026. The same evening the MVP was cut down and the scope settled again, after the planning meeting with Ramírez's side at 2:30pm and a second question-by-question session. It replaces the old spec, the old build prompts and the old features overview, which were removed from this repo on 4 Dec 2026 so they cannot cause confusion. Section 12 says what they held and what still has to be written. How the MVP is built is in `pizarra-tech.md`.
+This is the source of truth for what Whiteboard will do. It was first agreed with Juan in a question-by-question session on 4 Dec 2026. The same evening the MVP was cut down and the scope settled again, after the planning meeting with Ramírez's side at 2:30pm and a second question-by-question session. It replaces the old spec, the old build prompts and the old features overview, which were removed from this repo on 4 Dec 2026 so they cannot cause confusion. Section 12 says what they held and what still has to be written. How the MVP is built is in `whiteboard-tech.md`.
 
-It is written for people: the team and Ramírez's side. It says how Pizarra behaves for the person using it. It does not say how to build it.
+It is written for people: the team and Ramírez's side. It says how Whiteboard behaves for the person using it. It does not say how to build it.
 
 ## Contents
 
-1. What Pizarra is
+1. What Whiteboard is
 2. How to read this document
 3. People, access and roles
 4. How it works on Pana
@@ -22,18 +22,18 @@ It is written for people: the team and Ramírez's side. It says how Pizarra beha
 12. Removed documents and what is still to write
 13. Sources
 
-## 1. What Pizarra is
+## 1. What Whiteboard is
 
-Pizarra is a collaborative whiteboard trick for Pana. It replaces our FigJam subscription for internal work and client workshops.
+Whiteboard is a collaborative whiteboard trick for Pana. It replaces our FigJam subscription for internal work and client workshops.
 
 Its core is two things that only work together: a whiteboard that does the basics well, and real collaboration on it. What sets it apart from FigJam is Pana: your Pana can build, fill, tidy and summarise boards for you from chat, and on a schedule. That is also why the MVP has no templates: you ask your Pana for the board you need (decided 7 Dec 2026).
 
 - A team's boards live on one company Pana, the host. Someone working alone hosts their own.
-- People who have Pana join a board through the host's shared Pizarra. They do not install anything.
+- People who have Pana join a board through the host's shared Whiteboard. They do not install anything.
 - Everyone else watches a shared screen.
 - It is an internal tool. There is no billing, no signup and no public link.
 
-The aim is the full range of what FigJam does, reached in phases. The first phase, the MVP, is the smallest Pizarra with which the team can run a real working session on a shared board (a brainstorm, a retro, a flow) without opening FigJam, and in which it feels smooth.
+The aim is the full range of what FigJam does, reached in phases. The first phase, the MVP, is the smallest Whiteboard with which the team can run a real working session on a shared board (a brainstorm, a retro, a flow) without opening FigJam, and in which it feels smooth.
 
 ## 2. How to read this document
 
@@ -43,7 +43,7 @@ The aim is the full range of what FigJam does, reached in phases. The first phas
 |---|---|
 | MVP | A real working session on a shared board cannot run without it. |
 | Phase 2: daily use | The team misses it in everyday work or in workshops, but a session runs without it. |
-| Phase 3: moving over | It helps people leave FigJam for good. Pizarra imports a CSV or a list; whole FigJam boards are rebuilt by Pana. |
+| Phase 3: moving over | It helps people leave FigJam for good. Whiteboard imports a CSV or a list; whole FigJam boards are rebuilt by Pana. |
 | Not planned | We decided not to build it. It is listed with the reason, so nobody thinks we forgot it. |
 
 ### The block used for each MVP feature
@@ -68,50 +68,50 @@ Phase 2 and Phase 3 features get a shorter block.
 
 ### The host and the admin
 
-- **One company host.** A team runs Pizarra on one company Pana, the host. It holds every shared board of the company. It belongs to the company, not to an employee, so the boards stay when a person leaves. Decided 7 Dec 2026.
-- **The admin** is the person who runs the host's Pana. Because the data sits on that Pana, the admin can always see every board. Pizarra says this openly instead of pretending boards are private from the admin.
-- **Working alone.** A person who is not part of a team installs Pizarra on their own Pana. They are their own host and admin.
+- **One company host.** A team runs Whiteboard on one company Pana, the host. It holds every shared board of the company. It belongs to the company, not to an employee, so the boards stay when a person leaves. Decided 7 Dec 2026.
+- **The admin** is the person who runs the host's Pana. Because the data sits on that Pana, the admin can always see every board. Whiteboard says this openly instead of pretending boards are private from the admin.
+- **Working alone.** A person who is not part of a team installs Whiteboard on their own Pana. They are their own host and admin.
 - **The cost.** If the host's Pana is offline, everyone loses every board at once until it is back (see 4).
 
 ### Who can join
 
 - Access goes from Pana to Pana. A person joins through their own Pana, never through a typed email or a link.
-- A guest is anyone other than the admin who reaches the host's Pizarra from their own Pana. A guest does not install Pizarra.
-- Two things must be true for a guest to open a board: the admin shared the host's Pizarra with the person's Pana, and the board's owner added the person to the board from the members panel (the People list or the host's Circle).
+- A guest is anyone other than the admin who reaches the host's Whiteboard from their own Pana. A guest does not install Whiteboard.
+- Two things must be true for a guest to open a board: the admin shared the host's Whiteboard with the person's Pana, and the board's owner added the person to the board from the members panel (the People list or the host's Circle).
 - A person without Pana cannot join. They watch someone's shared screen.
 - There are no public links, no anonymous visitors and no "anyone with the link" option. This holds in every phase.
 
 ### The admin, Groups and the People list
 
 - **The admin is the superuser.** The admin sees and manages every board, keeps the People list and the Groups, and picks each Group's managers. Decided 7 Dec 2026; Groups added 9 Dec 2026.
-- **The People list** is the host's list of the people whose Pana can use its Pizarra. Each person is known by their Pana user. A person joins the list on their first visit to the host's Pizarra. The admin can also add someone earlier from the host's Circle, the people the host's Pana is connected with. That person is then linked to their Pana user on their first visit. Only the admin sees and changes the full list.
+- **The People list** is the host's list of the people whose Pana can use its Whiteboard. Each person is known by their Pana user. A person joins the list on their first visit to the host's Whiteboard. The admin can also add someone earlier from the host's Circle, the people the host's Pana is connected with. That person is then linked to their Pana user on their first visit. Only the admin sees and changes the full list.
 - **Groups.** A Group is a named set of people from the People list, for example "Design" or "Client X workshop". Only the admin creates, renames and deletes Groups and picks their managers. The admin and a Group's managers put people from the People list in the Group and take them out. A person can be in several Groups, or in none. Every Group, internal or client, lives on the one company host: Groups keep client boards apart inside it, and the admin still sees everything. Decided 9 Dec 2026 (issue #73).
 - **Every board belongs to one Group**, the one it was created in. It stays there; handing it over does not move it.
 - **Everyone in a Group creates boards.** Every Group member can create a board in that Group and becomes its owner. A person in several Groups picks the Group when they create a board; a board made without a choice (before the New board dialog has its picker, issue #78) goes to the first of their Groups by name, as a duplicate does. A person in no Group cannot create boards, but can still be added to boards. Decided 9 Dec 2026.
-- **Group managers.** Each Group has one or more managers. A Group manager sees every board in their Group and can open and manage it without being added, as its owner can. A Group manager cannot create Groups or pick other managers, and cannot take another manager out of the Group; only the admin can. "Manager" in Pizarra always means a Group manager. Decided 9 Dec 2026.
+- **Group managers.** Each Group has one or more managers. A Group manager sees every board in their Group and can open and manage it without being added, as its owner can. A Group manager cannot create Groups or pick other managers, and cannot take another manager out of the Group; only the admin can. "Manager" in Whiteboard always means a Group manager. Decided 9 Dec 2026.
 - **What each person sees.** The admin sees every board on the host. A Group manager sees every board in the Groups they manage, plus the boards they are a member of. Everyone else sees only the boards they are a member of: being in a Group does not show its boards. Nobody sees the host's other boards.
 - **Why a manager sees only their Group.** Client workshop boards stay apart from internal boards, and a manager's list stays short. To have a manager who sees everything, the admin makes that person a manager of every Group.
-- **A trick cannot share itself.** Pana lets only the host share a trick, from the share panel or from chat. So the admin always shares Pizarra in Pana, and Pizarra cannot do it for them.
+- **A trick cannot share itself.** Pana lets only the host share a trick, from the share panel or from chat. So the admin always shares Whiteboard in Pana, and Whiteboard cannot do it for them.
 - **When Groups arrive.** Groups is step 15 (0.14.0), being built since 9 Dec 2026. On the day it ships, every existing board goes into one starting Group, "Pana team". The old managers become its managers and everyone else on the People list becomes a member. Nobody loses a board. Groups replace the host-wide "Manager" switch of 0.2.0 to 0.13.x.
 
 ### How someone gets in, step by step
 
-1. The admin shares the host's Pizarra with the person's Pana, once, in Pana's share panel. The person sees the host's Pizarra in their sidebar with "Pending invitation" and accepts it once.
-2. The person opens the host's Pizarra once. Pizarra adds them to the People list, linked to their Pana user, and asks the name others will see. If the admin added them from the Circle before, they are already on the list with their Circle name.
+1. The admin shares the host's Whiteboard with the person's Pana, once, in Pana's share panel. The person sees the host's Whiteboard in their sidebar with "Pending invitation" and accepts it once.
+2. The person opens the host's Whiteboard once. Whiteboard adds them to the People list, linked to their Pana user, and asks the name others will see. If the admin added them from the Circle before, they are already on the list with their Circle name.
 3. To let the person create boards, the admin or a Group manager puts them in a Group. Until then, the board list tells them they have no access yet and lets them ask for it (see "Asking for access" below).
 4. To bring the person onto a board, the board's owner opens the members panel, picks them by name and gives them a role. The panel offers the People list and the people in the host's Circle who are not on the list yet; picking one of those adds them to the People list too.
-5. The person opens the host's Pizarra from their sidebar. They see only their boards, with their role.
+5. The person opens the host's Whiteboard from their sidebar. They see only their boards, with their role.
 
-Someone the admin added from the Circle can be put on boards before their first visit. They show as "Hasn't opened Pizarra" until they accept the share and open Pizarra. The members panel reminds owners that a person missing from the list needs the admin ("Ask <admin's name>").
+Someone the admin added from the Circle can be put on boards before their first visit. They show as "Hasn't opened Whiteboard" until they accept the share and open Whiteboard. The members panel reminds owners that a person missing from the list needs the admin ("Ask <admin's name>").
 
-If the person also hosts boards of their own, their sidebar shows their own Pizarra and one more entry for each host who shared with them. These are separate: in the MVP your own Pizarra does not list boards that live on someone else's Pana. With one company host this is rare. One list of your own and shared boards is planned for Phase 2, after a test (see 7.1).
+If the person also hosts boards of their own, their sidebar shows their own Whiteboard and one more entry for each host who shared with them. These are separate: in the MVP your own Whiteboard does not list boards that live on someone else's Pana. With one company host this is rare. One list of your own and shared boards is planned for Phase 2, after a test (see 7.1).
 
-### Two ways to share Pizarra
+### Two ways to share Whiteboard
 
-Pana shares a trick in two ways. Pizarra uses both, for different things.
+Pana shares a trick in two ways. Whiteboard uses both, for different things.
 
-- **Collaborate** is how people join boards. The admin shares the host's Pizarra with a person's Pana. That person then uses the host's live copy: they see their boards and work on them, but they cannot change Pizarra's code, skills or routines. Steps 1 to 5 above are this.
-- **Publish** is how a person working alone, or another company, gets their own Pizarra. They receive an empty copy: the code only, with no boards and no members. They install it and become its host and admin. Publish never carries a board's content. Moving a board from one host to another is "Copy between hosts", in Phase 2 (see 7.1).
+- **Collaborate** is how people join boards. The admin shares the host's Whiteboard with a person's Pana. That person then uses the host's live copy: they see their boards and work on them, but they cannot change Whiteboard's code, skills or routines. Steps 1 to 5 above are this.
+- **Publish** is how a person working alone, or another company, gets their own Whiteboard. They receive an empty copy: the code only, with no boards and no members. They install it and become its host and admin. Publish never carries a board's content. Moving a board from one host to another is "Copy between hosts", in Phase 2 (see 7.1).
 
 ### Roles
 
@@ -128,7 +128,7 @@ Each board has one owner, any number of editors and any number of viewers. Roles
 | Hand the board to another member | yes | yes | yes | no | no |
 | Rename and duplicate the board | yes | yes | yes | no | no |
 | Delete the board (to Trash) and restore it | yes | yes | yes | no | no |
-| Share Pizarra with a person's Pana, in Pana | yes | no | no | no | no |
+| Share Whiteboard with a person's Pana, in Pana | yes | no | no | no | no |
 | Keep the People list, create Groups, pick Group managers | yes | no | no | no | no |
 | Add and remove people in a Group | yes | yes (their Group) | no | no | no |
 | See and manage every board in the Group | yes | yes | no | no | no |
@@ -141,15 +141,15 @@ Each board has one owner, any number of editors and any number of viewers. Roles
 - **Asking for access.** A person on the People list who is in no Group, and has no boards yet, reads in the board list: "You don't have access to any boards yet. Ask <admin's name> or a Group manager to add you." A button "Ask for access" sends a request, with an optional short note. Under it, a ready message they can copy and send themselves in Pana's chat, Slack or email. The admin and every Group manager see the request in People, and answer it by adding the person to a Group, or dismiss it. This replaced "Ask to make boards" (issue #66) on 9 Dec 2026 (issue #81). Details are in 6.7, "Asking for access".
 - **Taking a manager mark away.** The admin can unmark a Group manager. The person stays in the Group as a member: they keep the boards they own and can still create boards, but no longer see the Group's other boards.
 - **An owner leaving a Group.** When the admin or a Group manager takes a person out of a Group, their boards in that Group go to the admin and stay in the Group. The admin can hand them on. The person stays a member of boards they were added to. Decided 9 Dec 2026.
-- **Removing a person from the People list.** The admin removes them from every board and every Group. Their boards go to the admin and stay in their Groups; the admin can hand them on. Pizarra cannot stop the Pana share; the admin also stops it in Pana's share panel. If the share is still there and the person opens Pizarra again, they are back on the list, with no boards and in no Group (proposed).
+- **Removing a person from the People list.** The admin removes them from every board and every Group. Their boards go to the admin and stay in their Groups; the admin can hand them on. Whiteboard cannot stop the Pana share; the admin also stops it in Pana's share panel. If the share is still there and the person opens Whiteboard again, they are back on the list, with no boards and in no Group (proposed).
 - **Deleting a Group.** Only the admin, and only when the Group has no boards left, Trash included. Boards do not move between Groups in this version (proposed).
 - **The admin** is shown in every members list, cannot be removed and cannot be given a role. The admin can open any board, fix its members and restore anything from Trash.
-- **Everyone else sees only their boards.** The board list shows only the boards you are a member of (and, for a Group manager, the boards of their Groups), and Pizarra refuses any call about another board.
-- **Every call is checked.** The platform tells the host's Pizarra who is calling: the admin, or a guest with their Pana user id and email. The server sets this, so it cannot be faked. Pizarra finds the person in the People list by their Pana user, then checks the board's member list and role on every call. A person who is not a member but manages the board's Group gets the Group manager's rights. The interface also hides what your role cannot do.
+- **Everyone else sees only their boards.** The board list shows only the boards you are a member of (and, for a Group manager, the boards of their Groups), and Whiteboard refuses any call about another board.
+- **Every call is checked.** The platform tells the host's Whiteboard who is calling: the admin, or a guest with their Pana user id and email. The server sets this, so it cannot be faked. Whiteboard finds the person in the People list by their Pana user, then checks the board's member list and role on every call. A person who is not a member but manages the board's Group gets the Group manager's rights. The interface also hides what your role cannot do.
 - **A Pana is not a member.** Your Pana acts as you, with your role on that board, and nothing more (see 6.9).
 - **A phone is always view-only**, whatever your role (see 6.11).
 
-**Different from FigJam.** FigJam has an owner and "can edit" and "can view", like Pizarra, and an organisation admin above them. Voting is in the MVP (see 6.14), with a time limit on each round. FigJam's other facilitator tools (the shared timer, hide) are in Phase 2.
+**Different from FigJam.** FigJam has an owner and "can edit" and "can view", like Whiteboard, and an organisation admin above them. Voting is in the MVP (see 6.14), with a time limit on each round. FigJam's other facilitator tools (the shared timer, hide) are in Phase 2.
 
 ## 4. How it works on Pana
 
@@ -161,17 +161,17 @@ This section explains the limits that shape the features. The detail is in `pana
 - **A selection lock.** While someone has an element selected, others see a border in that person's colour with their name, and cannot select, move, change or delete it. Selecting anything in a table holds the whole table. This is what makes the collaboration visible, and it avoids almost every conflict (see 6.7).
 - **Last write wins, per property of an element, as a backstop.** Two people can only change the same element in the rare case where both select it in the same second. Then the later change stays, one property at a time. Two people changing different elements never conflict.
 - **Everything saves by itself.** There is no save button.
-- **Pana shares the whole trick, Pizarra limits each board.** A share in Pana gives access to the trick, always with "edit" rights. Which boards a guest sees, and whether they may edit, is Pizarra's own check.
-- **Development and releases go through Backstage and GitHub.** Claude Code writes the trick in this repo, `juanelojga-turbotime/pizarra`, and opens a pull request for each finished step. Juan merges it there, and Backstage installs it. The Development channel follows the `release/next` branch and the Production channel follows `main`. Going back means pinning an earlier release in Backstage. The full loop is in `pizarra-tech.md`, section 12.
-- **Guests always see the host's release.** They use the host's live copy, so there is nothing for them to install or update. The company host installs Pizarra from the repo through Backstage. A person working alone, or another company, gets an empty copy through Publish (see 3).
+- **Pana shares the whole trick, Whiteboard limits each board.** A share in Pana gives access to the trick, always with "edit" rights. Which boards a guest sees, and whether they may edit, is Whiteboard's own check.
+- **Development and releases go through Backstage and GitHub.** Claude Code writes the trick in this repo, `juanelojga-turbotime/pizarra`, and opens a pull request for each finished step. Juan merges it there, and Backstage installs it. The Development channel follows the `release/next` branch and the Production channel follows `main`. Going back means pinning an earlier release in Backstage. The full loop is in `whiteboard-tech.md`, section 12.
+- **Guests always see the host's release.** They use the host's live copy, so there is nothing for them to install or update. The company host installs Whiteboard from the repo through Backstage. A person working alone, or another company, gets an empty copy through Publish (see 3).
 - **Code and data are separate.** Backstage versions the code only. Board data stays in the trick's data folder on the host's Pana across releases and must be backed up separately.
 - **Size limits.** One call carries about 100 KB of changes and must finish in 30 seconds. Big batches are sent in several calls, and very large boards are loaded in parts.
 
 ## 5. Look and feel: the Pana design system
 
-Pizarra uses the Pana design system and its components for every control. This is the "Design System" trick shared by Camila (trick id `com.turbo.paco-template`), also known as the PACO kit. Juan confirmed this on 4 Dec 2026: we do not copy FigJam's styles. FigJam is a reference for behaviour and feel only.
+Whiteboard uses the Pana design system and its components for every control. This is the "Design System" trick shared by Camila (trick id `com.turbo.paco-template`), also known as the PACO kit. Juan confirmed this on 4 Dec 2026: we do not copy FigJam's styles. FigJam is a reference for behaviour and feel only.
 
-### Rules Pizarra follows
+### Rules Whiteboard follows
 
 These come from the design system's own `DESIGN.md`.
 
@@ -179,12 +179,12 @@ These come from the design system's own `DESIGN.md`.
 - Every colour, space, corner radius, font size, shadow and motion value comes from a design system token. No hand-picked colour values.
 - Icons are Hugeicons only.
 - Light and dark themes, and every state of every control, are designed.
-- Pana already draws the frame around a trick: the title, back, share, refresh, expand and close. So Pizarra shows no title bar, no back button and no close button of its own. It starts straight with the board list or the board. Inside a board, "All boards" in the board's name menu goes back to the list (issue #45, 8 Dec 2026).
-- The design system is a starting point, not a ceiling. Where it has no component, the new part is built from its tokens. In Pizarra that part is the canvas and the elements on it.
+- Pana already draws the frame around a trick: the title, back, share, refresh, expand and close. So Whiteboard shows no title bar, no back button and no close button of its own. It starts straight with the board list or the board. Inside a board, "All boards" in the board's name menu goes back to the list (issue #45, 8 Dec 2026).
+- The design system is a starting point, not a ceiling. Where it has no component, the new part is built from its tokens. In Whiteboard that part is the canvas and the elements on it.
 
 ### Polish
 
-The meeting of 4 Dec asked for a board that people who care about design enjoy looking at, not a bare one. Pizarra gets that from the design system's own tokens:
+The meeting of 4 Dec asked for a board that people who care about design enjoy looking at, not a bare one. Whiteboard gets that from the design system's own tokens:
 
 - a soft dot grid on the board;
 - soft shadows on stickies and cards, from the Elevation tokens;
@@ -194,7 +194,7 @@ The meeting of 4 Dec asked for a board that people who care about design enjoy l
 
 ### Which component is used where
 
-| Part of Pizarra | Design system component |
+| Part of Whiteboard | Design system component |
 |---|---|
 | Bottom toolbar | ToggleButtonGroup of ToggleButtons, one per tool; IconButton for one-shot actions such as undo |
 | Name of each toolbar icon | Tooltip |
@@ -206,7 +206,7 @@ The meeting of 4 Dec asked for a board that people who care about design enjoy l
 | Trash | Dialog or BottomSheet with a List of deleted boards, each with "Restore" |
 | New table: rows and columns | Popover with NumberInput |
 | Members panel | Dialog or BottomSheet, with a searchable Selector to pick a person from the People list or the host's Circle, Selector for the role, List for the members, Avatar and Badge for name and role |
-| People list (admin, Group managers) | Dialog or BottomSheet, with List of people (the admin's own row first, with a Badge "Admin · you"), Badges for each person's Groups, Badge for "Hasn't opened Pizarra", Dropdown for rename and remove, and for "Add from Circle" and "Groups" a second step in the same Dialog: a back Button and checkboxes |
+| People list (admin, Group managers) | Dialog or BottomSheet, with List of people (the admin's own row first, with a Badge "Admin · you"), Badges for each person's Groups, Badge for "Hasn't opened Whiteboard", Dropdown for rename and remove, and for "Add from Circle" and "Groups" a second step in the same Dialog: a back Button and checkboxes |
 | Groups view (in the People dialog) | List of Groups, Button "New Group", TextInput for the name in the same Dialog step, List of a Group's people with Dropdown for "Make manager" and "Remove from Group", checkboxes for "Add people" |
 | New board: pick the Group | Selector inside the New board Dialog, shown only when the person is in more than one Group |
 | Access message | Card in the board list with a TextInput for the note, Button "Ask for access", and the ready message with a "Copy" Button |
@@ -224,7 +224,7 @@ The meeting of 4 Dec asked for a board that people who care about design enjoy l
 
 Nothing that floats over the board covers a control, a section's name or a selection handle (issue #41, 0.12.3). A Toast on the board shows above the bottom toolbar, not on it. The options of a selected section sit above the section's name. When a handle of the selected element lies under a control at the top or the bottom of the board (for example "Members"), that control fades and lets clicks through until the handle moves away, so the handle can always be grabbed.
 
-### What is drawn by Pizarra itself
+### What is drawn by Whiteboard itself
 
 Stickies, shapes, text, tables, arrows and sections are drawn on the canvas. They are not design system components. Their colours, fonts, corner radii and shadows still come from the design system's tokens, so the board matches the rest of Pana in both themes.
 
@@ -295,10 +295,10 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 - **What it is.** Making more of what you already have.
 - **How you use it.** Ctrl or Cmd plus C, then V. Ctrl or Cmd plus D duplicates in one step. Alt-drag also drags out a copy. With the mouse: Duplicate and Copy are in the element's right-click menu and in its "More" menu, with their keys next to the name. A right-click on empty board offers Paste, which lands where you clicked (issue #45, 8 Dec 2026).
-- **Rules.** A copy lands next to the original, or at the pointer when you paste. Paste from the menu uses what you copied in Pizarra; text from another app comes in with Ctrl or Cmd plus V only, because a menu cannot read your computer's clipboard. Copying also puts the text of the copied elements on your computer's clipboard, so you can paste it into chat, email or a document. Copying a section copies what is inside it at that moment. Arrows between copied elements are copied with them. Pasting plain text from another app makes one text box.
-- **Between boards.** You can copy on one board, go back to the board list, open another board of the same host and paste there. This is how you reuse what you already made without a template. It works inside one host's Pizarra, in the same browser tab. Copying between two hosts' Pizarras comes in Phase 2.
+- **Rules.** A copy lands next to the original, or at the pointer when you paste. Paste from the menu uses what you copied in Whiteboard; text from another app comes in with Ctrl or Cmd plus V only, because a menu cannot read your computer's clipboard. Copying also puts the text of the copied elements on your computer's clipboard, so you can paste it into chat, email or a document. Copying a section copies what is inside it at that moment. Arrows between copied elements are copied with them. Pasting plain text from another app makes one text box.
+- **Between boards.** You can copy on one board, go back to the board list, open another board of the same host and paste there. This is how you reuse what you already made without a template. It works inside one host's Whiteboard, in the same browser tab. Copying between two hosts' Whiteboards comes in Phase 2.
 - **Who.** Editor.
-- **Depends on.** Reading the clipboard on paste (section 11, item 3). If Pana blocks it, copy and paste still work inside Pizarra, but not from other apps.
+- **Depends on.** Reading the clipboard on paste (section 11, item 3). If Pana blocks it, copy and paste still work inside Whiteboard, but not from other apps.
 
 #### Undo and redo
 
@@ -350,7 +350,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 - **What it is.** The name of the person who made the sticky, shown small in its bottom corner.
 - **How you use it.** It appears by itself. A switch in the options hides or shows it, for one sticky or for a whole selection.
-- **Rules.** The name is the person's name in the People list, because Pana gives Pizarra the caller's email and id but not a name. A sticky made by a Pana shows "<person>'s Pana". Hiding the name does not remove who wrote it from the data; an editor can show it again.
+- **Rules.** The name is the person's name in the People list, because Pana gives Whiteboard the caller's email and id but not a name. A sticky made by a Pana shows "<person>'s Pana". Hiding the name does not remove who wrote it from the data; an editor can show it again.
 - **Who.** Editor can toggle it.
 
 #### Quick-add a neighbour sticky
@@ -441,7 +441,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 - **How you use it.** Press F, or pick the section tool, and drag a frame. Or select some elements, right-click and choose "Create section". Double-click the name above the frame to rename it.
 - **Rules.** An element is inside a section when its centre is inside the frame; a sticky half in and half out goes with the section only if its centre is in. Dragging a section moves whatever is inside it at the moment you start dragging. Nothing else links an element to a section: you can move an element in or out freely. Selecting and sorting stickies inside a section never drags the section itself. Sections cannot sit inside other sections in the MVP.
 - **Who.** Editor.
-- **Different from FigJam.** FigJam remembers which elements belong to a section and allows sections inside sections. Pizarra only looks at what is inside the frame when you drag it.
+- **Different from FigJam.** FigJam remembers which elements belong to a section and allows sections inside sections. Whiteboard only looks at what is inside the frame when you drag it.
 
 #### Section colour
 
@@ -465,7 +465,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 - **How you use it.** Nothing to do. It is always on.
 - **Rules.** Your own change shows at once on your screen. It reaches others within about one second. When a browser tab is in the background it asks for news less often, every 3 to 5 seconds. If two people change the same property of the same element at once, the later change stays; changes to different properties both stay.
 - **Who.** Everyone.
-- **Different from FigJam.** FigJam is instant. Pizarra is about one second behind for other people's changes.
+- **Different from FigJam.** FigJam is instant. Whiteboard is about one second behind for other people's changes.
 - **Depends on.** The load test with about 20 people (section 11, item 6).
 
 #### Who is here
@@ -482,13 +482,13 @@ The board looks clean and flat. It does not imitate hand drawing.
 - **How you use it.** Select an element, or several. Others see a border in your colour around each one, with your name. Typing in an element is part of having it selected.
 - **Rules.** While you hold an element, nobody else can select, move, resize, restyle, delete or type in it. Selecting anything in a table holds the whole table. The lock ends when you click away, or 5 seconds after your browser stops renewing it, for example if your connection drops. What you type reaches others about once a second while you type. If two people select the same element in the same second, the first one keeps it; the other's selection is dropped, along with anything they typed, and they see who has it. While a Pana changes an element, it holds it in the same way, shown as "<person>'s Pana". Decided 7 Dec 2026; it replaces the earlier text lock, which covered only the text.
 - **Who.** Applies to everyone who can edit, and to Panas. Viewers see the borders.
-- **Different from FigJam.** FigJam shows who has selected what, but lets two people change the same element at once. Pizarra holds it, because changes from others arrive about a second late.
+- **Different from FigJam.** FigJam shows who has selected what, but lets two people change the same element at once. Whiteboard holds it, because changes from others arrive about a second late.
 
 #### Board list
 
-- **What it is.** The home screen of Pizarra: the boards on this Pizarra that you are a member of.
-- **How you use it.** Open Pizarra. Click a board to open it. The boards are grouped by Group, under each Group's name; with only one Group, the heading is left out. "New board" creates an empty board; every Group member and the admin see it. A person in more than one Group picks the Group in the New board dialog; with one Group it is chosen for them. Each board's menu has rename, duplicate and delete. For a ready layout, ask your Pana (see 6.9). From an open board, "All boards" at the top of the board's name menu comes back here; so does the back button of Pana's frame.
-- **Rules.** The list shows the boards you are a member of. A Group manager also sees every board of the Groups they manage, and the admin sees every board on the host. A board you see only as a Group manager has no role Badge, but "Can manage" instead. Creating a board makes you its owner, and the board belongs to the Group you picked. Duplicate copies the content, not the members, and the person who duplicates becomes the owner of the copy. Boards hosted by other people are in their shared Pizarra in your sidebar, not in this list.
+- **What it is.** The home screen of Whiteboard: the boards on this Whiteboard that you are a member of.
+- **How you use it.** Open Whiteboard. Click a board to open it. The boards are grouped by Group, under each Group's name; with only one Group, the heading is left out. "New board" creates an empty board; every Group member and the admin see it. A person in more than one Group picks the Group in the New board dialog; with one Group it is chosen for them. Each board's menu has rename, duplicate and delete. For a ready layout, ask your Pana (see 6.9). From an open board, "All boards" at the top of the board's name menu comes back here; so does the back button of Pana's frame.
+- **Rules.** The list shows the boards you are a member of. A Group manager also sees every board of the Groups they manage, and the admin sees every board on the host. A board you see only as a Group manager has no role Badge, but "Can manage" instead. Creating a board makes you its owner, and the board belongs to the Group you picked. Duplicate copies the content, not the members, and the person who duplicates becomes the owner of the copy. Boards hosted by other people are in their shared Whiteboard in your sidebar, not in this list.
 - **Who.** Everyone sees their boards. Every Group member and the admin create boards. The owner, a Group manager of the board's Group and the admin rename and delete; duplicating also needs a Group for the copy, because it creates a board. A person in no Group with no boards sees the access message instead of the empty-board hint (see "Asking for access" below). For the admin and every Group manager, "People" carries a Badge with how many people are asking.
 
 #### Trash
@@ -497,29 +497,29 @@ The board looks clean and flat. It does not imitate hand drawing.
 - **How you use it.** Delete a board from its menu and confirm. Right after, a message offers "Undo". To bring it back later, open "Trash" in the board list and click "Restore". Trash shows how many days each board has left. Once they are over, the board can no longer be restored.
 - **Rules.** The owner of a board, a Group manager of the board's Group, or the admin can delete it and restore it. Trash shows each person the boards they can restore: their own, every board of the Groups they manage, and every board for the admin. A board in Trash cannot be opened. After 15 days it is deleted for good, with no way back.
 - **Who.** Owner, Group manager, admin.
-- **Different from FigJam.** FigJam keeps deleted files for 30 days. Pizarra keeps them for 15.
+- **Different from FigJam.** FigJam keeps deleted files for 30 days. Whiteboard keeps them for 15.
 
 #### Autosave
 
 - **What it is.** Every change is stored as you make it.
-- **Rules.** If a change cannot be saved, it stays on your screen with a small "Not saved, retrying" mark, and Pizarra keeps trying. Nothing disappears without a message. If the host's Pana cannot be reached, a banner says so and your changes wait in your browser until it is back (proposed).
+- **Rules.** If a change cannot be saved, it stays on your screen with a small "Not saved, retrying" mark, and Whiteboard keeps trying. Nothing disappears without a message. If the host's Pana cannot be reached, a banner says so and your changes wait in your browser until it is back (proposed).
 
 #### Members panel
 
 - **What it is.** The list of people on one board, with their roles.
 - **How you use it.** Click "Members" on the board. Pick a person by name, choose Editor or Viewer, click Add. The list holds the People list first, then the people in the host's Circle who are not on it yet, marked "From your Circle" (for an owner who is not the admin, "From the admin's Circle"). Adding one of those also adds them to the People list, as "Add from Circle" does. Decided by Juan, 7 Dec 2026. Change a role with the selector next to a name. Remove a person with the button on their row. To hand the board over, choose "Make owner" on any member's row and confirm. The admin shows as the first row. Then come the managers of the board's Group, each as a fixed row "Can manage (<Group name>)" that cannot be removed or given a role here. A Group manager who is also an Editor or Viewer shows only in this fixed row: their role is kept but not shown, because they manage the board anyway, and the row offers "Make owner". A Group manager who owns the board shows as the owner. Then the owner.
-- **Rules.** You pick people by name; you never type an email, and the panel shows names, not emails. Everyone shows the name Pizarra gave them when they joined: their Circle name, or else a name made from their email ("camila.rojas@…" is "Camila Rojas"). The admin can rename anyone in the People list. A role change applies at once, without the person reloading. Removing someone closes the board for them. The admin cannot be removed. The owner cannot be removed; after a handover the old owner becomes an editor. Any member can be made owner. A Group manager's fixed row goes away when the admin unmarks them or takes them out of the Group. People from outside the board's Group can be members: a board can include anyone on the People list. A person added from the Circle who has not opened Pizarra yet shows "Hasn't opened Pizarra". The name search ignores case and accents, so "Ramirez" finds "Ramírez". Only the Circle's live connections with an email are offered. If the Circle cannot be read, the panel shows the People list and says so. A hint above the field explains who is missing: it tells an owner to ask the admin, by name, to connect with the person in Pana and share Pizarra with them; it tells the admin to connect with them in their Circle in Pana, share Pizarra with them with the frame's share button, and then pick them. Its InfoTip says only the admin can share Pizarra with someone new, with the frame's share button or in Pana's chat (issue #24, 8 Dec 2026).
+- **Rules.** You pick people by name; you never type an email, and the panel shows names, not emails. Everyone shows the name Whiteboard gave them when they joined: their Circle name, or else a name made from their email ("camila.rojas@…" is "Camila Rojas"). The admin can rename anyone in the People list. A role change applies at once, without the person reloading. Removing someone closes the board for them. The admin cannot be removed. The owner cannot be removed; after a handover the old owner becomes an editor. Any member can be made owner. A Group manager's fixed row goes away when the admin unmarks them or takes them out of the Group. People from outside the board's Group can be members: a board can include anyone on the People list. A person added from the Circle who has not opened Whiteboard yet shows "Hasn't opened Whiteboard". The name search ignores case and accents, so "Ramirez" finds "Ramírez". Only the Circle's live connections with an email are offered. If the Circle cannot be read, the panel shows the People list and says so. A hint above the field explains who is missing: it tells an owner to ask the admin, by name, to connect with the person in Pana and share Whiteboard with them; it tells the admin to connect with them in their Circle in Pana, share Whiteboard with them with the frame's share button, and then pick them. Its InfoTip says only the admin can share Whiteboard with someone new, with the frame's share button or in Pana's chat (issue #24, 8 Dec 2026).
 - **Who.** Everyone on the board can open the list. The owner, the board's Group managers and the admin change it.
 
 #### People list
 
-- **What it is.** The admin's list of the people whose Pana can use this host's Pizarra, with the Groups they are in. A Group manager opens it too, to keep their Groups.
-- **How you use it.** The admin opens "People" from the board list. At the top, three short steps say how someone new gets in: "1. Connect with them in your Circle in Pana. 2. Share Pizarra with them: use the share button of this frame, or ask Pana in chat. 3. Add them here from your Circle, or wait: they appear when they open Pizarra." Pizarra cannot open Pana's share panel, so it points to the frame's share button. The first row is the admin: their name, a Badge "Admin · you", the line "Others see this name on boards.", and only Rename in the row's menu. With no name yet, the row says "Add your name" and opens the same Rename dialog. Pizarra asks for this name because a trick cannot learn the host's name. Each other row shows a name, the email under it in small text, and the Groups the person is in, as Badges (a star on the Groups they manage). This is the only place Pizarra shows an email: it tells two people with the same name apart. A person who has not opened Pizarra yet has a Badge "Hasn't opened Pizarra", and their second line adds "Share Pizarra with them in Pana if you haven't yet." The row's menu has rename and remove. "Add from Circle" changes the same dialog to a second step: a back button ("People"), the host's Circle with a checkbox per person not yet listed, and one "Add". After adding, the dialog goes back to the list. There is never a dialog on top of the People dialog for this. Decided by Juan, 8 Dec 2026 (issue #24).
-- **Rules.** A person joins the list on their first visit, linked to their Pana user; or the admin adds them earlier from the Circle with their Circle name, and they are linked on their first visit. Nobody is asked for a name. A person who joins on their first visit gets their name from the host's Circle, found by their email; if the Circle has no name for them or cannot be read, the name is made from the part of the email before the "@" ("camila.rojas@…" is "Camila Rojas"). A name the person already has is never replaced. The admin can rename anyone (issue #65, 9 Dec 2026). Each person is known by their Pana user. The email is only a hidden key for the first visit: a Circle entry has no Pana user, only a name and an email, so Pizarra matches a person the admin added from the Circle by email once, then knows them by their Pana user. If that email's person is already linked to another Pana user, the visit is refused with "Ask your admin". A person whose Pana email changes later stays the same person. Decided by Juan, 7 Dec 2026 (issue #14). Putting a person in a Group lets them create and own boards in it. Removing a person takes them off every board and every Group, and the admin owns their boards. Adding someone to the list does not share Pizarra with them in Pana. Decided 7 Dec 2026.
+- **What it is.** The admin's list of the people whose Pana can use this host's Whiteboard, with the Groups they are in. A Group manager opens it too, to keep their Groups.
+- **How you use it.** The admin opens "People" from the board list. At the top, three short steps say how someone new gets in: "1. Connect with them in your Circle in Pana. 2. Share Whiteboard with them: use the share button of this frame, or ask Pana in chat. 3. Add them here from your Circle, or wait: they appear when they open Whiteboard." Whiteboard cannot open Pana's share panel, so it points to the frame's share button. The first row is the admin: their name, a Badge "Admin · you", the line "Others see this name on boards.", and only Rename in the row's menu. With no name yet, the row says "Add your name" and opens the same Rename dialog. Whiteboard asks for this name because a trick cannot learn the host's name. Each other row shows a name, the email under it in small text, and the Groups the person is in, as Badges (a star on the Groups they manage). This is the only place Whiteboard shows an email: it tells two people with the same name apart. A person who has not opened Whiteboard yet has a Badge "Hasn't opened Whiteboard", and their second line adds "Share Whiteboard with them in Pana if you haven't yet." The row's menu has rename and remove. "Add from Circle" changes the same dialog to a second step: a back button ("People"), the host's Circle with a checkbox per person not yet listed, and one "Add". After adding, the dialog goes back to the list. There is never a dialog on top of the People dialog for this. Decided by Juan, 8 Dec 2026 (issue #24).
+- **Rules.** A person joins the list on their first visit, linked to their Pana user; or the admin adds them earlier from the Circle with their Circle name, and they are linked on their first visit. Nobody is asked for a name. A person who joins on their first visit gets their name from the host's Circle, found by their email; if the Circle has no name for them or cannot be read, the name is made from the part of the email before the "@" ("camila.rojas@…" is "Camila Rojas"). A name the person already has is never replaced. The admin can rename anyone (issue #65, 9 Dec 2026). Each person is known by their Pana user. The email is only a hidden key for the first visit: a Circle entry has no Pana user, only a name and an email, so Whiteboard matches a person the admin added from the Circle by email once, then knows them by their Pana user. If that email's person is already linked to another Pana user, the visit is refused with "Ask your admin". A person whose Pana email changes later stays the same person. Decided by Juan, 7 Dec 2026 (issue #14). Putting a person in a Group lets them create and own boards in it. Removing a person takes them off every board and every Group, and the admin owns their boards. Adding someone to the list does not share Whiteboard with them in Pana. Decided 7 Dec 2026.
 - **Groups.** A "Groups" button in the People dialog changes the same dialog to the Groups view, with a back button ("People"); there is never a dialog on top of the People dialog. The view lists the Groups, each with its name, its managers and how many people are in it. Opening a Group shows its people, managers first, and an "Add people" step with checkboxes from the People list. See "Groups" below.
 - **Access requests.** People who asked for access show first, in a section "<n> asking", oldest request first: their name, their note and when they asked. Adding the person to a Group answers the request and clears it; "Dismiss request" in the row's menu says no, and the person can ask again later. See "Asking for access" below.
 - **Who.** The admin sees and changes the whole list. A Group manager opens People too, but sees only the access requests and their own Groups, and changes only who is in those Groups: no emails, no rename, no remove, no new Groups, no managers. Everyone else sees people only as the picker in the members panel, where owners also see the host's Circle by name (never the email).
-- **Different from FigJam.** FigJam invites by email and has an organisation admin with seats. Pizarra uses Pana users: no emails are typed and there are no seats.
+- **Different from FigJam.** FigJam invites by email and has an organisation admin with seats. Whiteboard uses Pana users: no emails are typed and there are no seats.
 - **Depends on.** Reading the host's Circle (section 11, item 14). If it fails, people join the list only on their first visit.
 
 #### Groups
@@ -528,15 +528,15 @@ The board looks clean and flat. It does not imitate hand drawing.
 - **How you use it.** The admin opens People, then "Groups". "New Group" asks for a name. Opening a Group shows its people. "Add people" picks people from the People list with checkboxes; each row's menu has "Make manager" or "Remove manager" (the admin only) and "Remove from Group". The Group's menu has rename and delete (the admin only). A Group manager opens People, then "Groups", and sees only the Groups they manage, where they add and remove people.
 - **Rules.** A Group name is 1 to 60 characters and unique on the host, ignoring case (proposed). A person can be in many Groups. Only people on the People list can be in a Group; adding a person from the Circle to a Group first adds them to the People list. A Group needs no manager: the admin manages every Group anyway. Taking a person out of a Group gives their boards in it to the admin. A Group can be deleted only when it has no boards left, Trash included (proposed). Limits (proposed): 50 Groups per host, 200 people per Group. Adding a whole Group to a board in one step is not in this version (issue #80): owners add people one by one.
 - **Who.** The admin creates, renames and deletes Groups and picks Group managers. The admin and a Group's managers add and remove people in it; taking another manager out of the Group is the admin's alone.
-- **Different from FigJam.** FigJam has teams inside an organisation, each with its own files and members, and paid seats. Pizarra's Groups live on the one host, with no seats and no team files: a board belongs to one Group, and its owner still picks its members.
+- **Different from FigJam.** FigJam has teams inside an organisation, each with its own files and members, and paid seats. Whiteboard's Groups live on the one host, with no seats and no team files: a board belongs to one Group, and its owner still picks its members.
 
 #### Asking for access
 
 - **What it is.** A person who joins without access to anything is told how to get it, and can ask in one click. Decided 9 Dec 2026 (issue #81). It replaced the request to become a manager (issue #66).
-- **How you use it.** A person on the People list who is in no Group and has no boards opens Pizarra. The board list says "You don't have access to any boards yet. Ask <admin's name> or a Group manager to add you." There is an optional note field ("Which team or client is this for?", up to 200 characters) and a button "Ask for access". Under it, a ready message with a "Copy" button: "Hi <admin's name>, I've opened Pizarra. Can you add me to a Group so I can see and create boards?" After asking, the list says "Request sent to <admin's name> and the Group managers." and the button cannot be pressed again until the request is answered or dismissed.
-- **Rules.** "your admin" stands in for the admin's name when the admin has no name yet. Pizarra cannot message another person, so the ready message is copied, never sent. A person in a Group with no boards sees the normal empty-board hint instead. A person in no Group who already has boards (because an owner added them) sees their boards and a short line with the same "Ask for access" button above them. The request waits in People, where the admin and every Group manager see it. Adding the person to any Group answers it; the admin alone can also make them a Group manager. "Dismiss request" clears it, and the person may ask again. The request does not wake the host's Pana in this version (open question in section 11). A Group member cannot ask to become a Group manager here; they ask the admin directly (proposed).
+- **How you use it.** A person on the People list who is in no Group and has no boards opens Whiteboard. The board list says "You don't have access to any boards yet. Ask <admin's name> or a Group manager to add you." There is an optional note field ("Which team or client is this for?", up to 200 characters) and a button "Ask for access". Under it, a ready message with a "Copy" button: "Hi <admin's name>, I've opened Whiteboard. Can you add me to a Group so I can see and create boards?" After asking, the list says "Request sent to <admin's name> and the Group managers." and the button cannot be pressed again until the request is answered or dismissed.
+- **Rules.** "your admin" stands in for the admin's name when the admin has no name yet. Whiteboard cannot message another person, so the ready message is copied, never sent. A person in a Group with no boards sees the normal empty-board hint instead. A person in no Group who already has boards (because an owner added them) sees their boards and a short line with the same "Ask for access" button above them. The request waits in People, where the admin and every Group manager see it. Adding the person to any Group answers it; the admin alone can also make them a Group manager. "Dismiss request" clears it, and the person may ask again. The request does not wake the host's Pana in this version (open question in section 11). A Group member cannot ask to become a Group manager here; they ask the admin directly (proposed).
 - **Who.** A person in no Group asks. The admin and every Group manager answer.
-- **Different from FigJam.** FigJam's "Request access" asks a file's owner for one file. Pizarra asks for a place in a Group, which then lets the person create boards.
+- **Different from FigJam.** FigJam's "Request access" asks a file's owner for one file. Whiteboard asks for a place in a Group, which then lets the person create boards.
 
 ### 6.8 Output
 
@@ -546,13 +546,13 @@ The MVP has no templates. Built-in templates, your own templates and inserting a
 
 - **What it is.** A picture of the board, to send or keep as a record.
 - **How you use it.** Click "Export" and choose: whole board, current selection, or one section. Switch on "2× size" for a sharper picture. The PNG downloads to your computer.
-- **Rules.** The picture is made in your browser. A very large board may be too big for one picture; then Pizarra makes it smaller to fit and says so.
+- **Rules.** The picture is made in your browser. A very large board may be too big for one picture; then Whiteboard makes it smaller to fit and says so.
 - **Who.** Editor.
 - **Different from FigJam.** No PDF in the MVP. A PDF breaks a wide board into small pages; PDF comes in Phase 2.
 
 ### 6.9 Pana from chat
 
-- **What it is.** Your Pana can do on a board everything you can do there, when you ask in chat or on a schedule. This is Pizarra's answer to FigJam's AI. There are no AI buttons inside the board.
+- **What it is.** Your Pana can do on a board everything you can do there, when you ask in chat or on a schedule. This is Whiteboard's answer to FigJam's AI. There are no AI buttons inside the board.
 - **How you use it.** Write to your Pana in plain words. For example:
   - "Make a retro board for Friday and invite the team." Pana creates the board with its sections and adds the members.
   - "Set up a brainstorm on this board." Pana adds the brainstorm layout where there is room.
@@ -565,20 +565,20 @@ The MVP has no templates. Built-in templates, your own templates and inserting a
 - **Rules.**
   - **Pana acts as you.** It has your role on that board and nothing more. If you are a viewer, it can only read and summarise. It creates boards only in a Group you are in, and adds only people from the People list. As a Group manager, it can read and change the Group's boards as you can. It is not a member of the board.
   - **Pana asks before deleting.** It tells you in chat what it would delete and waits for your yes.
-  - **Pana does not need to place things itself.** It can say which section new items go in, or leave it out; Pizarra lays them out in a neat grid inside that section, below what is already there, growing it if needed, or beside the board's content. It can move existing items into a section the same way, which is how it groups stickies.
+  - **Pana does not need to place things itself.** It can say which section new items go in, or leave it out; Whiteboard lays them out in a neat grid inside that section, below what is already there, growing it if needed, or beside the board's content. It can move existing items into a section the same way, which is how it groups stickies.
   - **Changes land all at once.** What Pana adds appears in one step. Everyone sees it about one second later, with a soft glow on the new items that fades after about 2 seconds. To take it back, ask your Pana to undo its last change: it remembers what it added and removes it in one step, without asking again.
   - **Its changes are labelled.** "Who is here" and the author name show "<person>'s Pana" (best effort: a Pana that does not label its changes shows as its person, with the same rights).
   - **It answers in chat** with a short summary of what it did and a card that opens the board at the right place.
   - **It respects the board.** It skips locked elements and elements someone has selected, and says so.
-  - **Two recipes.** For a retro and a brainstorm, Pana follows a fixed layout kept in its skill doc, in English and Spanish, so those two boards come out the same every time. Any other layout comes from what you ask for in your own words. These recipes are not templates: there is no picker and nothing stored in Pizarra.
+  - **Two recipes.** For a retro and a brainstorm, Pana follows a fixed layout kept in its skill doc, in English and Spanish, so those two boards come out the same every time. Any other layout comes from what you ask for in your own words. These recipes are not templates: there is no picker and nothing stored in Whiteboard.
   - **It does not vote.** A vote is a person's opinion. Pana can start or end a round, if your role allows, and read the results once a round has ended (see 6.14).
   - **Other people's Panas can join the same way.** If Ramírez is an editor on your board, his Pana (Spock) can work on it from Ramírez's chat or routines, as Ramírez.
-  - **Integrations come from Pana.** Pizarra has none of its own. Pana brings content from its other tools and puts it on the board as stickies, text or tables.
+  - **Integrations come from Pana.** Whiteboard has none of its own. Pana brings content from its other tools and puts it on the board as stickies, text or tables.
 - **Who.** Anyone, within their own role.
 
 ### 6.10 Smooth to use
 
-The meeting of 4 Dec made this a requirement: Pizarra must feel smooth, not like a slow web page. The first build step measures these on the real host. Done when:
+The meeting of 4 Dec made this a requirement: Whiteboard must feel smooth, not like a slow web page. The first build step measures these on the real host. Done when:
 
 - **Your own actions show instantly.** Creating, moving and typing appear right away and save in the background. You never wait for the server to see your own change.
 - **Other people's changes** appear within about 1 second.
@@ -590,10 +590,10 @@ The meeting of 4 Dec made this a requirement: Pizarra must feel smooth, not like
 ### 6.11 Phones
 
 - **What it is.** On a phone you can look at a board, not change it.
-- **How you use it.** Open Pizarra on your phone. Pizarra shows the phone view by itself when it detects a touch screen without a mouse. A banner says "Best on a computer".
+- **How you use it.** Open Whiteboard on your phone. Whiteboard shows the phone view by itself when it detects a touch screen without a mouse. A banner says "Best on a computer".
 - **What you can do.** Open the board list and a board, pan with one or two fingers, pinch to zoom, use "Fit", and open links.
 - **Opening a board.** A board opens where its text can be read: never below 50%. If the whole board fits at 50% or closer, it opens fitted, as on a computer. If not, it opens at 50% on the top-left part of the board, and you pinch out or press "Fit" to see the rest.
-- **What you cannot do.** Anything that changes the board. The board list offers no changes either: no "New board", no Trash, no People, and no rename, duplicate or delete on a card. An admin or a Group member with no boards is told to open Pizarra on a computer to make one. A person in no Group sees the access message, but asks from a computer. The full phone view comes in Phase 2.
+- **What you cannot do.** Anything that changes the board. The board list offers no changes either: no "New board", no Trash, no People, and no rename, duplicate or delete on a card. An admin or a Group member with no boards is told to open Whiteboard on a computer to make one. A person in no Group sees the access message, but asks from a computer. The full phone view comes in Phase 2.
 - **Rules.** A tablet with a mouse or trackpad gets the full editor.
 
 ### 6.12 Languages, themes and access for everyone
@@ -605,7 +605,7 @@ The meeting of 4 Dec made this a requirement: Pizarra must feel smooth, not like
 
 ### 6.13 Easy to start
 
-Ramírez's board of 4 Dec lists "anti intuitivo" as one of FigJam's problems. Pizarra answers it with three small helps. Juan chose all three on 4 Dec 2026.
+Ramírez's board of 4 Dec lists "anti intuitivo" as one of FigJam's problems. Whiteboard answers it with three small helps. Juan chose all three on 4 Dec 2026.
 
 #### Hint on an empty board
 
@@ -666,7 +666,7 @@ Moved from Phase 2 into the MVP on 7 Dec 2026. In the FigJam design review Camil
 - **How you use it.** When the round ends, each element shows its total, and the ones with the most votes are highlighted: a dashed green frame and a star next to the total, so they cannot be taken for a selection. Click "Clear results" to remove them.
 - **Rules.**
   - **Hidden while the round runs.** Nobody sees other people's votes or any running totals, so nobody follows the crowd.
-  - **Names are never shown.** Nobody, not even the owner or the admin, sees in Pizarra who voted for what. Pizarra stores each vote with its voter, to count votes left and to stop double counting. As with everything on the board, the admin could read that from the host's data (see 3).
+  - **Names are never shown.** Nobody, not even the owner or the admin, sees in Whiteboard who voted for what. Whiteboard stores each vote with its voter, to count votes left and to stop double counting. As with everything on the board, the admin could read that from the host's data (see 3).
   - **Results stay on the board** until someone who can edit clears them, or a new round starts. Undo does not touch votes.
   - **A PNG export** taken after the round shows the totals.
   - **Pana** can read the results once the round has ended, for example to put the winners in a section (see 6.9).
@@ -692,7 +692,7 @@ These are planned after the MVP. Each is described briefly. Details will be sett
 | Quick actions | A command box: type "sticky" or "export" and press Enter. Uses the design system's CommandPalette. |
 | Folders | Group boards in folders in the board list. |
 | Copy between hosts | Copy on a board of one host and paste on a board of another host. |
-| One list of own and shared boards | Your own Pizarra's board list also shows the boards other hosts shared with you, marked with the host's name. Asked for on Ramírez's board. Only for people who have Pizarra installed. Depends on a test of the share route (section 11, item 13). |
+| One list of own and shared boards | Your own Whiteboard's board list also shows the boards other hosts shared with you, marked with the host's name. Asked for on Ramírez's board. Only for people who have Whiteboard installed. Depends on a test of the share route (section 11, item 13). |
 
 ### 7.2 Stickies, shapes and text
 
@@ -796,13 +796,13 @@ These are planned after the MVP. Each is described briefly. Details will be sett
 
 ## 8. Phase 3: moving over from FigJam
 
-Pizarra does not connect to the Figma API, does not read FigJam's own `.jam` files and has no FigJam plugin. Juan decided this on 4 Dec 2026. Moving a board over uses files that FigJam exports officially, and Pana does the work. Phase 3 is the set of aids that make this quick, so that the subscription can be cancelled.
+Whiteboard does not connect to the Figma API, does not read FigJam's own `.jam` files and has no FigJam plugin. Juan decided this on 4 Dec 2026. Moving a board over uses files that FigJam exports officially, and Pana does the work. Phase 3 is the set of aids that make this quick, so that the subscription can be cancelled.
 
 | Aid | What it will do |
 |---|---|
-| Import a CSV or a list as stickies | Inside Pizarra: paste several lines of text, or pick a CSV of stickies exported from FigJam, and get one sticky per line, laid out in a grid (proposed). |
+| Import a CSV or a list as stickies | Inside Whiteboard: paste several lines of text, or pick a CSV of stickies exported from FigJam, and get one sticky per line, laid out in a grid (proposed). |
 | Pana rebuilds a FigJam board | Export the board from FigJam as a PDF, and if you want exact text, also its stickies and tables as CSV (Select, then Export selection). Give the files to your Pana in chat. Pana reads the PDF for the layout (sections, which sticky is where, colours, shapes, arrows) and the CSV for the exact text, and builds the board. A PNG works instead of the PDF, with less reliable text. |
-| Templates for our common boards | The team's recurring FigJam boards are rebuilt once as Pizarra templates, by Pana from their PDF. |
+| Templates for our common boards | The team's recurring FigJam boards are rebuilt once as Whiteboard templates, by Pana from their PDF. |
 | A moving-over checklist | A short list per person: which boards to keep, which to rebuild, which to export to PDF as an archive and leave behind. |
 
 - **Before we promise it:** Pana is tested on two of the team's real FigJam boards, one workshop and one flow, to see how much it rebuilds correctly.
@@ -814,7 +814,7 @@ Pizarra does not connect to the Figma API, does not read FigJam's own `.jam` fil
 |---|---|
 | Reading FigJam's `.jam` files ("Save local copy") or FigJam data copied to the clipboard | Figma says the format is private and may change, and its terms forbid reverse engineering it. Open-source readers do not handle stickies, arrows or tables. Decided on 4 Dec 2026. |
 | Any Figma API connection, and a FigJam plugin that exports boards | Decided on 4 Dec 2026. Import goes through Pana from PDF and CSV instead. |
-| Copying FigJam's look or design tokens | Pizarra uses the Pana design system only. Decided on 4 Dec 2026. |
+| Copying FigJam's look or design tokens | Whiteboard uses the Pana design system only. Decided on 4 Dec 2026. |
 | Public links, open sessions, anonymous visitors, password links | Pana has no public route. Guests need their own Pana. This is an ask to the platform team, not something the trick can do. |
 | Audio chat and live captions | Needs a live connection that Pana does not offer to tricks. People are in a call anyway. |
 | Timer music and volume control | Decoration. Sound from a trick is also untested. |
@@ -827,11 +827,11 @@ Pizarra does not connect to the Figma API, does not read FigJam's own `.jam` fil
 | High-fives, Bitmoji avatars | Play features. |
 | Spell-check dictionary | The browser's own spell check is enough. |
 | AI buttons inside the board, AI image tools | Pana is the agent. AI work is asked for in chat. |
-| Community templates and publishing | Pizarra is internal. |
-| Integrations built into Pizarra: Meet, Zoom, Teams, Slack, Jira, Asana, GitHub | Pana brings content from its own tools onto the board, and passes results to other tools from chat. |
+| Community templates and publishing | Whiteboard is internal. |
+| Integrations built into Whiteboard: Meet, Zoom, Teams, Slack, Jira, Asana, GitHub | Pana brings content from its own tools onto the board, and passes results to other tools from chat. |
 | Embed a board in another site | No public route. |
 | Billing, seats, admin controls | Not a product to sell. |
-| Desktop app, separate mobile app | Pizarra lives inside Pana. |
+| Desktop app, separate mobile app | Whiteboard lives inside Pana. |
 | SVG export, Mermaid paste | Little use. "Draw a flow" through Pana covers the second. (proposed) |
 
 ## 10. Master list: every FigJam feature and its phase
@@ -1071,12 +1071,12 @@ This is the full inventory from the six tutorial videos and from Figma's help pa
 
 | FigJam feature | Phase |
 |---|---|
-| Invite by email | MVP, by Pana user: the admin shares Pizarra in Pana, owners pick people from the People list |
+| Invite by email | MVP, by Pana user: the admin shares Whiteboard in Pana, owners pick people from the People list |
 | View and edit permissions | MVP (owner, editor and viewer, plus the admin) |
 | Transfer ownership of a board | MVP (owner or admin) |
 | Trash for deleted boards | MVP (15 days) |
 | File list, rename, new board | MVP |
-| Ask to edit | 2 † (asking for access to Pizarra itself is in step 15) |
+| Ask to edit | 2 † (asking for access to Whiteboard itself is in step 15) |
 | Folders | 2 |
 | Teams | Groups, step 15 (0.14.0); before or after the pilot, Juan decides |
 | Starred boards, board search | 2 † |
@@ -1111,7 +1111,7 @@ This is the full inventory from the six tutorial videos and from Figma's help pa
 | Tablet editing, stylus drawing, touch undo | 2 |
 | Screen reader mode, keyboard-only creation | 2 |
 | Alt text for images | 2 |
-| Meet, Zoom, Teams, Slack, Jira, Asana, GitHub built into Pizarra | No (Pana brings their content) |
+| Meet, Zoom, Teams, Slack, Jira, Asana, GitHub built into Whiteboard | No (Pana brings their content) |
 | Figma Design and Slides exchange | No |
 | Desktop app, mobile app | No |
 | REST API, plugin API, MCP server | No † |
@@ -1124,9 +1124,9 @@ This is the full inventory from the six tutorial videos and from Figma's help pa
 |---|---|---|---|
 | 1 | A trick can go fullscreen | Fullscreen (Phase 2) | Pana's "Expand" button, which the MVP uses anyway. No longer a project gate. |
 | 2 | Which keyboard keys reach the trick | Tool shortcuts, Space-drag, undo and redo keys | Use other keys, or buttons only. |
-| 3 | A trick can read the clipboard on paste | Paste from other apps; Phase 3 "import a list as stickies" | Paste only works inside Pizarra; lists go through Pana in chat. |
+| 3 | A trick can read the clipboard on paste | Paste from other apps; Phase 3 "import a list as stickies" | Paste only works inside Whiteboard; lists go through Pana in chat. |
 | 4 | A trick can play a sound | Timer sound at zero (Phase 2) | The timer flashes only. |
-| 5 | The caller's identity holds in real use | Every role check, the member list, "who is here" | Pana confirmed from its server code that the host's Pizarra gets the caller's Pana user id and email, set by the server. Still to see live: a guest who also has their own Pizarra, and the values staying the same over several days. First build step. |
+| 5 | The caller's identity holds in real use | Every role check, the member list, "who is here" | Pana confirmed from its server code that the host's Whiteboard gets the caller's Pana user id and email, set by the server. Still to see live: a guest who also has their own Whiteboard, and the values staying the same over several days. First build step. |
 | 6 | Asking for news once a second holds with about 20 people on the host's Pana | Live changes, who is here, selection lock | Updates slow down for everyone. Project gate. |
 | 7 | A trick can store and serve image files, and how large | Images, image as section background | Images stay out. |
 | 8 | A trick's back end can fetch outside web pages | Link preview cards | A pasted address stays a plain link. |
@@ -1134,8 +1134,8 @@ This is the full inventory from the six tutorial videos and from Figma's help pa
 | 10 | How much storage a trick may use | Version history, images, Trash | Fewer snapshots, smaller limits, shorter Trash. |
 | 11 | Pana rebuilds a FigJam board well from its PDF and CSV | Phase 3 import | Pana imports stickies and tables from CSV only; layout is rebuilt by hand. |
 | 12 | Whether a guest's change also wakes the host's Pana, which would cost the host tokens | Cost of busy boards | Ask the platform team. |
-| 13 | A trick's back end can list the shares its person accepted and call a shared Pizarra through Pana's local share route | One list of own and shared boards (Phase 2) | Shared boards stay in their own sidebar entries. Ask the platform team for a documented call. |
-| 14 | The host's Pizarra can read the host's Circle with `get_circle` on the Circle trick | "Add from Circle" in the People list, and the Circle people offered in the members panel | People join the list only on their first visit, and the members panel offers only the People list. Pana confirmed the call from code on 7 Dec 2026; it is local only and not documented for tricks, so it can change. |
+| 13 | A trick's back end can list the shares its person accepted and call a shared Whiteboard through Pana's local share route | One list of own and shared boards (Phase 2) | Shared boards stay in their own sidebar entries. Ask the platform team for a documented call. |
+| 14 | The host's Whiteboard can read the host's Circle with `get_circle` on the Circle trick | "Add from Circle" in the People list, and the Circle people offered in the members panel | People join the list only on their first visit, and the members panel offers only the People list. Pana confirmed the call from code on 7 Dec 2026; it is local only and not documented for tricks, so it can change. |
 
 The caller's name is settled: Pana gives a trick the caller's id and email, not a name or an avatar. Names come from the People list: the Circle name, or a name made from the email when the Circle has none (issue #65).
 
@@ -1154,8 +1154,8 @@ Juan did not decide these in the session. Each is a default that can be changed.
 - Unmarking a Group manager keeps them in the Group as a member, with the boards they own.
 - A Group name is 1 to 60 characters, unique ignoring case; at most 50 Groups per host and 200 people per Group.
 - A Group can be deleted only when it has no boards; boards do not move between Groups.
-- A Group member cannot ask to become a Group manager through Pizarra; they ask the admin directly.
-- Removing a person from the People list gives their boards to the admin. If their Pana share is still there and they open Pizarra again, they are back on the list with no boards and in no Group.
+- A Group member cannot ask to become a Group manager through Whiteboard; they ask the admin directly.
+- Removing a person from the People list gives their boards to the admin. If their Pana share is still there and they open Whiteboard again, they are back on the list with no boards and in no Group.
 - "Ask your Pana to undo its last change" removes what it added without asking again, because you asked for it.
 - "Import a CSV or a list as stickies" lays the stickies out in a grid.
 - In a table cell, Tab moves to the next cell; list lines there are indented with the formatting bar.
@@ -1171,33 +1171,33 @@ Juan did not decide these in the session. Each is a default that can be changed.
 - Whether Groups (step 15) ships before the pilot or after it. Juan decides.
 - Whether an access request should also wake the host's Pana (`/_api/notify`) so the admin hears about it in chat. It costs the host tokens (section 11, item 12). Off in the first version.
 - Which Pana is the company host: a new company Pana, or Adolfo's for now (FigJam design review, 7 Dec 2026).
-- The name Pizarra must be checked for trademarks before it is shared outside the team.
+- The name Whiteboard must be checked for trademarks before it is shared outside the team.
 
 ## 12. Removed documents and what is still to write
 
 ### What was removed
 
-On 4 Dec 2026 three files were removed from `docs/`. They described a smaller Pizarra and disagreed with this document.
+On 4 Dec 2026 three files were removed from `docs/`. They described a smaller Whiteboard and disagreed with this document.
 
 | Removed file | What it was |
 |---|---|
-| `pizarra-spec.md` | The old scope: a fixed v1 with no images, no comments and PDF only. It also held the technical design. |
-| `pizarra-prompts.md` | Fifteen build prompts for Pana, written for the old v1. |
-| `pizarra-features.md` | A short overview with three tiers that no longer match the phases. |
+| `whiteboard-spec.md` | The old scope: a fixed v1 with no images, no comments and PDF only. It also held the technical design. |
+| `whiteboard-prompts.md` | Fifteen build prompts for Pana, written for the old v1. |
+| `whiteboard-features.md` | A short overview with three tiers that no longer match the phases. |
 
 They are still in the repo's git history, in commit `0e01ff9` and earlier.
 
 ### What they held that this document does not
 
-This document says what Pizarra does for the person using it. The removed files also said how to build it. Where that part stands now:
+This document says what Whiteboard does for the person using it. The removed files also said how to build it. Where that part stands now:
 
-- **Technical design and build rules.** Written again for the MVP in `pizarra-tech.md`: build rules, the data model, the `pull` and `sync` calls, roles per call, the list of queries and events, and the gates.
-- **Build prompts.** Not needed any more: Claude Code writes the code directly (decided 7 Dec 2026). The order of the MVP's build steps, each with a "Done when" line, is in `pizarra-plan.md`. Phase 2 and Phase 3 will get their own plans.
+- **Technical design and build rules.** Written again for the MVP in `whiteboard-tech.md`: build rules, the data model, the `pull` and `sync` calls, roles per call, the list of queries and events, and the gates.
+- **Build prompts.** Not needed any more: Claude Code writes the code directly (decided 7 Dec 2026). The order of the MVP's build steps, each with a "Done when" line, is in `whiteboard-plan.md`. Phase 2 and Phase 3 will get their own plans.
 - **The gates.** The load test (section 11, item 6) and the live check of the caller's identity (item 5). Fullscreen is no longer a gate, because presenting moved to Phase 2.
 
 ### Pana's Notepad
 
-- Pana's Notepad still holds `notes/pizarra-spec.md` and `notes/pizarra-prompts.md`, the old versions. Juan replaces them with one pointer note (`pizarra-plan.md`, section 7). The docs here are not synced to the Notepad any more.
+- Pana's Notepad still holds `notes/pizarra-spec.md` and `notes/pizarra-prompts.md`, the old versions. Juan replaces them with one pointer note (`whiteboard-plan.md`, section 7). The docs here are not synced to the Notepad any more.
 
 ## 13. Sources
 

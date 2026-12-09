@@ -1,4 +1,4 @@
-// Drawing a table (pizarra-frontend.md, section 9; product 6.5): a surface
+// Drawing a table (whiteboard-frontend.md, section 9; product 6.5): a surface
 // box with grid lines from the border token, column widths from `col_widths`,
 // and each row as tall as its tallest cell. Its geometry (where each row,
 // column and cell is) is shared by drawing, hit testing, the editor and the

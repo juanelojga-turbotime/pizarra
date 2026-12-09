@@ -1,4 +1,4 @@
-"""The load gate of step 3 (pizarra-plan.md): about 20 fake people on one board.
+"""The load gate of step 3 (whiteboard-plan.md): about 20 fake people on one board.
 
 Each person pulls once a second, as an open tab does. Every 6 seconds each one
 also sends a sync with a new sticky and a move of one of their own, so the board
@@ -149,7 +149,7 @@ def main():
     ap.add_argument("--keep", action="store_true", help="keep the data folder and print its path")
     args = ap.parse_args()
 
-    tmp = tempfile.mkdtemp(prefix="pizarra-load-")
+    tmp = tempfile.mkdtemp(prefix="whiteboard-load-")
     data = os.path.join(tmp, "data")
     os.makedirs(data)
     try:

@@ -1,4 +1,4 @@
-// The section tool (pizarra-frontend.md, section 10; key F), "Create section"
+// The section tool (whiteboard-frontend.md, section 10; key F), "Create section"
 // from a selection, and what a section carries when it moves (step 6). A drag
 // draws the frame; a click places one 600 by 400, centred on the pointer. The
 // new section takes the last colour picked for a section, blue at first, and
@@ -32,7 +32,7 @@ export function sectionAround(boxes) {
 }
 
 // What moves with the sections in `frames` when they are dragged or nudged
-// (pizarra-frontend.md, section 10): every element whose centre is inside a
+// (whiteboard-frontend.md, section 10): every element whose centre is inside a
 // frame when the move starts, and the free arrow ends inside one. Sections are
 // never contents (they do not sit inside each other in the MVP), and attached
 // arrow ends follow their elements by themselves.

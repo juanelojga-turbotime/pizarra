@@ -1,4 +1,4 @@
-"""The element format and its checks (pizarra-backend.md, section 6).
+"""The element format and its checks (whiteboard-backend.md, section 6).
 
 Step 3 knew the sticky; step 4 adds the shapes and the text box; step 5 the
 arrow; step 6 the section; step 7 the table. Later steps add their types to TYPES. The
@@ -72,7 +72,7 @@ def check_text(text, what="text"):
     if not isinstance(s, str):
         raise _bad("%s.s must be a string." % what)
     # The length and mark offsets count UTF-16 code units, as the browser's
-    # strings do, so an emoji counts 2 (pizarra-backend.md, section 6). Half an
+    # strings do, so an emoji counts 2 (whiteboard-backend.md, section 6). Half an
     # emoji (a lone surrogate) is not text and is refused, never stored.
     try:
         units = len(s.encode("utf-16-le")) // 2

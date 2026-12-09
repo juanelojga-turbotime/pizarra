@@ -1,4 +1,4 @@
-// "Your name" (pizarra-frontend.md, section 15): a fallback for when
+// "Your name" (whiteboard-frontend.md, section 15): a fallback for when
 // list_boards answers my_name: null for a guest. Since issue #65 the back end
 // names every guest from the Circle or their email, so this should not show.
 // Names come only from the People list, so it cannot be skipped: no Cancel,

@@ -1,4 +1,4 @@
-// The table tool and the table's own rules (pizarra-frontend.md, sections 6, 10
+// The table tool and the table's own rules (whiteboard-frontend.md, sections 6, 10
 // and 11; product 6.5). The first half is pure and has no DOM: a new table, the
 // `table` change applied here exactly as the server applies it, cells merged per
 // cell, and the order Tab walks the cells in. The store uses it, so a change is

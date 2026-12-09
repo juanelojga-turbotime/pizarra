@@ -1,4 +1,4 @@
-"""Z keys: the layer order of elements (pizarra-backend.md, section 6).
+"""Z keys: the layer order of elements (whiteboard-backend.md, section 6).
 
 A z key is a string; elements are drawn in plain string order. Keys follow the
 public "fractional indexing" scheme (David Greenspan, 2020): base-62 digits in

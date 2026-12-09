@@ -1,5 +1,5 @@
 // Keeping the board's floating parts off what they could cover (issue #41;
-// pizarra-frontend.md, section 15, "What floats over the board").
+// whiteboard-frontend.md, section 15, "What floats over the board").
 // - Toasts rise above the bottom bar: the bar's height goes into
 //   --board-toast-lift on <body>, which app.css adds to the toast region.
 // - A header or bottom-bar control with a selection handle under it fades and

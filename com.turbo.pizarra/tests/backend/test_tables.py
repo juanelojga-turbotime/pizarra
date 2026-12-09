@@ -1,4 +1,4 @@
-"""Tables (pizarra-backend.md, sections 6, 7 and 13): the table element and its
+"""Tables (whiteboard-backend.md, sections 6, 7 and 13): the table element and its
 checks, cells merged per cell, the `table` change that inserts, deletes and
 moves rows and columns, retries, the selection lock and the size limits."""
 from synchelp import SyncCase, create, delete, set_, sid

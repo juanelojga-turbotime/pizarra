@@ -14,6 +14,7 @@ from core import db, groups  # noqa: E402
 def main():
     folder = db.data_dir()
     os.makedirs(os.path.join(folder, "presence"), exist_ok=True)
+    db.adopt_old_name(folder)
     conn = db.open_db()
     try:
         conn.execute("PRAGMA journal_mode = WAL")  # sticks to the file
@@ -28,7 +29,7 @@ def main():
             record = json.load(f)
     except (OSError, ValueError):
         record = {}
-    source = os.environ.get("PIZARRA_DATA_SOURCE", "env")
+    source = os.environ.get("WHITEBOARD_DATA_SOURCE", "env")
     record.update({
         "got_trick_app_support": source == "env",
         "data_source": source,
@@ -43,7 +44,7 @@ def main():
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(record, f, indent=2, sort_keys=True)
     os.replace(tmp, record_path)
-    print("Pizarra: data folder ready, schema version %d." % version, file=sys.stderr)
+    print("Whiteboard: data folder ready, schema version %d." % version, file=sys.stderr)
 
 
 if __name__ == "__main__":

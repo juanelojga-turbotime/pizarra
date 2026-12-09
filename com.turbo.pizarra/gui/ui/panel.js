@@ -1,4 +1,4 @@
-// Dialog on wide screens, BottomSheet on narrow ones (pizarra-frontend.md,
+// Dialog on wide screens, BottomSheet on narrow ones (whiteboard-frontend.md,
 // section 15). The element is built on open and removed on close.
 import { h, newId } from './dom.js';
 import { icon } from '../icons.js';

@@ -1,4 +1,4 @@
-// Who is here (pizarra-frontend.md, section 14): one Avatar per person on the
+// Who is here (whiteboard-frontend.md, section 14): one Avatar per person on the
 // board, their initial in their colour, "+N" after five, and their name in a
 // Tooltip. A Pana working on the board shows as "<name>'s Pana", with its note.
 import { h, popupBag } from './dom.js';

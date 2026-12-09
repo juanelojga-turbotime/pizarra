@@ -1,8 +1,8 @@
-"""Who is calling, the People list, and roles (pizarra-backend.md, section 11).
+"""Who is calling, the People list, and roles (whiteboard-backend.md, section 11).
 
 The platform sets TRICK_CALLER_* from a signed token; the guest's screen cannot
 fake them. TRICK_CALLER_ROLE=owner is the platform's word for the person who runs
-the host's Pana: in Pizarra, the admin. The admin is on every board, is not in
+the host's Pana: in Whiteboard, the admin. The admin is on every board, is not in
 `people` and is not a row in `members`.
 
 A guest is found in `people` by their Pana user id. On their first call the
@@ -172,7 +172,7 @@ def me(conn, caller, touch=True, name_for=None):
 
 
 # One indexed query per call: the board, the caller's members row and, when they
-# manage the board's Group, their group_people row (pizarra-backend.md, section 11).
+# manage the board's Group, their group_people row (whiteboard-backend.md, section 11).
 ROLE_OF = ("SELECT b.deleted_at, b.owner_id, m.role, gp.person_id IS NOT NULL FROM boards b "
            "LEFT JOIN members m ON m.board_id = b.id AND m.person_id = ? "
            "LEFT JOIN group_people gp ON gp.group_id = b.group_id AND gp.person_id = ? AND gp.manager = 1 "

@@ -1,4 +1,4 @@
-"""Housekeeping (pizarra-backend.md, section 14).
+"""Housekeeping (whiteboard-backend.md, section 14).
 
 Removes what nobody needs any more, oldest first, within a time budget:
 

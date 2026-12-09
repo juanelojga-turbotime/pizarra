@@ -1,4 +1,4 @@
-// gui/limits.js must agree with backend/core/limits.py (pizarra-frontend.md, section 3).
+// gui/limits.js must agree with backend/core/limits.py (whiteboard-frontend.md, section 3).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
