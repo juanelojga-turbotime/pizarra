@@ -25,7 +25,7 @@ An **Element** that is a named, coloured frame marking an area of the **Board**.
 _Avoid_: Frame (as the Element's name), group (a **Group** is a set of people, never a Section), container, area
 
 **Lock**:
-A lasting mark that the **Admin**, the **Owner** or an **Editor** puts on an **Element** so nobody can move, change or delete it until one of them unlocks it.
+A lasting mark that an **Admin**, the **Owner** or an **Editor** puts on an **Element** so nobody can move, change or delete it until one of them unlocks it.
 _Avoid_: Freeze, pin, protect
 
 **Selection lock**:
@@ -38,20 +38,24 @@ _Avoid_: Lock (alone), text lock (the earlier, text-only idea it replaced on 7 D
 The Pana that holds the **Boards** and serves Whiteboard to everyone on them. For a team it is one company Pana, not an employee's. A person working alone is their own Host.
 _Avoid_: Owner, server
 
+**Host owner**:
+The person who runs the **Host**'s Pana. The Host owner is always an **Admin**, is not on the **People** list, and can never be unmarked or removed. Only the Host owner shares Whiteboard with a person's Pana, because Pana does that, not Whiteboard. A **Board** whose **Owner** leaves goes to the Host owner. Added 9 Dec 2026 (issue #122).
+_Avoid_: Owner (alone, which is a **Role**), host (for the person), root
+
 **Admin**:
-The person who runs the **Host**'s Pana. The Admin is above everyone: on every **Board** without being added, cannot be removed, and can see and manage every Board. The Admin alone shares Whiteboard with a person's Pana, keeps the **People** list, creates the **Groups** and picks each Group's **Managers**. The Admin sees every Board in every Group. Admin is not a **Role**: it comes with the Host, not with a Board.
-_Avoid_: Host (for the person), owner, root
+The **Host owner**, or a person on the **People** list whom an Admin marked as Admin. There can be several Admins. An Admin is above everyone: on every **Board** without being added, and can see and manage every Board in every **Group**. An Admin keeps the People list, adds people from the Host's Circle, creates the Groups, picks each Group's **Managers**, and marks and unmarks other Admins. Any Admin can unmark or remove another Admin, but never the Host owner. Admin is not a **Role**: it comes with the Host, not with a Board. Several Admins since 9 Dec 2026 (issue #122).
+_Avoid_: Host (for the person), superuser, root
 
 **Guest**:
-A person other than the **Admin** who reaches the **Host**'s Whiteboard from their own Pana, because the Admin shared Whiteboard with them. A Guest may be a **Member** of no Board yet.
+A person other than the **Host owner** who reaches the **Host**'s Whiteboard from their own Pana, because the Host owner shared Whiteboard with them. A Guest may also be an **Admin**. A Guest may be a **Member** of no Board yet.
 _Avoid_: Visitor, collaborator, external user
 
 **People**:
-The list, kept by the **Admin** on the **Host**, of the people whose Pana can use the Host's Whiteboard. A person joins it on their first visit, or earlier when the Admin adds them from the Host's Circle. Each person is known by their Pana user, never by a typed email. Nobody types their own name: a person gets their Circle name, or a name made from their email. The email is only a hidden key that matches a person added from the Circle on their first visit; after that Whiteboard knows them by their Pana user and a Whiteboard person id. The interface shows names; only the Admin's People list shows an email, as a second line. **Owners** pick **Members** from this list by name.
+The list, kept by the **Admins** on the **Host**, of the people whose Pana can use the Host's Whiteboard. A person joins it on their first visit, or earlier when an Admin adds them from the Host's Circle. Each person is known by their Pana user, never by a typed email. Nobody types their own name: a person gets their Circle name, or a name made from their email. The email is only a hidden key that matches a person added from the Circle on their first visit; after that Whiteboard knows them by their Pana user and a Whiteboard person id. The interface shows names; only an Admin's People list shows an email, as a second line. **Owners** pick **Members** from this list by name.
 _Avoid_: Users, contacts, directory, team
 
 **Group**:
-A named set of people from the **People** list on the **Host**, for example "Design" or "Client X workshop". Every **Board** belongs to exactly one Group: the one it was created in. Only the **Admin** creates, renames and deletes Groups. A person can be in several Groups, or in none. Every Group lives on the one Host; Groups keep client boards apart inside it. A person in a Group is a **Group member**; some Group members are also its **Managers**. Added 9 Dec 2026 (issue #73).
+A named set of people from the **People** list on the **Host**, for example "Design" or "Client X workshop". Every **Board** belongs to exactly one Group: the one it was created in. Only an **Admin** creates, renames and deletes Groups. A person can be in several Groups, or in none. Every Group lives on the one Host; Groups keep client boards apart inside it. A person in a Group is a **Group member**; some Group members are also its **Managers**. Added 9 Dec 2026 (issue #73).
 _Avoid_: Team, space, workspace, folder, Section, and "group" for elements that move together (FigJam's "Group and ungroup", Phase 2: say "grouping elements")
 
 **Group member**:
@@ -59,11 +63,11 @@ A person who is in a **Group**. A Group member may create **Boards** in that Gro
 _Avoid_: Member (alone, which means a person with a **Role** on a Board), participant
 
 **Group manager** (also just **Manager**):
-A **Group member** whom the **Admin** marked as a manager of that **Group**. A Group manager sees every **Board** in the Group and can open and manage it without being added, as the Owner can, and adds people from the **People** list to the Group and takes them out. A Group manager cannot create Groups, pick other Group managers or take another Group manager out of the Group; only the Admin does. A Group can have several Group managers. "Manager" alone always means a Group manager; the host-wide manager mark (0.2.x to 0.13.x) was replaced by Groups on 9 Dec 2026.
+A **Group member** whom an **Admin** marked as a manager of that **Group**. A Group manager sees every **Board** in the Group and can open and manage it without being added, as the Owner can, and adds people from the **People** list to the Group and takes them out. A Group manager cannot create Groups, pick other Group managers or take another Group manager out of the Group; only an Admin does. A Group can have several Group managers. "Manager" alone always means a Group manager; the host-wide manager mark (0.2.x to 0.13.x) was replaced by Groups on 9 Dec 2026.
 _Avoid_: Creator, editor, admin, board admin, team lead
 
 **Access request**:
-A person on the **People** list who is in no **Group** asking to be added to one ("Ask for access"), with an optional short note. It waits in People, where the **Admin** and every **Group manager** see it, until one of them adds the person to a Group or dismisses it. It replaced the Manager request of issue #66 on 9 Dec 2026 (issue #81).
+A person on the **People** list who is in no **Group** asking to be added to one ("Ask for access"), with an optional short note. It waits in People, where every **Admin** and every **Group manager** see it, until one of them adds the person to a Group or dismisses it. It replaced the Manager request of issue #66 on 9 Dec 2026 (issue #81).
 _Avoid_: Manager request (the old name), upgrade, permission request, invitation
 
 **Member**:
@@ -75,7 +79,7 @@ What a **Member** may do on one **Board**: **Owner**, **Editor** or **Viewer**. 
 _Avoid_: Permission, access level
 
 **Owner**:
-The one **Member** who runs a **Board**: the **Group member** who created it, or any Member to whom it was handed, who need not be in the Board's **Group**. When an Owner who is in the Board's Group is taken out of it, or any Owner is removed from the **People** list, the Board goes to the **Admin** and stays in its Group. The Owner changes the content, adds and removes Members, changes their Roles, and renames, duplicates, deletes and restores the Board. Each Board has exactly one Owner.
+The one **Member** who runs a **Board**: the **Group member** who created it, or any Member to whom it was handed, who need not be in the Board's **Group**. When an Owner who is in the Board's Group is taken out of it, or any Owner is removed from the **People** list, the Board goes to the **Host owner** and stays in its Group. The Owner changes the content, adds and removes Members, changes their Roles, and renames, duplicates, deletes and restores the Board. Each Board has exactly one Owner.
 _Avoid_: Creator, host, admin
 
 **Editor**:

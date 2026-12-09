@@ -1,7 +1,7 @@
 {
   "id": "com.turbo.pizarra",
   "name": "Whiteboard",
-  "version": "0.15.1",
+  "version": "0.15.2",
   "icon": "hugeicons:pen-tool-03",
   "links": {
     "board": "the id of a board, from list_boards; read on boot and looked up before use",
@@ -112,6 +112,13 @@
         "person_id": "string",
         "display_name": "string",
         "manager": "boolean"
+      },
+      "handler": "scripts/run.sh"
+    },
+    "set_admin": {
+      "schema": {
+        "person_id": "string",
+        "admin": "boolean"
       },
       "handler": "scripts/run.sh"
     },

@@ -102,8 +102,9 @@ export function pickMessage(people, query, circle = []) {
 // changed here (handed the board over), so the board re-reads it.
 export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
   const canManage = role === 'owner' || role === 'group_manager' || role === 'admin';
-  // addForm has its own `role` (the one to give), so the panel's is kept here.
-  const circleLabel = role === 'admin' ? 'members.fromCircle' : 'members.fromAdminCircle';
+  // The Host owner's own Circle is "your Circle"; any other admin's is the Host
+  // owner's (issue #122). list_members' `me` is "admin" for the Host owner only.
+  const hostOwner = () => data?.me === 'admin';
   const body = h('div', { className: 'members' });
   const panel = openPanel({ title: t('members.title'), body, t, form: false, width: 560 });
   let data = null;
@@ -281,7 +282,7 @@ export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
     const box = h('div', { className: 'pana-typeahead members-pick' },
       icon('search-01', 'pana-typeahead__icon'), input, list);
     window.PanaTypeahead?.attach(box, (q) => {
-      const fromCircle = t(circleLabel);
+      const fromCircle = t(hostOwner() ? 'members.fromCircle' : 'members.fromAdminCircle');
       const found = candidates(people, data.members, q, circle).slice(0, 50)
         .map((p) => ({ label: nameOf(p),
           description: p.fromCircle ? fromCircle : (p.joined ? '' : t('members.notJoined')), value: p.id }));
@@ -337,7 +338,7 @@ export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
       // The hint sits above the field, so the suggestions list never covers it.
       parts.push(h('div', { className: 'members-section' },
         h('h3', { className: 'members-heading' }, t('members.addTitle'), tip),
-        h('p', { className: 'members-hint members-hint--top' }, role === 'admin' ? t('members.addFromCircle')
+        h('p', { className: 'members-hint members-hint--top' }, hostOwner() ? t('members.addFromCircle')
           : admin.display_name ? t('members.askAdmin', { admin: admin.display_name }) : t('members.askAdminNoName')),
         addForm(),
         circleOk ? null : h('p', { className: 'members-hint', role: 'status' }, t('members.circleDown'))));

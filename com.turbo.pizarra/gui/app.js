@@ -109,6 +109,7 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
       onTrash: () => openTrash({ t, api, onRestored: () => showList() }),
       // A Group manager's People is the Groups view alone (issue #77).
       onPeople: () => openPeople({ t, api, lang, adminName: data.admin_name, isAdmin: !!data.is_admin,
+        isHostOwner: data.is_host_owner ?? !!data.is_admin,
         myId: data.my_id || null, onChanged: () => showList() }),
       onAsk: async (note) => { await askForAccess({ t, api, note }); showList(); },
     });
@@ -176,7 +177,7 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
   // section 4, "Your name").
   let asking = false;
   function askNameOnce(data) {
-    if (!data || data.is_admin || data.my_name !== null || asking) return;
+    if (!data || (data.is_host_owner ?? data.is_admin) || data.my_name !== null || asking) return;
     asking = true;
     askMyName({ t, api, onDone: () => { asking = false; if (!screen) showList(); } });
   }

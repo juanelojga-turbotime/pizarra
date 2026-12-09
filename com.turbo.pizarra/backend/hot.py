@@ -14,7 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 from core import changes, db, limits, pananame, place, presence, votes  # noqa: E402
-from core.caller import admin_name, board_role, is_admin, me, need, read_caller  # noqa: E402
+from core.caller import admin_name, board_role, is_host_owner, me, need, read_caller  # noqa: E402
 from core.errors import Fail, internal  # noqa: E402
 from core.inputs import board_id_of, loads, param, payload, version_of  # noqa: E402
 from core.model import element_out, encode  # noqa: E402
@@ -25,7 +25,7 @@ CHANGES = ("SELECT id, type, data, z, version, updated_by, via, deleted FROM ele
 
 
 def name_of(conn, caller):
-    if is_admin(caller):
+    if is_host_owner(caller):
         return admin_name(conn)
     person = me(conn, caller, touch=False)
     return person["display_name"] or person["email"].split("@")[0]

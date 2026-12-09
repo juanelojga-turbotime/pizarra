@@ -316,8 +316,8 @@ class Migration006Test(TrickCase):
         conn.close()
 
 
-class Migration007Test(TrickCase):
-    """A 0.14.x database (schema 6) gets the thumbnails table (issue #117), empty,
+class Migration008Test(TrickCase):
+    """A 0.15.x database (schema 7) gets the thumbnails table (issue #117), empty,
     with nothing else changed; a rollback's code can still delete a board."""
     install = False
 
@@ -328,11 +328,11 @@ class Migration007Test(TrickCase):
 
     def test_adds_an_empty_thumbnails_table(self):
         conn = db.open_db()
-        six = db.migration_files()[:6]
-        with mock.patch.object(db, "migration_files", lambda: six):
-            self.assertEqual(db.migrate(conn), 6)
+        seven = db.migration_files()[:7]
+        with mock.patch.object(db, "migration_files", lambda: seven):
+            self.assertEqual(db.migrate(conn), 7)
         conn.execute("INSERT INTO boards (id, name, created_at, version) VALUES ('B000000000000001', 'Retro', 1, 3)")
-        self.assertEqual(db.migrate(conn), 7)
+        self.assertEqual(db.migrate(conn), 8)
         self.assertEqual(conn.execute("SELECT id, name, version FROM boards").fetchall(),
                          [("B000000000000001", "Retro", 3)])
         cols = [r[1] for r in conn.execute("PRAGMA table_info(thumbnails)")]
@@ -341,9 +341,9 @@ class Migration007Test(TrickCase):
         conn.execute("INSERT INTO thumbnails VALUES ('B000000000000001', x'00', 'image/webp', 3, 1)")
         with self.assertRaises(sqlite3.IntegrityError):
             conn.execute("INSERT INTO thumbnails VALUES ('B000000000000001', x'00', 'image/png', 3, 1)")
-        # 0.14.x's housekeeping deletes a board's rows by hand, then the board:
+        # 0.15.x's housekeeping deletes a board's rows by hand, then the board:
         # the picture goes with it.
         conn.execute("DELETE FROM boards WHERE id = 'B000000000000001'")
         self.assertEqual(conn.execute("SELECT COUNT(*) FROM thumbnails").fetchone()[0], 0)
-        self.assertTrue(any(n.startswith("pre-migration-007-") for n in os.listdir(os.path.join(self.data, "backups"))))
+        self.assertTrue(any(n.startswith("pre-migration-008-") for n in os.listdir(os.path.join(self.data, "backups"))))
         conn.close()

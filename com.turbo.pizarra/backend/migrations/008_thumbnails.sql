@@ -1,6 +1,6 @@
 -- Board thumbnails (issue #117, whiteboard-backend.md, section 4). 9 Dec 2026.
 -- One small picture per board, drawn in a browser and sent with save_thumbnail.
--- Additive only: 0.14.x ignores the table after a rollback. ON DELETE CASCADE,
+-- Additive only: 0.15.x ignores the table after a rollback. ON DELETE CASCADE,
 -- so housekeeping's final delete of a board (any version) removes its picture
 -- with it, and never fails on the foreign key.
 

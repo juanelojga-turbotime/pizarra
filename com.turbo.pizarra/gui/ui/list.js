@@ -50,7 +50,8 @@ export function versionFooter(t, backendVersion = null) {
     v.mismatch ? t('list.versionMismatch', { version: v.gui, host: v.backend }) : t('list.version', { version: v.gui }));
 }
 
-export const ROLE_BADGE = { admin: ' pana-badge--purple', owner: ' pana-badge--green', group_manager: ' pana-badge--green', editor: ' pana-badge--blue', viewer: '' };
+// No badge for 'admin': an Admin is on every board, so it would say the same on every card.
+export const ROLE_BADGE = { owner: ' pana-badge--green', group_manager: ' pana-badge--green', editor: ' pana-badge--blue', viewer: '' };
 
 // The caller's Groups from list_boards (every Group for the admin), by name.
 export const groupsOf = (data) => data.groups || [];
@@ -225,14 +226,16 @@ export function renderList({ view, t, lang, data, phone = false, thumbs, onOpen,
     return;
   }
 
-  const who = isAdmin ? t('list.hostedByYou') : adminName ? t('list.hostedBy', { name: adminName }) : t('list.hostedByAdmin');
+  // "Hosted by you" only for the Host owner, not for another admin (issue #122).
+  const who = (data.is_host_owner ?? isAdmin) ? t('list.hostedByYou') : adminName ? t('list.hostedBy', { name: adminName }) : t('list.hostedByAdmin');
   const sections = groupBoards(boards);
   const headed = sections.length > 1; // one Group among the boards: no heading
   const card = (board) => {
     const target = h('a', { className: 'pana-card__target', href: board.id ? `?board=${encodeURIComponent(board.id)}` : '#',
       'aria-label': cardLabel(t, board),
       onClick: (e) => { e.preventDefault(); onOpen(board); } });
-    const roleBadge = h('span', { className: `pana-badge${ROLE_BADGE[board.role] || ''}` }, t(`role.${board.role}`));
+    const roleBadge = board.role === 'admin' ? null
+      : h('span', { className: `pana-badge${ROLE_BADGE[board.role] || ''}` }, t(`role.${board.role}`));
     let more = null;
     const items = cardMenuItems(t, board, { isAdmin, groups, phone });
     if (items.length) {

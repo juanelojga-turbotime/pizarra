@@ -12,7 +12,7 @@ class HandlersTest(TrickCase):
         r = self.call("overview")
         self.assertTrue(r["ok"], r)
         self.assertEqual(r["trick"], "com.turbo.pizarra")
-        self.assertEqual(r["schema_version"], 7)
+        self.assertEqual(r["schema_version"], 8)
         self.assertEqual((r["boards"], r["elements"]), (0, 0))
         self.assertGreater(r["db_bytes"], 0)
         with open(os.path.join(os.path.dirname(BACKEND), "manifest.json")) as f:
@@ -45,7 +45,7 @@ class HandlersTest(TrickCase):
         self.assertTrue(r["ok"], r)
         r = self.call("probe", extra_env={"TRICK_APP_SUPPORT": other})
         self.assertIsNone(r["install"], "no install record in a folder install.sh never saw")
-        self.assertEqual(r["schema_version"], 7)
+        self.assertEqual(r["schema_version"], 8)
 
     def test_probe_reports_a_database_failure_and_still_answers(self):
         blocker = os.path.join(self.tmp, "a-file")
