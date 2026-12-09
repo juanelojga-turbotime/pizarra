@@ -264,3 +264,12 @@ body.screen-board .pizarra-notice-region {
 .board-top__end > *, .board-tools > * { pointer-events: auto; }
 .board-yield { opacity: 0.25; pointer-events: none !important; transition: opacity var(--pana-motion-duration-fast, 120ms) linear; }
 @media (prefers-reduced-motion: reduce) { .board-yield { transition: none; } }
+/* Groups in People (issue #77) */
+.people-groups { display: flex; flex-wrap: wrap; gap: var(--pana-space-1); margin-top: var(--pana-space-1); }
+.people-groups .pana-badge { display: inline-flex; align-items: center; gap: var(--pana-space-1); }
+.groups-row { cursor: pointer; }
+.groups-name-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--pana-space-3); width: 100%; }
+.groups-name-form .pana-field { flex: 1 1 220px; }
+.groups-name-form__buttons { display: flex; gap: var(--pana-space-2); }
+.groups-add-step { display: grid; gap: var(--pana-space-3); }
+.groups-add-step .members-heading { margin: 0; }
