@@ -1,5 +1,7 @@
 """Duplicate, Trash and housekeeping (whiteboard-backend.md, sections 10 and 14),
+and the board thumbnail through them (issue #119),
 through scripts/run.sh. Each role per call is in test_rules.MinimumRoleTest."""
+import base64
 import os
 import sys
 import time
@@ -9,6 +11,18 @@ from synchelp import SyncCase, create, delete, sticky
 from test_rules import ANA, BEN, EVE, MIA
 
 DAY = 86400
+WEBP = b"RIFF\x24\x00\x00\x00WEBPVP8 " + b"\x00" * 24
+
+
+def save_thumb(case, version, board=None, who=MIA):
+    case.ok(case.ev("save_thumbnail", {"board_id": board or case.board, "board_version": version,
+                                       "image": base64.b64encode(WEBP).decode("ascii")}, who))
+
+
+def thumbs(case, board=None, who=MIA):
+    """{board id: board_version} of get_thumbnails for one board."""
+    r = case.ok(case.call("get_thumbnails", params={"board_ids": board or case.board}, **who))
+    return {t["board_id"]: t["board_version"] for t in r["thumbnails"]}
 
 
 class DuplicateTest(SyncCase):
@@ -52,6 +66,40 @@ class DuplicateTest(SyncCase):
                               ({"board_id": "short", "name": "Copy"}, "bad_input")):
             with self.subTest(payload=payload):
                 self.assertEqual(self.ev("duplicate_board", payload).get("error"), code)
+
+    def test_a_copy_gets_the_originals_thumbnail_at_its_own_version(self):
+        # Issue #119: the original is at Board version 2, and so is its picture.
+        self.ok(self.sync([create(sticky())]))
+        self.ok(self.sync([create(sticky())], since=1))
+        save_thumb(self, 2)
+        copy = self.ok(self.ev("duplicate_board", {"board_id": self.board, "name": "Copy"}, MIA))["board"]
+        self.assertEqual(copy["thumb_version"], 1)
+        self.assertEqual(thumbs(self, copy["id"]), {copy["id"]: 1})
+        with self.db() as conn:
+            images = {r[0] for r in conn.execute("SELECT image FROM thumbnails")}
+        self.assertEqual(images, {WEBP})
+        # The original keeps its own.
+        self.assertEqual(thumbs(self), {self.board: 2})
+
+    def test_an_out_of_date_thumbnail_is_copied_as_out_of_date(self):
+        self.ok(self.sync([create(sticky())]))
+        save_thumb(self, 1)
+        self.ok(self.sync([create(sticky())], since=1))
+        copy = self.ok(self.ev("duplicate_board", {"board_id": self.board, "name": "Copy"}, MIA))["board"]
+        self.assertEqual(copy["thumb_version"], 0)
+        self.assertEqual(thumbs(self, copy["id"]), {copy["id"]: 0})
+
+    def test_no_thumbnail_and_an_empty_copy_get_none(self):
+        a = sticky()
+        self.ok(self.sync([create(a)]))
+        copy = self.ok(self.ev("duplicate_board", {"board_id": self.board, "name": "Copy"}, MIA))["board"]
+        self.assertIsNone(copy["thumb_version"])
+        # An old picture of a board now empty is not copied: the copy has nothing to show.
+        save_thumb(self, 1)
+        self.ok(self.sync([delete(a["id"])], since=1))
+        empty = self.ok(self.ev("duplicate_board", {"board_id": self.board, "name": "Empty"}, MIA))["board"]
+        self.assertEqual((empty["element_count"], empty["thumb_version"]), (0, None))
+        self.assertEqual(thumbs(self, empty["id"]), {})
 
     def test_a_board_in_trash_cannot_be_duplicated(self):
         self.ok(self.ev("delete_board", {"board_id": self.board}, MIA))
@@ -127,6 +175,21 @@ class TrashTest(SyncCase):
         self.assertEqual(self.ok(self.call("list_boards"))["in_trash"], 2)
 
 
+class TrashThumbnailTest(SyncCase):
+    def test_trash_keeps_the_thumbnail_and_a_restore_shows_it_again(self):
+        # Issue #119.
+        self.ok(self.sync([create(sticky())]))
+        save_thumb(self, 1)
+        self.ok(self.ev("delete_board", {"board_id": self.board}, MIA))
+        self.assertEqual(thumbs(self), {})
+        with self.db() as conn:
+            self.assertEqual(conn.execute("SELECT board_version FROM thumbnails WHERE board_id = ?",
+                                          (self.board,)).fetchone()[0], 1)
+        restored = self.ok(self.ev("restore_board", {"board_id": self.board}, MIA))["board"]
+        self.assertEqual(restored["thumb_version"], 1)
+        self.assertEqual(thumbs(self), {self.board: 1})
+
+
 class HousekeepingTest(SyncCase):
     def age(self, sql, *args):
         with self.db() as conn:
@@ -139,6 +202,7 @@ class HousekeepingTest(SyncCase):
 
     def test_old_trash_goes_for_good_and_new_trash_stays(self):
         self.ok(self.sync([create(sticky())]))
+        save_thumb(self, 1)
         self.ok(self.pull(0, who=ANA, presence={"holding": []}))
         young = self.ok(self.ev("create_board", {"name": "Young"}))["board"]["id"]
         self.ok(self.ev("delete_board", {"board_id": young}))
@@ -147,7 +211,7 @@ class HousekeepingTest(SyncCase):
         r = self.ok(self.ev("housekeeping", {}))
         self.assertEqual((r["boards"], r["done"]), (1, True))
         with self.db() as conn:
-            for table in ("elements", "members", "vote_rounds"):
+            for table in ("elements", "members", "vote_rounds", "thumbnails"):
                 n = conn.execute("SELECT COUNT(*) FROM %s WHERE board_id = ?" % table, (self.board,)).fetchone()[0]
                 self.assertEqual(n, 0, table)
             self.assertIsNone(conn.execute("SELECT 1 FROM boards WHERE id = ?", (self.board,)).fetchone())
