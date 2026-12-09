@@ -1,6 +1,7 @@
 """Board thumbnails (issue #117, whiteboard-backend.md, section 10, "Thumbnails"):
 save_thumbnail's rights, refusals, older saves and clearing saves; get_thumbnails
-leaves out what the caller may not see; list_boards gives thumb_version."""
+leaves out what the caller may not see; list_boards and get_board give
+thumb_version (get_board: issue #118)."""
 import base64
 import os
 
@@ -130,6 +131,14 @@ class GetThumbnailsTest(ThumbnailCase):
         fresh = self.ok(self.call("create_board", "event", payload={"name": "New"}, **MIA))["board"]
         self.assertIsNone(fresh["thumb_version"])
         self.assertIsNone(self.thumb_version(MIA, fresh["id"]))
+
+    def test_get_board_gives_thumb_version(self):
+        # Issue #118: the board screen skips a redraw that is not out of date.
+        page = lambda board: self.ok(self.call("get_board", params={"board_id": board, "cursor": ""}, **MIA))
+        self.assertEqual(page(self.board)["thumb_version"], 5)
+        self.assertEqual(page(self.other)["thumb_version"], 2)
+        self.ok(self.save("", version=2, who=MIA, board=self.other))
+        self.assertIsNone(page(self.other)["thumb_version"])
 
     def test_the_final_delete_removes_the_picture(self):
         with self.db() as conn:

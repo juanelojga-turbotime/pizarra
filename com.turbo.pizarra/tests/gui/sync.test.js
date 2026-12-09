@@ -65,7 +65,7 @@ function setup(opts = {}) {
   const clock = fakeClock();
   const store = makeStore();
   const { api, calls } = fakeApi();
-  const seen = { status: [], refused: [], leave: null, errors: [], reload: 0 };
+  const seen = { status: [], refused: [], leave: null, errors: [], reload: 0, sent: [] };
   const sync = makeSync({
     api, store, boardId: 'B', since: 0,
     setTimer: clock.setTimer, clearTimer: clock.clearTimer, now: clock.now,
@@ -76,6 +76,7 @@ function setup(opts = {}) {
     onLeave: (e) => { seen.leave = e; },
     onError: (e) => seen.errors.push(e),
     onReload: () => { seen.reload += 1; },
+    onSent: (n) => seen.sent.push(n),
   });
   return { clock, store, api, calls, sync, seen };
 }
@@ -200,6 +201,19 @@ test('refused changes fall back and are reported', async () => {
   await clock.advance(BATCH_MS);
   assert.equal(store.get('a').x, 1);
   assert.deepEqual(seen.refused, [{ id: 'a', code: 'held' }]);
+  assert.deepEqual(seen.sent, [0], 'nothing of it landed: the thumbnail is not out of date (issue #118)');
+});
+
+test('onSent counts the changes a sync call landed, never a pull (issue #118)', async () => {
+  const { clock, store, api, sync, seen } = setup();
+  sync.start();
+  await clock.advance(0);
+  assert.deepEqual(seen.sent, [], 'a pull sends nothing');
+  store.apply([{ op: 'create', el: el('a') }, { op: 'create', el: el('b') }]);
+  api.refuse = ['b'];
+  sync.kick();
+  await clock.advance(BATCH_MS);
+  assert.deepEqual(seen.sent, [1]);
 });
 
 test('a whole call refused drops the batch; leave codes stop the loop', async () => {

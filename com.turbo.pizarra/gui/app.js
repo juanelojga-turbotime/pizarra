@@ -6,7 +6,7 @@ import { pickLanguage, makeT } from './i18n.js';
 import { startProbe } from './probe.js';
 import { boardSearch, pickStart } from './nav.js';
 import { copyGroup, copyName, renderList, renderListFailure, renderListLoading, showTile, tileOf } from './ui/list.js';
-import { loadThumbs, makeThumbCache, refreshThumbnail } from './thumbs.js';
+import { loadThumbs, makeThumbCache, readList, refreshThumbnail, withFreshThumbs } from './thumbs.js';
 import { askForAccess } from './ui/access.js';
 import { openNewBoard, openRename } from './ui/newboard.js';
 import { openBoard } from './ui/board.js';
@@ -56,6 +56,7 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
   });
   let listToken = 0;
   let lastList = null; // the list on screen, drawn again when the device changes
+  let lastListMark = 0; // thumbs.mark() taken before lastList was asked for
   const thumbs = makeThumbCache(); // the board card pictures this tab has (issue #117)
 
   function closeBoard() {
@@ -85,13 +86,17 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
   async function showList(data) {
     closeBoard();
     const token = ++listToken;
+    let mark = lastListMark;
     if (!data) {
       renderListLoading(view, t);
-      data = await loadBoards();
+      ({ data, mark } = await readList(loadBoards, thumbs));
     }
     if (token !== listToken || screen) return;
     if (!data) { showListFailure(); return; }
+    // A picture drawn here after list_boards read the list is the newer one.
+    if (data.boards) data = { ...data, boards: withFreshThumbs(data.boards, thumbs, mark) };
     lastList = data;
+    lastListMark = mark;
     renderList({
       view, t, lang, data, phone, thumbs,
       onOpen: (board) => {
@@ -121,12 +126,23 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
       show: (id, url) => { const tile = tileOf(view, id); if (tile) showTile(tile, url); } });
   }
 
+  // A thumbnail drawn in this tab (issue #118: on leaving a board; #117:
+  // Refresh): kept, and shown on its card if the list is on screen.
+  function keepThumb(boardId, reply) {
+    if (!reply || !reply.saved) return;
+    if (reply.thumb_version == null || !reply.url) thumbs.drop(boardId);
+    else thumbs.put(boardId, reply.thumb_version, reply.url, true);
+    if (screen || !lastList) return;
+    const tile = tileOf(view, boardId);
+    if (tile) showTile(tile, thumbs.latest(boardId)?.url || null);
+  }
+
   // "Refresh thumbnail" from the card menu (issue #117): never on a phone (the
   // menu has no item there). Draws the whole board here and sends it.
   async function refreshThumb(board) {
     if (phone) return;
     try {
-      await refreshThumbnail({ api, boardId: board.id, t });
+      keepThumb(board.id, await refreshThumbnail({ api, boardId: board.id, t }));
       toast(t('list.thumbRefreshed'));
     } catch (err) {
       if (err && err.code) toastError(t, err);
@@ -193,6 +209,7 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
       clipboard,
       phone,
       onCamera: (cam) => cameras.set(id, cam),
+      onThumb: (boardId, reply) => keepThumb(boardId, reply),
       onLeave: (err) => leaveBoard(err),
     });
   }

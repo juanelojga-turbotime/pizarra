@@ -267,7 +267,9 @@ def list_boards(caller):
 def get_board(caller):
     """One page of live elements, by id. The first page (empty cursor) carries the
     board's name, the caller's role and as_of, the board version to pull from
-    after the last page. Each page stays under about MAX_REPLY_BYTES."""
+    after the last page. Each page stays under about MAX_REPLY_BYTES.
+    thumb_version: the Board version of the stored thumbnail, or None (issue
+    #118): the browser skips redrawing a picture that is not out of date."""
     board_id = board_id_of(param("board_id"))
     cursor = param("cursor")
     if cursor and not is_element_id(cursor):
@@ -279,6 +281,8 @@ def get_board(caller):
         try:
             name, as_of = conn.execute(
                 "SELECT name, version FROM boards WHERE id = ?", (board_id,)).fetchone()
+            thumb = conn.execute(
+                "SELECT board_version FROM thumbnails WHERE board_id = ?", (board_id,)).fetchone()
             rows = conn.execute(
                 "SELECT id, type, data, z, version, updated_by, via, deleted FROM elements "
                 "WHERE board_id = ? AND deleted = 0 AND id > ? ORDER BY id",
@@ -296,6 +300,7 @@ def get_board(caller):
         finally:
             conn.execute("COMMIT")
     return {"board": {"id": board_id, "name": name}, "role": role, "as_of": as_of,
+            "thumb_version": thumb[0] if thumb else None,
             "elements": elements, "next_cursor": next_cursor}
 
 

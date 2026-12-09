@@ -15,6 +15,8 @@
 // panel (ui/help.js), first-use tips (ui/tips.js), the hint on an empty board,
 // the hidden list (ui/mirror.js), and the read-only phone view (`phone`:
 // no tools, no selection, no editor; pinch to zoom, a tap opens a link).
+// Issue #118: a person who changed the board redraws its card thumbnail when
+// they leave it, hide the tab, or stay idle THUMB_IDLE_MS (thumbs.js).
 import { h, spinner } from './dom.js';
 import { icon } from '../icons.js';
 import { makeView } from '../canvas/view.js';
@@ -52,6 +54,7 @@ import { makeStore } from '../store.js';
 import { makeHistory } from '../history.js';
 import { makeClipboard, copyItems, plainText, boundsOf, pasteChanges, pastedText } from '../clipboard.js';
 import { makeSync } from '../sync.js';
+import { makeThumbKeeper, sendThumbnail } from '../thumbs.js';
 import { heldByOthers, tintOf } from '../presence.js';
 import { zAbove, zBelow, newId } from '../ids.js';
 import {
@@ -89,7 +92,7 @@ export function boxOf(el) {
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, onLeave, onRenamed, clipboard = makeClipboard(), phone = false }) {
+export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, onLeave, onRenamed, onThumb, clipboard = makeClipboard(), phone = false }) {
   let alive = true;
   let tokens = readTokens();
   const grid = new SpatialGrid();
@@ -125,6 +128,20 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     blocked: (id) => held.has(id),
   });
   let editSession = 0;          // each opened editor's changes join one step
+
+  // The card thumbnail (issue #118): drawn from what this browser shows, as the
+  // picture of the Board version it last pulled. onThumb(boardId, reply) lets
+  // the list show it at once.
+  const thumbKeeper = makeThumbKeeper({
+    role: () => role, phone,
+    version: () => (sync ? sync.version : null),
+    unsent: () => store.busy(),
+    draw: async (version) => {
+      const reply = await sendThumbnail({ api, boardId, version, els: [...store.all()], t });
+      onThumb?.(boardId, reply);
+      return reply;
+    },
+  });
 
   // On a phone nobody edits, whatever their role (whiteboard-frontend.md, section 16).
   const canEdit = () => !phone && (role === 'editor' || role === 'owner' || role === 'group_manager' || role === 'admin');
@@ -1768,6 +1785,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       onLeave: (err) => leave(err),
       onReload: () => reload(),
       onError: (err, ids) => { if (ids && ids.size) history.forget(ids, { latest: true }); toastError(t, err); },
+      onSent: (n) => thumbKeeper.sent(n),
     });
     cleanups.push(() => sync.stop());
     sync.start();
@@ -1778,9 +1796,17 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   };
   window.addEventListener('message', onMessage);
   cleanups.push(() => window.removeEventListener('message', onMessage));
-  const onVisible = () => sync?.presenceChanged();
+  const onVisible = () => {
+    sync?.presenceChanged();
+    // Hidden: maybe closing. Draw the thumbnail while the browser still runs us.
+    if (document.hidden) thumbKeeper.now();
+  };
   document.addEventListener('visibilitychange', onVisible);
   cleanups.push(() => document.removeEventListener('visibilitychange', onVisible));
+  const onPageHide = () => thumbKeeper.now();
+  window.addEventListener('pagehide', onPageHide);
+  cleanups.push(() => window.removeEventListener('pagehide', onPageHide));
+  cleanups.push(() => thumbKeeper.stop());
   const beforeUnload = (e) => {
     if (store.busy()) { e.preventDefault(); e.returnValue = ''; }
   };
@@ -1822,6 +1848,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       first = await pages((page, isFirst) => {
         if (isFirst) {
           board = { id: boardId, name: page.board.name };
+          thumbKeeper.setThumbVersion(page.thumb_version ?? null);
           role = null;
           setRole(page.role);
           toolbar.setDisabled(true);
@@ -1926,6 +1953,9 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       exportPanel?.close();
       closeEditor(true);
       naming?.close(true);
+      // Leaving a board I changed: redraw its thumbnail, from what is on
+      // screen, before the unsent changes go (issue #118).
+      if (alive) thumbKeeper.now();
       sync?.flush(); // leaving with unsent changes: send them one last time
       alive = false;
       if (glowFrame) cancelAnimationFrame(glowFrame);
