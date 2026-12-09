@@ -1,9 +1,11 @@
 // The People list, the admin's own screen (whiteboard-frontend.md, section 15).
 // Dialog or BottomSheet from the board list, with two steps in one Dialog:
-// - the list: the three sharing steps, then the admin's own row ("Admin · you",
-//   Rename only), then one row per person: name, the email as a second line (the
-//   one place the email shows, to tell two people apart), "Hasn't opened Whiteboard"
-//   with a share hint, the person's Groups, and a Dropdown with rename and remove.
+// - the list: the three sharing steps, then the Host owner's row ("Host owner ·
+//   you" and Rename for the Host owner; "Host owner" and no menu for another
+//   admin), then one row per person: name, the email as a second line (the one
+//   place the email shows, to tell two people apart), "Hasn't opened Whiteboard"
+//   with a share hint, the person's Groups, an "Admin" Badge, and a Dropdown with
+//   rename, Make admin or Remove admin (issue #122) and remove.
 // - "{n} asking" (issue #81): above the list, the access requests, oldest first,
 //   each with "Add to Group" and "Dismiss request". A Group manager's People
 //   opens on them when there are any.
@@ -49,6 +51,22 @@ export function addTargets(groups, isAdmin) {
 
 // The Groups each person is in, from list_groups (the admin gets every Group with
 // its people): {personId: [{name, manager}]}, by Group name. No DOM: tests import it.
+// The Dropdown of a person's row (issue #122). No DOM: tests import it.
+export function personMenuItems(t, person) {
+  return [
+    { label: t('people.rename'), value: 'rename' },
+    person.admin ? { label: t('people.removeAdmin'), value: 'unadmin' } : { label: t('people.makeAdmin'), value: 'admin' },
+    { label: t('people.remove'), value: 'remove', destructive: true },
+  ];
+}
+
+// The sharing steps at the top of the list. Only the Host owner can share
+// Whiteboard in Pana; another admin asks them (issue #122). No DOM: tests import it.
+export function shareSteps(t, isHostOwner, hostName) {
+  if (isHostOwner) return [t('people.step1'), t('people.step2'), t('people.step3')];
+  return [hostName ? t('people.stepAsk', { name: hostName }) : t('people.stepAskNoName'), t('people.step3')];
+}
+
 export function groupsByPerson(groups) {
   const out = {};
   for (const g of groups || []) {
@@ -61,7 +79,9 @@ export function groupsByPerson(groups) {
 // (the board list shows all three). isAdmin false: a Group manager, who gets the
 // requests and the Groups view only. myId: the caller's person id, if known (a
 // Group manager may take themself out of a Group). lang: for "asked {time}".
-export function openPeople({ t, api, lang = 'en', adminName, onChanged, isAdmin = true, myId = null }) {
+// isHostOwner: the person who runs the host's Pana, not another admin (issue #122).
+export function openPeople({ t, api, lang = 'en', adminName, onChanged, isAdmin = true, isHostOwner = isAdmin,
+  myId = null }) {
   const nameOf = (p) => p.display_name || t('members.noName');
   const body = h('div', { className: 'people' });
   const add = h('button', { type: 'button', className: 'pana-button pana-button--secondary people-from-circle' },
@@ -121,6 +141,19 @@ export function openPeople({ t, api, lang = 'en', adminName, onChanged, isAdmin 
       onError: (err) => toastError(t, err) });
   }
 
+  async function setAdmin(p, on) {
+    try {
+      await api.setAdmin(p.id, on);
+      toast(t(on ? 'people.nowAdmin' : 'people.noLongerAdmin', { name: nameOf(p) }));
+      // Unmarking yourself takes the admin's rights away at once: the board list
+      // reloads and shows what is left.
+      if (!on && myId && p.id === myId) { panel.close?.(); onChanged?.(); return; }
+    } catch (err) {
+      toastError(t, err);
+    }
+    await load();
+  }
+
   async function remove(p) {
     const who = nameOf(p);
     const yes = await confirmAction({ t, title: t('people.removeTitle', { name: who }), text: t('people.removeText'),
@@ -156,21 +189,23 @@ export function openPeople({ t, api, lang = 'en', adminName, onChanged, isAdmin 
     return more;
   }
 
-  // The admin's own row: always first, no Manager switch, Rename only.
+  // The Host owner's row: always first. The Host owner renames themself here;
+  // another admin sees the row but cannot change it (issue #122).
   function adminRow() {
-    const title = name
-      ? h('span', { className: 'pana-list__title' }, name)
+    const title = name || !isHostOwner
+      ? h('span', { className: 'pana-list__title' }, name || t('members.adminNoName'))
       : h('span', { className: 'pana-list__title' },
         h('button', { type: 'button', className: 'pana-link people-admin__add' }, t('people.addYourName')));
     title.querySelector('button')?.addEventListener('click', renameAdmin);
     return h('li', { className: 'pana-list__item people-admin' },
       h('span', { className: 'pana-list__start' }, avatar(name || t('members.adminNoName'))),
       h('span', { className: 'pana-list__content' }, title,
-        h('span', { className: 'pana-list__description' }, t('people.adminHelp'))),
+        isHostOwner ? h('span', { className: 'pana-list__description' }, t('people.adminHelp')) : null),
       h('span', { className: 'pana-list__end members-row__end' },
-        h('span', { className: 'pana-badge pana-badge--purple pana-badge--sm' }, t('people.adminYou')),
-        moreButton(t('members.moreFor', { name: name || t('people.you') }),
-          [{ label: t('people.rename'), value: 'rename' }], renameAdmin)));
+        h('span', { className: 'pana-badge pana-badge--purple pana-badge--sm' },
+          t(isHostOwner ? 'people.hostOwnerYou' : 'people.hostOwner')),
+        isHostOwner ? moreButton(t('members.moreFor', { name: name || t('people.you') }),
+          [{ label: t('people.rename'), value: 'rename' }], renameAdmin) : null));
   }
 
   // The person's Groups as small Badges; a star before a Group they manage.
@@ -236,11 +271,10 @@ export function openPeople({ t, api, lang = 'en', adminName, onChanged, isAdmin 
   function row(p) {
     const who = nameOf(p);
     // No Manager switch since 0.14.0: Groups decide who creates boards (issue #76).
-    const actions = { rename: () => rename(p), remove: () => remove(p) };
-    const more = moreButton(t('members.moreFor', { name: who }), [
-      { label: t('people.rename'), value: 'rename' },
-      { label: t('people.remove'), value: 'remove', destructive: true },
-    ], (value) => actions[value]?.());
+    const actions = { rename: () => rename(p), remove: () => remove(p),
+      admin: () => setAdmin(p, true), unadmin: () => setAdmin(p, false) };
+    const more = moreButton(t('members.moreFor', { name: who }), personMenuItems(t, p),
+      (value) => actions[value]?.());
     return h('li', { className: `pana-list__item members-row${p.joined ? '' : ' pana-list__item--wrap'}` },
       h('span', { className: 'pana-list__start' }, avatar(who)),
       h('span', { className: 'pana-list__content' },
@@ -249,21 +283,24 @@ export function openPeople({ t, api, lang = 'en', adminName, onChanged, isAdmin 
           p.joined ? p.email : t('people.notOpenedHint', { email: p.email })),
         groupBadges(groupsOf[p.id])),
       h('span', { className: 'pana-list__end members-row__end' },
+        p.admin ? h('span', { className: 'pana-badge pana-badge--purple pana-badge--sm' }, t('people.adminBadge')) : null,
         p.joined ? null : h('span', { className: 'pana-badge pana-badge--sm' }, t('people.notJoined')),
         more));
   }
 
   function render() {
     clearLayers();
-    body.replaceChildren(
+    // replaceChildren writes a null child as the text "null": leave it out.
+    body.replaceChildren(...[
       h('ol', { className: 'people-steps', 'aria-label': t('people.stepsLabel') },
-        h('li', {}, t('people.step1')), h('li', {}, t('people.step2')), h('li', {}, t('people.step3'))),
+        shareSteps(t, isHostOwner, name).map((step) => h('li', {}, step))),
       askingSection(),
       h('div', {},
         h('h3', { className: 'members-heading' }, t('people.listTitle', { n: people.length })),
         h('ul', { className: 'pana-list pana-list--divided members-list', role: 'list', 'aria-label': t('people.title') },
           adminRow(), people.map(row)),
-        people.length ? null : h('p', { className: 'members-hint' }, t('people.empty'))));
+        people.length ? null : h('p', { className: 'members-hint' }, t('people.empty'))),
+    ].filter(Boolean));
   }
 
   function showList() {
