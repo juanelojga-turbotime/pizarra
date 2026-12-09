@@ -104,9 +104,21 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
       onDelete: (board) => deleteBoard(board),
       onTrash: () => openTrash({ t, api, onRestored: () => showList() }),
       onPeople: () => openPeople({ t, api, adminName: data.admin_name, onChanged: () => showList() }),
+      onAskAdmin: () => askAdmin(data),
     });
     view.focus({ preventScroll: true });
     askNameOnce(data);
+  }
+
+  // "Ask to make boards" (issue #66): the admin sees the request in People.
+  async function askAdmin(data) {
+    try {
+      await api.requestManager();
+      toast(data.admin_name ? t('list.askSent', { name: data.admin_name }) : t('list.askSentNoName'));
+    } catch (err) {
+      toastError(t, err);
+    }
+    showList();
   }
 
   // Duplicate from the card menu: the copy is named "<name> (copy)" and can be

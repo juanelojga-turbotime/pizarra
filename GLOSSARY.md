@@ -52,6 +52,10 @@ _Avoid_: Users, contacts, directory, team
 A person on the **People** list whom the **Admin** allowed to manage boards: create **Boards**, own them and add **Members** to them. A Manager sees the Boards they own and the ones they are a Member of, nothing else.
 _Avoid_: Creator, editor, admin, board admin
 
+**Manager request**:
+A person on the **People** list who is not a **Manager** asking the **Admin** to make them one ("Ask to make boards"). It waits on their row in People until the Admin turns on Manager or dismisses it. Added 9 Dec 2026 (issue #66).
+_Avoid_: Access request, upgrade, permission request
+
 **Member**:
 A person from the **People** list who has a **Role** on one given **Board**.
 _Avoid_: Participant, collaborator, user

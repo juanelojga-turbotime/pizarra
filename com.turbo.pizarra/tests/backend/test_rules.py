@@ -96,6 +96,8 @@ class BoardCase(TrickCase):
             "set_person": lambda: ev("set_person", {"person_id": self.pid("zed@example.com"), "display_name": "Zed",
                                                     "manager": False}),
             "remove_person": lambda: ev("remove_person", {"person_id": self.pid("zed@example.com")}),
+            "request_manager": lambda: ev("request_manager", {}),
+            "dismiss_manager_request": lambda: ev("dismiss_manager_request", {"person_id": self.pid("cy@example.com")}),
             "duplicate_board": lambda: ev("duplicate_board", {"board_id": b, "name": "Copy"}),
             "delete_board": lambda: ev("delete_board", {"board_id": b}),
             "restore_board": lambda: ev("restore_board", {"board_id": b}),
@@ -132,6 +134,8 @@ class MinimumRoleTest(BoardCase):
         "add_person":     (None, "admin_only", "admin_only", "admin_only", "admin_only"),
         "set_person":     (None, "admin_only", "admin_only", "admin_only", "admin_only"),
         "remove_person":  (None, "admin_only", "admin_only", "admin_only", "admin_only"),
+        "request_manager": (None, None, None, None, None),
+        "dismiss_manager_request": (None, "admin_only", "admin_only", "admin_only", "admin_only"),
         "set_admin_name": (None, "admin_only", "admin_only", "admin_only", "admin_only"),
         "overview":       (None, "admin_only", "admin_only", "admin_only", "admin_only"),
         # No Circle address in tests, so the admin gets circle_unavailable.
@@ -258,7 +262,8 @@ class PeopleTest(BoardCase):
         self.ok(self.call("set_my_name", "event", payload={"display_name": "Ana"}, **ANA))
         admin = self.ok(self.call("list_people"))["people"]
         ana = [p for p in admin if p["email"] == "ana@example.com"][0]
-        self.assertEqual(set(ana), {"id", "email", "display_name", "joined", "manager", "source", "seen_at"})
+        self.assertEqual(set(ana), {"id", "email", "display_name", "joined", "manager", "source", "seen_at",
+                                    "manager_requested_at"})
         self.assertEqual(ana["id"], self.pid("ana@example.com"))
         self.assertRegex(ana["id"], r"^[A-Za-z0-9]{16}$")
         mia = self.ok(self.call("list_people", **MIA))["people"]
@@ -384,7 +389,8 @@ class ListBoardsTest(BoardCase):
             conn.execute("UPDATE boards SET created_at = 100 WHERE id = ?", (self.board,))
             conn.execute("UPDATE boards SET created_at = 200 WHERE id = ?", (newer,))
         r = self.ok(self.call("list_boards"))
-        self.assertEqual(set(r), {"ok", "boards", "is_admin", "is_manager", "admin_name", "my_name", "in_trash"})
+        self.assertEqual(set(r), {"ok", "boards", "is_admin", "is_manager", "admin_name", "my_name", "in_trash",
+                                  "manager_requested", "manager_requests"})
         boards = r["boards"]
         self.assertEqual([b["id"] for b in boards], [newer, self.board])
         self.assertEqual(set(boards[0]), {"id", "name", "role", "updated_at", "element_count"})
@@ -574,3 +580,71 @@ class CircleInPickerTest(BoardCase):
         self.assertEqual(m["display_name"], "", "shown as \"No name yet\" until they type one")
         self.assertIsNone(self.ok(self.call("list_boards", role="guest", email="juan.ramirez@example.com",
                                             caller_id="user_jr"))["my_name"], "so they are asked on their first visit")
+
+
+class ManagerRequestTest(BoardCase):
+    """A guest who is not a manager asks to make boards; the admin sees it in
+    People and answers with the Manager switch or Dismiss (issue #66)."""
+
+    def people(self):
+        return {p["id"]: p for p in self.ok(self.call("list_people"))["people"]}
+
+    def test_a_guest_asks_and_the_admin_sees_it(self):
+        before = self.ok(self.call("list_boards", **ANA))
+        self.assertFalse(before["manager_requested"])
+        self.assertEqual(self.ok(self.call("list_boards"))["manager_requests"], 0)
+        self.assertTrue(self.ok(self.ev("request_manager", {}, ANA))["requested"])
+        self.assertTrue(self.ok(self.call("list_boards", **ANA))["manager_requested"])
+        admin = self.ok(self.call("list_boards"))
+        self.assertEqual((admin["manager_requests"], admin["manager_requested"]), (1, False))
+        first = self.people()[self.pid("ana@example.com")]["manager_requested_at"]
+        self.assertIsInstance(first, int)
+        self.assertIsNone(self.people()[self.pid("ben@example.com")]["manager_requested_at"])
+
+    def test_asking_again_keeps_the_first_time(self):
+        self.ok(self.ev("request_manager", {}, ANA))
+        with self.db() as conn:
+            conn.execute("UPDATE people SET manager_requested_at = 5 WHERE email = 'ana@example.com'")
+        self.ok(self.ev("request_manager", {}, ANA))
+        self.assertEqual(self.people()[self.pid("ana@example.com")]["manager_requested_at"], 5)
+
+    def test_turning_on_manager_answers_the_request(self):
+        self.ok(self.ev("request_manager", {}, ANA))
+        self.ok(self.person("ana@example.com", "Ana", True))
+        r = self.ok(self.call("list_boards", **ANA))
+        self.assertEqual((r["is_manager"], r["manager_requested"]), (True, False))
+        self.ok(self.call("create_board", "event", payload={"name": "Mine"}, **ANA))
+        # Taking the mark away later does not bring the old request back.
+        self.ok(self.person("ana@example.com", "Ana", False))
+        self.assertFalse(self.ok(self.call("list_boards", **ANA))["manager_requested"])
+        self.assertEqual(self.ok(self.call("list_boards"))["manager_requests"], 0)
+
+    def test_a_rename_keeps_the_request(self):
+        self.ok(self.ev("request_manager", {}, ANA))
+        self.ok(self.person("ana@example.com", "Ana T.", False))
+        self.assertTrue(self.ok(self.call("list_boards", **ANA))["manager_requested"])
+
+    def test_the_admin_dismisses_and_the_guest_can_ask_again(self):
+        self.ok(self.ev("request_manager", {}, ANA))
+        r = self.ok(self.ev("dismiss_manager_request", {"person_id": self.pid("ana@example.com")}))["person"]
+        self.assertEqual((r["manager"], r["manager_requested_at"]), (False, None))
+        self.assertFalse(self.ok(self.call("list_boards", **ANA))["manager_requested"])
+        self.ok(self.ev("dismiss_manager_request", {"person_id": self.pid("ana@example.com")}))  # safe to repeat
+        self.ok(self.ev("request_manager", {}, ANA))
+        self.assertTrue(self.ok(self.call("list_boards", **ANA))["manager_requested"])
+
+    def test_dismiss_checks_inputs(self):
+        for person_id, code in (("x", "bad_input"), ("Z" * 16, "not_found")):
+            with self.subTest(person_id=person_id):
+                self.assertEqual(self.ev("dismiss_manager_request", {"person_id": person_id}).get("error"), code)
+
+    def test_managers_and_the_admin_have_nothing_to_ask(self):
+        self.assertFalse(self.ok(self.ev("request_manager", {}, MIA))["requested"])
+        self.assertFalse(self.ok(self.ev("request_manager", {}))["requested"])
+        self.assertFalse(self.ok(self.call("list_boards", **MIA))["manager_requested"])
+        self.assertEqual(self.ok(self.call("list_boards"))["manager_requests"], 0)
+
+    def test_removing_the_person_removes_the_request(self):
+        self.ok(self.ev("request_manager", {}, ANA))
+        self.ok(self.ev("remove_person", {"person_id": self.pid("ana@example.com")}))
+        self.assertEqual(self.ok(self.call("list_boards"))["manager_requests"], 0)

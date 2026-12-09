@@ -27,7 +27,14 @@ function banner(text) {
         h('div', { className: 'pana-banner__description' }, text))));
 }
 
-// onChanged: the admin's name changed (the board list shows it).
+// People who ask to make boards first, oldest request first; then the rest in
+// the order list_people gave (issue #66). No DOM: tests import it.
+export function askingFirst(people) {
+  const asking = people.filter((p) => p.manager_requested_at).sort((a, b) => a.manager_requested_at - b.manager_requested_at);
+  return [...asking, ...people.filter((p) => !p.manager_requested_at)];
+}
+
+// onChanged: the admin's name changed, or a request was answered (the board list shows both).
 export function openPeople({ t, api, adminName, onChanged }) {
   const nameOf = (p) => p.display_name || t('members.noName');
   const body = h('div', { className: 'people' });
@@ -77,6 +84,7 @@ export function openPeople({ t, api, adminName, onChanged }) {
       toastError(t, err);
     }
     await load();
+    if (p.manager_requested_at) onChanged?.(); // the count on "People" goes down
   }
 
   function rename(p) {
@@ -101,6 +109,19 @@ export function openPeople({ t, api, adminName, onChanged }) {
       toastError(t, err);
     }
     await load();
+  }
+
+  // "Dismiss request" on a row that asks to make boards (issue #66). Turning on
+  // Manager answers a request too: the back end clears it.
+  async function dismiss(p) {
+    try {
+      await api.dismissManagerRequest(p.id);
+      toast(t('people.dismissed', { name: nameOf(p) }));
+    } catch (err) {
+      toastError(t, err);
+    }
+    await load();
+    onChanged?.();
   }
 
   function moreButton(label, items, onPick) {
@@ -134,10 +155,13 @@ export function openPeople({ t, api, adminName, onChanged }) {
     const sw = h('input', { type: 'checkbox', role: 'switch', className: 'pana-switch pana-switch--sm', id: swId,
       checked: p.manager, 'aria-label': t('people.managerOf', { name: who }) });
     sw.addEventListener('change', () => setManager(p, sw.checked, sw));
+    const asks = !!p.manager_requested_at;
+    const actions = { rename: () => rename(p), remove: () => remove(p), dismiss: () => dismiss(p) };
     const more = moreButton(t('members.moreFor', { name: who }), [
+      ...(asks ? [{ label: t('people.dismiss'), value: 'dismiss' }] : []),
       { label: t('people.rename'), value: 'rename' },
       { label: t('people.remove'), value: 'remove', destructive: true },
-    ], (value) => (value === 'rename' ? rename(p) : remove(p)));
+    ], (value) => actions[value]?.());
     return h('li', { className: `pana-list__item members-row${p.joined ? '' : ' pana-list__item--wrap'}` },
       h('span', { className: 'pana-list__start' }, avatar(who)),
       h('span', { className: 'pana-list__content' },
@@ -145,6 +169,7 @@ export function openPeople({ t, api, adminName, onChanged }) {
         h('span', { className: 'pana-list__description' },
           p.joined ? p.email : t('people.notOpenedHint', { email: p.email }))),
       h('span', { className: 'pana-list__end members-row__end' },
+        asks ? h('span', { className: 'pana-badge pana-badge--orange pana-badge--sm' }, t('people.asks')) : null,
         p.joined ? null : h('span', { className: 'pana-badge pana-badge--sm' }, t('people.notJoined')),
         h('label', { className: 'people-manager', for: swId }, h('span', {}, t('people.manager')), sw),
         more));
@@ -158,7 +183,7 @@ export function openPeople({ t, api, adminName, onChanged }) {
       h('div', {},
         h('h3', { className: 'members-heading' }, t('people.listTitle', { n: people.length })),
         h('ul', { className: 'pana-list pana-list--divided members-list', role: 'list', 'aria-label': t('people.title') },
-          adminRow(), people.map(row)),
+          adminRow(), askingFirst(people).map(row)),
         people.length ? null : h('p', { className: 'members-hint' }, t('people.empty'))));
   }
 

@@ -4,7 +4,8 @@
 // admin; "People" for the admin; "Trash" for owners and the admin. Each card's
 // Dropdown has rename, duplicate and delete for the owner and the admin;
 // duplicate also needs the manager mark, because it creates a board. Someone
-// who is neither the admin nor a manager reads whom to ask (issue #66).
+// who is neither the admin nor a manager reads whom to ask, and can ask from
+// here; the admin sees the request in People (issue #66).
 import { h } from './dom.js';
 import { banner, loadFailure } from './notices.js';
 import { icon } from '../icons.js';
@@ -68,18 +69,25 @@ export function listActions(data, { phone = false } = {}) {
 }
 
 // For a guest who cannot make boards (not the admin, not a manager): whom to
-// ask, by the admin's name from list_boards (issue #66). Null for everyone
-// else. No DOM: tests import it.
+// ask, by the admin's name from list_boards, or that they already asked
+// (issue #66). Null for everyone else. No DOM: tests import it.
 export function askAdminHint(t, data) {
   if (data.is_admin || data.is_manager) return null;
-  return data.admin_name ? t('list.askAdmin', { name: data.admin_name }) : t('list.askAdminNoName');
+  const key = data.manager_requested ? 'list.asked' : 'list.askAdmin';
+  return data.admin_name ? t(key, { name: data.admin_name }) : t(`${key}NoName`);
+}
+
+// Whether the hint offers "Ask to make boards": a guest who has not asked yet,
+// on a computer (a phone offers no changes, product 6.11).
+export function canAskAdmin(data, { phone = false } = {}) {
+  return !phone && !data.is_admin && !data.is_manager && !data.manager_requested;
 }
 
 // The card menus of the last render: the design system adds their popups to
 // <body>, so each render drops the ones before it.
 let cardMenus = [];
 
-export function renderList({ view, t, lang, data, phone = false, onOpen, onNew, onRename, onDuplicate, onDelete, onTrash, onPeople }) {
+export function renderList({ view, t, lang, data, phone = false, onOpen, onNew, onRename, onDuplicate, onDelete, onTrash, onPeople, onAskAdmin }) {
   for (const el of cardMenus) el.remove();
   cardMenus = [];
   const { boards, is_admin: isAdmin, is_manager: isManager, admin_name: adminName } = data;
@@ -87,6 +95,10 @@ export function renderList({ view, t, lang, data, phone = false, onOpen, onNew, 
   const canCreate = offer.create;
   const manages = isAdmin || isManager; // makes boards, on a computer
   const ask = askAdminHint(t, data);
+  const askButton = (extra) => (onAskAdmin && canAskAdmin(data, { phone })
+    ? h('button', { type: 'button', className: `pana-button pana-button--secondary${extra}`, onClick: onAskAdmin },
+      t('list.askButton')) : null);
+  const requests = isAdmin ? data.manager_requests || 0 : 0;
   const trashButton = offer.trash && onTrash
     ? h('button', { type: 'button', className: 'pana-button pana-button--secondary', onClick: onTrash },
       icon('delete-02', 'pana-icon pana-icon--sm'), t('list.trash')) : null;
@@ -97,11 +109,14 @@ export function renderList({ view, t, lang, data, phone = false, onOpen, onNew, 
     h('div', { className: 'list-actions' },
       trashButton,
       offer.people ? h('button', { type: 'button', className: 'pana-button pana-button--secondary', onClick: onPeople },
-        icon('user-group', 'pana-icon pana-icon--sm'), t('list.people')) : null,
+        icon('user-group', 'pana-icon pana-icon--sm'), t('list.people'),
+        requests ? h('span', { className: 'pana-badge pana-badge--orange pana-badge--sm' },
+          t('list.peopleRequests', { n: requests })) : null) : null,
       canCreate ? h('button', { type: 'button', className: 'pana-button pana-button--primary', onClick: onNew },
         icon('add-01', 'pana-icon pana-icon--sm'), t('list.new')) : null));
 
   if (!boards.length) {
+    const asking = askButton('');
     view.replaceChildren(header, h('div', { className: 'pana-empty-state' },
       h('div', { className: 'pana-empty-state__icon', 'aria-hidden': 'true' }, icon('grid-view', 'pana-icon pana-icon--lg pana-icon--secondary')),
       h('div', { className: 'pana-empty-state__text' },
@@ -109,7 +124,8 @@ export function renderList({ view, t, lang, data, phone = false, onOpen, onNew, 
         h('p', { className: 'pana-empty-state__description' }, t(!manages ? 'list.emptyGuest' : phone ? 'list.emptyPhone' : 'list.emptyManager')),
         ask ? h('p', { className: 'pana-empty-state__description list-ask' }, ask) : null),
       canCreate ? h('div', { className: 'pana-empty-state__actions' },
-        h('button', { type: 'button', className: 'pana-button pana-button--primary', onClick: onNew }, t('list.new'))) : null));
+        h('button', { type: 'button', className: 'pana-button pana-button--primary', onClick: onNew }, t('list.new')))
+        : asking ? h('div', { className: 'pana-empty-state__actions' }, asking) : null));
     return;
   }
 
@@ -137,6 +153,12 @@ export function renderList({ view, t, lang, data, phone = false, onOpen, onNew, 
       h('div', { className: 'list-card__end' }, roleBadge, more));
   });
   const cardList = h('div', { className: 'list-cards' }, cards);
-  if (ask) view.replaceChildren(header, banner(ask, 'info'), cardList);
-  else view.replaceChildren(header, cardList);
+  if (!ask) {
+    view.replaceChildren(header, cardList);
+    return;
+  }
+  const note = banner(ask, 'info');
+  const button = askButton(' pana-button--sm');
+  if (button) note.querySelector('.pana-banner').append(h('div', { className: 'pana-banner__end' }, button));
+  view.replaceChildren(header, note, cardList);
 }
