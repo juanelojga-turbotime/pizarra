@@ -164,6 +164,13 @@ test('tips closed under the old Pizarra key stay closed, and the key moves', () 
   assert.equal(mem.has(OLD_TIPS_KEY), false);
 });
 
+test('tips closed under the old key stay closed when the store is full', () => {
+  const mem = new Map([[OLD_TIPS_KEY, 'done']]);
+  const store = { getItem: (k) => mem.get(k) ?? null, setItem() { throw new Error('full'); }, removeItem: (k) => mem.delete(k) };
+  assert.equal(tipsSeen(store), true);
+  assert.equal(mem.get(OLD_TIPS_KEY), 'done');
+});
+
 // ---- pinch ----
 
 test('two fingers spreading zoom in on the point between them', () => {

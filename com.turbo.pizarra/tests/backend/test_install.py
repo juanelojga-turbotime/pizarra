@@ -2,8 +2,12 @@ import json
 import os
 import sqlite3
 import subprocess
+import sys
 
-from helpers import TRICK, TrickCase, clean_env
+from helpers import BACKEND, TRICK, TrickCase, clean_env
+
+sys.path.insert(0, BACKEND)
+from core import db  # noqa: E402
 
 TABLES = {"meta", "host", "boards", "members", "elements", "templates"}
 
@@ -106,3 +110,28 @@ class OldNameTest(TrickCase):
             self.assertNotIn("kept", names)
         finally:
             conn.close()
+
+    def test_a_takeover_another_handler_started_goes_on(self):
+        self.make_old()
+        old = os.path.join(self.data, "pizarra.db")
+        new = os.path.join(self.data, "whiteboard.db")
+        real_exists = os.path.exists
+        # Another handler moved the -wal and -shm away after this one saw them,
+        # but has not moved the main file yet: this one goes on and moves it.
+        saw = {old: True, new: False, old + "-wal": True, old + "-shm": True}
+        try:
+            os.path.exists = lambda p: saw.pop(p) if p in saw else real_exists(p)
+            self.assertTrue(db.adopt_old_name(self.data))
+        finally:
+            os.path.exists = real_exists
+        self.assertFalse(real_exists(old))
+        # The other handler moved everything after this one's first check.
+        os.replace(new, old)
+        saw = {old: True, new: False}
+        try:
+            os.path.exists = lambda p: saw.pop(p) if p in saw else real_exists(p)
+            os.replace(old, new)  # the other handler wins
+            self.assertFalse(db.adopt_old_name(self.data))
+        finally:
+            os.path.exists = real_exists
+        self.assertTrue(real_exists(new))

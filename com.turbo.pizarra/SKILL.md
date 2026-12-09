@@ -1,6 +1,6 @@
 ---
 name: Whiteboard
-description: Whiteboard, a shared whiteboard trick meant to replace FigJam for the team. Release 0.13.0 lets a Pana work on boards from chat or a routine, as its person: read a board as text, add stickies, shapes, text, tables, sections and arrows that Whiteboard lays out by itself, group stickies, draw flows, run votes (with a time limit), undo its last change, and set up retro and brainstorm boards. Boards have the People list, Groups and their managers, owners, editors and viewers, locks, a selection lock, Trash and voting rounds, and everyone on a board sees changes live. Code lives in GitHub repo juanelojga-turbotime/pizarra (branch release/next). Use it when your person mentions Whiteboard, the whiteboard, a board, a retro, a brainstorm, a flow on a board, its members or the People list.
+description: Whiteboard, a shared whiteboard trick meant to replace FigJam for the team. Release 0.13.0 lets a Pana work on boards from chat or a routine, as its person: read a board as text, add stickies, shapes, text, tables, sections and arrows that Whiteboard lays out by itself, group stickies, draw flows, run votes (with a time limit), undo its last change, and set up retro and brainstorm boards. Boards have the People list, Groups and their managers, owners, editors and viewers, locks, a selection lock, Trash and voting rounds, and everyone on a board sees changes live. Code lives in GitHub repo juanelojga-turbotime/pizarra (branch release/next). Use it when your person mentions Whiteboard, Pizarra (its old name), the whiteboard, a board, a pizarra or a tablero (Spanish), a retro, a brainstorm, a flow on a board, its members or the People list.
 ---
 
 # Whiteboard
@@ -244,6 +244,7 @@ Each example is what your person says, then what you do. Section names follow th
 If you are the admin's Pana (`list_boards` says `is_admin: true`), offer once to set up a weekly routine, and set it up on a yes:
 
 - Name: "Whiteboard housekeeping". When: once a week, at night (for example Sunday 03:00 host time).
+- A routine called "Pizarra housekeeping" (the old name) is this one: rename it, never add a second.
 - Each run: send the `housekeeping` event. If it answers `done: false`, send it again, up to 3 times. Say nothing when it works; tell the admin in chat only if it fails.
 
 Whiteboard also cleans by itself at most once an hour during normal use; the routine covers weeks when nobody opens it. Do not run it more often: each run wakes the Pana and costs tokens.

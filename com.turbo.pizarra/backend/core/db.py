@@ -44,10 +44,12 @@ def adopt_old_name(folder=None):
     if not os.path.exists(old) or os.path.exists(new):
         return False
     # Two handlers may start together: the one that loses finds the files gone.
+    for suffix in ("-wal", "-shm"):
+        try:
+            os.replace(old + suffix, new + suffix)
+        except FileNotFoundError:
+            pass  # none, or the other handler moved it
     try:
-        for suffix in ("-wal", "-shm"):
-            if os.path.exists(old + suffix):
-                os.replace(old + suffix, new + suffix)
         os.replace(old, new)
     except FileNotFoundError:
         if not os.path.exists(new):
