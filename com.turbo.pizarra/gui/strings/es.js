@@ -117,6 +117,8 @@ export default {
   'common.retry': "Reintentar",
   'list.title': "Pizarras",
   'list.count': "{n} pizarras",
+  'list.version': "Pizarra {version}",
+  'list.versionMismatch': "Pizarra {version}. El host usa {host}: recarga la página.",
   'list.countOne': "1 pizarra",
   'list.new': "Nueva pizarra",
   'list.emptyGuestTitle': "Aún no tienes pizarras",

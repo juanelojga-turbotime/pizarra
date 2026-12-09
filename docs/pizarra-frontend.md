@@ -148,7 +148,7 @@ gui/
 
 | Screen | Mockup | Notes |
 |---|---|---|
-| Board list | `Main.dc.html` | Card per board, EmptyState when none, Skeleton while loading. "New board" for managers and the admin. "Trash" for the admin, managers, and anyone with a board of theirs in Trash (`list_boards` gives `in_trash`). "People" for the admin. None of the three on a phone (section 16). |
+| Board list | `Main.dc.html` | Card per board, EmptyState when none, Skeleton while loading. "New board" for managers and the admin. "Trash" for the admin, managers, and anyone with a board of theirs in Trash (`list_boards` gives `in_trash`). "People" for the admin. None of the three on a phone (section 16). A quiet footer says "Pizarra X.Y.Z", the GUI bundle's version (`gui/version.js`); when `list_boards`' `version` (the host's) differs, it says so and asks for a reload (issue #67). Shown on a phone too. |
 | Your name | none yet | A fallback only: when `list_boards` answers `my_name: null` for a guest, a Dialog asks the name others will see and sends `set_my_name` (section 15). Since issue #65 the back end names every guest, so a guest is not asked. |
 | New board | `NewBoard.dc.html` | Name only (section 15). The mockup still shows the template picker, which left the MVP on 7 Dec 2026; the canvas needs updating. |
 | People | none | The admin's People list (section 15). The mockups have no screen for it; Juan decided on 8 Dec 2026 (issue #24) that the dev-server screenshots in its pull request are enough. |
