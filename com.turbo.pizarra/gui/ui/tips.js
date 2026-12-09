@@ -38,10 +38,13 @@ export function tipsSeen(store = globalThis.localStorage) {
   try {
     if (store?.getItem(TIPS_KEY) === 'done') return true;
     if (store?.getItem(OLD_TIPS_KEY) !== 'done') return false;
+  } catch { return false; }
+  // Seen under the old key: move it if the store lets us, seen either way.
+  try {
     store.setItem(TIPS_KEY, 'done');
     store.removeItem(OLD_TIPS_KEY);
-    return true;
-  } catch { return false; }
+  } catch { /* not moved: the old key still says done */ }
+  return true;
 }
 function markSeen(store = globalThis.localStorage) {
   try { store?.setItem(TIPS_KEY, 'done'); } catch { /* not kept */ }

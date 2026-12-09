@@ -1240,7 +1240,7 @@ def main(argv=None):
     housekeep_inline(name)
     taken = time.time() - started
     if taken > SLOW_SECONDS:
-        print("tablero slow call: %s %.2fs" % (name, taken), file=sys.stderr)
+        print("whiteboard slow call: %s %.2fs" % (name, taken), file=sys.stderr)
     sys.stdout.write(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
     sys.stdout.write("\n")
     sys.stdout.flush()

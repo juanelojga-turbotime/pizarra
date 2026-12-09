@@ -43,10 +43,16 @@ def adopt_old_name(folder=None):
     new = os.path.join(folder, "whiteboard.db")
     if not os.path.exists(old) or os.path.exists(new):
         return False
-    for suffix in ("-wal", "-shm"):
-        if os.path.exists(old + suffix):
-            os.replace(old + suffix, new + suffix)
-    os.replace(old, new)
+    # Two handlers may start together: the one that loses finds the files gone.
+    try:
+        for suffix in ("-wal", "-shm"):
+            if os.path.exists(old + suffix):
+                os.replace(old + suffix, new + suffix)
+        os.replace(old, new)
+    except FileNotFoundError:
+        if not os.path.exists(new):
+            raise
+        return False
     return True
 
 
