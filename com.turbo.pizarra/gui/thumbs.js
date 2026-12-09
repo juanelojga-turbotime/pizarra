@@ -20,39 +20,62 @@ import { THUMB_BATCH, THUMB_IDLE_MS } from './limits.js';
 export function makeThumbCache() {
   const map = new Map();
   const newest = new Map(); // board id -> {version, url}
+  const stamps = new Map(); // board id -> the count of puts when it was kept
+  let puts = 0;
   const key = (id, v) => `${id}:${v}`;
   return {
     get: (board) => (board.thumb_version == null ? null : map.get(key(board.id, board.thumb_version)) || null),
     has: (board) => board.thumb_version != null && map.has(key(board.id, board.thumb_version)),
     // Keeps the newer picture: one drawn here on leaving a board may come
     // before an older one fetched for a list read earlier. Returns the url of
-    // the board's picture now kept.
-    put: (id, version, url) => {
+    // the board's picture now kept. `drawn`: drawn in this tab, not fetched
+    // for a list; only those count for keptSince.
+    put: (id, version, url, drawn = false) => {
       const have = newest.get(id);
       if (have && have.version > version) return have.url;
       // One picture per board: an older one is not needed again.
       for (const k of map.keys()) if (k.startsWith(`${id}:`)) map.delete(k);
       map.set(key(id, version), url);
       newest.set(id, { version, url });
+      if (drawn) stamps.set(id, ++puts);
       return url;
     },
     // The newest picture this tab has of a board: {version, url}, or null.
     latest: (id) => newest.get(id) || null,
+    // A mark to take before asking for the list: keptSince(id, mark) then
+    // says whether the board's picture was drawn here after it.
+    mark: () => puts,
+    keptSince: (id, mark) => (stamps.get(id) || 0) > mark,
     // A picture cleared here (an emptied board).
     drop: (id) => {
       for (const k of map.keys()) if (k.startsWith(`${id}:`)) map.delete(k);
       newest.delete(id);
+      stamps.delete(id);
     },
   };
 }
 
 // The list as list_boards gave it, with each board's thumb_version raised to
 // the picture this tab drew after the list was read. No copy when nothing moved.
-export function withFreshThumbs(boards, cache) {
+// `mark`: cache.mark() taken before list_boards was asked. A board the list
+// gives no picture keeps none, unless this tab kept one after the mark: the
+// host may have cleared an older picture (an emptied board) since this tab
+// drew it; that older picture is dropped from the cache.
+export function withFreshThumbs(boards, cache, mark = 0) {
   return boards.map((b) => {
     const have = cache.latest(b.id);
-    return have && (b.thumb_version == null || have.version > b.thumb_version) ? { ...b, thumb_version: have.version } : b;
+    if (!have) return b;
+    if (b.thumb_version == null && !cache.keptSince(b.id, mark)) { cache.drop(b.id); return b; }
+    const newer = b.thumb_version == null || have.version > b.thumb_version;
+    return newer ? { ...b, thumb_version: have.version } : b;
   });
+}
+
+// Asks for the list with load(), taking the cache's mark first, so a picture
+// drawn here while the call runs counts as newer. Resolves {data, mark}.
+export async function readList(load, cache) {
+  const mark = cache.mark();
+  return { data: await load(), mark };
 }
 
 // The roles that change a board's content.

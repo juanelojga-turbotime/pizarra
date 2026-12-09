@@ -3,7 +3,7 @@
 // keeps the newer picture. No DOM.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeThumbCache, makeThumbKeeper, shouldDrawThumb, withFreshThumbs } from '../../gui/thumbs.js';
+import { makeThumbCache, makeThumbKeeper, readList, shouldDrawThumb, withFreshThumbs } from '../../gui/thumbs.js';
 import { THUMB_IDLE_MS } from '../../gui/limits.js';
 
 const base = { changed: true, unsent: false, version: 7, thumbVersion: 5, role: 'editor', phone: false };
@@ -161,6 +161,36 @@ test('list: thumb_version raised to the picture drawn after the list was read', 
   const out = withFreshThumbs(boards, cache);
   assert.deepEqual(out.map((b) => b.thumb_version), [6, 2, null]);
   assert.equal(out[1], boards[1], 'unchanged boards are not copied');
-  cache.put('C', 1, 'c');
+  cache.put('C', 1, 'c', true);
   assert.equal(withFreshThumbs(boards, cache)[2].thumb_version, 1, 'a board with no picture before');
+});
+
+test('list: a picture the host cleared after this tab drew it is not put back', () => {
+  const cache = makeThumbCache();
+  cache.put('A', 10, 'mine', true);
+  const mark = cache.mark(); // the list is asked for after the picture was drawn
+  const boards = [{ id: 'A', thumb_version: null }];
+  assert.equal(withFreshThumbs(boards, cache, mark)[0], boards[0], 'the host says no picture: none');
+  assert.equal(cache.latest('A'), null, 'and the cleared picture leaves the cache');
+  cache.put('A', 9, 'lower'); // a lower version saved on the host after the clear
+  assert.equal(cache.latest('A').url, 'lower', 'is no longer hidden by the cleared one');
+  cache.put('A', 12, 'newer', true); // drawn here while that list was on its way
+  assert.equal(withFreshThumbs(boards, cache, mark)[0].thumb_version, 12);
+});
+
+test('list: a picture fetched for a list does not count as drawn here', () => {
+  const cache = makeThumbCache();
+  const mark = cache.mark();
+  cache.put('A', 10, 'fetched'); // an earlier list's fetch lands after the mark
+  const boards = [{ id: 'A', thumb_version: null }];
+  assert.equal(withFreshThumbs(boards, cache, mark)[0], boards[0]);
+  assert.equal(cache.latest('A'), null);
+});
+
+test('list: the mark is taken before the list is asked for', async () => {
+  const cache = makeThumbCache();
+  const boards = [{ id: 'A', thumb_version: null }];
+  // A picture drawn here while list_boards runs is newer than the list.
+  const { data, mark } = await readList(async () => { cache.put('A', 7, 'mine', true); return { boards }; }, cache);
+  assert.equal(withFreshThumbs(data.boards, cache, mark)[0].thumb_version, 7);
 });
