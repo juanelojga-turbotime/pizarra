@@ -53,6 +53,15 @@ body {
 .list-card__title { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .list-card__meta { margin: var(--pana-space-1) 0 0; color: var(--pana-color-text-secondary); font-size: var(--pana-font-size-secondary); }
 .list-card__end { display: flex; align-items: center; gap: var(--pana-space-2); position: relative; z-index: 1; }
+/* The access message for a person in no Group (issue #81). */
+.access { max-width: 480px; margin-inline: auto; }
+.access-actions { width: 100%; }
+.access-form { display: flex; flex-direction: column; align-items: center; gap: var(--pana-space-3); width: 100%; }
+.access-note { width: 100%; min-width: 0; text-align: start; }
+.access-count:empty { display: none; }
+.access-sent { display: inline-flex; align-items: center; gap: var(--pana-space-2); color: var(--pana-color-text-primary); }
+.access-ready { width: 100%; text-align: start; }
+.access-ready__actions { display: flex; justify-content: flex-end; margin-top: var(--pana-space-2); }
 
 /* ---- Panels ---- */
 .panel-form > * + * { margin-top: var(--pana-space-4); }
@@ -79,6 +88,8 @@ body {
 .people-back { align-self: flex-start; }
 .people-manager { display: inline-flex; align-items: center; gap: var(--pana-space-2); font-size: var(--pana-font-size-secondary); color: var(--pana-color-text-secondary); }
 .people-circle__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--pana-space-3); }
+.people-asking__note { font-style: italic; overflow-wrap: anywhere; }
+.people-asking__actions { flex-wrap: wrap; justify-content: flex-end; }
 
 /* ---- Board (mockup Board.dc.html): the full width, not the list column ---- */
 body.screen-board { overflow: hidden; }

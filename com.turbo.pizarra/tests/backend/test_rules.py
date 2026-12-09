@@ -110,6 +110,8 @@ class BoardCase(TrickCase):
             "set_person": lambda: ev("set_person", {"person_id": self.pid("zed@example.com"), "display_name": "Zed",
                                                     "manager": False}),
             "remove_person": lambda: ev("remove_person", {"person_id": self.pid("zed@example.com")}),
+            "request_access": lambda: ev("request_access", {"note": ""}),
+            "dismiss_access_request": lambda: ev("dismiss_access_request", {"person_id": self.pid("cy@example.com")}),
             "request_manager": lambda: ev("request_manager", {}),
             "dismiss_manager_request": lambda: ev("dismiss_manager_request", {"person_id": self.pid("cy@example.com")}),
             "duplicate_board": lambda: ev("duplicate_board", {"board_id": b, "name": "Copy"}),
@@ -148,8 +150,11 @@ class MinimumRoleTest(BoardCase):
         "add_person":     (None, "admin_only", "admin_only", "admin_only", "admin_only"),
         "set_person":     (None, "admin_only", "admin_only", "admin_only", "admin_only"),
         "remove_person":  (None, "admin_only", "admin_only", "admin_only", "admin_only"),
+        "request_access": (None, None, None, None, None),
         "request_manager": (None, None, None, None, None),
-        "dismiss_manager_request": (None, "admin_only", "admin_only", "admin_only", "admin_only"),
+        # The admin or any Group manager (issue #81); in this case no guest manages a Group.
+        "dismiss_access_request": (None, "not_manager", "not_manager", "not_manager", "not_manager"),
+        "dismiss_manager_request": (None, "not_manager", "not_manager", "not_manager", "not_manager"),
         "set_admin_name": (None, "admin_only", "admin_only", "admin_only", "admin_only"),
         "overview":       (None, "admin_only", "admin_only", "admin_only", "admin_only"),
         # No Circle address in tests, so the admin gets circle_unavailable.
@@ -690,69 +695,104 @@ class CircleInPickerTest(BoardCase):
                          "Juan Ramirez", "named from the email on their first visit (issue #65)")
 
 
-class ManagerRequestTest(BoardCase):
-    """A guest who is not a manager asks to make boards; the admin sees it in
-    People and answers with the Manager switch or Dismiss (issue #66)."""
+class AccessRequestTest(BoardCase):
+    """A person in no Group asks for access, with an optional note; the admin and
+    the Group managers see it in People and answer by adding them to a Group, or
+    dismiss it (issue #81; it replaced #66's request to make boards)."""
 
-    def people(self):
-        return {p["id"]: p for p in self.ok(self.call("list_people"))["people"]}
+    def people(self, **who):
+        return {p["id"]: p for p in self.ok(self.call("list_people", **who))["people"]}
+
+    def ask(self, note="", who=None):
+        return self.ok(self.ev("request_access", {"note": note}, who or ANA))
 
     def test_a_guest_asks_and_the_admin_sees_it(self):
         before = self.ok(self.call("list_boards", **ANA))
-        self.assertFalse(before["manager_requested"])
-        self.assertEqual(self.ok(self.call("list_boards"))["manager_requests"], 0)
-        self.assertTrue(self.ok(self.ev("request_manager", {}, ANA))["requested"])
-        self.assertTrue(self.ok(self.call("list_boards", **ANA))["manager_requested"])
+        self.assertFalse(before["access_requested"])
+        self.assertEqual(self.ok(self.call("list_boards"))["access_requests"], 0)
+        self.assertTrue(self.ask("  Client X workshop  ")["requested"])
+        self.assertTrue(self.ok(self.call("list_boards", **ANA))["access_requested"])
         admin = self.ok(self.call("list_boards"))
-        self.assertEqual((admin["manager_requests"], admin["manager_requested"]), (1, False))
-        first = self.people()[self.pid("ana@example.com")]["manager_requested_at"]
-        self.assertIsInstance(first, int)
-        self.assertIsNone(self.people()[self.pid("ben@example.com")]["manager_requested_at"])
+        self.assertEqual((admin["access_requests"], admin["access_requested"]), (1, False))
+        ana = self.people()[self.pid("ana@example.com")]
+        self.assertIsInstance(ana["access_requested_at"], int)
+        self.assertEqual(ana["access_note"], "Client X workshop", "the note is trimmed")
+        ben = self.people()[self.pid("ben@example.com")]
+        self.assertEqual((ben["access_requested_at"], ben["access_note"]), (None, ""))
 
-    def test_asking_again_keeps_the_first_time(self):
-        self.ok(self.ev("request_manager", {}, ANA))
+    def test_the_note_is_optional_and_short(self):
+        self.assertTrue(self.ask("")["requested"])
+        self.assertEqual(self.people()[self.pid("ana@example.com")]["access_note"], "")
+        self.assertEqual(self.ev("request_access", {"note": "x" * 201}, ANA)["error"], "too_large")
+        self.assertEqual(self.ev("request_access", {"note": 5}, ANA)["error"], "bad_input")
+        self.assertEqual(self.ev("request_access", {"note": "a\x07b"}, ANA)["error"], "bad_input")
+        self.assertEqual(self.ev("request_access", {}, ANA)["error"], "bad_input", "note is required, may be empty")
+        self.assertTrue(self.ask("y" * 200)["requested"])
+
+    def test_asking_again_keeps_the_first_time_and_replaces_the_note(self):
+        self.ask("first")
         with self.db() as conn:
             conn.execute("UPDATE people SET access_requested_at = 5 WHERE email = 'ana@example.com'")
-        self.ok(self.ev("request_manager", {}, ANA))
-        self.assertEqual(self.people()[self.pid("ana@example.com")]["manager_requested_at"], 5)
+        self.ask("second")
+        ana = self.people()[self.pid("ana@example.com")]
+        self.assertEqual((ana["access_requested_at"], ana["access_note"]), (5, "second"))
 
     def test_joining_a_group_answers_the_request(self):
-        self.ok(self.ev("request_manager", {}, ANA))
+        self.ask("design")
         self.join("ana@example.com")
         r = self.ok(self.call("list_boards", **ANA))
-        self.assertEqual((r["is_manager"], r["manager_requested"], r["access_requested"]), (True, False, False))
+        self.assertEqual((r["is_manager"], r["access_requested"]), (True, False))
+        self.assertEqual(len(r["groups"]), 1, "the list now offers New board")
         self.ok(self.call("create_board", "event", payload={"name": "Mine"}, **ANA))
         # Leaving the Group later does not bring the old request back.
         self.ok(self.ev("remove_group_person", {"group_id": self.start_group(), "person_id": self.pid("ana@example.com")}))
-        self.assertFalse(self.ok(self.call("list_boards", **ANA))["manager_requested"])
-        self.assertEqual(self.ok(self.call("list_boards"))["manager_requests"], 0)
+        self.assertFalse(self.ok(self.call("list_boards", **ANA))["access_requested"])
+        self.assertEqual(self.ok(self.call("list_boards"))["access_requests"], 0)
+        ana = self.people()[self.pid("ana@example.com")]
+        self.assertEqual((ana["access_requested_at"], ana["access_note"]), (None, ""))
 
     def test_a_rename_keeps_the_request(self):
-        self.ok(self.ev("request_manager", {}, ANA))
+        self.ask()
         self.ok(self.person("ana@example.com", "Ana T.", False))
-        self.assertTrue(self.ok(self.call("list_boards", **ANA))["manager_requested"])
+        self.assertTrue(self.ok(self.call("list_boards", **ANA))["access_requested"])
 
     def test_the_admin_dismisses_and_the_guest_can_ask_again(self):
-        self.ok(self.ev("request_manager", {}, ANA))
-        r = self.ok(self.ev("dismiss_manager_request", {"person_id": self.pid("ana@example.com")}))["person"]
-        self.assertEqual((r["manager"], r["manager_requested_at"]), (False, None))
-        self.assertFalse(self.ok(self.call("list_boards", **ANA))["manager_requested"])
-        self.ok(self.ev("dismiss_manager_request", {"person_id": self.pid("ana@example.com")}))  # safe to repeat
-        self.ok(self.ev("request_manager", {}, ANA))
-        self.assertTrue(self.ok(self.call("list_boards", **ANA))["manager_requested"])
+        self.ask("please")
+        r = self.ok(self.ev("dismiss_access_request", {"person_id": self.pid("ana@example.com")}))["person"]
+        self.assertEqual((r["access_requested_at"], r["access_note"]), (None, ""))
+        self.assertIn("email", r, "the admin gets the full row")
+        self.assertFalse(self.ok(self.call("list_boards", **ANA))["access_requested"])
+        self.ok(self.ev("dismiss_access_request", {"person_id": self.pid("ana@example.com")}))  # safe to repeat
+        self.ask()
+        self.assertTrue(self.ok(self.call("list_boards", **ANA))["access_requested"])
 
     def test_dismiss_checks_inputs(self):
         for person_id, code in (("x", "bad_input"), ("Z" * 16, "not_found")):
             with self.subTest(person_id=person_id):
-                self.assertEqual(self.ev("dismiss_manager_request", {"person_id": person_id}).get("error"), code)
+                self.assertEqual(self.ev("dismiss_access_request", {"person_id": person_id}).get("error"), code)
 
     def test_people_in_a_group_and_the_admin_have_nothing_to_ask(self):
-        self.assertFalse(self.ok(self.ev("request_manager", {}, MIA))["requested"])
-        self.assertFalse(self.ok(self.ev("request_manager", {}))["requested"])
-        self.assertFalse(self.ok(self.call("list_boards", **MIA))["manager_requested"])
-        self.assertEqual(self.ok(self.call("list_boards"))["manager_requests"], 0)
+        self.assertFalse(self.ok(self.ev("request_access", {"note": "x"}, MIA))["requested"])
+        self.assertFalse(self.ok(self.ev("request_access", {"note": "x"}))["requested"])
+        self.assertFalse(self.ok(self.call("list_boards", **MIA))["access_requested"])
+        self.assertEqual(self.ok(self.call("list_boards"))["access_requests"], 0)
 
     def test_removing_the_person_removes_the_request(self):
-        self.ok(self.ev("request_manager", {}, ANA))
+        self.ask()
         self.ok(self.ev("remove_person", {"person_id": self.pid("ana@example.com")}))
-        self.assertEqual(self.ok(self.call("list_boards"))["manager_requests"], 0)
+        self.assertEqual(self.ok(self.call("list_boards"))["access_requests"], 0)
+
+    def test_the_old_calls_still_work_for_one_release(self):
+        # A GUI still open on 0.13.x sends request_manager and dismiss_manager_request.
+        self.ask("kept")
+        self.assertTrue(self.ok(self.ev("request_manager", {}, ANA))["requested"])
+        r = self.ok(self.call("list_boards", **ANA))
+        self.assertEqual((r["manager_requested"], r["access_requested"]), (True, True))
+        ana = self.people()[self.pid("ana@example.com")]
+        self.assertEqual(ana["access_note"], "kept", "the old call keeps a note already sent")
+        self.assertEqual(ana["manager_requested_at"], ana["access_requested_at"])
+        self.assertEqual(self.ok(self.call("list_boards"))["manager_requests"], 1)
+        r = self.ok(self.ev("dismiss_manager_request", {"person_id": self.pid("ana@example.com")}))["person"]
+        self.assertEqual((r["manager"], r["manager_requested_at"]), (False, None))
+        self.assertFalse(self.ok(self.ev("request_manager", {}, MIA))["requested"])
+

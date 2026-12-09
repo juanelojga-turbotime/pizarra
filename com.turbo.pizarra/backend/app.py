@@ -775,11 +775,13 @@ def in_a_group(conn, person_id):
                         (person_id,)).fetchone() is not None
 
 
-def request_manager(caller):
-    """Kept one Release for a GUI on 0.13.x (issue #66): a person in no Group asks
-    to be added to one, as request_access with an empty note will (issue #81).
-    Asking again keeps the first time. The admin and anyone in a Group already
-    create boards, so for them nothing changes."""
+def request_access(caller, note=None):
+    """A person in no Group asks to be added to one (issue #81), with an optional
+    note of at most MAX_ACCESS_NOTE characters. The first time is kept; asking
+    again replaces the note. The admin and anyone in a Group already create
+    boards, so for them nothing is stored and `requested` is false."""
+    if note is None:
+        note = check_text(payload("note"), "note", limits.MAX_ACCESS_NOTE, empty_ok=True)
     if is_admin(caller):
         return {"requested": False}
     with db.Opened() as conn:
@@ -787,25 +789,38 @@ def request_manager(caller):
         with db.Write(conn):
             if in_a_group(conn, mine["id"]):
                 return {"requested": False}
-            conn.execute("UPDATE people SET access_requested_at = ? "
-                         "WHERE id = ? AND access_requested_at IS NULL",
-                         (int(time.time()), mine["id"]))
+            conn.execute("UPDATE people SET access_requested_at = COALESCE(access_requested_at, ?), "
+                         "access_note = ? WHERE id = ?", (int(time.time()), note, mine["id"]))
     return {"requested": True}
 
 
-def dismiss_manager_request(caller):
-    """The admin says no to a request to make boards: the request is cleared and
-    the person can ask again later. Safe to repeat. Answers `person`."""
-    admin_only(caller)
+def request_manager(caller):
+    """Kept one Release for a GUI on 0.13.x (issue #66): request_access with no
+    note. A note already sent stays."""
+    if is_admin(caller):
+        return {"requested": False}
+    with db.Opened() as conn:
+        mine = me(conn, caller)
+        row = conn.execute("SELECT access_note FROM people WHERE id = ?", (mine["id"],)).fetchone()
+    return request_access(caller, note=(row[0] or "") if row else "")
+
+
+def dismiss_access_request(caller):
+    """Says no to a person's access request: it is cleared and the person can ask
+    again later. The admin or any Group manager, since a Group manager could
+    answer the same request by adding the person to their Group (issue #81).
+    Safe to repeat. Answers `person`, as list_people shows it to the caller."""
     person_id = person_id_of(payload("person_id"))
     with db.Opened() as conn:
+        if not manages_a_group(conn, caller):
+            raise Fail("not_manager", "Only the admin or a Group manager can do this.")
         with db.Write(conn):
             if conn.execute("SELECT 1 FROM people WHERE id = ?", (person_id,)).fetchone() is None:
                 raise Fail("not_found", "There is no such person in the People list.")
             conn.execute("UPDATE people SET access_requested_at = NULL, access_note = NULL WHERE id = ?",
                          (person_id,))
             row = conn.execute(PEOPLE + " WHERE p.id = ?", (person_id,)).fetchone()
-    return {"person": person_out(row, True)}
+    return {"person": person_out(row, is_admin(caller), True)}
 
 
 def remove_person(caller):
@@ -1191,8 +1206,11 @@ CALLS = {
     "add_circle_member": (add_circle_member, "event"),
     "set_person": (set_person, "event"),
     "remove_person": (remove_person, "event"),
+    "request_access": (request_access, "event"),
+    "dismiss_access_request": (dismiss_access_request, "event"),
+    # Kept one Release, for a GUI still open on 0.13.x (issue #66).
     "request_manager": (request_manager, "event"),
-    "dismiss_manager_request": (dismiss_manager_request, "event"),
+    "dismiss_manager_request": (dismiss_access_request, "event"),
     "list_groups": (list_groups, "query"),
     "create_group": (create_group, "event"),
     "rename_group": (rename_group, "event"),
