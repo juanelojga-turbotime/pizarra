@@ -17,7 +17,7 @@ import traceback
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from core import clock, db, housekeeping as hk, limits, presence, readtext, votes  # noqa: E402
+from core import clock, db, groups, housekeeping as hk, limits, presence, readtext, votes  # noqa: E402
 from core.caller import (admin_name, admin_only, board_role, is_admin, me, need,  # noqa: E402
                          need_manager, norm_email, read_caller)
 from core.errors import Fail, check_text, internal  # noqa: E402
@@ -297,9 +297,10 @@ def create_board(caller):
         with db.Write(conn):
             board_id = db.new_id()
             # owner_email stays in step with owner_id, so 0.2.1 can still read it.
-            conn.execute("INSERT INTO boards (id, name, created_at, owner_id, owner_email) "
-                         "VALUES (?, ?, ?, ?, ?)", (board_id, name, now, owner and owner["id"],
-                                                    owner and owner["email"]))
+            # Until issue #76 lets the caller pick a Group, a new board goes to the starting Group.
+            conn.execute("INSERT INTO boards (id, name, created_at, owner_id, owner_email, group_id) "
+                         "VALUES (?, ?, ?, ?, ?, ?)", (board_id, name, now, owner and owner["id"],
+                                                       owner and owner["email"], groups.start_group(conn)))
             if owner is not None:
                 conn.execute("INSERT INTO members (board_id, email, person_id, display_name, role) "
                              "VALUES (?, ?, ?, '', 'editor')", (board_id, owner["email"], owner["id"]))
@@ -338,10 +339,12 @@ def duplicate_board(caller):
             new_id = db.new_id()
             count = conn.execute("SELECT COUNT(*) FROM elements WHERE board_id = ? AND deleted = 0",
                                  (board_id,)).fetchone()[0]
-            conn.execute("INSERT INTO boards (id, name, created_at, version, element_count, owner_id, owner_email) "
-                         "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            # The copy stays in the original's Group (the starting Group if it has none).
+            group_id = conn.execute("SELECT group_id FROM boards WHERE id = ?", (board_id,)).fetchone()[0]
+            conn.execute("INSERT INTO boards (id, name, created_at, version, element_count, owner_id, owner_email, "
+                         "group_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                          (new_id, name, now, 1 if count else 0, count, owner and owner["id"],
-                          owner and owner["email"]))
+                          owner and owner["email"], group_id or groups.start_group(conn)))
             conn.execute("INSERT INTO elements (board_id, id, type, data, z, version, updated_by, via, "
                          "updated_at, deleted) SELECT ?, id, type, data, z, 1, updated_by, via, ?, 0 "
                          "FROM elements WHERE board_id = ? AND deleted = 0", (new_id, now, board_id))
@@ -740,13 +743,13 @@ def person_ids_of(value):
         raise Fail("bad_input", "person_ids is not JSON.")
     if not isinstance(ids, list) or not ids:
         raise Fail("bad_input", "person_ids must be a list with at least one person id.")
-    if len(ids) > limits.MAX_GROUP_PEOPLE:
-        raise Fail("too_large", "person_ids has more than %d ids." % limits.MAX_GROUP_PEOPLE)
     out = []
     for value in ids:
         person_id = person_id_of(value)
         if person_id not in out:
             out.append(person_id)
+            if len(out) > limits.MAX_GROUP_PEOPLE:  # counted once duplicates are left out
+                raise Fail("too_large", "person_ids has more than %d ids." % limits.MAX_GROUP_PEOPLE)
     return out
 
 

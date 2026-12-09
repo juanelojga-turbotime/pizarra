@@ -32,6 +32,10 @@ ALTER TABLE boards ADD COLUMN group_id TEXT REFERENCES groups(id);  -- null: in 
 INSERT INTO groups (id, name, created_at)
   VALUES (lower(hex(randomblob(8))), 'Pana team', CAST(strftime('%s', 'now') AS INTEGER));
 
+-- The starting Group is known by its id, so a rename keeps it the starting Group.
+ALTER TABLE host ADD COLUMN start_group_id TEXT;  -- no foreign key: core/groups.py makes it again if deleted
+UPDATE host SET start_group_id = (SELECT id FROM groups);
+
 -- Every existing board goes into it, live or in Trash.
 UPDATE boards SET group_id = (SELECT id FROM groups);
 

@@ -275,6 +275,16 @@ class AddGroupPersonTest(GroupCase):
         self.refused(self.ev("add_group_person", {"group_id": self.design, "person_ids": [self.pid("eve")]}),
                      "bad_input")  # a list, not a string holding one
 
+    def test_repeated_ids_do_not_count_toward_the_limit(self):
+        ids = [self.pid("eve")] * (limits.MAX_GROUP_PEOPLE + 1)
+        self.ok(self.ev("add_group_person", {"group_id": self.design, "person_ids": json.dumps(ids)}))
+        self.assertIn(self.pid("eve"), self.in_group(self.design))
+
+    def test_more_than_max_group_people_different_ids_is_too_large(self):
+        ids = ["P%015d" % i for i in range(limits.MAX_GROUP_PEOPLE + 1)]
+        self.refused(self.ev("add_group_person", {"group_id": self.design, "person_ids": json.dumps(ids)}),
+                     "too_large")
+
     def test_a_group_has_at_most_max_group_people(self):
         for i in range(limits.MAX_GROUP_PEOPLE - 2):
             person = "P%015d" % i
@@ -332,6 +342,22 @@ class RemoveGroupPersonTest(GroupCase):
         self.assertEqual(self.sql("SELECT person_id, role FROM members"), [(ana, "editor")])
 
 
+class NewBoardsTest(GroupCase):
+    """Until issue #76, a new board goes to the starting Group and a copy stays
+    in the original's Group, so no board is in no Group."""
+
+    def test_a_new_board_is_in_the_starting_group_even_after_a_rename(self):
+        start = self.sql("SELECT id FROM groups WHERE name = ?", (START,))[0][0]
+        self.ok(self.ev("rename_group", {"group_id": start, "name": "Studio"}))
+        board = self.ok(self.ev("create_board", {"name": "Plan"}))["board"]["id"]
+        self.assertEqual(self.sql("SELECT group_id FROM boards WHERE id = ?", (board,)), [(start,)])
+
+    def test_a_copy_stays_in_the_originals_group(self):
+        self.board_in(self.design)
+        copy = self.ok(self.ev("duplicate_board", {"board_id": BOARD, "name": "Copy"}))["board"]["id"]
+        self.assertEqual(self.sql("SELECT group_id FROM boards WHERE id = ?", (copy,)), [(self.design,)])
+
+
 class PeopleListTest(GroupCase):
     def test_removing_a_person_takes_them_out_of_every_group(self):
         self.ok(self.ev("remove_person", {"person_id": self.pid("mia")}))
@@ -355,6 +381,14 @@ class RepairTest(GroupCase):
         self.run_install()
         rows = self.sql("SELECT g.name FROM boards b JOIN groups g ON g.id = b.group_id")
         self.assertEqual(rows, [(START,)])
+
+    def test_a_renamed_starting_group_still_takes_the_boards(self):
+        start = self.sql("SELECT id FROM groups WHERE name = ?", (START,))[0][0]
+        self.ok(self.ev("rename_group", {"group_id": start, "name": "Studio"}))
+        self.board_in(None)
+        self.run_install()
+        self.assertEqual(self.sql("SELECT group_id FROM boards"), [(start,)])
+        self.assertNotIn(START, self.groups())
 
     def test_nothing_to_fix_changes_nothing(self):
         before = self.sql("SELECT id, name FROM groups ORDER BY id")
