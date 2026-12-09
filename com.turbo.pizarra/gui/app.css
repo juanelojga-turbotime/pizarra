@@ -62,6 +62,8 @@ body {
 .access-sent { display: inline-flex; align-items: center; gap: var(--pana-space-2); color: var(--pana-color-text-primary); }
 .access-ready { width: 100%; text-align: start; }
 .access-ready__actions { display: flex; justify-content: flex-end; margin-top: var(--pana-space-2); }
+/* The Member row (issue #115): a click opens the board, like the rest of the card. */
+.list-card__members, .list-card__members .board-who__avatar { cursor: pointer; }
 
 /* ---- Panels ---- */
 .panel-form > * + * { margin-top: var(--pana-space-4); }

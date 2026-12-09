@@ -4,10 +4,14 @@ import io
 import json
 import os
 import sqlite3
+import sys
 from unittest import mock
 
 from helpers import BACKEND, TrickCase, load_module
-from test_rules import ANA, BEN, MIA, BoardCase
+from test_rules import ANA, BEN, EVE, MIA, BoardCase
+
+sys.path.insert(0, BACKEND)
+from core.presence import color_of  # noqa: E402
 
 
 class CreateAndRenameTest(TrickCase):
@@ -119,6 +123,53 @@ class MembersTest(BoardCase):
     def test_the_owner_manages_members(self):
         self.ok(self.add("cy@example.com", "viewer", who=MIA))
         self.ok(self.ev("remove_member", {"board_id": self.board, "person_id": self.pid("cy@example.com")}, MIA))
+
+
+class CardMembersTest(BoardCase):
+    """list_boards gives each board its Members for the card's Member row (issue #115)."""
+
+    def setUp(self):
+        super().setUp()
+        for who, name in ((MIA, "Mia"), (ANA, "ana"), (BEN, "Ben"), (EVE, "Eve")):
+            self.ok(self.call("set_my_name", "event", payload={"display_name": name}, **who))
+        self.add("cy@example.com", "viewer")  # from the Circle, never called
+        self.add("eve@example.com", "editor")
+
+    def row(self, who=None):
+        boards = self.ok(self.call("list_boards", **(who or {})))["boards"]
+        return {b["id"]: b["members"] for b in boards}
+
+    def names(self, who=None, board=None):
+        return [m["name"] for m in self.row(who)[board or self.board]]
+
+    def test_owner_first_then_editors_then_viewers_by_name_without_the_caller(self):
+        self.assertEqual(self.names(BEN), ["Mia", "ana", "Eve", "Cy"])
+        self.assertEqual(self.names(MIA), ["ana", "Eve", "Ben", "Cy"])
+        self.assertEqual(self.names(), ["Mia", "ana", "Eve", "Ben", "Cy"], "the admin is never in the list")
+
+    def test_colour_is_the_presence_colour(self):
+        colours = {m["name"]: m["color"] for m in self.row()[self.board]}
+        self.assertEqual(colours["ana"], color_of(ANA["caller_id"]))
+        self.assertEqual(colours["Mia"], color_of(MIA["caller_id"]))
+        self.assertEqual(colours["Cy"], color_of(self.pid("cy@example.com")),
+                         "no Pana user yet: the person id stands in")
+        for m in self.row()[self.board]:
+            self.assertEqual(set(m), {"name", "color"}, "no ids or emails on the card")
+
+    def test_group_managers_who_are_not_members_are_left_out(self):
+        self.join("ben@example.com", manager=True)
+        self.ok(self.ev("remove_member", {"board_id": self.board, "person_id": self.pid("ben@example.com")}, MIA))
+        self.assertEqual(self.names(ANA), ["Mia", "Eve", "Cy"])
+        self.assertEqual(self.names(BEN), ["Mia", "ana", "Eve", "Cy"], "a manager sees the board's Members")
+
+    def test_a_board_shared_with_nobody_has_no_members(self):
+        alone = self.ok(self.call("create_board", "event", payload={"name": "Mine"}, **MIA))["board"]["id"]
+        self.assertEqual(self.row(MIA)[alone], [])
+        self.assertEqual(self.names(None, alone), ["Mia"])
+
+    def test_boards_in_trash_are_not_listed(self):
+        self.ok(self.ev("delete_board", {"board_id": self.board}, MIA))
+        self.assertNotIn(self.board, self.row(ANA))
 
 
 def seed(conn, board, ids, size=10):
