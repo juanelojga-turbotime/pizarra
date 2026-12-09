@@ -312,9 +312,11 @@ class CreateBoardTest(AccessCase):
         board = self.ok(self.ev("create_board", {"name": "N"}, ANA))["board"]
         self.assertEqual(board["group_id"], self.design)
 
-    def test_several_groups_need_a_group_id(self):
+    def test_several_groups_pick_by_group_id(self):
         self.join(self.ops, ANA)
-        self.assertEqual(self.ev("create_board", {"name": "N", "group_id": ""}, ANA)["error"], "bad_input")
+        # Until the GUI's picker (issue #78), an empty group_id is the first of the caller's Groups by name.
+        board = self.ok(self.ev("create_board", {"name": "N", "group_id": ""}, ANA))["board"]
+        self.assertEqual((board["group_id"], board["group_name"]), (self.design, "Design"))
         board = self.ok(self.ev("create_board", {"name": "N", "group_id": self.ops}, ANA))["board"]
         self.assertEqual((board["group_id"], board["group_name"]), (self.ops, "Ops"))
         self.assertEqual(self.group_of(board["id"]), self.ops)

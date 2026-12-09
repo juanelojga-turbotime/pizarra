@@ -313,9 +313,11 @@ def group_named(conn, group_id):
 
 def board_group(conn, caller, value):
     """The Group a new board goes to (create_board, duplicate_board). A guest must
-    be in it (not_in_group). An empty value is the caller's one Group; with
-    several, bad_input. The admin's empty value is the first Group by name, and
-    on a host with no Group at all the starting Group is made. Inside db.Write."""
+    be in it (not_in_group). An empty value is the caller's first Group by name
+    (their one Group, mostly): the GUI has no Group picker until issue #78, so a
+    person in several Groups can still create boards. The admin's empty value is
+    the first Group of all by name, and on a host with no Group at all the
+    starting Group is made. Inside db.Write."""
     if value != "":
         group_id = group_id_of(value)
         if is_admin(caller):
@@ -329,8 +331,6 @@ def board_group(conn, caller, value):
         return mine[0][0] if mine else groups.start_group(conn)
     if not mine:
         raise Fail("not_in_group", "You are not in any Group, so you can't create boards. Ask the admin.")
-    if len(mine) > 1:
-        raise Fail("bad_input", "group_id is needed: you are in more than one Group.")
     return mine[0][0]
 
 

@@ -96,7 +96,7 @@ export function pickMessage(people, query, circle = []) {
 // role: the caller's role on the board. onRoleChanged: the caller's own role
 // changed here (handed the board over), so the board re-reads it.
 export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
-  const canManage = role === 'owner' || role === 'admin';
+  const canManage = role === 'owner' || role === 'group_manager' || role === 'admin';
   // addForm has its own `role` (the one to give), so the panel's is kept here.
   const circleLabel = role === 'admin' ? 'members.fromCircle' : 'members.fromAdminCircle';
   const body = h('div', { className: 'members' });
@@ -214,7 +214,8 @@ export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
         }
       });
       end.append(remove);
-      if (m.manager) {
+      {
+        // Any member can receive the board since 0.14.0 (issue #76).
         const more = h('button', { type: 'button', className: 'pana-button pana-button--ghost pana-icon-button',
           'aria-label': t('members.moreFor', { name }) }, icon('more-horizontal', 'pana-icon pana-icon--sm'));
         const menu = window.PanaMenu?.attach(more, [{ label: t('members.makeOwner'), value: 'owner' }],

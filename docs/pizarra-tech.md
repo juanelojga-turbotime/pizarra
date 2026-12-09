@@ -263,7 +263,7 @@ The full rights table is in `pizarra-product.md`, section 3. Roles rank viewer <
 | `sync` (event) | board_id, since_version, changes, presence | as `pull`, plus refused and ids |
 | `list_boards` | none | boards the caller belongs to or manages through a Group, with role and the board's Group (id and name); how many of the caller's boards are in Trash; whether the caller is the admin; the caller's Groups (id, name, whether they manage it); the admin's name (a person in no Group is told to ask the admin by that name, issue #81); whether the caller has asked for access, and for the admin and Group managers how many people are asking |
 | `get_board` | board_id, cursor | a page of elements, plus the caller's role; repeated until done so each reply stays under about 1.5 MB |
-| `create_board` | name, group_id | board, with its Group (id and name); the caller owns it; in that Group. `group_id` may be empty when the caller is in exactly one Group (the admin: the first Group by name); several Groups and no `group_id` is `bad_input`, a Group the caller is not in is `not_in_group` |
+| `create_board` | name, group_id | board, with its Group (id and name); the caller owns it; in that Group. an empty `group_id` is the caller's first Group by name (their one Group, mostly; the admin: the first of all Groups), a Group the caller is not in is `not_in_group` |
 | `rename_board` | board_id, name | ok |
 | `duplicate_board` | board_id, name, group_id | new board; content only; the caller owns it; in `group_id`, or else the original's Group if the caller is in it |
 | `delete_board` | board_id | the board, with days left; it goes to Trash |

@@ -43,12 +43,12 @@ export function versionFooter(t, backendVersion = null) {
     v.mismatch ? t('list.versionMismatch', { version: v.gui, host: v.backend }) : t('list.version', { version: v.gui }));
 }
 
-export const ROLE_BADGE = { admin: ' pana-badge--purple', owner: ' pana-badge--green', editor: ' pana-badge--blue', viewer: '' };
+export const ROLE_BADGE = { admin: ' pana-badge--purple', owner: ' pana-badge--green', group_manager: ' pana-badge--green', editor: ' pana-badge--blue', viewer: '' };
 
 // The card menu's items for one board. No DOM: tests import it. A phone is
 // view only (product 6.11, issue #44), so it gets none.
 export function cardMenuItems(t, board, { isAdmin, isManager, phone = false }) {
-  if (phone || (board.role !== 'owner' && board.role !== 'admin')) return [];
+  if (phone || (board.role !== 'owner' && board.role !== 'group_manager' && board.role !== 'admin')) return [];
   const items = [{ label: t('board.rename'), value: 'rename' }];
   if (isAdmin || isManager) items.push({ label: t('list.duplicate'), value: 'duplicate' });
   items.push({ type: 'divider' }, { label: t('list.delete'), value: 'delete', destructive: true });

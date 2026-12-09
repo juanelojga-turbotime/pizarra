@@ -50,7 +50,7 @@ Every call answers one JSON object. A failure is `{"ok": false, "error": "<code>
 - `list_members` (`board_id`; viewer): `members`, the admin row first (`admin: true`), then the owner (`owner: true`), then the rest by name. Each has `id` (the person id; null for the admin row), `display_name`, `role`, `manager` (manages a Group), `joined`. No email. Also `me`: the caller's person id, or `"admin"`.
 - `list_people` (no inputs; Group managers, owners of a live board, and the admin): `people`, each with `id`, `display_name`, `joined`. The admin also gets `email`, `source` (`visit` or `circle`), `seen_at` and `groups` (each `id`, `manager`). The admin and Group managers also get `access_requested_at` and `access_note`. Also `circle`: people of the host's Circle not in the list yet, each with `key` and `display_name`, and `circle_ok`.
 - `read_circle` (no inputs; admin only): the admin's Circle from the Panas trick, as `people` with `display_name`, `email`, and `listed` (already in the People list). Fails with `circle_unavailable` when the Circle cannot be read.
-- `list_trash` (no inputs, anyone): `boards` in Trash that the caller owns (all of them, for the admin), each with `id`, `name`, `element_count`, `deleted_at` and `days_left`. A board in Trash is deleted for good after 15 days.
+- `list_trash` (no inputs, anyone): `boards` in Trash that the caller owns or that are in a Group they manage (all of them, for the admin), each with `id`, `name`, `element_count`, `deleted_at` and `days_left`. A board in Trash is deleted for good after 15 days.
 - `overview` (no inputs; admin only): a cheap health check for Backstage: `trick`, `version`, `schema_version`, `boards`, `elements`, `db_bytes`.
 - `probe` (no inputs, anyone): what the platform gives this call. For checking the platform only.
 
@@ -61,11 +61,11 @@ Every call answers one JSON object. A failure is `{"ok": false, "error": "<code>
   - `ids`: each `ref` you gave, mapped to the real id of the element it created.
   - `created`: the ids of every element this call created, in order. Keep them for "undo".
   A call that changes something moves the board version by one.
-- `create_board` (`name`, `group_id`; a member of that Group, or the admin): a new empty board in that Group, owned by the caller. Leave `group_id` empty when your person is in one Group only; when they are in several, ask which Group (the names are in `list_boards` `groups`) and send its id. A person in no Group gets `not_in_group`. Answers `board` (`id`, `name`, `role`, `group_id`, `group_name`, ...).
+- `create_board` (`name`, `group_id`; a member of that Group, or the admin): a new empty board in that Group, owned by the caller. Leave `group_id` empty when your person is in one Group only; when they are in several, ask which Group (the names are in `list_boards` `groups`) and send its id (an empty `group_id` would take the first by name). A person in no Group gets `not_in_group`. Answers `board` (`id`, `name`, `role`, `group_id`, `group_name`, ...).
 - `rename_board` (`board_id`, `name`; owner).
 - `duplicate_board` (`board_id`, `name`, `group_id`; the owner or a Group manager of the board, who must also be in the copy's Group): a new board with the same content and the same element ids, owned by the caller, with no other members and no votes. An empty `group_id` keeps the original's Group when your person is in it. Answers `board`.
-- `delete_board` (`board_id`; owner): moves the board to Trash. Nobody can open it there. Answers `board` with `days_left`.
-- `restore_board` (`board_id`; owner): takes the board out of Trash, with its members and content. Answers `board`.
+- `delete_board` (`board_id`; owner or Group manager): moves the board to Trash. Nobody can open it there. Answers `board` with `days_left`.
+- `restore_board` (`board_id`; owner or Group manager): takes the board out of Trash, with its members and content. Answers `board`.
 - `set_member` (`board_id`, `person_id`, `role`; owner): adds a person from the People list to the board, or changes their role. `role` is `editor` or `viewer`. Answers `member`.
 - `add_circle_member` (`board_id`, `circle_key`, `role`; owner): adds someone from the host's Circle (a `key` from `list_people`'s `circle`) to the People list and to the board in one step. Answers `member`.
 - `remove_member` (`board_id`, `person_id`; owner). The owner cannot be removed.

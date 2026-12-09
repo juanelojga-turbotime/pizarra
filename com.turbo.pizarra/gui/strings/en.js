@@ -184,6 +184,7 @@ export default {
   'error.not_votable': "You can't vote on this.",
   'role.admin': "Admin",
   'role.owner': "Owner",
+  'role.group_manager': "Can manage",
   'list.people': "People",
   'list.emptyManagerTitle': "No boards yet",
   'list.emptyManager': "Make a board, then add people to it from its members panel.",

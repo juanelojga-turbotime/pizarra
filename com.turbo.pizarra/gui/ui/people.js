@@ -7,7 +7,7 @@
 // - "Add from Circle": the body is swapped (never a second Dialog) for the host's
 //   Circle, a checkbox per person not yet listed, a back Button and one Add.
 // Calls name people by their person id. Nobody types an email.
-import { h, newId, spinner } from './dom.js';
+import { h, spinner } from './dom.js';
 import { icon } from '../icons.js';
 import { initials } from '../format.js';
 import { askName, openPanel } from './panel.js';
@@ -74,19 +74,6 @@ export function openPeople({ t, api, adminName, onChanged }) {
       onError: (err) => toastError(t, err) });
   }
 
-  async function setManager(p, on, sw) {
-    sw.setAttribute('aria-disabled', 'true');
-    try {
-      // An empty name keeps the stored one: a guest who has not typed theirs yet is still asked.
-      await api.setPerson(p.id, p.display_name || '', on);
-      toast(t(on ? 'people.nowManager' : 'people.noLongerManager', { name: nameOf(p) }));
-    } catch (err) {
-      toastError(t, err);
-    }
-    await load();
-    if (p.manager_requested_at) onChanged?.(); // the count on "People" goes down
-  }
-
   function rename(p) {
     askName({ t, title: t('people.renameTitle'), label: t('people.name'), value: p.display_name,
       submitLabel: t('common.save'), maxLength: MAX_DISPLAY_NAME,
@@ -151,10 +138,7 @@ export function openPeople({ t, api, adminName, onChanged }) {
 
   function row(p) {
     const who = nameOf(p);
-    const swId = newId('manager');
-    const sw = h('input', { type: 'checkbox', role: 'switch', className: 'pana-switch pana-switch--sm', id: swId,
-      checked: p.manager, 'aria-label': t('people.managerOf', { name: who }) });
-    sw.addEventListener('change', () => setManager(p, sw.checked, sw));
+    // No Manager switch since 0.14.0: Groups decide who creates boards (issue #76).
     const asks = !!p.manager_requested_at;
     const actions = { rename: () => rename(p), remove: () => remove(p), dismiss: () => dismiss(p) };
     const more = moreButton(t('members.moreFor', { name: who }), [
@@ -171,7 +155,6 @@ export function openPeople({ t, api, adminName, onChanged }) {
       h('span', { className: 'pana-list__end members-row__end' },
         asks ? h('span', { className: 'pana-badge pana-badge--orange pana-badge--sm' }, t('people.asks')) : null,
         p.joined ? null : h('span', { className: 'pana-badge pana-badge--sm' }, t('people.notJoined')),
-        h('label', { className: 'people-manager', for: swId }, h('span', {}, t('people.manager')), sw),
         more));
   }
 

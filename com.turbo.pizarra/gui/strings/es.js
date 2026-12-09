@@ -184,6 +184,7 @@ export default {
   'error.not_votable': "No se puede votar por esto.",
   'role.admin': "Admin",
   'role.owner': "Propietario",
+  'role.group_manager': "Puede gestionar",
   'list.people': "Personas",
   'list.emptyManagerTitle': "Aún no hay pizarras",
   'list.emptyManager': "Crea una pizarra y luego añade personas desde su panel de miembros.",
