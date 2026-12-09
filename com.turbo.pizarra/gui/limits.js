@@ -86,7 +86,8 @@ export const TEXT_FRAME_PX = 6;     // room between a text box's text and its se
 export const NUDGE_PX = 1;          // arrow keys, screen pixels; Shift for NUDGE_BIG_PX
 export const NUDGE_BIG_PX = 10;
 export const MAX_SELECT = 1000;     // one selection holds at most this many
-export const GLOW_MS = 2000;        // the Pana glow fades over this long
+export const GHOST_MS = 1500;       // a deleted element stays, shadowed with its editor's name, this long
+export const GLOW_MS = 5000;        // an editor's frame and name stay this long after their last change
 
 // Undo and clipboard (sections 12 and 13; step 8, proposed)
 export const MAX_UNDO = 100;        // steps kept per open board

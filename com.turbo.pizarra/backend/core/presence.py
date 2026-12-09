@@ -14,6 +14,8 @@ from core.errors import Fail
 from core.inputs import loads
 from core.model import TINTS
 
+MAX_PANA_NAME = 40
+
 SAFE = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-")
 
 
@@ -48,7 +50,8 @@ def color_of(caller_id):
 
 def parse(raw):
     """The `presence` input: "" (no change, but I am here) or
-    {"holding": [ids], "via": "pana"|"", "note": "..."}. Answers None or a dict."""
+    {"holding": [ids], "via": "pana"|"", "note": "...", "name": "..."}. Answers
+    None or a dict. name is a Pana's own display name, read only with via pana."""
     if raw is None or raw == "":
         return None
     if isinstance(raw, str):
@@ -69,7 +72,12 @@ def parse(raw):
         raise Fail("bad_input", "presence.via must be \"pana\" or empty.")
     if not isinstance(note, str):
         raise Fail("bad_input", "presence.note must be a string.")
-    return {"holding": holding, "via": via, "note": note.strip()[:limits.MAX_NOTE]}
+    name = raw.get("name", "")
+    if not isinstance(name, str):
+        raise Fail("bad_input", "presence.name must be a string.")
+    name = " ".join(name.split())[:MAX_PANA_NAME] if via == "pana" else ""
+    return {"holding": holding, "via": via, "note": note.strip()[:limits.MAX_NOTE],
+            "name": name}
 
 
 def _read_file(path):
@@ -81,12 +89,15 @@ def _read_file(path):
     return data if isinstance(data, dict) else None
 
 
-def write(board_id, caller_id, name, given, can_hold=True, holding_override=None):
+def write(board_id, caller_id, name, given, can_hold=True, holding_override=None,
+          pana_name=""):
     """Writes the caller's file and answers what was written.
 
     given is parse()'s answer. None keeps the old holding and note and only
     marks the person as seen. A viewer (can_hold False) holds nothing.
     holding_override sets the holding to exactly these ids (a Pana's call).
+    pana_name is the name of the caller's Pana when no call gave one; a name
+    a Pana gave is kept across the person's own screen's calls.
     """
     now = clock.now()
     folder = board_folder(board_id)
@@ -115,7 +126,12 @@ def write(board_id, caller_id, name, given, can_hold=True, holding_override=None
         note, note_at = given["note"], now
     if not isinstance(note_at, (int, float)) or now - note_at >= limits.NOTE_SECONDS:
         note, note_at = "", 0
-    data = {"caller": caller_id, "name": name or "", "color": color_of(caller_id),
+    pname = old.get("pana_name", "") if isinstance(old.get("pana_name"), str) else ""
+    if given is not None and given.get("name"):
+        pname = given["name"]
+    elif not pname:
+        pname = pana_name or ""
+    data = {"caller": caller_id, "name": name or "", "pana_name": pname, "color": color_of(caller_id),
             "holding": holding, "via": via, "note": note, "note_at": note_at, "seen": now}
     os.makedirs(folder, exist_ok=True)
     tmp = "%s.%d.tmp" % (path, os.getpid())
@@ -181,8 +197,16 @@ def out(files, caller_id):
         people.append({"caller": data.get("caller", ""), "name": data.get("name", ""),
                        "color": data.get("color", "blue"),
                        "holding": data["holding"] if fresh else {},
+                       "pana_name": data.get("pana_name", "") or "",
                        "via": data.get("via", ""), "note": note, "seen": data["seen"]})
     return people
+
+
+def pana_names(files):
+    """{caller id: their Pana's name} for everyone here whose Pana has one,
+    the caller included: a Pana's changes carry its person's caller id."""
+    return {d.get("caller", ""): d["pana_name"] for d in files
+            if isinstance(d.get("pana_name"), str) and d["pana_name"]}
 
 
 def own(files, caller_id):

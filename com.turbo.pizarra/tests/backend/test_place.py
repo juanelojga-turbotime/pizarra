@@ -440,3 +440,22 @@ class SkillDocTest(PanaCase):
         self.assertEqual([(e["x"], e["y"]) for e in got[:3]],
                          [(1400, 280), (1640, 280), (1400, 520)])
         self.assertTrue(all(1360 <= e["x"] and e["x"] + e["w"] <= 1960 for e in got))
+
+
+class PanaNameTest(PanaCase):
+    """A card a Pana made carries that Pana's own name, never a generic label."""
+
+    def test_the_pana_name_it_gave_is_stored_on_the_card(self):
+        r = self.ok_sync([pana(note("Idea"))], presence={"via": "pana", "name": "Spock"})
+        el = self.element(r["created"][0])
+        self.assertEqual((el["author_via"], el["author_pana"]), ("pana", "Spock"))
+
+    def test_a_guest_pana_with_no_name_leaves_it_empty_for_the_fallback(self):
+        r = self.ok_sync([pana(note("Idea"))], who=ANA)
+        el = self.element(r["created"][0])
+        self.assertEqual(el["author_pana"], "")
+
+    def test_a_person_card_never_gets_a_pana_name(self):
+        s = sticky()
+        self.ok_sync([create(s)], presence={"via": "pana", "name": "Spock"})
+        self.assertEqual(self.element(s["id"])["author_pana"], "")

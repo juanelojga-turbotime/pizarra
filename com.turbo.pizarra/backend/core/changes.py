@@ -14,12 +14,13 @@ ROW = ("SELECT type, z, data, deleted FROM elements WHERE board_id = ? AND id = 
 class Board(object):
     """What the apply loop needs about the board and the caller."""
 
-    def __init__(self, conn, board_id, version, caller_id, author_name, holders):
+    def __init__(self, conn, board_id, version, caller_id, author_name, holders, pana_name=""):
         self.conn = conn
         self.id = board_id
         self.new_version = version + 1
         self.caller_id = caller_id
         self.author_name = author_name
+        self.pana_name = pana_name    # the caller's Pana's own name, "" if unknown
         self.holders = holders        # {element id: caller id} of fresh holds
         self.changed = []             # ids written by this call, in order
         self.deleted = {}             # id -> via, of the elements this call deleted
@@ -120,7 +121,8 @@ def _create(board, change, via):
             el[key] = stored.get(key, "")
     else:
         el.update({"author": board.caller_id, "author_name": board.author_name,
-                   "author_via": via})
+                   "author_via": via,
+                   "author_pana": board.pana_name if via == "pana" else ""})
     model.check(el)
     _check_targets(board, el, None)
     _write(board, el, False, via, insert=stored is None)

@@ -14,6 +14,7 @@
 import { HANDLE_PX, NUDGE_PX, NUDGE_BIG_PX, MAX_SELECT, ARROW_MIN_PX, NUDGE_JOIN_MS } from '../limits.js';
 import { toBoard, toScreen } from '../canvas/camera.js';
 import { byZ, drawOrder } from '../canvas/scene.js';
+import { PLUS_TYPES } from './sticky.js';
 import { plusPoints, handlePoint, nearPluses, PLUS_R, sides, resizeHandles, handleScreen } from '../canvas/overlay.js';
 import { isShape } from '../canvas/draw/frame.js';
 import { onBorder } from '../canvas/draw/section.js';
@@ -65,7 +66,7 @@ export function attachSelect(b) {
     // Only where the overlay draws them: never while an editor is open.
     if (!b.showPlus() || !b.state.hover) return null;
     const s = b.store.get(b.state.hover);
-    if (!s || s.type !== 'sticky' || b.held.has(s.id)) return null;
+    if (!s || !PLUS_TYPES.has(s.type) || b.held.has(s.id)) return null;
     const pts = plusPoints(s, b.view.camera.zoom);
     for (const side of sides) {
       const [px, py] = toScreen(b.view.camera, ...pts[side]);
@@ -151,11 +152,17 @@ export function attachSelect(b) {
     // and a plus hidden under it must not become clickable on the way.
     const plus = plusAt(sx, sy);
     b.area.focus({ preventScroll: true });
-    if (plus) { e.preventDefault(); b.quickAdd(plus.el, plus.side); return; }
+    if (plus) {
+      e.preventDefault();
+      try { el.setPointerCapture(e.pointerId); } catch { /* a synthetic pointer */ }
+      press = { id: e.pointerId, sx, sy, bx, by, plus, moved: false };
+      return;
+    }
     const handle = onHandle(sx, sy);
     if (handle) { e.preventDefault(); b.setWidth(handle, !handle.wide); return; }
     const hit = b.hit(bx, by, HANDLE_PX / b.view.camera.zoom);
-    if (tool === 'sticky' && !hit) { e.preventDefault(); b.place(bx, by); return; }
+    // The sticky tool always adds, on top of whatever is under the pointer.
+    if (tool === 'sticky' && b.canEdit()) { e.preventDefault(); b.place(bx, by); return; }
     if (hit && b.held.has(hit.id)) { e.preventDefault(); b.showHeld(hit.id); return; }
     e.preventDefault();
     try { el.setPointerCapture(e.pointerId); } catch { /* a synthetic pointer */ }
@@ -182,18 +189,20 @@ export function attachSelect(b) {
       if (b.tool() !== 'select' && b.tool() !== 'sticky') return;
       const rz = b.tool() === 'select' ? resizeAt(sx, sy) : null;
       const onEnd = !rz && b.tool() === 'select' && arrowEndAt(sx, sy);
-      el.style.cursor = rz ? CURSORS[rz.key] : onEnd ? 'grab' : (b.tool() === 'sticky' ? 'crosshair' : '');
+      el.style.cursor = rz ? CURSORS[rz.key] : onEnd ? 'grab' : '';
       // Hover: the quick-add pluses stay while the pointer is on a plus, then on
       // an element, then anywhere the pluses reach around the hovered sticky.
       // A plus comes first: at low zoom it reaches over a neighbour sticky.
       const [bx, by] = toBoard(b.view.camera, sx, sy);
       let next = null;
-      if (plusAt(sx, sy)) next = b.state.hover;
+      const onPlus = plusAt(sx, sy);
+      b.setPlusHover(onPlus ? { id: onPlus.el.id, side: onPlus.side } : null);
+      if (onPlus) next = b.state.hover;
       else {
         const hit = b.hit(bx, by, 0);
         const cur = b.state.hover && b.store.get(b.state.hover);
         if (hit) next = hit.id;
-        else if (cur && cur.type === 'sticky' && nearPluses(cur, b.view.camera, sx, sy)) next = cur.id;
+        else if (cur && PLUS_TYPES.has(cur.type) && nearPluses(cur, b.view.camera, sx, sy)) next = cur.id;
       }
       if (next !== b.state.hover) { b.state.hover = next; b.markOverlay(); }
       return;
@@ -204,6 +213,19 @@ export function attachSelect(b) {
     const [bx, by] = toBoard(b.view.camera, sx, sy);
     if (press.place) {
       b.state.create = { tool: press.place, x0: press.bx, y0: press.by, x1: bx, y1: by, square: e.shiftKey };
+      b.markOverlay();
+      return;
+    }
+    if (press.plus) {
+      const { el: src, side } = press.plus;
+      // A small wobble while clicking is still a click: keep the preview
+      // where it is until the pointer is really dragging away.
+      if (!press.far && Math.hypot(sx - press.sx, sy - press.sy) < ARROW_MIN_PX) return;
+      press.far = true;
+      const to = b.endAt(bx, by, src.id);
+      // The preview follows the pointer (or gives way to the element it would join).
+      b.state.plus = { id: src.id, side, at: [bx, by] };
+      b.state.arrow = { el: b.draftArrow({ id: src.id, anchor: side }, to.id ? to : { point: [bx, by] }), hover: to.id || null, anchor: to.anchor || null, isNew: true, fromPlus: true };
       b.markOverlay();
       return;
     }
@@ -263,6 +285,18 @@ export function attachSelect(b) {
       b.markOverlay();
       return;
     }
+    if (p.plus) {
+      const a = b.state.arrow;
+      b.state.arrow = null;
+      const [sx, sy] = point(e);
+      const { el: src, side } = p.plus;
+      if (!p.far) b.quickAdd(src, side);
+      else if (a && a.hover) b.quickLink(src, side, a.hover);
+      else b.quickAdd(src, side, toBoard(b.view.camera, sx, sy));
+      b.markScene();
+      b.markOverlay();
+      return;
+    }
     if (p.arrow || p.end) {
       const a = b.state.arrow;
       b.state.arrow = null;
@@ -289,8 +323,10 @@ export function attachSelect(b) {
     if (b.state.drag) {
       const { ids, ends, dx, dy } = b.state.drag;
       b.state.drag = null;
+      // What was dragged lands on top of what it was dropped on, and stays there.
+      const zs = (dx || dy) && !e.altKey && b.frontZ ? b.frontZ(ids) : new Map();
       const changes = [...ids].map((id) => b.store.get(id)).filter(Boolean)
-        .map((x) => ({ op: 'set', id: x.id, fields: b.moved(x, dx, dy, true, ends.get(x.id)) }))
+        .map((x) => ({ op: 'set', id: x.id, fields: { ...b.moved(x, dx, dy, true, ends.get(x.id)), ...(zs.has(x.id) ? { z: zs.get(x.id) } : {}) } }))
         .filter((c) => Object.keys(c.fields).length);
       // Alt-drag drags out a copy: the originals stay, the copy lands at the drop point.
       if ((dx || dy) && e.altKey && b.duplicate) b.duplicate(dx, dy, new Set(ids));
@@ -310,11 +346,13 @@ export function attachSelect(b) {
     b.state.create = null;
     b.state.resize = null;
     b.state.arrow = null;
+    b.setPlusHover(null);
     b.markScene();
     b.markOverlay();
   }
 
   function leave() {
+    if (!press) b.setPlusHover(null);
     if (b.state.hover && !press) { b.state.hover = null; b.markOverlay(); }
   }
 

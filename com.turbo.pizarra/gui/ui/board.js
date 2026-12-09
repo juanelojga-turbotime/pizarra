@@ -18,8 +18,8 @@
 import { h, spinner } from './dom.js';
 import { icon } from '../icons.js';
 import { makeView } from '../canvas/view.js';
-import { drawScene, drawnBox, byZ } from '../canvas/scene.js';
-import { drawOverlay } from '../canvas/overlay.js';
+import { drawScene, drawnBox, byZ, drawElement } from '../canvas/scene.js';
+import { drawOverlay, SELECTION_BLUE } from '../canvas/overlay.js';
 import { makeClearance } from './clear.js';
 import { readTokens, watchTheme } from '../canvas/tokens.js';
 import { SpatialGrid } from '../canvas/grid.js';
@@ -52,10 +52,10 @@ import { makeStore } from '../store.js';
 import { makeHistory } from '../history.js';
 import { makeClipboard, copyItems, plainText, boundsOf, pasteChanges, pastedText } from '../clipboard.js';
 import { makeSync } from '../sync.js';
-import { heldByOthers } from '../presence.js';
+import { heldByOthers, tintOf } from '../presence.js';
 import { zAbove, zBelow, newId } from '../ids.js';
 import {
-  MAX_SELECT, MAX_HOLDING, GLOW_MS, SHAPE_MIN, SECTION_MIN, HANDLE_PX, ATTACH_PX, DOT_SNAP_PX, LABEL_FONT,
+  MAX_SELECT, MAX_HOLDING, GLOW_MS, GHOST_MS, SHAPE_MIN, SECTION_MIN, HANDLE_PX, ATTACH_PX, DOT_SNAP_PX, LABEL_FONT,
   STRIP_PX, STRIP_GAP_PX, TABLE_PLUS_R, DOT_SPACING, MAX_ELEMENTS, PASTE_WAIT_MS,
 } from '../limits.js';
 import { makeToolbar } from './toolbar.js';
@@ -75,6 +75,7 @@ import { makeMirror, mirrorName } from './mirror.js';
 import { openExport } from './export.js';
 import { renderPng, download, fileName } from '../png.js';
 import { centreInside } from '../canvas/draw/section.js';
+import { applyGlow, planReveal } from './glow.js';
 
 // Errors that close the board and go back to the list.
 export const LEAVE_CODES = new Set(['not_member', 'board_in_trash', 'identity_mismatch', 'not_found']);
@@ -107,7 +108,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   let naming = null;            // the open name field of a section
   const sections = new Set();   // ids of the live sections, for their names
   const cleanups = [];
-  const state = { drag: null, box: null, hover: null, create: null, resize: null, arrow: null,
+  const state = { drag: null, box: null, hover: null, create: null, resize: null, arrow: null, plus: null,
     table: { part: null, hover: null } };
   // The key of the table cell the editor is open on, if it is on one.
   let cellEdit = null;
@@ -131,8 +132,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   // Text layout, measured with the canvas's own font.
   const measureCtx = document.createElement('canvas').getContext('2d');
   const layout = makeLayoutCache((font) => (s) => { measureCtx.font = font; return measureCtx.measureText(s).width; });
-  const authorLabel = (el) => (el.author_via === 'pana' ? t('who.pana', { name: el.author_name || t('who.someone') }) : el.author_name);
-  const nameTag = (p) => (p.via === 'pana' ? t('who.pana', { name: p.name || t('who.someone') }) : (p.name || t('who.someone')));
+  const authorLabel = (el) => (el.author_via === 'pana' ? el.author_pana || t('who.pana', { name: el.author_name || t('who.someone') }) : el.author_name);
+  const nameTag = (p) => (p.via === 'pana' ? p.pana_name || t('who.pana', { name: p.name || t('who.someone') }) : (p.name || t('who.someone')));
 
   const title = h('div', { className: 'board-title' });
   const topEnd = h('div', { className: 'board-top__end' });
@@ -147,7 +148,10 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
 
   // The element being edited, with the text in its editor: the canvas grows a
   // shape or a text box as you type, before the text is sent.
+  // A Pana's batch not yet revealed: id -> board time it appears (planReveal).
+  const revealing = new Map();
   const live = (el) => {
+    if (el && revealing.size && revealing.has(el.id) && performance.now() < revealing.get(el.id)) return null;
     if (!el || !editor || el.id !== editor.id) return el;
     if (el.type === 'table') return cellEdit ? { ...el, cells: mergeCells(el, { [cellEdit]: editor.text() }) } : el;
     return el.type === 'arrow' ? { ...el, label: editor.text() } : { ...el, text: editor.text() };
@@ -173,12 +177,12 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       store: liveStore, selection, held, drag: state.drag, box: state.box, hover: state.hover,
       resize: state.resize, create: createBox(), editing: !!editor,
       showPlus: canEdit() && !editor && toolbar.tool() !== 'arrow', canEdit: canEdit(),
-      arrowGeo: (el) => arrowGeo(el), draft: state.arrow && state.arrow.isNew ? state.arrow.el : null, dots: dots(),
+      arrowGeo: (el) => arrowGeo(el), draft: state.arrow && state.arrow.isNew && !(state.arrow.fromPlus && !state.arrow.hover) ? state.arrow.el : null, dots: dots(),
       unsaved: status === 'ok' ? null : store.unsavedIds(), retryingLabel: t('sync.retrying'),
-      glow, now: performance.now(), layout, authorLabel, nameTag, table: tableUi(),
+      glow, now: performance.now(), reducedMotion: reducedMotion(), layout, authorLabel, nameTag, table: tableUi(),
       votes: voting.draw(), voteBox: (id) => voteBox(id),
       focus: focusId ? focusBox(focusId) : null,
-    })),
+    }), drawGhost(ctx, cam), drawPlusGhost(ctx, cam), drawPlusTarget(ctx, cam)),
   });
   cleanups.push(() => canvas.destroy());
   // Toasts above the bottom bar, header controls off the handles (issue #41).
@@ -285,7 +289,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   function onTool(tool) {
     if (tool !== 'hand' && voting.mode()) voting.leave();
     hand.update();
-    canvas.overlay.style.cursor = tool === 'select' || tool === 'hand' ? '' : 'crosshair';
+    canvas.overlay.style.cursor = '';
+    setGhost(null);
     if (tool !== 'select' && tool !== 'sticky') setSelection(new Set());
   }
 
@@ -713,14 +718,153 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     edit(el.id);
   }
 
-  function quickAdd(el, side) {
+  // FigJam-style quick add: a new sticky beside `el` on `side`, joined to it by
+  // an arrow bound to both. `at` (board point) places it there instead.
+  const OPPOSITE = { right: 'left', left: 'right', top: 'bottom', bottom: 'top' };
+  function plusSticky(el, side, at) {
+    if (!at) return neighbour(store, el, side);
+    const n = neighbour(store, el, side);
+    return { ...n, x: Math.round(at[0] - n.w / 2), y: Math.round(at[1] - n.h / 2) };
+  }
+  function plusArrowBox(a, n) {
+    const ea = elementBox(a.id, true) || a;
+    const pts = [[ea.x + ea.w / 2, ea.y + ea.h / 2], [n.x + n.w / 2, n.y + n.h / 2]];
+    const x = Math.min(pts[0][0], pts[1][0]); const y = Math.min(pts[0][1], pts[1][1]);
+    return boxFields({ x, y, w: Math.abs(pts[0][0] - pts[1][0]), h: Math.abs(pts[0][1] - pts[1][1]) });
+  }
+  function quickAdd(el, side, at = null) {
     if (!canEdit()) return;
-    create(neighbour(store, el, side));
+    state.plus = null;
+    const n = plusSticky(el, side, at);
+    const arrow = newArrow(store, { id: el.id, anchor: at ? null : side }, { id: n.id, anchor: at ? null : OPPOSITE[side] }, lastStyle);
+    arrow.z = zAbove(n.z);
+    apply([{ op: 'create', el: n }, { op: 'create', el: { ...arrow, ...plusArrowBox(el, n) } }]);
+    setSelection(new Set([n.id]));
+    edit(n.id);
+  }
+  // An arrow from `el`'s side to an existing element `targetId`.
+  function quickLink(el, side, targetId) {
+    if (!canEdit() || !store.get(targetId) || targetId === el.id) return;
+    state.plus = null;
+    const arrow = newArrow(store, { id: el.id, anchor: side }, { id: targetId, anchor: null }, lastStyle);
+    apply([{ op: 'create', el: { ...arrow, ...plusArrowBox(el, store.get(targetId)) } }]);
+    setSelection(new Set([arrow.id]));
+  }
+  function setPlusHover(p) {
+    const same = (p && state.plus && p.id === state.plus.id && p.side === state.plus.side) || (!p && !state.plus);
+    if (same) return;
+    state.plus = p;
+    canvas.markOverlay();
+  }
+  // The see-through sticky and arrow a click on the hovered plus would add.
+  function drawPlusGhost(ctx, cam) {
+    if (!state.plus || !canEdit() || editor) return;
+    // Dragging from the plus onto an element: the draft arrow shows the link.
+    if (state.arrow && (!state.arrow.fromPlus || state.arrow.hover)) return;
+    const el = store.get(state.plus.id);
+    if (!el) return;
+    const n = plusSticky(el, state.plus.side, state.plus.at || null);
+    const ea = elementBox(el.id, true) || el;
+    const anchor = (b, side) => ({ right: [b.x + b.w, b.y + b.h / 2], left: [b.x, b.y + b.h / 2],
+      top: [b.x + b.w / 2, b.y], bottom: [b.x + b.w / 2, b.y + b.h] }[side]);
+    const [x0, y0] = anchor(ea, state.plus.side);
+    const [x1, y1] = anchor(n, OPPOSITE[state.plus.side]);
+    ctx.save();
+    ctx.globalAlpha = 0.45;
+    ctx.setTransform(ctx.getTransform().scale(cam.zoom, cam.zoom).translate(-cam.x, -cam.y));
+    drawElement(ctx, n, cam.zoom, tokens, layout, { authorLabel });
+    ctx.globalAlpha = 0.8;
+    ctx.strokeStyle = tokens.text; ctx.fillStyle = tokens.text;
+    ctx.lineWidth = 2 / cam.zoom;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    const ang = Math.atan2(y1 - y0, x1 - x0); const hl = 10 / cam.zoom;
+    ctx.beginPath(); ctx.moveTo(x1, y1);
+    ctx.lineTo(x1 - hl * Math.cos(ang - 0.45), y1 - hl * Math.sin(ang - 0.45));
+    ctx.lineTo(x1 - hl * Math.cos(ang + 0.45), y1 - hl * Math.sin(ang + 0.45));
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  // While dragging from a plus: an accent outline on the element it would join.
+  function drawPlusTarget(ctx, cam) {
+    if (!state.arrow || !state.arrow.fromPlus || !state.arrow.hover) return;
+    const b = elementBox(state.arrow.hover, true);
+    if (!b) return;
+    ctx.save();
+    ctx.strokeStyle = SELECTION_BLUE; ctx.lineWidth = 2;
+    const [x, y] = toScreen(cam, b.x, b.y);
+    ctx.strokeRect(x - 3, y - 3, b.w * cam.zoom + 6, b.h * cam.zoom + 6);
+    ctx.restore();
   }
 
   function place(bx, by) {
     if (!canEdit()) return;
+    toolbar.setTool('select');
+    onTool('select');
     create(stickyAt(store, bx, by, { color: lastColor, wide: false }));
+  }
+
+  // ---- placement preview ----
+
+  // With a tool that adds an element picked, a see-through copy of what a
+  // click would place follows a hovering pointer, centred on it, at the real
+  // size and zoom. Only for a pointer that hovers: touch never shows it; the cursor is
+  // left alone.
+  const GHOST_TOOLS = new Set(['sticky', 'table', 'text', 'section', 'rect', 'ellipse', 'diamond']);
+  let ghostAt = null; // board point the pointer hovers, or null
+
+  // The element a click at board point (bx, by) with `tool` would make.
+  function ghostElement(tool, bx, by) {
+    if (tool === 'sticky') return stickyAt(store, bx, by, { color: lastColor, wide: false });
+    if (tool === 'table') return newTable(store, bx, by, picker ? picker.rows() : undefined, picker ? picker.cols() : undefined);
+    if (tool === 'text') return textAt(bx, by);
+    if (tool === 'section') return newSection(store, sectionBox(bx, by, null, null), lastSection, t('section.untitled'));
+    return newShape(store, tool, shapeBox(bx, by, null, null), lastFill);
+  }
+
+  function drawGhost(ctx, cam) {
+    const tool = toolbar.tool();
+    if (!ghostAt || !GHOST_TOOLS.has(tool) || !canEdit() || editor || state.create || voting.mode()) return;
+    const el = ghostElement(tool, ghostAt[0], ghostAt[1]);
+    ctx.save();
+    ctx.globalAlpha = 0.5;
+    ctx.setTransform(ctx.getTransform().scale(cam.zoom, cam.zoom).translate(-cam.x, -cam.y));
+    if (el.type === 'text') {
+      // An empty text box draws nothing: show its box and caret instead.
+      const b = drawnBox(el, layout, tokens);
+      ctx.strokeStyle = tokens.text;
+      ctx.lineWidth = 1 / cam.zoom;
+      ctx.setLineDash([4 / cam.zoom, 4 / cam.zoom]);
+      ctx.strokeRect(b.x, b.y, b.w, b.h);
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(b.x + b.w / 2, b.y + b.h * 0.2);
+      ctx.lineTo(b.x + b.w / 2, b.y + b.h * 0.8);
+      ctx.stroke();
+    } else {
+      drawElement(ctx, el, cam.zoom, tokens, layout, { authorLabel, placeholder: t('section.untitled') });
+    }
+    ctx.restore();
+  }
+
+  function setGhost(p) {
+    if (!p && !ghostAt) return;
+    ghostAt = p;
+    canvas.markOverlay();
+  }
+  area.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch' || e.buttons || e.target !== canvas.overlay
+      || !GHOST_TOOLS.has(toolbar.tool())) { setGhost(null); return; }
+    setGhost(boardPoint(e));
+  });
+  area.addEventListener('pointerleave', () => setGhost(null));
+  area.addEventListener('pointerdown', () => setGhost(null), true);
+  cleanups.push(canvas.onCamera(() => setGhost(null)));
+
+  // A text box from a click, centred on board point (bx, by).
+  function textAt(bx, by) {
+    const el = newTextBox(store, { x: bx, y: by });
+    const b = drawnBox(el, layout, tokens);
+    return { ...el, x: Math.round(bx - b.w / 2), y: Math.round(by - b.h / 2) };
   }
 
   // The text and shape tools: a click at (bx, by), or the dragged box `drag`.
@@ -738,10 +882,9 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       return;
     }
     if (tool === 'text') {
-      const lh = lineHeight(TEXT_SIZES.medium);
       const el = drag
         ? newTextBox(store, { x: Math.min(drag.x0, drag.x1), y: Math.min(drag.y0, drag.y1), w: Math.abs(drag.x1 - drag.x0) })
-        : newTextBox(store, { x: bx, y: by - lh / 2 });
+        : textAt(bx, by);
       create(el);
       return;
     }
@@ -1156,7 +1299,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     get selection() { return selection; },
     tool: () => toolbar.tool(), isSpace: () => hand.isSpace(), canEdit,
     showPlus: () => canEdit() && !editor,
-    setSelection, apply, edit, quickAdd, place, placeAt, showHeld, deleteSelection, resized,
+    setSelection, apply, edit, quickAdd, frontZ, quickLink, setPlusHover, place, placeAt, showHeld, deleteSelection, resized,
     hit, carried, rename: renameSection, toggleLock, say: (key) => toast(t(key)), duplicate: (dx, dy, ids) => duplicate([Math.round(dx), Math.round(dy)], ids),
     drawnBox: (el) => drawnBox(el, layout, tokens),
     near: nearArrow, reach: arrowReach, arrowGeo: (el) => arrowGeo(el), endAt, finishArrow, moved,
@@ -1504,23 +1647,102 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       showHeld(lost[0]);
     }
     const start = performance.now();
-    if (!reducedMotion()) {
-      for (const c of reply.changes || []) if (c.via === 'pana' && !c.deleted && c.updated_by !== reply.me) glow.set(c.id, start);
+    {
+      // Someone else's change, or my Pana's: frame it in their colour with
+      // their name, as FigJam does, until a while after their last change.
+      const theirs = (reply.changes || []).filter((c) => !(c.updated_by === reply.me && c.via !== 'pana'));
+      applyGlow(glow, theirs, (c) => editorOf(c, reply), start, (c) => lastLooks.get(c.id) || null);
+      lastLooks.clear();
+      // A Pana's several new cards appear one by one, each glowing as it lands.
+      const plan = planReveal(theirs, (c) => newIds.has(c.id), start, { reduced: reducedMotion() });
+      newIds.clear();
+      for (const { id, at } of plan) {
+        revealing.set(id, at);
+        const g = glow.get(id);
+        if (g) glow.set(id, { ...g, start: at });
+        const timer = setTimeout(() => {
+          revealTimers.delete(timer);
+          if (revealing.get(id) === at) revealing.delete(id);
+          canvas.markScene();
+          canvas.markOverlay();
+        }, at - start);
+        revealTimers.add(timer);
+      }
+      if (plan.length) canvas.markScene();
       if (glow.size) animateGlow();
     }
     canvas.markOverlay();
   }
 
+  // Who made change `c`: their presence when they are here, else the
+  // element's author when it is the same caller; the tint comes from the caller.
+  function editorOf(c, reply) {
+    const p = (reply.presence || []).find((x) => x.caller === c.updated_by);
+    const el = store.get(c.id);
+    const name = p ? p.name : (el && el.author === c.updated_by ? el.author_name : '');
+    const panaName = (p && p.pana_name) || (c.via === 'pana' && reply.pana_names ? reply.pana_names[c.updated_by] || '' : '');
+    return { caller: c.updated_by, name: name || '', pana_name: panaName, color: p ? p.color : tintOf(c.updated_by || ''), via: c.via === 'pana' ? 'pana' : '' };
+  }
+
+  // Elements as they looked just before the host deleted them (sync's
+  // beforeMerge), for the ghost that shows who removed them.
+  const lastLooks = new Map();
+  const newIds = new Set(); // ids this reply brings that were not here before
+  const revealTimers = new Set();
+  cleanups.push(() => { for (const tm of revealTimers) clearTimeout(tm); revealTimers.clear(); });
+  function rememberDeleted(changes) {
+    for (const c of changes) {
+      if (!c.deleted && !store.get(c.id)) newIds.add(c.id);
+      if (!c.deleted) continue;
+      const el = store.get(c.id);
+      if (el) lastLooks.set(c.id, el);
+    }
+  }
+
   let glowFrame = 0;
+  let glowTimer = 0;
+  const lifeOf = (g) => (g.ghost ? GHOST_MS : GLOW_MS);
   function animateGlow() {
-    if (glowFrame || !alive) return;
+    if (!alive) return;
+    if (reducedMotion()) {
+      // No animation: one redraw when the next entry ends.
+      if (glowTimer) clearTimeout(glowTimer);
+      const now = performance.now();
+      let next = Infinity;
+      for (const g of glow.values()) next = Math.min(next, g.start + lifeOf(g) - now);
+      if (next === Infinity) return;
+      glowTimer = setTimeout(() => {
+        glowTimer = 0;
+        const t = performance.now();
+        for (const [id, g] of glow) if (t - g.start >= lifeOf(g)) glow.delete(id);
+        canvas.markOverlay();
+        if (glow.size) animateGlow();
+      }, Math.max(0, next) + 5);
+      return;
+    }
+    if (glowFrame) return;
     glowFrame = requestAnimationFrame(() => {
       glowFrame = 0;
       const now = performance.now();
-      for (const [id, s] of glow) if (now - s >= GLOW_MS) glow.delete(id);
+      for (const [id, g] of glow) if (now - g.start >= lifeOf(g)) glow.delete(id);
       canvas.markOverlay();
       if (glow.size) animateGlow();
     });
+  }
+
+  // New z keys that bring `ids` above everything else, keeping their own
+  // order; empty when they already are on top.
+  function frontZ(ids) {
+    const cmp = (a, b) => (a.z < b.z ? -1 : a.z > b.z ? 1 : 0);
+    const els = [...ids].map((id) => store.get(id)).filter((el) => el && !el.locked).sort(cmp);
+    if (!els.length) return new Map();
+    const low = els[0].z;
+    const under = [...store.all()].some((x) => !ids.has(x.id) && x.z > low && x.type !== 'arrow');
+    if (!under) return new Map();
+    let top = store.zRange().top;
+    const out = new Map();
+    for (const el of els) { top = zAbove(top); out.set(el.id, top); }
+    return out;
   }
 
   function onRefused(refused) {
@@ -1540,7 +1762,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       api, store, boardId, since,
       holding,
       hidden: () => document.hidden,
-      onReply,
+      onReply, beforeMerge: rememberDeleted,
       onRefused,
       onStatus: (s) => { status = s; renderNotices(); canvas.markOverlay(); },
       onLeave: (err) => leave(err),
@@ -1707,6 +1929,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       sync?.flush(); // leaving with unsent changes: send them one last time
       alive = false;
       if (glowFrame) cancelAnimationFrame(glowFrame);
+      if (glowTimer) clearTimeout(glowTimer);
       for (const fn of cleanups.reverse()) fn();
     },
   };

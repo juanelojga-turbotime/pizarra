@@ -301,3 +301,11 @@ class DocMatchesCodeTest(PanaCase):
         self.assertLess(abs(size / 500 - 150), 50, size / 500)
         r = self.ok_sync(changes)
         self.assertEqual((r["refused"], len(r["created"])), ([], 501))
+
+
+class RevealRuleTest(__import__("unittest").TestCase):
+    def test_rule_create_one_at_a_time_delete_in_one_go(self):
+        doc = skill_doc()
+        self.assertIn("Create one at a time, delete in one go", doc)
+        self.assertIn("one by one", doc)
+        self.assertIn("single call", doc)
