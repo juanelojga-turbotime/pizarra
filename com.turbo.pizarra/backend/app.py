@@ -4,6 +4,8 @@ scripts/run.sh starts it as `python3 -I backend/app.py <name>`. One function per
 call. main() reads the caller, runs the call, and prints one JSON document with
 exit 0, whatever happens. Tracebacks go to stderr, which only the server log sees.
 """
+import base64
+import binascii
 import hashlib
 import json
 import os
@@ -18,11 +20,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 from core import clock, db, groups, housekeeping as hk, limits, presence, readtext, votes  # noqa: E402
-from core.caller import (admin_name, admin_only, board_role, is_admin, manages_a_group, me,  # noqa: E402
-                         my_groups, need, norm_email, read_caller)
+from core.caller import (admin_name, admin_only, board_role, is_admin, is_host_owner,  # noqa: E402
+                         look_up_admin, manages_a_group, me, my_groups, need, norm_email, read_caller)
 from core.errors import Fail, check_text, internal  # noqa: E402
 from core.inputs import (board_id_of, is_board_id, is_element_id, loads, param, payload,  # noqa: E402
-                         person_id_of)
+                         person_id_of, version_of)
 from core.model import element_out, join  # noqa: E402
 
 TRICK_DIR = os.path.dirname(HERE)
@@ -155,13 +157,18 @@ UPDATED_AT = ("COALESCE((SELECT MAX(e.updated_at) FROM elements e WHERE e.board_
               "b.created_at)")
 
 
-def board_row(id_, name, role, updated_at, element_count, group_id=None, group_name=None):
+def board_row(id_, name, role, updated_at, element_count, group_id=None, group_name=None,
+              thumb_version=None):
+    """A board for the list. thumb_version: the Board version of its stored
+    thumbnail, or None (issue #117); the list fetches the picture by it."""
     return {"id": id_, "name": name, "role": role, "updated_at": updated_at,
-            "element_count": element_count, "group_id": group_id, "group_name": group_name}
+            "element_count": element_count, "group_id": group_id, "group_name": group_name,
+            "thumb_version": thumb_version}
 
 
-# The Members of every board not in Trash, with each board's owner, for the
-# board cards' Member row (issue #115).
+# The Members of the boards not in Trash, with each board's owner, for the
+# board cards' Member row (issue #115). The admin's form reads every board; a
+# guest's (GUEST_SEES) only the boards list_boards returns them.
 CARD_MEMBERS = ("SELECT m.board_id, p.id, p.display_name, m.role, p.caller_id, b.owner_id "
                 "FROM members m JOIN people p ON p.id = m.person_id "
                 "JOIN boards b ON b.id = m.board_id WHERE b.deleted_at IS NULL")
@@ -190,9 +197,17 @@ def or_none(name):
     return name or None
 
 
-# A list_boards row: the board, the caller's role on it, and its Group.
-BOARD_ROW = ("SELECT b.id, b.name, %s, " + UPDATED_AT + ", b.element_count, b.group_id, g.name "
-             "FROM boards b LEFT JOIN groups g ON g.id = b.group_id ")
+# A list_boards row: the board, the caller's role on it, its Group, and the
+# Board version of its thumbnail.
+BOARD_ROW = ("SELECT b.id, b.name, %s, " + UPDATED_AT + ", b.element_count, b.group_id, g.name, "
+             "t.board_version FROM boards b LEFT JOIN groups g ON g.id = b.group_id "
+             "LEFT JOIN thumbnails t ON t.board_id = b.id ")
+
+# A guest sees board b when they are a Member of it or manage its Group (:p is
+# their person id). The same rule as GUEST_BOARDS, as one condition.
+GUEST_SEES = ("(EXISTS (SELECT 1 FROM members sm WHERE sm.board_id = b.id AND sm.person_id = :p) "
+              "OR EXISTS (SELECT 1 FROM group_people sg WHERE sg.group_id = b.group_id "
+              "AND sg.person_id = :p AND sg.manager = 1))")
 
 # The boards a guest sees (issue #76): those they are a member of, and every
 # board of the Groups they manage. Their role is as board_role gives it.
@@ -223,7 +238,11 @@ def list_boards(caller):
         groups_in = my_groups(conn, caller)
         manager = any(m for _, _, m in groups_in)
         name_of_admin = admin_name(conn)
-        members = card_members(conn.execute(CARD_MEMBERS).fetchall(), mine["id"])
+        if admin:
+            member_rows = conn.execute(CARD_MEMBERS).fetchall()
+        else:
+            member_rows = conn.execute(CARD_MEMBERS + " AND " + GUEST_SEES, {"p": mine["id"]}).fetchall()
+        members = card_members(member_rows, mine["id"])
         in_trash = conn.execute("SELECT COUNT(*) FROM boards b WHERE " + TRASH_OF[admin],
                                 trash_args(conn, caller)).fetchone()[0]
         requests = conn.execute(WAITING).fetchone()[0] if admin or manager else 0
@@ -233,10 +252,10 @@ def list_boards(caller):
                                      (mine["id"],)).fetchone()[0] == 1
     boards = [dict(board_row(*r), members=members.get(r[0], [])) for r in rows]
     boards.sort(key=lambda b: (-b["updated_at"], b["name"].lower(), b["id"]))
-    return {"boards": boards, "is_admin": admin,
+    return {"boards": boards, "is_admin": admin, "is_host_owner": is_host_owner(caller),
             "groups": [{"id": i, "name": n, "manager": m} for i, n, m in groups_in],
             "admin_name": or_none(name_of_admin), "my_name": or_none(mine["display_name"]),
-            "my_id": None if admin else mine["id"],
+            "my_id": mine["id"],
             "in_trash": in_trash, "access_requested": requested, "access_requests": requests,
             # For one Release, for a GUI still open on 0.13.x: whoever is in a
             # Group may create boards, as a manager could.
@@ -330,14 +349,14 @@ def list_members(caller):
     then the owner, then the
     other members by display name. Names and joined come from the People list;
     `manager`, kept one Release, is "manages a Group". `me` is the caller's
-    person id, or "admin"."""
+    person id, or "admin" for the Host owner (another admin has a person id)."""
     board_id = board_id_of(param("board_id"))
     with db.Opened() as conn:
         board_role(conn, caller, board_id)
         owner_id = board_owner(conn, board_id)
         name_of_admin = admin_name(conn)
         rows = conn.execute(MEMBERS, (board_id,)).fetchall()
-        mine = None if is_admin(caller) else me(conn, caller)["id"]
+        mine = None if is_host_owner(caller) else me(conn, caller)["id"]
         managers = conn.execute(GROUP_MANAGERS, (board_id,)).fetchall()
     on_board = {r[0]: r[2] for r in rows}
     by_name = lambda m: (m["display_name"].lower(), m["id"])  # noqa: E731
@@ -402,7 +421,7 @@ def create_board(caller):
     wanted = group_id_param()
     now = int(time.time())
     with db.Opened() as conn:
-        owner = None if is_admin(caller) else me(conn, caller)
+        owner = None if is_host_owner(caller) else me(conn, caller)
         with db.Write(conn):
             group_id = board_group(conn, caller, wanted)
             board_id = db.new_id()
@@ -426,6 +445,89 @@ def rename_board(caller):
         with db.Write(conn):
             conn.execute("UPDATE boards SET name = ? WHERE id = ?", (name, board_id))
     return {"board": {"id": board_id, "name": name}}
+
+
+# ---- board thumbnails (whiteboard-backend.md, section 10, "Thumbnails"; issue #117) ----
+
+# The first bytes of the two formats a thumbnail may have.
+def thumb_type(data):
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    if data[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    return None
+
+
+def thumb_image(value):
+    """(bytes, type) from save_thumbnail's base64 image, or None for an empty
+    one (clear the picture). Refuses an image over MAX_THUMB_BYTES, and anything
+    that is not WebP or JPEG."""
+    if not isinstance(value, str):
+        raise Fail("bad_input", "image is not a string.")
+    if value == "":
+        return None
+    if len(value) > (limits.MAX_THUMB_BYTES + 2) // 3 * 4:
+        raise Fail("too_large", "The thumbnail is larger than %d bytes." % limits.MAX_THUMB_BYTES)
+    try:
+        data = base64.b64decode(value, validate=True)
+    except (binascii.Error, ValueError):
+        raise Fail("bad_input", "image is not base64.")
+    if len(data) > limits.MAX_THUMB_BYTES:
+        raise Fail("too_large", "The thumbnail is larger than %d bytes." % limits.MAX_THUMB_BYTES)
+    kind = thumb_type(data)
+    if kind is None:
+        raise Fail("bad_input", "image is not WebP or JPEG.")
+    return data, kind
+
+
+def save_thumbnail(caller):
+    """Stores the board's picture, drawn in a browser, or clears it when the
+    image is empty (an empty board). Anyone who may change the board's content.
+    A save for an older Board version than the stored picture's is ignored, so
+    a slow browser never puts back an older picture."""
+    board_id = board_id_of(payload("board_id"))
+    board_version = version_of(payload("board_version"), "board_version")
+    image = thumb_image(payload("image"))
+    with db.Opened() as conn:
+        need(board_role(conn, caller, board_id), "editor")
+        with db.Write(conn):
+            current = conn.execute("SELECT version FROM boards WHERE id = ?", (board_id,)).fetchone()[0]
+            if board_version > current:
+                raise Fail("bad_input", "board_version is newer than the board.")
+            row = conn.execute("SELECT board_version FROM thumbnails WHERE board_id = ?", (board_id,)).fetchone()
+            if row is not None and board_version < row[0]:
+                return {"saved": False, "thumb_version": row[0]}
+            if image is None:
+                conn.execute("DELETE FROM thumbnails WHERE board_id = ?", (board_id,))
+                return {"saved": True, "thumb_version": None}
+            conn.execute("INSERT OR REPLACE INTO thumbnails (board_id, image, type, board_version, saved_at) "
+                         "VALUES (?, ?, ?, ?, ?)", (board_id, image[0], image[1], board_version, int(clock.now())))
+    return {"saved": True, "thumb_version": board_version}
+
+
+THUMBS = ("SELECT t.board_id, t.board_version, t.type, t.image FROM thumbnails t "
+          "JOIN boards b ON b.id = t.board_id WHERE b.deleted_at IS NULL AND t.board_id IN (%s)")
+
+
+def get_thumbnails(caller):
+    """The pictures of up to THUMB_BATCH boards (board_ids, by commas). Boards
+    the caller may not see, in Trash, with no picture or with a malformed id are
+    left out: never an error for the whole call."""
+    wanted = [i for i in param("board_ids").split(",") if i]
+    if len(wanted) > limits.THUMB_BATCH:
+        raise Fail("bad_input", "At most %d board ids." % limits.THUMB_BATCH)
+    ids = sorted({i for i in wanted if is_board_id(i)})
+    if not ids:
+        return {"thumbnails": []}
+    args = {"b%d" % n: i for n, i in enumerate(ids)}
+    sql = THUMBS % ", ".join(":" + k for k in args)
+    with db.Opened() as conn:
+        if not is_admin(caller):
+            sql += " AND " + GUEST_SEES
+            args["p"] = me(conn, caller)["id"]
+        rows = conn.execute(sql, args).fetchall()
+    return {"thumbnails": [{"board_id": b, "board_version": v, "type": t,
+                            "image": base64.b64encode(img).decode("ascii")} for b, v, t, img in rows]}
 
 
 # ---- duplicate, Trash and housekeeping (whiteboard-backend.md, sections 10 and 14) ----
@@ -456,7 +558,7 @@ def duplicate_board(caller):
     now = int(time.time())
     with db.Opened() as conn:
         need(board_role(conn, caller, board_id), "owner")
-        owner = None if is_admin(caller) else me(conn, caller)
+        owner = None if is_host_owner(caller) else me(conn, caller)
         with db.Write(conn):
             if wanted == "":
                 original = conn.execute("SELECT group_id FROM boards WHERE id = ?", (board_id,)).fetchone()[0]
@@ -559,11 +661,11 @@ def set_admin_name(caller):
 
 
 def set_my_name(caller):
-    """The caller's own name in the People list. The admin's name is the host row."""
+    """The caller's own name in the People list. The Host owner's name is the host row."""
     name = check_text(payload("display_name"), "display_name", limits.MAX_DISPLAY_NAME)
     with db.Opened() as conn:
         with db.Write(conn):
-            if is_admin(caller):
+            if is_host_owner(caller):
                 conn.execute("UPDATE host SET display_name = ? WHERE id = 1", (name,))
             else:
                 conn.execute("UPDATE people SET display_name = ? WHERE id = ?",
@@ -688,10 +790,10 @@ def person_out(row, full, requests=False):
     tells two people apart, the source, the last visit and the person's Groups.
     The admin and Group managers (requests) also get an open access request
     (issue #81; null and '' when there is none)."""
-    person_id, email, name, joined, source, seen, requested, note, manager, in_groups = row
+    person_id, email, name, joined, source, seen, requested, note, manager, in_groups, admin = row
     p = {"id": person_id, "display_name": name, "joined": bool(joined)}
     if full:
-        p.update({"email": email, "source": source, "seen_at": seen,
+        p.update({"email": email, "source": source, "seen_at": seen, "admin": bool(admin),
                   "groups": [{"id": g, "manager": bool(m)} for g, m in json.loads(in_groups or "[]")],
                   # For one Release, for a GUI still open on 0.13.x.
                   "manager": bool(manager), "manager_requested_at": requested})
@@ -707,7 +809,7 @@ PEOPLE = ("SELECT p.id, p.email, p.display_name, p.caller_id IS NOT NULL, p.sour
           "CASE WHEN EXISTS (SELECT 1 FROM group_people gp WHERE gp.person_id = p.id) THEN NULL "
           "ELSE p.access_note END, " + MANAGES + ", "
           "(SELECT json_group_array(json_array(gp.group_id, gp.manager)) FROM group_people gp "
-          "WHERE gp.person_id = p.id) FROM people p")
+          "WHERE gp.person_id = p.id), p.admin FROM people p")
 
 
 def list_people(caller):
@@ -803,6 +905,22 @@ def in_a_group(conn, person_id):
                         (person_id,)).fetchone() is not None
 
 
+def set_admin(caller):
+    """Marks or unmarks a person in the list as an admin (issue #122). Any admin,
+    on anyone in the list, themself included. The Host owner is not in the list,
+    so nobody can unmark them. Safe to repeat."""
+    admin_only(caller)
+    person_id = person_id_of(payload("person_id"))
+    admin = bool_of(payload("admin"), "admin")
+    with db.Opened() as conn:
+        with db.Write(conn):
+            done = conn.execute("UPDATE people SET admin = ? WHERE id = ?", (int(admin), person_id)).rowcount
+            if not done:
+                raise Fail("not_found", "There is no such person in the People list.")
+            row = conn.execute(PEOPLE + " WHERE p.id = ?", (person_id,)).fetchone()
+    return {"person": person_out(row, True)}
+
+
 def request_access(caller, note=None):
     """A person in no Group asks to be added to one (issue #81), with an optional
     note of at most MAX_ACCESS_NOTE characters. The first time is kept; asking
@@ -853,7 +971,7 @@ def dismiss_access_request(caller):
 
 def remove_person(caller):
     """Takes a person off every board, out of every Group and out of the People
-    list. Their boards go to the admin and stay in their Groups. Whiteboard cannot
+    list, another admin included. Their boards go to the Host owner and stay in their Groups. Whiteboard cannot
     stop the Pana share: if they call again, they are added again, as a new visit."""
     admin_only(caller)
     person_id = person_id_of(payload("person_id"))
@@ -1229,10 +1347,13 @@ CALLS = {
     "delete_board": (delete_board, "event"),
     "restore_board": (restore_board, "event"),
     "list_trash": (list_trash, "query"),
+    "save_thumbnail": (save_thumbnail, "event"),
+    "get_thumbnails": (get_thumbnails, "query"),
     "housekeeping": (housekeeping, "event"),
     "add_person": (add_person, "event"),
     "add_circle_member": (add_circle_member, "event"),
     "set_person": (set_person, "event"),
+    "set_admin": (set_admin, "event"),
     "remove_person": (remove_person, "event"),
     "request_access": (request_access, "event"),
     "dismiss_access_request": (dismiss_access_request, "event"),
@@ -1268,11 +1389,17 @@ def run(name):
     if kind != given:
         raise Fail("bad_input", "%s is a %s, not a %s." % (name, kind, given))
     caller = read_caller()
-    if name not in NO_PERSON and not is_admin(caller):
+    if not is_host_owner(caller):
         # Every call adds or binds the guest's People row (section 11), named
-        # from the Circle or the email (issue #65).
-        with db.Opened() as conn:
-            me(conn, caller, name_for=circle_name_of)
+        # from the Circle or the email (issue #65); me() also marks an admin
+        # (issue #122). overview, the admin's health check, only looks the
+        # mark up; the probe calls touch nothing.
+        if name == "overview":
+            with db.Opened() as conn:
+                look_up_admin(conn, caller)
+        elif name not in NO_PERSON:
+            with db.Opened() as conn:
+                me(conn, caller, name_for=circle_name_of)
     out = {"ok": True}
     out.update(fn(caller))
     return out

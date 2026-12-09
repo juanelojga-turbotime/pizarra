@@ -1,7 +1,7 @@
 {
   "id": "com.turbo.pizarra",
   "name": "Whiteboard",
-  "version": "0.15.1",
+  "version": "0.15.3",
   "icon": "hugeicons:pen-tool-03",
   "links": {
     "board": "the id of a board, from list_boards; read on boot and looked up before use",
@@ -115,6 +115,13 @@
       },
       "handler": "scripts/run.sh"
     },
+    "set_admin": {
+      "schema": {
+        "person_id": "string",
+        "admin": "boolean"
+      },
+      "handler": "scripts/run.sh"
+    },
     "remove_person": {
       "schema": {
         "person_id": "string"
@@ -217,6 +224,14 @@
     "housekeeping": {
       "schema": {},
       "handler": "scripts/run.sh"
+    },
+    "save_thumbnail": {
+      "schema": {
+        "board_id": "string",
+        "board_version": "integer",
+        "image": "string"
+      },
+      "handler": "scripts/run.sh"
     }
   },
   "queries": {
@@ -283,6 +298,13 @@
     },
     "list_trash": {
       "params": {},
+      "handler": "scripts/run.sh",
+      "returns": "object"
+    },
+    "get_thumbnails": {
+      "params": {
+        "board_ids": "string"
+      },
       "handler": "scripts/run.sh",
       "returns": "object"
     }

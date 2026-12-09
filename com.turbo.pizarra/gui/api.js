@@ -93,6 +93,10 @@ export function makeApi(trick, { setTimer = setTimeout, clearTimer = clearTimeou
     deleteBoard: (boardId) => call('event', 'delete_board', { board_id: boardId }),
     restoreBoard: (boardId) => call('event', 'restore_board', { board_id: boardId }),
     listTrash: () => call('query', 'list_trash', {}),
+    // Board card thumbnails (issue #117). image: base64 WebP or JPEG, or '' to clear.
+    getThumbnails: (boardIds) => call('query', 'get_thumbnails', { board_ids: [].concat(boardIds).join(',') }),
+    saveThumbnail: (boardId, boardVersion, image) =>
+      call('event', 'save_thumbnail', { board_id: boardId, board_version: boardVersion, image }),
     // Admin only; the weekly routine on the host's Pana calls it, the screen never does.
     housekeeping: () => call('event', 'housekeeping', {}),
     setAdminName: (displayName) => call('event', 'set_admin_name', { display_name: displayName }),
@@ -108,6 +112,7 @@ export function makeApi(trick, { setTimer = setTimeout, clearTimer = clearTimeou
     addPerson: (email, displayName) => call('event', 'add_person', { email, display_name: displayName }),
     setPerson: (personId, displayName, manager) =>
       call('event', 'set_person', { person_id: personId, display_name: displayName, manager: !!manager }),
+    setAdmin: (personId, admin) => call('event', 'set_admin', { person_id: personId, admin: !!admin }),
     removePerson: (personId) => call('event', 'remove_person', { person_id: personId }),
     // Asking for access (issue #81): a person in no Group asks, with an optional
     // note; the admin or any Group manager dismisses, or adds them to a Group.

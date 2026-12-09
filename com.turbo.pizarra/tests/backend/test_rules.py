@@ -110,6 +110,7 @@ class BoardCase(TrickCase):
             "set_person": lambda: ev("set_person", {"person_id": self.pid("zed@example.com"), "display_name": "Zed",
                                                     "manager": False}),
             "remove_person": lambda: ev("remove_person", {"person_id": self.pid("zed@example.com")}),
+            "set_admin": lambda: ev("set_admin", {"person_id": self.pid("cy@example.com"), "admin": False}),
             "request_access": lambda: ev("request_access", {"note": ""}),
             "dismiss_access_request": lambda: ev("dismiss_access_request", {"person_id": self.pid("cy@example.com")}),
             "request_manager": lambda: ev("request_manager", {}),
@@ -118,6 +119,8 @@ class BoardCase(TrickCase):
             "delete_board": lambda: ev("delete_board", {"board_id": b}),
             "restore_board": lambda: ev("restore_board", {"board_id": b}),
             "list_trash": lambda: self.call("list_trash", **who),
+            "save_thumbnail": lambda: ev("save_thumbnail", {"board_id": b, "board_version": 0, "image": ""}),
+            "get_thumbnails": lambda: self.call("get_thumbnails", params={"board_ids": b}, **who),
             "housekeeping": lambda: ev("housekeeping", {}),
             "start_vote": lambda: ev("start_vote", {"board_id": b, "prompt": "Which first?", "votes_each": 3,
                                                  "minutes": 0}),
@@ -150,6 +153,7 @@ class MinimumRoleTest(BoardCase):
         "add_person":     (None, "admin_only", "admin_only", "admin_only", "admin_only"),
         "set_person":     (None, "admin_only", "admin_only", "admin_only", "admin_only"),
         "remove_person":  (None, "admin_only", "admin_only", "admin_only", "admin_only"),
+        "set_admin":      (None, "admin_only", "admin_only", "admin_only", "admin_only"),
         "request_access": (None, None, None, None, None),
         "request_manager": (None, None, None, None, None),
         # The admin or any Group manager (issue #81); in this case no guest manages a Group.
@@ -163,6 +167,9 @@ class MinimumRoleTest(BoardCase):
         "delete_board":   (None, None, "role_refused", "role_refused", "not_member"),
         "restore_board":  (None, None, "role_refused", "role_refused", "not_member"),
         "list_trash":     (None, None, None, None, None),
+        "save_thumbnail": (None, None, None, "role_refused", "not_member"),
+        # Never an error: a board the caller may not see is left out (issue #117).
+        "get_thumbnails": (None, None, None, None, None),
         "housekeeping":   (None, "admin_only", "admin_only", "admin_only", "admin_only"),
         "start_vote":     (None, None, None, "role_refused", "not_member"),
         "clear_vote_results": (None, None, None, "role_refused", "not_member"),
@@ -172,8 +179,10 @@ class MinimumRoleTest(BoardCase):
         "vote":           ("no_vote", "no_vote", "no_vote", "no_vote", "not_member"),
     }
 
+    ADMIN = {}  # the first column; test_admins runs the table again with a marked admin
+
     def test_every_row_of_the_role_table(self):
-        people = ({}, MIA, ANA, BEN, EVE)
+        people = (self.ADMIN, MIA, ANA, BEN, EVE)
         for name, expected in self.TABLE.items():
             for who, want in zip(people, expected):
                 with self.subTest(call=name, who=who.get("email", "admin")):
@@ -187,7 +196,7 @@ class MinimumRoleTest(BoardCase):
                         with self.db() as conn:
                             conn.execute("UPDATE boards SET deleted_at = ? WHERE id = ?",
                                          (None if name == "delete_board" else int(time.time()), self.board))
-                    if name in ("start_vote", "end_vote", "vote", "clear_vote_results"):
+                    if name in ("start_vote", "end_vote", "vote", "clear_vote_results", "save_thumbnail"):
                         # The board back out of Trash (restore_board's row put it
                         # there), and no round, so start_vote can start one each time.
                         with self.db() as conn:
@@ -282,7 +291,7 @@ class PeopleTest(BoardCase):
         self.ok(self.call("set_my_name", "event", payload={"display_name": "Ana"}, **ANA))
         admin = self.ok(self.call("list_people"))["people"]
         ana = [p for p in admin if p["email"] == "ana@example.com"][0]
-        self.assertEqual(set(ana), {"id", "email", "display_name", "joined", "manager", "source", "seen_at",
+        self.assertEqual(set(ana), {"id", "email", "display_name", "joined", "admin", "manager", "source", "seen_at",
                                     "groups", "access_requested_at", "access_note", "manager_requested_at"})
         self.assertEqual(ana["id"], self.pid("ana@example.com"))
         self.assertRegex(ana["id"], r"^[A-Za-z0-9]{16}$")
@@ -419,13 +428,13 @@ class ListBoardsTest(BoardCase):
             conn.execute("UPDATE boards SET created_at = 100 WHERE id = ?", (self.board,))
             conn.execute("UPDATE boards SET created_at = 200 WHERE id = ?", (newer,))
         r = self.ok(self.call("list_boards"))
-        self.assertEqual(set(r), {"ok", "boards", "is_admin", "groups", "admin_name", "my_name", "my_id", "in_trash",
+        self.assertEqual(set(r), {"ok", "boards", "is_admin", "is_host_owner", "groups", "admin_name", "my_name", "my_id", "in_trash",
                                   "access_requested", "access_requests", "is_manager", "manager_requested",
                                   "manager_requests", "version"})
         boards = r["boards"]
         self.assertEqual([b["id"] for b in boards], [newer, self.board])
         self.assertEqual(set(boards[0]), {"id", "name", "role", "updated_at", "element_count", "group_id",
-                                          "group_name", "members"})
+                                          "group_name", "members", "thumb_version"})
         with self.db() as conn:
             conn.execute("INSERT INTO elements (board_id, id, type, data, z, version, updated_by, updated_at) "
                          "VALUES (?, 'aaaaaaaaaaaaaaaa', 'sticky', '{}', 'a0', 1, 'admin', 300)", (self.board,))

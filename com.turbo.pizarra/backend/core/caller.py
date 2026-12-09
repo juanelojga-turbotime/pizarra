@@ -2,8 +2,13 @@
 
 The platform sets TRICK_CALLER_* from a signed token; the guest's screen cannot
 fake them. TRICK_CALLER_ROLE=owner is the platform's word for the person who runs
-the host's Pana: in Whiteboard, the admin. The admin is on every board, is not in
-`people` and is not a row in `members`.
+the host's Pana: in Whiteboard, the Host owner, always an admin. The Host owner
+is on every board, is not in `people` and is not a row in `members`.
+
+Other admins (issue #122) are `people` rows with admin = 1. `me()` marks the
+caller as an admin once their row is found, so is_admin() is true for them from
+then on in the call; is_host_owner() is the check for code that relies on the
+Host owner having no People row.
 
 A guest is found in `people` by their Pana user id. On their first call the
 email matches the row the admin added from the Circle and binds it to that user
@@ -35,19 +40,28 @@ def read_caller(environ=None):
     env = os.environ if environ is None else environ
     role = env.get("TRICK_CALLER_ROLE", "")
     if role == "owner":
-        return {"role": "owner", "id": ADMIN_ID, "email": None, "permission": None}
+        return {"role": "owner", "id": ADMIN_ID, "email": None, "permission": None, "admin": True}
     if role == "guest":
         return {
             "role": "guest",
             "id": env.get("TRICK_CALLER_ID", ""),
             "email": env.get("TRICK_CALLER_EMAIL", ""),
             "permission": env.get("TRICK_CALLER_PERMISSION", ""),
+            "admin": False,  # set by me() when the person's row says so
         }
     raise Fail("no_caller", "The platform gave no caller role.")
 
 
-def is_admin(caller):
+def is_host_owner(caller):
+    """The person who runs the host's Pana. Always an admin; has no People row."""
     return caller["role"] == "owner"
+
+
+def is_admin(caller):
+    """The Host owner, or a guest whose People row says admin (issue #122). For a
+    guest this is true only once me() has found their row; run() and
+    board_role() see to that before any check."""
+    return is_host_owner(caller) or bool(caller.get("admin"))
 
 
 def admin_only(caller):
@@ -80,7 +94,7 @@ def admin_name(conn):
     return conn.execute("SELECT display_name FROM host WHERE id = 1").fetchone()[0]
 
 
-PERSON = "SELECT id, email, caller_id, display_name, seen_at FROM people WHERE "
+PERSON = "SELECT id, email, caller_id, display_name, seen_at, admin FROM people WHERE "
 
 
 def _mismatch():
@@ -128,8 +142,8 @@ def person(conn, caller, touch=True, name_for=None):
     admin added from the Circle, or a new visit row is added. After that the
     email is never read again, so a changed Pana email keeps the same person.
 
-    Answers {"id", "email", "caller_id", "display_name"}. The admin gets a row
-    of their own making: id and email None. `people.manager` is not read since
+    Answers {"id", "email", "caller_id", "display_name", "admin"}. The Host owner
+    gets a row of their own making: id and email None. `people.manager` is not read since
     0.14.0: Groups decide who creates boards (issue #76). With touch,
     seen_at is written at most once a minute; pull and sync pass touch=False,
     so polling never writes to `people`.
@@ -138,16 +152,16 @@ def person(conn, caller, touch=True, name_for=None):
     passes a Circle lookup that never fails. Without it (hot.py) the name is
     email_name, and a nameless old row is left for the next app.py call.
     """
-    if is_admin(caller):
+    if is_host_owner(caller):
         return {"id": None, "email": None, "caller_id": ADMIN_ID,
-                "display_name": admin_name(conn)}
+                "display_name": admin_name(conn), "admin": True}
     email, caller_id = guest_key(caller)
     now = int(time.time())
     row = conn.execute(PERSON + "caller_id = ?", (caller_id,)).fetchone()
     if row is None:
         # Named before the write lock: the Circle is a network read.
         row = _bind(conn, email, caller_id, now, _name(name_for, email))
-    person_id, found_email, bound, name, seen = row
+    person_id, found_email, bound, name, seen, admin = row
     if not name and name_for is not None:
         # A guest who came before issue #65 and never typed a name.
         name = _name(name_for, found_email or email)
@@ -157,7 +171,8 @@ def person(conn, caller, touch=True, name_for=None):
     if touch and (seen is None or now - seen >= SEEN_EVERY):
         with db.Write(conn):
             conn.execute("UPDATE people SET seen_at = ? WHERE id = ?", (now, person_id))
-    return {"id": person_id, "email": found_email, "caller_id": bound, "display_name": name}
+    return {"id": person_id, "email": found_email, "caller_id": bound, "display_name": name,
+            "admin": bool(admin)}
 
 
 def _name(name_for, email):
@@ -165,10 +180,25 @@ def _name(name_for, email):
 
 
 def me(conn, caller, touch=True, name_for=None):
-    """The caller's person, found once per call and kept on the caller."""
+    """The caller's person, found once per call and kept on the caller. A guest
+    whose row says admin is an admin for the rest of the call (issue #122)."""
     if "person" not in caller:
         caller["person"] = person(conn, caller, touch, name_for)
+        mark_admin(caller)
     return caller["person"]
+
+
+def look_up_admin(conn, caller):
+    """For a call that skips the People row (overview, probe): marks a guest as an
+    admin from their row, if they have one, without adding or binding it."""
+    if not is_host_owner(caller) and caller.get("id"):
+        row = conn.execute("SELECT admin FROM people WHERE caller_id = ?", (caller["id"],)).fetchone()
+        caller["admin"] = bool(row and row[0])
+
+
+def mark_admin(caller):
+    """Sets caller["admin"] from the person found by me(). The Host owner always is."""
+    caller["admin"] = is_host_owner(caller) or bool(caller["person"].get("admin"))
 
 
 # One indexed query per call: the board, the caller's members row and, when they
@@ -189,6 +219,8 @@ def board_role(conn, caller, board_id, allow_trash=False, touch=True):
     not_member, whether or not the board exists, so a guest learns nothing about
     the host's other boards.
     """
+    if not is_host_owner(caller):
+        me(conn, caller, touch)  # finds the guest, so a marked admin counts (hot.py too)
     if is_admin(caller):
         row = conn.execute("SELECT deleted_at FROM boards WHERE id = ?", (board_id,)).fetchone()
         if row is None:
