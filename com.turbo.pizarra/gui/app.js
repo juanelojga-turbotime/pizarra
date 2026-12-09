@@ -113,8 +113,9 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
   // "Ask to make boards" (issue #66): the admin sees the request in People.
   async function askAdmin(data) {
     try {
-      await api.requestManager();
-      toast(data.admin_name ? t('list.askSent', { name: data.admin_name }) : t('list.askSentNoName'));
+      // requested false: already a manager (the reloaded list shows "New board"), nothing was sent.
+      const reply = await api.requestManager();
+      if (reply.requested) toast(data.admin_name ? t('list.askSent', { name: data.admin_name }) : t('list.askSentNoName'));
     } catch (err) {
       toastError(t, err);
     }

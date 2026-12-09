@@ -667,8 +667,13 @@ def request_manager(caller):
         if mine["manager"]:
             return {"requested": False}
         with db.Write(conn):
+            # The admin may have turned on Manager since `me` read the row: check again inside the lock.
+            row = conn.execute("SELECT manager FROM people WHERE id = ?", (mine["id"],)).fetchone()
+            if row is None or row[0]:
+                return {"requested": False}
             conn.execute("UPDATE people SET manager_requested_at = ? "
-                         "WHERE id = ? AND manager_requested_at IS NULL", (int(time.time()), mine["id"]))
+                         "WHERE id = ? AND manager = 0 AND manager_requested_at IS NULL",
+                         (int(time.time()), mine["id"]))
     return {"requested": True}
 
 
