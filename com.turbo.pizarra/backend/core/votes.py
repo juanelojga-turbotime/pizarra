@@ -1,4 +1,4 @@
-"""Voting rounds, votes and results (pizarra-backend.md, section 10, "Voting").
+"""Voting rounds, votes and results (whiteboard-backend.md, section 10, "Voting").
 
 A board keeps at most one round: the running one, or the last ended one with
 its results. Votes are stored with their voter (the caller id, or "admin") so

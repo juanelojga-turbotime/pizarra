@@ -11,7 +11,7 @@ const guest = { is_admin: false, is_manager: false, admin_name: 'Juan' };
 
 test('a guest who is not a manager is told to ask the admin, by name', () => {
   assert.equal(askAdminHint(makeT('en'), guest), 'Want to make boards? Ask Juan to make you a manager.');
-  assert.equal(askAdminHint(makeT('es'), guest), '¿Quieres crear pizarras? Pide a Juan que te haga gestor.');
+  assert.equal(askAdminHint(makeT('es'), guest), '¿Quieres crear tableros? Pide a Juan que te haga gestor.');
 });
 
 test('with no admin name yet, the hint says "your admin"', () => {
@@ -19,7 +19,7 @@ test('with no admin name yet, the hint says "your admin"', () => {
     assert.equal(askAdminHint(makeT('en'), { ...guest, admin_name: name }),
       'Want to make boards? Ask your admin to make you a manager.');
     assert.equal(askAdminHint(makeT('es'), { ...guest, admin_name: name }),
-      '¿Quieres crear pizarras? Pide a tu admin que te haga gestor.');
+      '¿Quieres crear tableros? Pide a tu admin que te haga gestor.');
   }
 });
 
@@ -33,7 +33,7 @@ test('a guest who asked reads that the admin will see it, and is not offered the
   const asked = { ...guest, manager_requested: true };
   assert.equal(askAdminHint(makeT('en'), asked), 'You asked Juan to let you make boards. They will see it in People.');
   assert.equal(askAdminHint(makeT('es'), { ...asked, admin_name: null }),
-    'Pediste a tu admin que te deje crear pizarras. Lo verá en Personas.');
+    'Pediste a tu admin que te deje crear tableros. Lo verá en Personas.');
   assert.equal(canAskAdmin(asked), false);
 });
 

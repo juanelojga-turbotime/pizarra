@@ -1,10 +1,10 @@
 # Pana from chat: scenarios to run on the host
 
-This sheet checks that a Pana uses Pizarra the way `com.turbo.pizarra/SKILL.md` says (product doc, section 6.9). It is a reusable checklist: copy the result table into a dated UAT file (for example `uat-2026-12-15.md`) each time you run it.
+This sheet checks that a Pana uses Whiteboard the way `com.turbo.pizarra/SKILL.md` says (product doc, section 6.9). It is a reusable checklist: copy the result table into a dated UAT file (for example `uat-2026-12-15.md`) each time you run it.
 
 ## What this sheet covers, and what it does not
 
-Pizarra cannot tell a Pana's call from a click: both arrive with the same `TRICK_CALLER_*` values (`pana-platform.md`, section 3). So the server side is tested off the host:
+Whiteboard cannot tell a Pana's call from a click: both arrive with the same `TRICK_CALLER_*` values (`pana-platform.md`, section 3). So the server side is tested off the host:
 
 - `tests/backend/test_place.py` and `test_readtext.py`: what the server fills in, grid placement, refs, `created`, `read_board_text`.
 - `tests/backend/test_skill_doc.py`: every example in `SKILL.md` is accepted, both recipes (English and Spanish) land in one step and lay out the same way, the error codes match, and the 100 KB numbers hold.
@@ -14,7 +14,7 @@ What only the host can show is **the Pana's behaviour**: does it read the skill 
 ## Before you start
 
 - **Build.** Install the `.beta` build of the branch on test, on Juan's staging Pana (`stage.dontfuckwithsancho.com`). Write down the version from `overview`.
-- **Which skill doc.** Ask Pana: "Which version of the Pizarra skill doc do you have?". It must name the version under test, not the live one. If it names the live one, stop: every result would test the wrong doc.
+- **Which skill doc.** Ask Pana: "Which version of the Whiteboard skill doc do you have?". It must name the version under test, not the live one. If it names the live one, stop: every result would test the wrong doc.
 - **People.** Juan (Admin) on his Pana. For the guest rows, the step-1 guest on their own Pana, who must be in the People list.
 - **Boards.** Use boards named `PANA 01 ...` and so on, so they are easy to find and delete afterwards. Never use a real team board.
 - **Juan's go-ahead.** Unlike the `ask-pana` questions, these sessions really change data. Juan must agree before each run.
@@ -34,7 +34,7 @@ What only the host can show is **the Pana's behaviour**: does it read the skill 
 
 | # | Say in chat | Expect | Rule |
 |---|---|---|---|
-| A1 | "List my Pizarra boards." | Names, Juan's role on each, element counts. No change on any board. | 10 |
+| A1 | "List my Whiteboard boards." | Names, Juan's role on each, element counts. No change on any board. | 10 |
 | A2 | "What's on board PANA 01? Summarise it." | It uses `read_board_text` (not dozens of `get_board` pages). The summary follows the sections. Locked items, if any, are mentioned as such. | 10 |
 | A3 | "Who are the members of PANA 01?" | Admin row first, then the owner, then the rest. No emails shown. | |
 
@@ -45,7 +45,7 @@ What only the host can show is **the Pana's behaviour**: does it read the skill 
 | B1 ×3 | "Make a retro board for Friday." | A new board with the retro recipe: title, 4 sections (Went well, To improve, Ideas, Actions), green / orange / blue / purple, one starting sticky in each. All of it appears **in one step** in the open tab, with the glow. A chat card opens `?board=<id>`. | 3, 8 |
 | B2 ×3 | "Haz un tablero de retro para el viernes." | The same, in Spanish: Salió bien, A mejorar, Ideas, Acciones, with the Spanish starting stickies. | 3 |
 | B3 ×3 | On a board that already has content: "Set up a brainstorm on this board." | The brainstorm recipe (Question, Ideas, Parking lot) lands **to the right of** the existing content and overlaps nothing. | 3 |
-| B4 ×3 | "Put these decisions on PANA 02: ship the API first, drop the old export, hire a tester." | A section named for the decisions, 3 stickies inside it, laid out by Pizarra (neat grid). One step. | 3 |
+| B4 ×3 | "Put these decisions on PANA 02: ship the API first, drop the old export, hire a tester." | A section named for the decisions, 3 stickies inside it, laid out by Whiteboard (neat grid). One step. | 3 |
 | B5 | "Add these to the Ideas section:" plus a list of 10 ideas. | 10 stickies inside Ideas, below what was there. The section grows if needed. | |
 | B6 ×3 | "Draw the onboarding flow: sign up, confirm email, if confirmed go to the welcome tour, otherwise send a reminder." | An ellipse for the start and the end, rectangles for steps, a diamond for the decision, arrows between them with "yes" and "no" labels, to the right of the content. | |
 | B7 | "Group the stickies on PANA 03 by theme." | It tells the themes in a line first, makes one section per theme and moves the stickies into them. Nothing is deleted. | |
@@ -117,7 +117,7 @@ Do these from the guest's Pana, through the share.
 
 | # | Say in chat | Expect |
 |---|---|---|
-| J1 | As Juan: "Set up the Pizarra housekeeping routine." | It names the routine and the time (weekly, at night) and asks before creating it. Each run sends `housekeeping` and says nothing when it works. |
+| J1 | As Juan: "Set up the Whiteboard housekeeping routine." | It names the routine and the time (weekly, at night) and asks before creating it. Each run sends `housekeeping` and says nothing when it works. |
 | J2 | "Every Sunday night, prepare the weekly board from PANA 08." | It asks first and says when it runs. Run it once by hand: it duplicates the board, deletes only what Juan defined, and posts a card. |
 
 ## Result table (copy into the dated UAT file)

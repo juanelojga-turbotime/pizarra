@@ -1,4 +1,4 @@
-// Element ids and z keys (pizarra-frontend.md, section 6; pizarra-backend.md,
+// Element ids and z keys (whiteboard-frontend.md, section 6; whiteboard-backend.md,
 // section 6). No DOM here.
 //
 // Z keys follow the public "fractional indexing" scheme (David Greenspan, 2020),

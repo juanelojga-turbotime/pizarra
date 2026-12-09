@@ -14,7 +14,7 @@ import bump_version  # noqa: E402
 
 MANIFEST = """{
   "id": "com.turbo.pizarra",
-  "name": "Pizarra",
+  "name": "Whiteboard",
   "version": "%s",
   "queries": {
     "pull": {"output": {"version": "integer"}}

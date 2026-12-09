@@ -1,8 +1,8 @@
-"""Who is calling, the People list, and roles (pizarra-backend.md, section 11).
+"""Who is calling, the People list, and roles (whiteboard-backend.md, section 11).
 
 The platform sets TRICK_CALLER_* from a signed token; the guest's screen cannot
 fake them. TRICK_CALLER_ROLE=owner is the platform's word for the person who runs
-the host's Pana: in Pizarra, the admin. The admin is on every board, is not in
+the host's Pana: in Whiteboard, the admin. The admin is on every board, is not in
 `people` and is not a row in `members`.
 
 A guest is found in `people` by their Pana user id. On their first call the

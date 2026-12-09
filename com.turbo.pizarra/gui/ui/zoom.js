@@ -1,4 +1,4 @@
-// The zoom control: minus, percentage, plus, fit (pizarra-product.md, section 5:
+// The zoom control: minus, percentage, plus, fit (whiteboard-product.md, section 5:
 // a ButtonGroup), then "?" for the shortcuts panel (step 12), and "Back to
 // content" (section 6.1). On a phone (`phone`): the percentage and fit only.
 import { h } from './dom.js';

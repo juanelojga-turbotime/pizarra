@@ -1,4 +1,4 @@
-// Moving the view (pizarra-frontend.md, section 10, "Pointer"): drag with the
+// Moving the view (whiteboard-frontend.md, section 10, "Pointer"): drag with the
 // hand tool, Space plus drag from any tool, the middle button, the wheel
 // (Shift for sideways), and Ctrl or Cmd plus the wheel (or a pinch) to zoom.
 // On a touch screen, a second finger during a pan pinches: the view zooms

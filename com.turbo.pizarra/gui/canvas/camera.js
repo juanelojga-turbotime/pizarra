@@ -1,4 +1,4 @@
-// The camera: pan, zoom, fit, screen <-> board units (pizarra-frontend.md, section 9).
+// The camera: pan, zoom, fit, screen <-> board units (whiteboard-frontend.md, section 9).
 // A camera is a plain object {x, y, zoom}: (x, y) is the board point at the
 // top-left of the view. Functions return a new camera; nothing here touches the DOM.
 import { ZOOM_MIN, ZOOM_MAX, ZOOM_STEPS, FIT_MARGIN, PHONE_MIN_ZOOM, PHONE_MARGIN } from '../limits.js';

@@ -1,6 +1,8 @@
-# Pizarra
+# Whiteboard
 
-Pizarra is a collaborative whiteboard trick for Pana. Teams use it for internal work and client workshops in place of FigJam.
+Whiteboard is a collaborative whiteboard trick for Pana. Teams use it for internal work and client workshops in place of FigJam.
+
+It was called **Pizarra** until 9 Dec 2026. _Avoid_: Pizarra (except in the trick id `com.turbo.pizarra`, which stays so installs and their boards carry on). In the Spanish interface a **Board** is a _tablero_, never a _pizarra_.
 
 ## Language
 
@@ -33,19 +35,19 @@ _Avoid_: Lock (alone), text lock (the earlier, text-only idea it replaced on 7 D
 ### People
 
 **Host**:
-The Pana that holds the **Boards** and serves Pizarra to everyone on them. For a team it is one company Pana, not an employee's. A person working alone is their own Host.
+The Pana that holds the **Boards** and serves Whiteboard to everyone on them. For a team it is one company Pana, not an employee's. A person working alone is their own Host.
 _Avoid_: Owner, server
 
 **Admin**:
-The person who runs the **Host**'s Pana. The Admin is above everyone: on every **Board** without being added, cannot be removed, and can see and manage every Board. The Admin alone shares Pizarra with a person's Pana, keeps the **People** list, creates the **Groups** and picks each Group's **Managers**. The Admin sees every Board in every Group. Admin is not a **Role**: it comes with the Host, not with a Board.
+The person who runs the **Host**'s Pana. The Admin is above everyone: on every **Board** without being added, cannot be removed, and can see and manage every Board. The Admin alone shares Whiteboard with a person's Pana, keeps the **People** list, creates the **Groups** and picks each Group's **Managers**. The Admin sees every Board in every Group. Admin is not a **Role**: it comes with the Host, not with a Board.
 _Avoid_: Host (for the person), owner, root
 
 **Guest**:
-A person other than the **Admin** who reaches the **Host**'s Pizarra from their own Pana, because the Admin shared Pizarra with them. A Guest may be a **Member** of no Board yet.
+A person other than the **Admin** who reaches the **Host**'s Whiteboard from their own Pana, because the Admin shared Whiteboard with them. A Guest may be a **Member** of no Board yet.
 _Avoid_: Visitor, collaborator, external user
 
 **People**:
-The list, kept by the **Admin** on the **Host**, of the people whose Pana can use the Host's Pizarra. A person joins it on their first visit, or earlier when the Admin adds them from the Host's Circle. Each person is known by their Pana user, never by a typed email. Nobody types their own name: a person gets their Circle name, or a name made from their email. The email is only a hidden key that matches a person added from the Circle on their first visit; after that Pizarra knows them by their Pana user and a Pizarra person id. The interface shows names; only the Admin's People list shows an email, as a second line. **Owners** pick **Members** from this list by name.
+The list, kept by the **Admin** on the **Host**, of the people whose Pana can use the Host's Whiteboard. A person joins it on their first visit, or earlier when the Admin adds them from the Host's Circle. Each person is known by their Pana user, never by a typed email. Nobody types their own name: a person gets their Circle name, or a name made from their email. The email is only a hidden key that matches a person added from the Circle on their first visit; after that Whiteboard knows them by their Pana user and a Whiteboard person id. The interface shows names; only the Admin's People list shows an email, as a second line. **Owners** pick **Members** from this list by name.
 _Avoid_: Users, contacts, directory, team
 
 **Group**:
@@ -99,5 +101,5 @@ A number that goes up by one each time a batch of changes is saved to a **Board*
 _Avoid_: Version (alone), revision, sequence
 
 **Release**:
-One published version of Pizarra's own code, which every **Guest** uses through the **Host**'s copy.
+One published version of Whiteboard's own code, which every **Guest** uses through the **Host**'s copy.
 _Avoid_: Version (alone), build, deploy

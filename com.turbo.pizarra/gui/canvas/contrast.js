@@ -1,4 +1,4 @@
-// Contrast of text on the preset colours (pizarra-frontend.md, section 18;
+// Contrast of text on the preset colours (whiteboard-frontend.md, section 18;
 // product 6.12): the WCAG 2 contrast ratio of a colour on another, after the
 // translucent tints are laid over what is under them, as the canvas draws
 // them. No DOM: the test reads the design system's values from pana.css.

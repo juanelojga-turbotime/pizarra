@@ -1,5 +1,5 @@
 """pull and sync: the calls every open board makes about once a second
-(pizarra-backend.md, sections 3, 8 and 9).
+(whiteboard-backend.md, sections 3, 8 and 9).
 
 scripts/run.sh starts it as `python3 -I -S backend/hot.py <name>`. It imports
 only os, sys, json, sqlite3, time and `core`, so it starts fast. It never runs
@@ -205,7 +205,7 @@ def main(argv=None):
         out = internal()
     taken = time.time() - started
     if taken > SLOW_SECONDS:
-        print("pizarra slow call: %s %.2fs" % (name, taken), file=sys.stderr)
+        print("tablero slow call: %s %.2fs" % (name, taken), file=sys.stderr)
     sys.stdout.write(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
     sys.stdout.write("\n")
     sys.stdout.flush()

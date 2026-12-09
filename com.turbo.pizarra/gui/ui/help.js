@@ -1,4 +1,4 @@
-// The shortcuts panel (pizarra-frontend.md, section 10, "Keys"; product 6.13;
+// The shortcuts panel (whiteboard-frontend.md, section 10, "Keys"; product 6.13;
 // mockup Workshop.dc.html). One table lists every shortcut with its keys, what
 // it does and the role it needs. The toolbar takes its tool letters from here,
 // and a test checks that every key the board binds is in the table, so the

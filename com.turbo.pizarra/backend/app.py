@@ -1,4 +1,4 @@
-"""The dispatcher for every call except pull and sync (pizarra-backend.md, section 3).
+"""The dispatcher for every call except pull and sync (whiteboard-backend.md, section 3).
 
 scripts/run.sh starts it as `python3 -I backend/app.py <name>`. One function per
 call. main() reads the caller, runs the call, and prints one JSON document with
@@ -129,7 +129,7 @@ def probe_echo(caller):
     return {"length": len(text), "encoded_bytes": len(raw.encode("utf-8"))}
 
 
-# ---- inputs (pizarra-backend.md, section 3, "Reading inputs") ----
+# ---- inputs (whiteboard-backend.md, section 3, "Reading inputs") ----
 
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -149,7 +149,7 @@ def role_of(value):
     return value
 
 
-# ---- boards and members (pizarra-backend.md, section 10) ----
+# ---- boards and members (whiteboard-backend.md, section 10) ----
 
 UPDATED_AT = ("COALESCE((SELECT MAX(e.updated_at) FROM elements e WHERE e.board_id = b.id), "
               "b.created_at)")
@@ -317,7 +317,7 @@ def rename_board(caller):
     return {"board": {"id": board_id, "name": name}}
 
 
-# ---- duplicate, Trash and housekeeping (pizarra-backend.md, sections 10 and 14) ----
+# ---- duplicate, Trash and housekeeping (whiteboard-backend.md, sections 10 and 14) ----
 
 # The boards in Trash a caller may see: every one for the admin, else the ones they own.
 TRASH_OF = {True: "b.deleted_at IS NOT NULL",
@@ -553,7 +553,7 @@ def set_owner(caller):
     return {"owner": person_id}
 
 
-# ---- the People list (pizarra-backend.md, sections 10 and 11) ----
+# ---- the People list (whiteboard-backend.md, sections 10 and 11) ----
 
 def person_out(row, full):
     """One person. Only the admin (full) gets the email, as a second line that
@@ -697,7 +697,7 @@ def dismiss_manager_request(caller):
 
 def remove_person(caller):
     """Takes a person off every board and out of the People list. Their boards
-    go to the admin. Pizarra cannot stop the Pana share: if they call again,
+    go to the admin. Whiteboard cannot stop the Pana share: if they call again,
     they are added again, as a new visit."""
     admin_only(caller)
     person_id = person_id_of(payload("person_id"))
@@ -717,7 +717,7 @@ def remove_person(caller):
     return {"removed": person_id}
 
 
-# ---- Groups (issue #75, pizarra-backend.md, section 10) ----
+# ---- Groups (issue #75, whiteboard-backend.md, section 10) ----
 # A Group is a named set of people from the People list. The admin creates,
 # renames and deletes Groups and picks their managers. The admin and a Group's
 # managers put people in it and take them out. What a Group gives a person on
@@ -950,10 +950,10 @@ CIRCLE_DEFAULT_PORT = "8443"
 
 def circle_url():
     """Where the host's own server answers get_circle, over the loopback.
-    PIZARRA_CIRCLE_URL overrides it (tests, dev/server.py). Otherwise the port
+    WHITEBOARD_CIRCLE_URL overrides it (tests, dev/server.py). Otherwise the port
     is WEBHOOK_PORT, which every handler inherits from the server, with the
     platform's own default as the fallback (pana-platform.md, section 3)."""
-    url = os.environ.get("PIZARRA_CIRCLE_URL", "")
+    url = os.environ.get("WHITEBOARD_CIRCLE_URL", "")
     if url:
         return url
     port = os.environ.get("WEBHOOK_PORT", "")
@@ -972,7 +972,7 @@ def fetch_circle(timeout=CIRCLE_TIMEOUT):
         with urllib.request.urlopen(url, timeout=timeout) as reply:
             body = json.loads(reply.read(4 * 1024 * 1024).decode("utf-8"))
     except Exception as err:  # any failure at all: the route is not documented for tricks
-        print("pizarra: read_circle: %s" % type(err).__name__, file=sys.stderr)
+        print("whiteboard: read_circle: %s" % type(err).__name__, file=sys.stderr)
         raise Fail("circle_unavailable", "The host's Circle could not be read.")
     people = body.get("people") if isinstance(body, dict) else body
     if not isinstance(people, list):
@@ -1016,7 +1016,7 @@ def read_circle(caller):
     return {"people": [{"display_name": circle_name(n, e), "email": e, "listed": e in listed} for n, e in circle]}
 
 
-# ---- voting (pizarra-backend.md, section 10, "Voting") ----
+# ---- voting (whiteboard-backend.md, section 10, "Voting") ----
 
 def vote_call(caller, act):
     """Runs one voting act in a write transaction on a live board the caller is
@@ -1145,7 +1145,7 @@ def main(argv=None):
     housekeep_inline(name)
     taken = time.time() - started
     if taken > SLOW_SECONDS:
-        print("pizarra slow call: %s %.2fs" % (name, taken), file=sys.stderr)
+        print("tablero slow call: %s %.2fs" % (name, taken), file=sys.stderr)
     sys.stdout.write(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
     sys.stdout.write("\n")
     sys.stdout.flush()

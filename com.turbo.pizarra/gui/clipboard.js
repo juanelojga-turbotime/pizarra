@@ -1,4 +1,4 @@
-// Copy, paste and duplicate (pizarra-frontend.md, section 13). No DOM here.
+// Copy, paste and duplicate (whiteboard-frontend.md, section 13). No DOM here.
 //
 // Copy keeps the elements in an in-memory clipboard (app.js holds it, so it
 // lasts while the tab is open, across boards of this host) and writes their

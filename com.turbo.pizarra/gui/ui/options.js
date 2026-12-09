@@ -1,5 +1,5 @@
 // The options bar for the selection, and the menu that mirrors the right-click
-// menu (pizarra-frontend.md, section 15; mockup Board.dc.html). For stickies:
+// menu (whiteboard-frontend.md, section 15; mockup Board.dc.html). For stickies:
 // the nine colour swatches and Show author; for shapes: the nine swatches and
 // "No fill"; for text boxes: Small, Medium and Large; for arrows: Straight and
 // Elbow (and, in "More", Edit label for one arrow); for sections: the nine
@@ -52,7 +52,7 @@ export function menuItems(t, els = [], mod = isMac() ? 'Cmd' : 'Ctrl', edit = tr
 }
 
 // boxOf(el) answers the box an element is drawn in (an arrow's is its route's).
-// The menu of a right-click on empty board: Paste, when Pizarra's own
+// The menu of a right-click on empty board: Paste, when Whiteboard's own
 // clipboard holds something (a menu cannot read the system clipboard).
 export function emptyMenuItems(t, { canPaste = false } = {}) {
   return canPaste ? [{ label: t('menu.paste'), value: 'paste' }] : [];

@@ -1,4 +1,4 @@
-// The editor's DOM and the text object (pizarra-frontend.md, section 11).
+// The editor's DOM and the text object (whiteboard-frontend.md, section 11).
 // The model is drawn as one <div> per line (list lines carry data-list,
 // data-level and data-label), with <b> for bold and <a> for links. Reading goes
 // the other way and keeps only bold, links and list lines: everything else the

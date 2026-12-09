@@ -1,4 +1,4 @@
--- Roles, the People list and voting (pizarra-backend.md, section 4). 7 Dec 2026.
+-- Roles, the People list and voting (whiteboard-backend.md, section 4). 7 Dec 2026.
 -- Additive only. Step 2's members keep working: each bound member row becomes a
 -- person (source 'visit'), so their identity and name now live in `people`.
 -- Step 2's boards were all the host's, so every owner_email starts null (the admin).

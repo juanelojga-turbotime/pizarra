@@ -1,5 +1,5 @@
 // Drawing a section, and the geometry of its frame and name
-// (pizarra-frontend.md, sections 9 and 10; step 6). A section is a light fill
+// (whiteboard-frontend.md, sections 9 and 10; step 6). A section is a light fill
 // (see FILL) with a thin border in its tint's "on" colour, and its name above the
 // top-left corner. The name is drawn at a fixed screen size, so it stays
 // readable at every zoom. A section is hit only on its border or its name, so
@@ -34,7 +34,7 @@ export function onBorder(el, bx, by, tol) {
   return inOuter && !inInner;
 }
 
-// Whether a box's centre is inside the frame (pizarra-product.md, section 6.6:
+// Whether a box's centre is inside the frame (whiteboard-product.md, section 6.6:
 // a sticky half in and half out goes with the section only if its centre is in).
 export function centreInside(frame, box) {
   const cx = box.x + box.w / 2;

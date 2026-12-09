@@ -1,4 +1,4 @@
-// The name field of a section (pizarra-product.md, section 6.6; step 6): a small
+// The name field of a section (whiteboard-product.md, section 6.6; step 6): a small
 // design system TextInput over the name above the frame, opened by a
 // double-click on the name or the border, by Enter, and on a new section.
 // Enter or leaving the field keeps the name; Escape puts the old one back.

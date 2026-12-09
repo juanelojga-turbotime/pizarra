@@ -1,6 +1,6 @@
-// Draws the scene layer (pizarra-frontend.md, section 9): the board background,
+// Draws the scene layer (whiteboard-frontend.md, section 9): the board background,
 // the dot grid, then the elements in view: sections first, by z, then the rest,
-// by z, so sections always sit behind (pizarra-product.md, section 6.1).
+// by z, so sections always sit behind (whiteboard-product.md, section 6.1).
 import { DOT_SPACING, DOT_MIN_PX } from '../limits.js';
 import { viewRect } from './camera.js';
 import { drawSticky } from './draw/sticky.js';

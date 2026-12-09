@@ -1,5 +1,5 @@
 """Groups: the calls that keep them, and who may make each one (issue #75,
-pizarra-backend.md, section 10), through scripts/run.sh."""
+whiteboard-backend.md, section 10), through scripts/run.sh."""
 import json
 import os
 import sqlite3
@@ -59,7 +59,7 @@ class GroupCase(TrickCase):
                                              "manager": on}, who)
 
     def db(self):
-        conn = sqlite3.connect(os.path.join(self.data, "pizarra.db"), isolation_level=None)
+        conn = sqlite3.connect(os.path.join(self.data, "whiteboard.db"), isolation_level=None)
         conn.execute("PRAGMA foreign_keys = ON")
         return conn
 

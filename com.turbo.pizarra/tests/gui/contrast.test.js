@@ -1,7 +1,7 @@
 // Step 12: every preset colour for stickies, shapes and sections is checked for
-// contrast with its text in both themes (pizarra-product.md, section 6.12), at
+// contrast with its text in both themes (whiteboard-product.md, section 6.12), at
 // WCAG AA (4.5:1), with the design system's own values from gui/design/pana.css.
-// A failure is a design-system matter: Pizarra does not change its colours.
+// A failure is a design-system matter: Whiteboard does not change its colours.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

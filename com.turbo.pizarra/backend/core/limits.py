@@ -1,4 +1,4 @@
-"""Every limit and default in one place (pizarra-backend.md, section 13).
+"""Every limit and default in one place (whiteboard-backend.md, section 13).
 
 gui/limits.js holds a copy of the values the browser needs; a test
 (tests/gui/limits.test.js) checks that every name both files share has the same

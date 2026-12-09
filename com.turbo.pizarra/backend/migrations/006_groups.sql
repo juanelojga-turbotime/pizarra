@@ -1,4 +1,4 @@
--- Groups (issue #75, pizarra-backend.md, section 4). 9 Dec 2026.
+-- Groups (issue #75, whiteboard-backend.md, section 4). 9 Dec 2026.
 -- A Group is a named set of people from the People list. Its managers see every
 -- board in it; every person in it can create boards in it (issue #76). The admin
 -- is not a row: they are above every Group.

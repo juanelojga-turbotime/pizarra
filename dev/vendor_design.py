@@ -2,7 +2,7 @@
 """Build com.turbo.pizarra/gui/design/ from the Pana design system.
 
 `studio design` is not available outside Pana, so this does the same job by hand:
-it takes only the components Pizarra uses, from one tagged release of
+it takes only the components Whiteboard uses, from one tagged release of
 github.com/ultr4nerd/pana-design-system, and writes
 
   gui/design/pana.css     tokens, fonts, reset, base, then each component's CSS
@@ -29,7 +29,7 @@ import tempfile
 
 REPO = "ultr4nerd/pana-design-system"
 TAG = "v0.1.0"
-# The components Pizarra uses so far. Each later step adds its own.
+# The components Whiteboard uses so far. Each later step adds its own.
 COMPONENTS = ["group", "button", "badge", "statusdot", "banner", "toast",
               "switch", "textinput", "textarea", "icon",
               # step 2: board list, new board, members, toolbar shell, zoom

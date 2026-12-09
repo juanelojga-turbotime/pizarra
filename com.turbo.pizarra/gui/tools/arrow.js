@@ -1,4 +1,4 @@
-// The arrow tool (pizarra-frontend.md, section 10; key A) and the changes an
+// The arrow tool (whiteboard-frontend.md, section 10; key A) and the changes an
 // arrow's ends make. Drag from an element or from empty board; anchor dots show
 // on the element under the pointer. An end let go on a dot attaches to that
 // side; let go elsewhere on an element, it attaches with no side, and the side

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Pizarra's tests (pizarra-backend.md, section 15; pizarra-frontend.md, section 22).
+# Whiteboard's tests (whiteboard-backend.md, section 15; whiteboard-frontend.md, section 22).
 #   bash tests/run.sh       unit and integration tests (Python unittest, node --test)
 #   bash tests/run.sh e2e   the browser flows too (needs agent-browser and dev/server.py)
 # Only what is on the host: no pip, no npm install.

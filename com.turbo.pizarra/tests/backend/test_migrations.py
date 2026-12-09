@@ -5,7 +5,7 @@ from unittest import mock
 
 from helpers import BACKEND, TrickCase, load_module
 
-db = load_module("pizarra_db", os.path.join(BACKEND, "core", "db.py"))
+db = load_module("whiteboard_db", os.path.join(BACKEND, "core", "db.py"))
 
 
 class MigrationsTest(TrickCase):

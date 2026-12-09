@@ -1,11 +1,11 @@
 ---
 name: ask-pana
-description: Ask Pana (the personal AI agent behind Pizarra's trick platform) a question in its staging chat. Use whenever a platform fact about Pana, tricks, Backstage, sharing, the host or the design system is missing and Pana must be asked, or when Juan says "ask Pana", "check with Pana" or "pregúntale a Pana". Always starts a fresh chat with /new first.
+description: Ask Pana (the personal AI agent behind Whiteboard's trick platform) a question in its staging chat. Use whenever a platform fact about Pana, tricks, Backstage, sharing, the host or the design system is missing and Pana must be asked, or when Juan says "ask Pana", "check with Pana" or "pregúntale a Pana". Always starts a fresh chat with /new first.
 ---
 
 # Ask Pana
 
-Pana is a personal AI agent. Pizarra is a trick that runs on it. Pana knows the platform and can read its own server code, so it is the source for platform facts. Asking it is slow and noisy, so ask only what is missing, ask it well, and write the answer down at once.
+Pana is a personal AI agent. Whiteboard is a trick that runs on it. Pana knows the platform and can read its own server code, so it is the source for platform facts. Asking it is slow and noisy, so ask only what is missing, ask it well, and write the answer down at once.
 
 ## 1. Before asking
 
@@ -13,7 +13,7 @@ Pana is a personal AI agent. Pizarra is a trick that runs on it. Pana knows the 
 2. Write the questions down first. Each one:
    - is closed: answerable with yes or no (or a number, a name, a path) plus one line;
    - names the exact thing: the SDK call, env variable, manifest field, route or file, as `docs/pana-platform.md` names it;
-   - says why it matters for Pizarra in a few words, if that helps Pana check the right code.
+   - says why it matters for Whiteboard in a few words, if that helps Pana check the right code.
    Keep it to about 3 to 8 questions per session. Group related ones; split unrelated topics into separate sessions (each starting with `/new`).
 3. Use the words from `GLOSSARY.md` (trick, Host, Guest, Board version, Release, ...).
 
@@ -40,7 +40,7 @@ Send one message with this shape:
 ```
 Questions only, don't build, change or send anything.
 
-Context: I'm working on Pizarra (com.turbo.pizarra), the whiteboard trick. <one line on what we are deciding>.
+Context: I'm working on Whiteboard (com.turbo.pizarra), the whiteboard trick. <one line on what we are deciding>.
 
 1. <closed question>
 2. <closed question>
@@ -74,7 +74,7 @@ In `docs/pana-platform.md`:
 2. Remove or strike (`~~...~~`) the item in section 7 when it is answered; add new open questions there.
 3. Add a Log line at the top of the Log: `- <d Mon YYYY>, <time>: Pana answered <n> questions on <topic> (section <n>). <the one finding that matters most>.`
 4. Update "Last updated" at the top of the file.
-5. If an answer changes behaviour or a decision, flag which of `pizarra-product.md`, `pizarra-tech.md`, `pizarra-backend.md`, `pizarra-frontend.md` or `pizarra-plan.md` it touches, and ask Juan before changing them.
+5. If an answer changes behaviour or a decision, flag which of `whiteboard-product.md`, `whiteboard-tech.md`, `whiteboard-backend.md`, `whiteboard-frontend.md` or `whiteboard-plan.md` it touches, and ask Juan before changing them.
 
 ## 7. Report to Juan
 

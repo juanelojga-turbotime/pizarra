@@ -5,7 +5,7 @@ import es from './strings/es.js';
 export const TABLES = { en, es };
 
 // Spanish if a Spanish entry comes before any English one, else English
-// (pizarra-frontend.md, section 4; the design system's rule).
+// (whiteboard-frontend.md, section 4; the design system's rule).
 export function pickLanguage(languages) {
   for (const tag of languages || []) {
     const lang = String(tag).toLowerCase().slice(0, 2);

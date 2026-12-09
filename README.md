@@ -1,10 +1,10 @@
-# Pizarra
+# Whiteboard
 
-Pizarra is a collaborative whiteboard trick for Pana. It replaces our FigJam subscription for internal work and client workshops.
+Whiteboard is a collaborative whiteboard trick for Pana. It replaces our FigJam subscription for internal work and client workshops.
 
 It does two things that only work together: a whiteboard that does the basics well, and real collaboration on it. What sets it apart from FigJam is Pana: your Pana can build, fill, tidy and summarise boards for you from chat.
 
-The MVP is being built in steps. `docs/pizarra-plan.md` lists them, with what "done" means for each one. The version in `com.turbo.pizarra/manifest.json` shows where the build is.
+The MVP is being built in steps. `docs/whiteboard-plan.md` lists them, with what "done" means for each one. The version in `com.turbo.pizarra/manifest.json` shows where the build is.
 
 ## What is in this repo
 
@@ -53,17 +53,17 @@ The first runs the back end and front end tests. Add `e2e` to run the browser fl
 
 Backstage installs `com.turbo.pizarra/` from this repo. Pull requests leave `version` alone: after a merge that changes the trick, GitHub Actions raises the patch number. A step that opens a new minor version may set it by hand. `main` is Production and moves only by fast-forward from `release/next`.
 
-The full loop is in `docs/pizarra-plan.md`, section 3.
+The full loop is in `docs/whiteboard-plan.md`, section 3.
 
 ## Documents
 
 | Document | What it says |
 | --- | --- |
-| `docs/pizarra-product.md` | What Pizarra does, feature by feature, and in which phase. The source of truth for scope. |
-| `docs/pizarra-tech.md` | How the MVP is built: data model, sync, roles, gates, versions. |
-| `docs/pizarra-backend.md` | The back end in full: handlers, database, every call, errors, limits. |
-| `docs/pizarra-frontend.md` | The front end in full: drawing, text editing, sync loop, undo, screens. |
-| `docs/pizarra-plan.md` | The implementation plan: the steps in order and their "Done when". |
+| `docs/whiteboard-product.md` | What Whiteboard does, feature by feature, and in which phase. The source of truth for scope. |
+| `docs/whiteboard-tech.md` | How the MVP is built: data model, sync, roles, gates, versions. |
+| `docs/whiteboard-backend.md` | The back end in full: handlers, database, every call, errors, limits. |
+| `docs/whiteboard-frontend.md` | The front end in full: drawing, text editing, sync loop, undo, screens. |
+| `docs/whiteboard-plan.md` | The implementation plan: the steps in order and their "Done when". |
 | `docs/pana-platform.md` | What we know about Pana and its trick platform, with a confidence mark on each fact. |
 | `docs/flows/` | Screenshots of each flow on the dev server. |
 | `docs/mockups/` | A copy of the MVP screen mockups. Edit the Design canvas on claude.ai, then copy here. |

@@ -1,4 +1,4 @@
-// The read-only phone view (pizarra-frontend.md, sections 4 and 16; product
+// The read-only phone view (whiteboard-frontend.md, sections 4 and 16; product
 // 6.11; mockup Phone.dc.html). A device whose only pointer is a finger, with no
 // hover, gets it, whatever its width; anything with a mouse or a trackpad gets
 // the full editor. The board then shows the same store, sync loop and drawing,

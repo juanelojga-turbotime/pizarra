@@ -1,4 +1,4 @@
-"""What the server fills in for a Pana, and grid placement (pizarra-backend.md,
+"""What the server fills in for a Pana, and grid placement (whiteboard-backend.md,
 section 7, "Creates from a Pana" and "Grid placement").
 
 `prepare` runs over a sync call's changes before any of them is applied, in

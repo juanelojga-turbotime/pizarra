@@ -1,4 +1,4 @@
--- Voting timer (step 14, pizarra-backend.md, section 10, "Voting"). 8 Dec 2026.
+-- Voting timer (step 14, whiteboard-backend.md, section 10, "Voting"). 8 Dec 2026.
 -- A round may end by itself: ends_at is the time it ends, in seconds since
 -- the epoch; null means no time limit. Nothing writes when the time runs out:
 -- a round whose ends_at has passed counts as ended (core/votes.py).

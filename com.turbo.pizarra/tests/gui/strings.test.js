@@ -20,7 +20,7 @@ test('no string is empty', () => {
 
 test('every error code has a string, in both languages', async () => {
   // The back end's codes are read from backend/core/errors.py, so a new code
-  // there fails here until it has its text (pizarra-frontend.md, section 20).
+  // there fails here until it has its text (whiteboard-frontend.md, section 20).
   const { readFileSync } = await import('node:fs');
   const py = readFileSync(new URL('../../backend/core/errors.py', import.meta.url), 'utf8');
   const block = /CODES = \(([^)]*)\)/.exec(py)[1];

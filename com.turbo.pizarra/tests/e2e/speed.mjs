@@ -1,4 +1,4 @@
-// The smoothness gate of step 3 (pizarra-plan.md): a board with 500 elements
+// The smoothness gate of step 3 (whiteboard-plan.md): a board with 500 elements
 // opens in under 2 seconds, and 95% of frames take under 16 ms while panning and
 // zooming with 1,000 elements.
 //
@@ -7,8 +7,8 @@
 //
 // It seeds two boards through the real scripts/run.sh (create_board, then sync in
 // parts under the 100 KB field cap), opens each in agent-browser as the admin and
-// reads two things the page records: the "pizarra:open" mark (from the start of
-// the page load to tools on) and pizarraDebug.frames() (how long each drawn frame
+// reads two things the page records: the "whiteboard:open" mark (from the start of
+// the page load to tools on) and whiteboardDebug.frames() (how long each drawn frame
 // took). With --url, BASE is the trick's address in a browser already signed in
 // as the admin, and DIR is that install's data folder. Never in CI.
 import { spawn, execFileSync } from 'node:child_process';
@@ -23,7 +23,7 @@ const trick = path.resolve(here, '../..');
 const repo = path.resolve(trick, '..');
 const args = process.argv.slice(2);
 const arg = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
-const session = `pizarra-speed-${process.pid}`;
+const session = `whiteboard-speed-${process.pid}`;
 const OPEN_RUNS = 3;
 
 function ab(...a) {
@@ -120,12 +120,12 @@ function seed(data, name, count) {
 }
 
 const pct = (v, p) => { const s = [...v].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.round((p / 100) * (s.length - 1)))]; };
-const ready = `window.pizarraDebug && document.querySelector('.board-loading').hidden && performance.getEntriesByName('pizarra:open').length > 0`;
+const ready = `window.whiteboardDebug && document.querySelector('.board-loading').hidden && performance.getEntriesByName('whiteboard:open').length > 0`;
 
 async function openTime(base, board) {
   ab('open', 'about:blank'); // so the wait below never sees the last page
   ab('open', `${base}?board=${board}`);
-  return until(`(${ready}) && performance.getEntriesByName('pizarra:open')[0].startTime`);
+  return until(`(${ready}) && performance.getEntriesByName('whiteboard:open')[0].startTime`);
 }
 
 // From the whole board in view: zoom in to about 0.35 (text drawn, many stickies
@@ -135,16 +135,16 @@ const panZoom = `(async () => {
   const o = document.querySelector('.board-overlay'); const r = o.getBoundingClientRect();
   const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
   const frame = () => new Promise((res) => requestAnimationFrame(res));
-  const before = pizarraDebug.frames().length;
+  const before = whiteboardDebug.frames().length;
   const wheel = (dx, dy, ctrl) => o.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: cx, clientY: cy, deltaX: dx, deltaY: dy, ctrlKey: ctrl }));
-  const zoomTo = (target, n) => { const dy = -Math.log(target / pizarraDebug.camera().zoom) / 0.01 / n; for (let i = 0; i < n; i++) steps.push([0, dy, true]); };
+  const zoomTo = (target, n) => { const dy = -Math.log(target / whiteboardDebug.camera().zoom) / 0.01 / n; for (let i = 0; i < n; i++) steps.push([0, dy, true]); };
   const pan = (n) => { for (let i = 0; i < n; i++) steps.push([i < n / 2 ? 14 : -14, i < n / 2 ? 7 : -7, false]); };
   const steps = []; const zooms = [];
   const run = async () => {
     for (const [dx, dy, ctrl] of steps.splice(0)) {
       wheel(dx, dy, ctrl); await frame();
       const now = performance.now(); gaps.push(now - last); last = now;
-      zooms.push(pizarraDebug.camera().zoom);
+      zooms.push(whiteboardDebug.camera().zoom);
     }
   };
   const gaps = []; let last = performance.now();
@@ -152,7 +152,7 @@ const panZoom = `(async () => {
   zoomTo(1, 40); await run(); pan(160); await run();
   zoomTo(0.1, 60); await run();
   await frame();
-  const all = pizarraDebug.frames();
+  const all = whiteboardDebug.frames();
   const drawn = all.length - before;
   return { draw: all.slice(-drawn), gaps, drawn, minZoom: Math.min(...zooms), maxZoom: Math.max(...zooms) };
 })()`;
@@ -163,7 +163,7 @@ try {
   let base = arg('--url');
   let data = arg('--data');
   if (!base) {
-    tmp = mkdtempSync(path.join(tmpdir(), 'pizarra-speed-'));
+    tmp = mkdtempSync(path.join(tmpdir(), 'whiteboard-speed-'));
     data = tmp;
     execFileSync('bash', ['install.sh'], { cwd: trick, env: { PATH: process.env.PATH, HOME: process.env.HOME, TRICK_APP_SUPPORT: data } });
     const port = 9000 + Math.floor(Math.random() * 100);
@@ -208,9 +208,9 @@ try {
 }
 
 function assertCount(n) {
-  const got = evalJs('pizarraDebug.elements().length');
+  const got = evalJs('whiteboardDebug.elements().length');
   if (got !== n) {
-    const ids = evalJs('JSON.stringify(pizarraDebug.elements().map(e => e.id))');
+    const ids = evalJs('JSON.stringify(whiteboardDebug.elements().map(e => e.id))');
     throw new Error(`the board shows ${got} elements, not ${n}; unique ids ${new Set(JSON.parse(ids)).size}; first ${JSON.parse(ids).slice(0, 3)}`);
   }
 }

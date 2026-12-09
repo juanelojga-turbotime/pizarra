@@ -9,7 +9,7 @@ import { SHORTCUTS, shortcutsFor, toolForKey, keyOfTool } from '../../gui/ui/hel
 import { TOOLS } from '../../gui/ui/toolbar.js';
 import { exportBounds, exportScale, fileName } from '../../gui/png.js';
 import { mirrorOrder, mirrorName } from '../../gui/ui/mirror.js';
-import { tipsFor, tipsSeen, TIPS_KEY } from '../../gui/ui/tips.js';
+import { tipsFor, tipsSeen, TIPS_KEY, OLD_TIPS_KEY } from '../../gui/ui/tips.js';
 import { exportChoices } from '../../gui/ui/export.js';
 import { boardMenuItems } from '../../gui/ui/menu.js';
 import { pinch, toBoard } from '../../gui/canvas/camera.js';
@@ -92,7 +92,7 @@ test('the file is named after the board', () => {
   assert.equal(fileName('Sprint 14 retro'), 'Sprint 14 retro.png');
   assert.equal(fileName('Q3: plan / risks?'), 'Q3- plan - risks.png');
   assert.equal(fileName('  ..hidden  '), 'hidden.png');
-  assert.equal(fileName(''), 'Pizarra.png');
+  assert.equal(fileName(''), 'Whiteboard.png');
   assert.equal(fileName('x'.repeat(300)).length, 104);
   assert.equal(fileName('Retro de diseño 🎨'), 'Retro de diseño 🎨.png');
 });
@@ -151,7 +151,15 @@ test('three tips for those who can edit, "move around" for a viewer, none once s
   store.setItem(TIPS_KEY, 'done');
   assert.equal(tipsSeen(store), true);
   assert.equal(tipsSeen({ getItem() { throw new Error('closed'); } }), false);
-  assert.equal(TIPS_KEY, 'pizarra.tips.v1');
+  assert.equal(TIPS_KEY, 'whiteboard.tips.v1');
+});
+
+test('tips closed under the old Pizarra key stay closed, and the key moves', () => {
+  const mem = new Map([[OLD_TIPS_KEY, 'done']]);
+  const store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v), removeItem: (k) => mem.delete(k) };
+  assert.equal(tipsSeen(store), true);
+  assert.equal(mem.get(TIPS_KEY), 'done');
+  assert.equal(mem.has(OLD_TIPS_KEY), false);
 });
 
 // ---- pinch ----

@@ -18,7 +18,7 @@ def schema(path):
 
 class InstallTest(TrickCase):
     def db(self):
-        return os.path.join(self.data, "pizarra.db")
+        return os.path.join(self.data, "whiteboard.db")
 
     def test_fresh_install_makes_the_schema(self):
         conn = sqlite3.connect(self.db())
@@ -56,7 +56,7 @@ class InstallTest(TrickCase):
                               text=True, timeout=30)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         folder = os.path.join(home, "app_support", os.path.basename(TRICK))
-        self.assertTrue(os.path.isfile(os.path.join(folder, "pizarra.db")))
+        self.assertTrue(os.path.isfile(os.path.join(folder, "whiteboard.db")))
         with open(os.path.join(folder, "install.json")) as f:
             record = json.load(f)
         self.assertFalse(record["got_trick_app_support"])
@@ -69,3 +69,40 @@ class InstallTest(TrickCase):
                               capture_output=True, text=True, timeout=30)
         self.assertEqual(proc.returncode, 0)
         self.assertTrue(os.path.isfile(self.db()))
+
+
+class OldNameTest(TrickCase):
+    """The trick was called Pizarra: an old pizarra.db is taken over, once."""
+    install = False
+
+    def make_old(self):
+        conn = sqlite3.connect(os.path.join(self.data, "pizarra.db"))
+        try:
+            conn.execute("CREATE TABLE kept (x)")
+            conn.execute("INSERT INTO kept VALUES (42)")
+            conn.commit()
+        finally:
+            conn.close()
+
+    def test_install_renames_the_old_database(self):
+        self.make_old()
+        self.run_install()
+        self.assertFalse(os.path.exists(os.path.join(self.data, "pizarra.db")))
+        conn = sqlite3.connect(os.path.join(self.data, "whiteboard.db"))
+        try:
+            self.assertEqual(conn.execute("SELECT x FROM kept").fetchall(), [(42,)])
+            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 6)
+        finally:
+            conn.close()
+
+    def test_a_new_database_wins(self):
+        self.run_install()
+        self.make_old()
+        self.run_install()
+        self.assertTrue(os.path.exists(os.path.join(self.data, "pizarra.db")))
+        conn = sqlite3.connect(os.path.join(self.data, "whiteboard.db"))
+        try:
+            names = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            self.assertNotIn("kept", names)
+        finally:
+            conn.close()

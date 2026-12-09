@@ -1,5 +1,5 @@
 // The two canvases, their size and pixel ratio, and the frame loop
-// (pizarra-frontend.md, section 9, "Layers"). A layer is redrawn only when dirty.
+// (whiteboard-frontend.md, section 9, "Layers"). A layer is redrawn only when dirty.
 import { h } from '../ui/dom.js';
 import { makeCamera } from './camera.js';
 

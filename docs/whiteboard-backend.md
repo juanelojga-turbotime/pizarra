@@ -1,12 +1,12 @@
-# Pizarra: backend design for the MVP
+# Whiteboard: backend design for the MVP
 
 Status: draft for Juan, 5 Dec 2026. Written from a question session with Juan the same day. Updated 7 Dec 2026 for the FigJam design review: the selection lock, the admin and owner roles, voting, and no templates in the MVP. Updated again the same day: access by Pana user, the People list and managers. Updated 9 Dec 2026 for Groups (issue #73): the host-wide manager mark gives way to Groups and Group managers, and the manager request to the access request (issue #81).
 
-This file says how Pizarra's back end is built: the handlers, the database, sync and presence, every call, the rules each call checks, errors, housekeeping, limits and tests. It stands on its own, so a builder can work from it without the other documents open. Where it repeats `pizarra-tech.md`, the two must say the same thing.
+This file says how Whiteboard's back end is built: the handlers, the database, sync and presence, every call, the rules each call checks, errors, housekeeping, limits and tests. It stands on its own, so a builder can work from it without the other documents open. Where it repeats `whiteboard-tech.md`, the two must say the same thing.
 
-- What Pizarra does: `pizarra-product.md`. If this file disagrees with it about behaviour, the product document wins.
-- How the whole trick is built (front end, design system, gates, Backstage): `pizarra-tech.md`.
-- How the front end is built (drawing, editing, the sync loop, undo): `pizarra-frontend.md`.
+- What Whiteboard does: `whiteboard-product.md`. If this file disagrees with it about behaviour, the product document wins.
+- How the whole trick is built (front end, design system, gates, Backstage): `whiteboard-tech.md`.
+- How the front end is built (drawing, editing, the sync loop, undo): `whiteboard-frontend.md`.
 - Platform facts: `pana-platform.md`. Anything marked **unknown** there is marked the same here.
 
 It covers the MVP only. Section 17 lists what Phase 2 will need, so the MVP does not block it.
@@ -40,7 +40,7 @@ Agreed with Juan on 5 Dec 2026.
 |---|---|---|
 | 1 | This document | Standalone. It restates what it needs. |
 | 2 | Runtime | Python standard library for everything. `pull` and `sync` run as a lean Python start. A static Go binary replaces them only if the load gate fails (section 16). |
-| 3 | Database | One SQLite file, `pizarra.db`, in WAL mode. |
+| 3 | Database | One SQLite file, `whiteboard.db`, in WAL mode. |
 | 4 | Presence | One small JSON file per person per board. No shared presence file. |
 | 5 | Conflicts | The selection lock keeps two people off one element (section 9). Behind it, a change carries only the fields it changes, and last write wins **per field** of an element. |
 | 6 | Table rows and columns | Changed by list operations on the server (insert, delete, move). Only one person works on a table at a time now (the selection lock holds the whole table), but the operations stay because they are safe to repeat. |
@@ -56,7 +56,7 @@ Agreed with Juan on 5 Dec 2026.
 | 16 | Loading a big board | Pages by element id with an `as_of` board version, then one catch-up `pull`. |
 | 17 | Panas | Same `sync` as the browser, but the server fills in what a Pana leaves out, and places new elements in a grid. One extra read call, `read_board_text`. |
 | 18 | Roles | Admin (the platform's `owner` caller), and per board one owner, editors and viewers. The owner is a column on the board, `owner_id` (a person id, migration 003; `owner_email` from migration 002 is kept in step); `members.role` stays `editor` or `viewer`. Added 7 Dec 2026. |
-| 21 | People and managers | The `people` table, added by migration 002, is the host's People list: one row per person, with a Pizarra person id (migration 003). A person is their Pana user (`TRICK_CALLER_ID`) once they have called; the email is only the hidden key that matches a row added from the Circle on its first call. Calls name people by person id, never by email (issue #14, 7 Dec 2026). Members are picked from it. Since 0.14.0, Groups (decision 22) decide who may create boards; `people.manager` is no longer read. The admin adds people from the host's Circle through `read_circle`. Added 7 Dec 2026. |
+| 21 | People and managers | The `people` table, added by migration 002, is the host's People list: one row per person, with a Whiteboard person id (migration 003). A person is their Pana user (`TRICK_CALLER_ID`) once they have called; the email is only the hidden key that matches a row added from the Circle on its first call. Calls name people by person id, never by email (issue #14, 7 Dec 2026). Members are picked from it. Since 0.14.0, Groups (decision 22) decide who may create boards; `people.manager` is no longer read. The admin adds people from the host's Circle through `read_circle`. Added 7 Dec 2026. |
 | 22 | Groups | Two tables, `groups` and `group_people`, and `boards.group_id` (migration 006). Every board belongs to one Group. Every Group member may create boards in it; a Group manager gets the role `group_manager` on every board of that Group, ranked like owner. The admin keeps the Groups and picks Group managers; the admin and a Group's managers add and remove its people. Added 9 Dec 2026 (issue #73). |
 | 19 | Selection lock | Whatever a person has selected is held for them through their presence file. It replaces the text lock. Added 7 Dec 2026. |
 | 20 | Voting | Two tables, `vote_rounds` and `votes`, and four events. Votes are stored with their voter, but no call ever returns who voted for what. Added 7 Dec 2026. A round may have a time limit (`ends_at`, migration 004) and then ends by itself, with nothing written when the time runs out. Added 8 Dec 2026 (step 14). |
@@ -67,7 +67,7 @@ From `pana-platform.md`, section 2.
 
 - **One process per call.** The server runs `bash <handler>` in the trick folder for every query and event. There is no long-running process, no WebSocket and no push. Live features poll.
 - **Inputs in environment variables.** Event fields arrive as `TRICK_PAYLOAD_<KEY>`, each one JSON-encoded (a string keeps its quotes). Query parameters arrive as `TRICK_PARAM_<KEY>`, always raw strings. No stdin, no arguments.
-- **About 100 KB per input field.** Each event field and query parameter is its own environment variable, and Linux refuses to start a program when one variable is over 128 KiB. The handler never runs; Pana answers with an error. So Pizarra keeps every field under about 100 KB once encoded. The whole environment is capped at about 2 MB; over that the server answers 413. Replies go out on stdout and have no such cap. (Found 7 Dec 2026 from keypaste, which hit it; step 1 measures it on the host.)
+- **About 100 KB per input field.** Each event field and query parameter is its own environment variable, and Linux refuses to start a program when one variable is over 128 KiB. The handler never runs; Pana answers with an error. So Whiteboard keeps every field under about 100 KB once encoded. The whole environment is capped at about 2 MB; over that the server answers 413. Replies go out on stdout and have no such cap. (Found 7 Dec 2026 from keypaste, which hit it; step 1 measures it on the host.)
 - **30 seconds per call.** Over that the server answers 504 and kills the handler.
 - **Output** is one JSON document on stdout and exit 0. A non-zero exit or bad JSON gives a 500 with a generic message. Stderr goes only to the server's log.
 - **Field types** in the manifest are only `string`, `integer`, `number` and `boolean`. There is no list or object type. Every key in an event schema is required.
@@ -99,7 +99,7 @@ From `pana-platform.md`, section 2.
       errors.py              error codes
       limits.py              every limit and default size, in one place
     migrations/001_init.sql  002_roles_and_votes.sql  003_person_ids.sql  ... (numbered)
-  gui/ ...                   see pizarra-tech.md
+  gui/ ...                   see whiteboard-tech.md
   tests/ ...                 see section 15
 ```
 
@@ -122,7 +122,7 @@ Nothing else in it writes to stdout.
 ### The lean start (`hot.py`)
 
 - Runs with `python3 -I -S`: no user site, no `site` module, no environment-driven paths.
-- Imports only `os`, `sys`, `json`, `sqlite3`, `time` and Pizarra's own `core` modules. No `re`, `datetime`, `hashlib`, `logging` or `pathlib`, because each one adds start-up time.
+- Imports only `os`, `sys`, `json`, `sqlite3`, `time` and Whiteboard's own `core` modules. No `re`, `datetime`, `hashlib`, `logging` or `pathlib`, because each one adds start-up time.
 - The `core` modules follow the same rule, because `hot.py` imports them.
 - `app.py` may import any standard library module.
 
@@ -256,7 +256,7 @@ CREATE TABLE votes (
 );
 
 -- 003_person_ids.sql (issue #14, 7 Dec 2026)
-ALTER TABLE people ADD COLUMN id TEXT;            -- Pizarra person id; calls use it
+ALTER TABLE people ADD COLUMN id TEXT;            -- Whiteboard person id; calls use it
 CREATE UNIQUE INDEX people_by_id ON people (id);
 ALTER TABLE members ADD COLUMN person_id TEXT;    -- people.id
 CREATE UNIQUE INDEX members_by_person ON members (board_id, person_id);
@@ -296,7 +296,7 @@ Migration 003 gives every `people` row a random id, then fills `members.person_i
 - **Who a person is.** Once bound, a person is found by `caller_id` (their Pana user) only. The email matters only while `caller_id` is null: it is how the first call finds the row the admin added from the Circle. The email is stored but never shown to anyone except the admin, in the People list, as a second line. If a person's Pana email changes later, they stay the same person; the stored email is not rewritten.
 - **Groups** are `groups` rows; who is in a Group is `group_people`. A person can be in many Groups, or in none. A **Group manager** is a `group_people` row with `manager = 1`. Every board has a `group_id`. The admin is in no Group and passes every Group check. A Group with any board, Trash included, cannot be deleted (`group_not_empty`); boards do not move between Groups in this version.
 - **Asking for access** (issue #81, replacing issue #66). A person in no Group can ask with `request_access`: it sets `access_requested_at` once, and asking again keeps the first time but replaces the note. `add_group_person` clears it (and the note), and so does `dismiss_access_request`; after a Dismiss the person can ask again. A rename keeps it. Removing the person removes it with the row. A person already in a Group gets `requested: false`, and nothing is stored. The request does not wake the host's Pana in this version.
-- **Members come from `people`.** `set_member` refuses a person id that is not in `people`. `members.caller_id` and `members.display_name` from migration 001 are no longer read: identity and names live in `people`. New rows get null and `''`. Migration 002 copies each bound `members` row into `people` (as `visit`, with its display name and caller id) so step 2's boards keep working. Members who never opened Pizarra are copied as `circle` rows with their name and no caller id, and are bound on their first visit. Step 2's boards have no owner (the admin made them), so no one was marked as a manager.
+- **Members come from `people`.** `set_member` refuses a person id that is not in `people`. `members.caller_id` and `members.display_name` from migration 001 are no longer read: identity and names live in `people`. New rows get null and `''`. Migration 002 copies each bound `members` row into `people` (as `visit`, with its display name and caller id) so step 2's boards keep working. Members who never opened Whiteboard are copied as `circle` rows with their name and no caller id, and are bound on their first visit. Step 2's boards have no owner (the admin made them), so no one was marked as a manager.
 - `boards.version` goes up by one for each `sync` call that changes something. Every element that call changed gets that number in `elements.version`.
 - `boards.floor_version` is the highest version whose tombstones have been removed (section 8, "Tombstones and reload").
 - `boards.element_count` counts live elements. It is kept in step inside the same transaction as each change, so the limit check does not count rows on every call.
@@ -319,7 +319,7 @@ Migration 003 gives every `people` row a random id, then fills `members.person_i
 - **Additive only.** New tables, new columns with a default, new indexes. A migration never drops a table or column and never rewrites board data. If a change ever needs more, it is a new table filled from the old one, and the pull request says that rolling back is unsafe.
 - **A copy before each migration.** Before applying a migration to an existing database, the runner copies it with SQLite's online backup API to `backups/pre-migration-<number>-<date>.db` in the data folder. The last 3 copies are kept. This is not a backup plan, only a way back from a bad migration (section 18).
 - **The migrations so far.** `001_init` (boards, members, elements), `002_roles_and_votes` (the People list, roles, voting), `003_person_ids` (person ids), `004_vote_timer` (`vote_rounds.ends_at`, 8 Dec 2026; a rollback to 0.12.x ignores it, and a timed round then runs until someone ends it), `005_manager_request` (`people.manager_requested_at`, 9 Dec 2026, issue #66; a rollback to 0.13.x ignores it, and open requests are then not shown until the code comes back), `006_groups` (`groups`, `group_people`, `boards.group_id`, `people.access_requested_at` and `access_note`, 9 Dec 2026, issues #73 and #81; a rollback to 0.13.x ignores the Groups and reads `people.manager` again, which 006 leaves as it was; boards it makes then have no Group, and `install.sh`'s repair step puts them in "Pana team" when 0.14.0 comes back; manager marks and requests it makes are not carried over).
-- `uninstall.sh` leaves the data folder alone unless asked. The builder scaffold's `uninstall.sh` deletes it; Pizarra's does not.
+- `uninstall.sh` leaves the data folder alone unless asked. The builder scaffold's `uninstall.sh` deletes it; Whiteboard's does not.
 
 ## 6. Element format
 
@@ -635,7 +635,7 @@ Inputs that are lists or objects travel as one `string` field holding JSON. Quer
 | `read_board_text` | `board_id` | viewer | The board as plain text, for Panas (below). |
 | `list_members` | `board_id` | viewer | `members`: the admin row first (`admin: true`, display name, cannot be removed), then the board's Group managers other than the owner (`group_manager: true`, `id`, `display_name`, `group_name`; fixed rows, not removable here; a Group manager who also has a `members` row is listed only here, and the row keeps its role unseen), then the owner (`owner: true`), then the other members by display name: `id` (the person id), `display_name`, `role`, `joined` (whether their `people.caller_id` is bound), all from `people`. No email. The admin row has `id` null. Also `me`: the caller's person id, or `"admin"` for the admin. |
 | `list_people` | none | a Group manager, the owner of a live board, or the admin | `people`: every row by display name: `id`, `display_name`, `joined`. Only the admin also gets `email`, `source`, `seen_at` and `groups` (each person's Group ids, with `manager`). The admin and Group managers also get `access_requested_at` and `access_note` (null and `''` when there is no open request). Owners and Group managers use it as the picker in the members panel and in "Add people" to a Group. Also `circle`: the host's Circle people whose email is not in `people`, each `key` (the first 16 hex characters of the SHA-256 of the lowercased email) and `display_name`, plus `email` for the admin only; and `circle_ok`. Circle names lose control characters, and an email listed twice comes once. An empty Circle name stays empty for everyone but the admin, who sees the part of the email before the `@` instead; `add_circle_member` stores it empty, and the person's first call fills it from their email (section 11). The Circle is read with a 2 s timeout; if it fails, `circle` is empty and `circle_ok` is false, and the call still succeeds. |
-| `read_circle` | none | admin only | The host's Circle: `people`, a list of `display_name` and `email`, each with `listed` (already in `people`). It calls `GET /tricks/com.pana.panas/_api/queries/get_circle` on the host over the loopback, with a 5 s timeout. The address is `http://127.0.0.1:<WEBHOOK_PORT>`: every handler inherits `WEBHOOK_PORT` from the server, and 8443, the platform's default, is the fallback (`pana-platform.md`, section 3, 7 Dec 2026). `PIZARRA_CIRCLE_URL` overrides the whole address in tests and the dev server. Not documented for tricks; any failure answers `circle_unavailable`. |
+| `read_circle` | none | admin only | The host's Circle: `people`, a list of `display_name` and `email`, each with `listed` (already in `people`). It calls `GET /tricks/com.pana.panas/_api/queries/get_circle` on the host over the loopback, with a 5 s timeout. The address is `http://127.0.0.1:<WEBHOOK_PORT>`: every handler inherits `WEBHOOK_PORT` from the server, and 8443, the platform's default, is the fallback (`pana-platform.md`, section 3, 7 Dec 2026). `WHITEBOARD_CIRCLE_URL` overrides the whole address in tests and the dev server. Not documented for tricks; any failure answers `circle_unavailable`. |
 | `list_groups` | none | anyone (the list is filtered) | `groups`, by name: `id`, `name`, `count` (people in it), `boards` (live boards in it), `managers` (person id and name), `manager` (whether the caller manages it), and `people` (person id, display name, `manager`, `joined`) for the Groups the caller manages; every Group, with its people, for the admin. A person sees only the Groups they are in; someone in no Group gets an empty list. |
 | `list_trash` | none | anyone (the list is filtered) | `boards`: the boards in Trash that the caller owns, plus, for a Group manager, every board in Trash of the Groups they manage (all, for the admin), newest deletion first: `id`, `name`, `element_count`, `deleted_at`, and `days_left`, the days before housekeeping deletes it for good, rounded up (15 just after the delete, 1 on its last day, 0 once it is due). Someone who owns nothing in Trash gets an empty list. |
 | `overview` | none | admin only | `schema_version`, board count, element count, database size. Cheap; for Backstage's health check. |
@@ -727,7 +727,7 @@ The server sets these from a signed token on every call. The guest's screen cann
 | `TRICK_CALLER_EMAIL` | not set | the guest's email |
 | `TRICK_CALLER_PERMISSION` | not set | always `edit` today; ignored |
 
-- `owner` is the platform's word for the person who runs the host's Pana. In Pizarra that person is the **admin**. A board's **owner** is Pizarra's own idea (`boards.owner_id`) and has nothing to do with this value.
+- `owner` is the platform's word for the person who runs the host's Pana. In Whiteboard that person is the **admin**. A board's **owner** is Whiteboard's own idea (`boards.owner_id`) and has nothing to do with this value.
 - A missing or unknown `TRICK_CALLER_ROLE` is refused (`no_caller`).
 - The handler cannot tell a person's click from their Pana's action. Both arrive the same way. That is fine: a Pana has its person's rights.
 
@@ -767,7 +767,7 @@ The roles rank viewer < editor < owner = group_manager < admin. A `group_manager
 | `list_trash` | anyone (it lists only the boards the caller owns and, for a Group manager, those of the Groups they manage, or all for the admin) |
 | `add_person`, `set_person`, `remove_person`, `read_circle`, `set_admin_name`, `overview`, `housekeeping`, `create_group`, `rename_group`, `delete_group`, `set_group_manager` | admin only |
 
-- Anyone who can reach the trick is someone the admin shared Pizarra with in Pana: the platform refuses everyone else before the handler runs. A trick cannot start or revoke a share, so Pizarra never tries.
+- Anyone who can reach the trick is someone the admin shared Whiteboard with in Pana: the platform refuses everyone else before the handler runs. A trick cannot start or revoke a share, so Whiteboard never tries.
 - Being in a Group is not a role on a board. `group_manager` is a role, but is never stored in `members`: it comes from `group_people`. The admin passes every Group check.
 - Pana's calls (`read_board_text`, server-side placement through `sync`, `create_board`) use the same `board_role` and Group checks, so a Pana acts as its person and nothing more.
 - Nobody can remove the admin or give the admin a role: `set_member` and `remove_member` refuse `admin`. The owner cannot be removed or have their role changed except through `set_owner` (`owner_fixed`).
@@ -806,7 +806,7 @@ Every failure is `{"ok": false, "error": "<code>", "detail": "<English sentence>
 | `internal` | Anything unexpected. The traceback goes to stderr. |
 
 - In `sync`, refused changes use the same codes, one per change, in `refused`.
-- HTTP errors from the platform (400, 410, 413, 500, 504) never reach this format; the GUI handles them separately, as `pizarra-tech.md` says.
+- HTTP errors from the platform (400, 410, 413, 500, 504) never reach this format; the GUI handles them separately, as `whiteboard-tech.md` says.
 
 ## 13. Limits
 
@@ -848,7 +848,7 @@ The product targets are 500 elements to open in under 2 seconds and 1,000 to sta
 ### When it runs
 
 - **Inside normal calls.** Any call handled by `app.py` reads `meta.last_housekeeping`. If it is more than an hour old, the call claims the run by setting it to now in a short `BEGIN IMMEDIATE` transaction (only one caller wins), answers its own request first in memory, then cleans with a budget of about 2 seconds, then prints its answer. Work left over waits for the next run. `pull` and `sync` never do housekeeping.
-- **A weekly routine** on the host's Pana calls the `housekeeping` event, so a Pizarra nobody opens still cleans up. Each run wakes the Pana and costs a little in tokens, which is why it is weekly. The skill doc tells the admin's Pana how to set it up.
+- **A weekly routine** on the host's Pana calls the `housekeeping` event, so a Whiteboard nobody opens still cleans up. Each run wakes the Pana and costs a little in tokens, which is why it is weekly. The skill doc tells the admin's Pana how to set it up.
 - Removing a big board, or many tombstones, is done in chunks of 2,000 rows, each in its own short write transaction, so one run never holds the write lock for long. A board restored while its rows are being removed is checked again inside the last transaction and kept.
 - A failure inside housekeeping is logged and never fails the call that ran it.
 - The numbers (15 days, 24 hours, one hour) are `TRASH_DAYS`, `TOMBSTONE_SECONDS` and `PRESENCE_FILE_SECONDS` in `core/limits.py`. The code is `core/housekeeping.py`; `hot.py` does not import it.
@@ -885,7 +885,7 @@ Tests stay out of `gui/`, because everything under `gui/` is served and scanned 
 - **Votes stay secret**: no answer of any call, to any caller, holds another person's votes or a voter's id, before or after the round ends.
 - **Retries**: every kind of change sent twice gives the same board and the same board version.
 - **People**: a first call adds a `visit` row named from the Circle, or from the email when the Circle has no name or fails, and never replaces a name already there; a Circle row is bound by email on the first call and keeps its person id; a second Pana user with the same email gets `identity_mismatch` and no row; a Pana user whose email changed stays the same person; no member call returns an email; `set_member` refuses a person id not in `people`; migration 003 gives every person, member and owner a person id with nothing lost; `remove_person` leaves no `members` row and gives their boards to the admin; `pull` and `sync` never write `people`. `read_circle` is tested against a fake `get_circle` on a local port, including a failure. `list_people` offers only Circle people not in `people`, hides their email from a manager, and still answers when the Circle fails; `add_circle_member` adds the person once, refuses a wrong key and a non-owner, and keeps the People limit.
-- **Groups** (issues #75, #76 and #81): every row of the rights table in `pizarra-product.md` section 3 is a test, as the admin, a Group manager, a Group member and a guest outside the Group. Migration 006 run on a copy of a 0.13.x database keeps every board, member and owner, puts every board in "Pana team", makes the old managers its managers, and leaves no access request behind (a waiting manager request is not copied); a board with no `group_id`, as a rollback to 0.13.x makes, is in "Pana team" after `install.sh` runs again. A Group member creates a board only in their own Group; a person in no Group gets `not_in_group`; a Group manager sees, opens, changes and hands over every board of their Group without a `members` row, and gets `not_member` on a board of another Group; a Group member who is not a manager cannot add people (`not_manager`); a Group manager cannot create, rename or delete a Group, pick managers or take another Group manager out of the Group (`admin_only`); `list_trash` shows a Group manager the Group's boards in Trash, and they restore them; `delete_group` refuses a Group with boards, Trash included; `remove_group_person` and `remove_person` give the person's boards to the admin and keep them in their Group; `set_owner` hands to any member; `request_access` stores once, keeps the first time, refuses a long note, answers false for a person in a Group; `add_group_person` clears the request; the admin and every Group manager see the request; `request_manager` still works for one Release; no Group call returns an email except to the admin.
+- **Groups** (issues #75, #76 and #81): every row of the rights table in `whiteboard-product.md` section 3 is a test, as the admin, a Group manager, a Group member and a guest outside the Group. Migration 006 run on a copy of a 0.13.x database keeps every board, member and owner, puts every board in "Pana team", makes the old managers its managers, and leaves no access request behind (a waiting manager request is not copied); a board with no `group_id`, as a rollback to 0.13.x makes, is in "Pana team" after `install.sh` runs again. A Group member creates a board only in their own Group; a person in no Group gets `not_in_group`; a Group manager sees, opens, changes and hands over every board of their Group without a `members` row, and gets `not_member` on a board of another Group; a Group member who is not a manager cannot add people (`not_manager`); a Group manager cannot create, rename or delete a Group, pick managers or take another Group manager out of the Group (`admin_only`); `list_trash` shows a Group manager the Group's boards in Trash, and they restore them; `delete_group` refuses a Group with boards, Trash included; `remove_group_person` and `remove_person` give the person's boards to the admin and keep them in their Group; `set_owner` hands to any member; `request_access` stores once, keeps the first time, refuses a long note, answers false for a person in a Group; `add_group_person` clears the request; the admin and every Group manager see the request; `request_manager` still works for one Release; no Group call returns an email except to the admin.
 - **Two people at once**: interleaved changes to different elements survive; a change to an element someone else holds is refused as `held`; the earlier of two holds wins.
 - **Integration tests** run each handler with `bash scripts/run.sh` and `TRICK_*` variables, with a 30-second timeout, and check exit 0 and one JSON document on stdout. `install.sh` runs twice. The manifest is checked the way the validator and installer check it: `id`, `name`, `version`; `id` equals the folder name; handlers and scripts are executable; schema types are allowed; every query parameter is `string`; every call in section 10 is declared.
 - **Defaults in step**: the default sizes in `core/limits.py` match the GUI's copy.
@@ -895,7 +895,7 @@ Tests stay out of `gui/`, because everything under `gui/` is served and scanned 
 
 `tests/load.py` fakes 20 people on one board. It runs the real `scripts/run.sh`, one process per call as Pana does, in a fresh data folder that the real `install.sh` makes, so it never touches a live trick's data. Each fake person pulls once a second with presence; every 6 seconds each one sends a `sync` with one new sticky and a move of their last one, about 200 creates a minute in all, every call far under 100 KB. It runs for 5 minutes (`--seconds` and `--people` change that) and reports the median and 95th percentile time of `pull` and `sync`, errors, the host's CPU (from `/proc/stat`) and the calls' own CPU (their user and system time).
 
-Pass mark (`pizarra-plan.md`, step 3): 95th percentile under 250 ms for `pull` and under 500 ms for `sync`, no errors, and the trick's handlers using under half of the host's CPU. If it fails, section 16 applies. What the data-changed signal costs is measured on the host by hand, as `load.py` calls the handlers directly.
+Pass mark (`whiteboard-plan.md`, step 3): 95th percentile under 250 ms for `pull` and under 500 ms for `sync`, no errors, and the trick's handlers using under half of the host's CPU. If it fails, section 16 applies. What the data-changed signal costs is measured on the host by hand, as `load.py` calls the handlers directly.
 
 ### Running them
 
@@ -903,17 +903,17 @@ Pass mark (`pizarra-plan.md`, step 3): 95th percentile under 250 ms for `pull` a
 bash tests/run.sh
 ```
 
-- It runs locally and in GitHub Actions for every pull request, and Pana runs it on the host against `.beta` for the steps that need a host check (`pizarra-plan.md`, section 3). Each build step's "Done when" includes it passing.
+- It runs locally and in GitHub Actions for every pull request, and Pana runs it on the host against `.beta` for the steps that need a host check (`whiteboard-plan.md`, section 3). Each build step's "Done when" includes it passing.
 - **GitHub Actions** in the trick's repo runs the same command on every pull request, with Python 3.12 and Node 22 to match the host, so Juan sees a failure before merging. Backstage does not read GitHub checks; this is for Juan, not for Backstage.
 - The load gate runs by hand, on the host, in the first test steps and after any change to `hot.py` or `core/`.
 
 ## 16. If the lean Python start is too slow
 
-If the load gate fails with the lean Python start, `pull` and `sync` move to a static Go binary, `bin/pizarra-sync`, built for `x86_64` Linux with `CGO_ENABLED=0` and a pure-Go SQLite driver.
+If the load gate fails with the lean Python start, `pull` and `sync` move to a static Go binary, `bin/whiteboard-sync`, built for `x86_64` Linux with `CGO_ENABLED=0` and a pure-Go SQLite driver.
 
-- **Same contract.** It reads the same environment variables, opens the same `pizarra.db` with the same settings, reads and writes the same presence files, applies the same rules, and prints the same JSON. Sections 6 to 9, 11 and 12 are its specification.
+- **Same contract.** It reads the same environment variables, opens the same `whiteboard.db` with the same settings, reads and writes the same presence files, applies the same rules, and prints the same JSON. Sections 6 to 9, 11 and 12 are its specification.
 - **Same tests.** The integration tests call `scripts/run.sh`, so they run unchanged against the binary. They are the proof that the two behave the same.
-- **Only `run.sh` changes**: `pull|sync) exec "$DIR/bin/pizarra-sync" "$NAME" ;;`.
+- **Only `run.sh` changes**: `pull|sync) exec "$DIR/bin/whiteboard-sync" "$NAME" ;;`.
 - **Built outside the host**, by a GitHub Actions job in the trick's repo or on Juan's computer, and committed with the executable bit. Pana cannot rebuild it. Each build step that changes it says how it was built.
 - Everything else stays in Python.
 
@@ -932,14 +932,14 @@ Kept in mind so the MVP does not block them. None of this is built in the MVP.
 
 ## 18. Risks and open points
 
-- **No backup in the MVP.** Board data lives only in the host's data folder. Backstage backs it up before each release switch, and Pizarra copies the database before each migration, but nothing protects against a lost host or a bad delete from Trash after 15 days. Backup is planned for Phase 2.
+- **No backup in the MVP.** Board data lives only in the host's data folder. Backstage backs it up before each release switch, and Whiteboard copies the database before each migration, but nothing protects against a lost host or a bad delete from Trash after 15 days. Backup is planned for Phase 2.
 - **The load gate.** If neither the lean Python start nor the binary passes, polling slows for everyone.
 - **The data-changed signal.** Whether it reaches a guest's frame is **unknown**. The once-a-second poll does not depend on it.
 - **Clocks.** Presence freshness, the selection lock and housekeeping use the host's clock only, never the browser's, so people's clocks do not matter.
 - **The owner or the admin can delete a board.** Trash keeps it 15 days. Data in Trash still uses the host's disk.
 - **Host offline** means its boards are offline: with one company host, every board at once.
 - **Panas and votes.** A Pana that does not label itself with `via: "pana"` can vote as its person. Only the skill doc stops it.
-- **The admin can read votes.** Votes are stored with their voter in the host's database. Pizarra never shows them, but the admin can open the file.
+- **The admin can read votes.** Votes are stored with their voter in the host's database. Whiteboard never shows them, but the admin can open the file.
 - **Pana costs.** The weekly housekeeping routine wakes the host's Pana once a week. Whether a guest's events also wake it is **unknown**.
 - **Reading the Circle.** `read_circle` uses the Circle trick's `get_circle` over the loopback, which is not documented for tricks and can change. If it breaks, "Add from Circle" and `add_circle_member` fail with `circle_unavailable`, `list_people` answers with `circle_ok: false`, and people join the People list only on their first visit, named from their email.
 - **Email as the key before a first visit.** The Circle and Pana's share list give emails only, and a Circle entry has no Pana user id (`pana-platform.md`, section 3, 7 Dec 2026). So a person added from the Circle is matched by email on their first call; after that the Pana user id is the key. If a person's Pana email changes before their first visit, the admin's row does not match and a second, `visit` row is made; the admin removes the old one.

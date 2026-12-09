@@ -1,4 +1,4 @@
-// Banner and Toast (pizarra-frontend.md, sections 15 and 20). Every error code has
+// Banner and Toast (whiteboard-frontend.md, sections 15 and 20). Every error code has
 // its own string; the handler's English detail goes to the console only.
 import { h } from './dom.js';
 import { icon } from '../icons.js';
@@ -52,9 +52,9 @@ function noticeHost() {
   if (top) {
     return top.querySelector('.pana-dialog__content, .pana-bottom-sheet__body') || top;
   }
-  let region = document.querySelector('.pizarra-notice-region');
+  let region = document.querySelector('.whiteboard-notice-region');
   if (!region) {
-    region = h('div', { className: 'pizarra-notice-region', 'aria-live': 'polite' });
+    region = h('div', { className: 'whiteboard-notice-region', 'aria-live': 'polite' });
     document.body.append(region);
   }
   return region;
@@ -85,7 +85,7 @@ function noticeBanner(message, { kind = 'info', action, onAction, duration = 500
   // The text goes in just after the Banner, so its live role already exists
   // when the text appears and screen readers announce it.
   const description = h('div', { className: 'pana-banner__description' });
-  const el = h('div', { className: 'pana-banner-frame pana-banner-frame--med pizarra-notice',
+  const el = h('div', { className: 'pana-banner-frame pana-banner-frame--med whiteboard-notice',
     role: kind === 'error' ? 'alert' : 'status' },
   h('div', { className: `pana-banner pana-banner--${kind} pana-banner--center` },
     h('div', { className: 'pana-banner__content' }, description),
@@ -94,7 +94,7 @@ function noticeBanner(message, { kind = 'info', action, onAction, duration = 500
     const host = noticeHost();
     host.prepend(el);
     const ms = kind !== 'error' ? duration
-      : host.classList.contains('pizarra-notice-region') ? ERROR_MS : 0;
+      : host.classList.contains('whiteboard-notice-region') ? ERROR_MS : 0;
     if (!timer && ms > 0) timer = setTimeout(dismiss, ms);
   };
   const handle = { dismiss, el, place };

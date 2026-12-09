@@ -160,7 +160,7 @@ class GetBoardTest(BoardCase):
         ids = ["%016d" % i for i in range(25)]
         with self.db() as conn:
             seed(conn, self.board, ids, size=100)
-        app = load_module("pizarra_app_paging", os.path.join(BACKEND, "app.py"))
+        app = load_module("whiteboard_app_paging", os.path.join(BACKEND, "app.py"))
         seen, cursor, pages = [], "", 0
         while True:
             out = io.StringIO()

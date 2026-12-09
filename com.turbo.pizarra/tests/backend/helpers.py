@@ -34,7 +34,7 @@ class TrickCase(unittest.TestCase):
     install = True
 
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="pizarra-test-")
+        self.tmp = tempfile.mkdtemp(prefix="whiteboard-test-")
         self.data = os.path.join(self.tmp, "data")
         os.makedirs(self.data)
         if self.install:
@@ -58,7 +58,7 @@ class TrickCase(unittest.TestCase):
         # A dead Circle address unless a test gives one: on the host, the 8443
         # fallback would reach Pana's real get_circle.
         env = {"TRICK_APP_SUPPORT": self.data, "TRICK_ID": "com.turbo.pizarra",
-               "PIZARRA_CIRCLE_URL": "http://127.0.0.1:9/no-circle-in-tests"}
+               "WHITEBOARD_CIRCLE_URL": "http://127.0.0.1:9/no-circle-in-tests"}
         env.update(caller(role, **who))
         if kind == "query":
             env["TRICK_QUERY"] = name

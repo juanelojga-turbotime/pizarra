@@ -79,7 +79,7 @@ test('bounds, pasted text and the clipboard holder', () => {
 
 test('a paste of 200 stickies is split into calls under 100 KB and lands whole', async () => {
   // 200 stickies with long text: about 400 KB of creates.
-  const long = 'Pizarra '.repeat(240);
+  const long = 'Whiteboard '.repeat(240);
   const items = Array.from({ length: 200 }, (_, i) => sticky(`s${i}`, { x: (i % 20) * 220, y: Math.floor(i / 20) * 220, text: text(long) }));
   const store = makeStore();
   const history = makeHistory({ get: (id) => store.get(id), send: (c) => store.apply(c) });

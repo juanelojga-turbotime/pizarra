@@ -1,4 +1,4 @@
-// Trash (pizarra-frontend.md, section 15; pizarra-product.md, section 6.7).
+// Trash (whiteboard-frontend.md, section 15; whiteboard-product.md, section 6.7).
 // Dialog or BottomSheet from the board list, for owners and the admin: a List of
 // the boards in Trash that the caller owns (all of them, for the admin), each
 // with its days left and "Restore". After TRASH_DAYS the host deletes a board

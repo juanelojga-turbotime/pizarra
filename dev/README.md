@@ -2,7 +2,7 @@
 
 Local tools. Nothing here ships: Backstage installs only `com.turbo.pizarra/`.
 
-## `server.py`: run Pizarra locally
+## `server.py`: run Whiteboard locally
 
 ```bash
 python3 dev/server.py
@@ -18,7 +18,7 @@ Then open `http://127.0.0.1:8765/tricks/com.turbo.pizarra/?as=admin`.
 - **Two people at once.** Open the same board in two tabs, one as `?as=admin` and one as a member (`?as=ana@example.com`). Each tab polls with `pull` once a second and sends its changes with `sync`, so each sees the other's stickies, presence and selection lock as on the host. After every `sync`, the server also sends `mano-trick-data-changed` to the open tabs, as Pana does, and they pull at once.
 - Each tab keeps one call open at a time; the server runs each call in its own thread and process, as Pana does.
 
-It runs the real handlers through `scripts/run.sh`, with Pana's environment contract and limits (128 KiB per variable, about 2 MiB in all, 30 s). Board data goes to `dev/data/`, which git ignores. Delete it to start empty. It is a stand-in: the real token, frame and SDK are checked on a `.beta` install (`docs/pizarra-plan.md`, section 4).
+It runs the real handlers through `scripts/run.sh`, with Pana's environment contract and limits (128 KiB per variable, about 2 MiB in all, 30 s). Board data goes to `dev/data/`, which git ignores. Delete it to start empty. It is a stand-in: the real token, frame and SDK are checked on a `.beta` install (`docs/whiteboard-plan.md`, section 4).
 
 ## `vendor_design.py`: the design system files
 
@@ -34,4 +34,4 @@ Builds `com.turbo.pizarra/gui/design/` from one tagged release of `github.com/ul
 python3 dev/bump_version.py BEFORE AFTER
 ```
 
-GitHub Actions runs it after each push to `release/next` that changes `com.turbo.pizarra/` (`.github/workflows/version-bump.yml`). It raises the patch number in `manifest.json` and prints the new version. It compares the checkout with the last commit that changed the version, not only with the push, so a run that GitHub cancelled is still counted by the next one. It does nothing when the trick did not change since the last version, or when the merge already raised the version by hand. Pull requests leave `version` alone (`docs/pizarra-plan.md`, section 3). Its tests: `python3 -m unittest discover -s dev -p 'test_*.py'`.
+GitHub Actions runs it after each push to `release/next` that changes `com.turbo.pizarra/` (`.github/workflows/version-bump.yml`). It raises the patch number in `manifest.json` and prints the new version. It compares the checkout with the last commit that changed the version, not only with the push, so a run that GitHub cancelled is still counted by the next one. It does nothing when the trick did not change since the last version, or when the merge already raised the version by hand. Pull requests leave `version` alone (`docs/whiteboard-plan.md`, section 3). Its tests: `python3 -m unittest discover -s dev -p 'test_*.py'`.

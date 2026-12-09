@@ -1,4 +1,4 @@
-"""Error codes (pizarra-backend.md, section 12).
+"""Error codes (whiteboard-backend.md, section 12).
 
 Every failure is {"ok": false, "error": <code>, "detail": <English sentence>}
 with exit 0. The GUI shows its own text for each code; a Pana reads the detail.

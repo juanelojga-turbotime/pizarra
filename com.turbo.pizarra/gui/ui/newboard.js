@@ -1,4 +1,4 @@
-// New board (pizarra-frontend.md, section 15). A name only: templates left the
+// New board (whiteboard-frontend.md, section 15). A name only: templates left the
 // MVP, and the dialog points to Pana for a ready layout. Managers and the admin.
 import { askName } from './panel.js';
 import { toastError } from './notices.js';

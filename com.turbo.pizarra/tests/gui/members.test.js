@@ -1,4 +1,4 @@
-// The members picker (pizarra-frontend.md, section 15): people are found by
+// The members picker (whiteboard-frontend.md, section 15): people are found by
 // name and named by their person id; the email plays no part.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

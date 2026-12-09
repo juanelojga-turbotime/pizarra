@@ -1,4 +1,4 @@
-// One wrapper per call (pizarra-frontend.md, section 5). Only this module calls the SDK.
+// One wrapper per call (whiteboard-frontend.md, section 5). Only this module calls the SDK.
 // It turns every failure into one shape, ApiError {code, detail, http}.
 // No DOM here: tests drive it under node with a fake SDK and fake timers.
 
@@ -57,13 +57,13 @@ export function makeApi(trick, { setTimer = setTimeout, clearTimer = clearTimeou
         throw new ApiError('server_error', 'The reply is not an object.', 200);
       }
       if (reply.ok === false) {
-        if (reply.detail) log.info?.(`pizarra: ${name}: ${reply.error}: ${reply.detail}`);
+        if (reply.detail) log.info?.(`whiteboard: ${name}: ${reply.error}: ${reply.detail}`);
         throw new ApiError(reply.error || 'internal', reply.detail || '', 200);
       }
       return reply;
     } catch (err) {
       const e = fromThrown(err);
-      if (e.code === 'bad_request') log.error?.(`pizarra: ${name}: ${e.detail}`);
+      if (e.code === 'bad_request') log.error?.(`whiteboard: ${name}: ${e.detail}`);
       throw e;
     } finally {
       clearTimer(timer);
@@ -95,7 +95,7 @@ export function makeApi(trick, { setTimer = setTimeout, clearTimer = clearTimeou
     housekeeping: () => call('event', 'housekeeping', {}),
     setAdminName: (displayName) => call('event', 'set_admin_name', { display_name: displayName }),
     setMyName: (displayName) => call('event', 'set_my_name', { display_name: displayName }),
-    // People are named by their Pizarra person id. The email travels only in
+    // People are named by their Whiteboard person id. The email travels only in
     // add_person, from the Circle to the handler: nobody types it.
     setMember: (boardId, personId, role) => call('event', 'set_member', { board_id: boardId, person_id: personId, role }),
     // A Circle person named by the opaque key list_people gave: joins People and the board at once.

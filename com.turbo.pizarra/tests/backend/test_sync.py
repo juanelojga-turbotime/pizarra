@@ -1,5 +1,5 @@
 """pull and sync: board versions, reload, presence and the selection lock
-(pizarra-backend.md, sections 8 and 9)."""
+(whiteboard-backend.md, sections 8 and 9)."""
 import io
 import json
 import os
@@ -106,7 +106,7 @@ class Clocked(SyncCase):
 
     def setUp(self):
         super().setUp()
-        self.hot = load_module("pizarra_hot_test", os.path.join(BACKEND, "hot.py"))
+        self.hot = load_module("whiteboard_hot_test", os.path.join(BACKEND, "hot.py"))
         self.clock = sys.modules["core.clock"]
         # Times in a test are seconds after `base`, well past the files setUp wrote.
         self.base = int(time.time()) + 1000

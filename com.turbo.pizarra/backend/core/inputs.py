@@ -1,4 +1,4 @@
-"""Reading call inputs (pizarra-backend.md, section 3, "Reading inputs").
+"""Reading call inputs (whiteboard-backend.md, section 3, "Reading inputs").
 
 Query parameters arrive raw in TRICK_PARAM_<KEY>; event fields arrive
 JSON-encoded in TRICK_PAYLOAD_<KEY>. hot.py imports this module, so it uses no

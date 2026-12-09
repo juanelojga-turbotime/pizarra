@@ -1,4 +1,4 @@
-// Voting (pizarra-frontend.md, section 10, "Voting mode"; pizarra-product.md,
+// Voting (whiteboard-frontend.md, section 10, "Voting mode"; whiteboard-product.md,
 // 6.14): the vote dialog, the voting bar, voting mode and the results.
 //
 // The `vote` object comes with every pull and sync reply and with each vote
@@ -69,7 +69,7 @@ export function openVoteDialog({ t, api, boardId, onStarted }) {
 //   onTimeUp() each second while a timed round shows 0:00, to ask for a pull
 //   (the round has ended on the server; its totals come with that pull).
 // readOnly: the phone view, which shows the bar and the results but cannot vote
-// (pizarra-frontend.md, section 10).
+// (whiteboard-frontend.md, section 10).
 export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, onTimeUp = () => {}, readOnly = false }) {
   let vote = null;        // the last vote object, with my calls applied
   let me = '';

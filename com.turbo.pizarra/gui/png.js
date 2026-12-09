@@ -1,4 +1,4 @@
-// PNG export (pizarra-frontend.md, section 17; product 6.8). The picture is
+// PNG export (whiteboard-frontend.md, section 17; product 6.8). The picture is
 // drawn in the browser on a canvas of its own, with the same scene code as the
 // board, always in full detail, on the board's background colour, with a
 // margin, at 1x or 2x. No grid, no selection, no other people's holds, no Pana
@@ -56,7 +56,7 @@ export function fileName(name) {
     .replace(/^[\s.-]+|[\s.-]+$/g, '')
     .slice(0, 100)
     .trim();
-  return `${clean || 'Pizarra'}.png`;
+  return `${clean || 'Whiteboard'}.png`;
 }
 
 // Draws the picture. els: the elements to draw (any order); opts: {tokens,

@@ -1,5 +1,5 @@
-// The voting timer's clock (pizarra-frontend.md, section 10, "Voting mode";
-// pizarra-product.md, 6.14). No DOM: tests drive it under node.
+// The voting timer's clock (whiteboard-frontend.md, section 10, "Voting mode";
+// whiteboard-product.md, 6.14). No DOM: tests drive it under node.
 //
 // The server answers `ends_in`, the whole seconds a round has left, so the
 // clocks of the host and of each browser never have to agree. Each browser

@@ -1,4 +1,4 @@
-// Address handling for the start screen and board links (pizarra-frontend.md,
+// Address handling for the start screen and board links (whiteboard-frontend.md,
 // section 4). No DOM: tests import it under node.
 
 // The address for a board (or the list, with id null), keeping every other

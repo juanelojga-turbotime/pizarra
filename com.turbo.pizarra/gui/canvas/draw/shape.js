@@ -1,4 +1,4 @@
-// Drawing a rectangle, ellipse or diamond (pizarra-frontend.md, section 9). The
+// Drawing a rectangle, ellipse or diamond (whiteboard-frontend.md, section 9). The
 // tint fills it, or nothing for "No fill"; the outline takes its colour from the
 // fill, or the strong border for "No fill". Its text is centred. When the text
 // needs more room than the shape has, the shape is drawn taller.

@@ -1,7 +1,7 @@
 name: version-bump
 
 # After a merge into release/next that changes the trick, raise the patch
-# number of `version` in com.turbo.pizarra/manifest.json (pizarra-plan.md,
+# number of `version` in com.turbo.pizarra/manifest.json (whiteboard-plan.md,
 # section 3). Pull requests leave `version` alone. main gets the new version
 # by fast-forward from release/next, so it needs no job of its own.
 # A push made with GITHUB_TOKEN starts no workflow, so this does not loop.

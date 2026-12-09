@@ -1,4 +1,4 @@
-// The text editor (pizarra-frontend.md, section 11): one contenteditable div in
+// The text editor (whiteboard-frontend.md, section 11): one contenteditable div in
 // the canvas's DOM layer, placed over the element's text frame and scaled with
 // the camera, with the canvas's font, size, line height and indents, so what you
 // type sits where the canvas draws it. The canvas skips that element's text

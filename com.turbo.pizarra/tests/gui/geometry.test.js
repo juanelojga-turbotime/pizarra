@@ -143,7 +143,7 @@ test('a text box frame keeps clear of its text, and its handles sit on that fram
   assert.deepEqual(handleScreen(cam, rect, { key: 'e', x: 10, y: 5 }), [10, 5]);
 });
 
-// Step 4: shapes and text boxes (pizarra-frontend.md, sections 9 to 11).
+// Step 4: shapes and text boxes (whiteboard-frontend.md, sections 9 to 11).
 import { shapeArea, shapeNeed, textFrame, textBoxSize, textTop, lineLeft, linkHit, resizeBox, hasText } from '../../gui/canvas/draw/frame.js';
 import { layoutText as layOut4 } from '../../gui/text/layout.js';
 

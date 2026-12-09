@@ -1,4 +1,4 @@
-// The board screen (pizarra-frontend.md, sections 6 to 15; mockup Board.dc.html).
+// The board screen (whiteboard-frontend.md, sections 6 to 15; mockup Board.dc.html).
 // It loads the board through get_board pages, then keeps it live with the sync
 // loop: changes made here are drawn at once and sent; other people's changes,
 // their presence and holds arrive with each pull. Stickies, shapes and text
@@ -118,7 +118,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   let selection = new Set();
   let held = new Map();
   const glow = new Map();
-  // Undo and redo of my own changes on this board (pizarra-frontend.md, section 12).
+  // Undo and redo of my own changes on this board (whiteboard-frontend.md, section 12).
   const history = makeHistory({
     get: (id) => store.get(id),
     send: (changes) => { store.apply(changes); sync?.kick(); },
@@ -126,7 +126,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   });
   let editSession = 0;          // each opened editor's changes join one step
 
-  // On a phone nobody edits, whatever their role (pizarra-frontend.md, section 16).
+  // On a phone nobody edits, whatever their role (whiteboard-frontend.md, section 16).
   const canEdit = () => !phone && (role === 'editor' || role === 'owner' || role === 'admin');
 
   // Text layout, measured with the canvas's own font.
@@ -212,7 +212,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   const hand = attachHand(canvas, area, { tool: () => toolbar.tool() });
   cleanups.push(() => hand.destroy());
 
-  // ---- voting (pizarra-frontend.md, section 10, "Voting mode") ----
+  // ---- voting (whiteboard-frontend.md, section 10, "Voting mode") ----
 
   // In voting mode the hand tool is on, so a drag on empty board still pans,
   // and a click on an element votes. My selection is cleared: I hold nothing.
@@ -1065,7 +1065,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       step ? { action: t('common.undo'), onAction: () => undoStep(step) } : {});
   }
 
-  // ---- undo and redo (pizarra-frontend.md, section 12) ----
+  // ---- undo and redo (whiteboard-frontend.md, section 12) ----
 
   // What undo or redo did: a Toast when part of it was left, as someone
   // changed it after me; the toolbar buttons follow.
@@ -1090,7 +1090,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     afterReplay(history.undoStep(step));
   }
 
-  // ---- copy, paste and duplicate (pizarra-frontend.md, section 13) ----
+  // ---- copy, paste and duplicate (whiteboard-frontend.md, section 13) ----
 
   // The selection (or `from`) with each selected section's contents now
   // (locked ones too), as copyItems keeps them.
@@ -1362,7 +1362,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     ? h('p', { className: 'board-phone-hint' }, t('phone.hint'))
     : h('div', { className: 'board-tools' }, undoGroup, toolbar.el, voting.button());
 
-  // ---- the hidden list (pizarra-frontend.md, section 18) ----
+  // ---- the hidden list (whiteboard-frontend.md, section 18) ----
 
   let focusId = null; // the element whose list item has the keyboard focus
   const inView = () => [...grid.query(viewRect(canvas.camera, canvas.width, canvas.height))]
@@ -1404,7 +1404,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   bottom.append(back.el, h('div', { className: 'board-bottom__row' }, h('span'), tools, phone ? null : mirror.el, zoom.el));
   if (phone) root.append(mirror.el);
 
-  // ---- the hint on an empty board (pizarra-frontend.md, section 19) ----
+  // ---- the hint on an empty board (whiteboard-frontend.md, section 19) ----
 
   const emptyHint = h('div', { className: 'board-empty', role: 'status', hidden: true });
   canvas.domLayer.append(emptyHint);
@@ -1428,7 +1428,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
         h('p', { className: 'pana-empty-state__description' }, body))));
   }
 
-  // ---- PNG export (pizarra-frontend.md, section 17) ----
+  // ---- PNG export (whiteboard-frontend.md, section 17) ----
 
   let lastExport = null;
   let exportPanel = null; // the open export dialog, closed with the board
@@ -1481,7 +1481,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     panel.el.addEventListener('close', () => { if (exportPanel === panel) exportPanel = null; });
   }
 
-  // ---- the shortcuts panel and the tips (pizarra-frontend.md, section 19) ----
+  // ---- the shortcuts panel and the tips (whiteboard-frontend.md, section 19) ----
 
   let helpPanel = null;
   function help() {
@@ -1565,7 +1565,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     voting.button();
   }
 
-  // pizarra-frontend.md, section 15: the board menu (ui/menu.js); who is here;
+  // whiteboard-frontend.md, section 15: the board menu (ui/menu.js); who is here;
   // "View only" for viewers.
   function renderChrome() {
     mirror.setLabel(board.name);
@@ -1810,7 +1810,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     return first;
   }
 
-  // pizarra-frontend.md, section 8: page by page, drawn as they arrive, then
+  // whiteboard-frontend.md, section 8: page by page, drawn as they arrive, then
   // the sync loop starts with a catch-up pull from as_of.
   async function load() {
     if (loading.hidden) {
@@ -1840,7 +1840,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     else canvas.setCamera(canvas.camera);
     loading.hidden = true;
     toolbar.setDisabled(false);
-    performance.mark('pizarra:open'); // open to tools on; the speed script reads it
+    performance.mark('whiteboard:open'); // open to tools on; the speed script reads it
     area.focus({ preventScroll: true });
     loaded = true;
     renderEmpty();
@@ -1870,7 +1870,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   }
 
   // A read-only view for the browser tests: the canvas is opaque to them.
-  window.pizarraDebug = {
+  window.whiteboardDebug = {
     elements: () => [...store.all()].map((el) => ({ ...el })),
     selection: () => [...selection],
     held: () => Object.fromEntries([...held].map(([id, p]) => [id, p.name])),
@@ -1916,7 +1916,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     lastExport: () => (lastExport ? { ...lastExport } : null),
     focused: () => focusId,
   };
-  cleanups.push(() => { delete window.pizarraDebug; });
+  cleanups.push(() => { delete window.whiteboardDebug; });
 
   load();
 

@@ -1,4 +1,4 @@
-// The probe screen (pizarra-plan.md, step 1). It checks what the platform gives
+// The probe screen (whiteboard-plan.md, step 1). It checks what the platform gives
 // the trick and builds one report to copy. Board text never comes through here;
 // every value is set with textContent.
 const PAYLOAD_KIB = [32, 64, 96, 100, 120, 127, 129, 256, 1024];
@@ -21,8 +21,8 @@ const KEYS = [
   ['modb', 'Ctrl/Cmd+B', (e) => mod(e) && e.code === 'KeyB'],
   ['modshiftl', 'Ctrl/Cmd+Shift+L', (e) => mod(e) && e.shiftKey && e.code === 'KeyL'],
 ];
-const LEAVE_ARMED = 'pizarra.probe.leaveArmed';   // sessionStorage: survives the reload
-const LEAVE_RESULT = 'pizarra.probe.leaveResult'; // localStorage
+const LEAVE_ARMED = 'whiteboard.probe.leaveArmed';   // sessionStorage: survives the reload
+const LEAVE_RESULT = 'whiteboard.probe.leaveResult'; // localStorage
 
 function mod(e) { return e.ctrlKey || e.metaKey; }
 

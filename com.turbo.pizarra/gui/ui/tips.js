@@ -1,14 +1,16 @@
-// First-use tips (pizarra-frontend.md, section 19; product 6.13; mockup
+// First-use tips (whiteboard-frontend.md, section 19; product 6.13; mockup
 // Workshop.dc.html): three Popovers the first time a board opens, each pointing
 // at what it is about: add a sticky (the sticky tool), move around (the hand
 // tool), ask your Pana (the board's name). "Next" goes on, "Got it" closes them
 // all. A viewer gets "move around" only. Once closed, they never show again in
-// this browser: localStorage, key pizarra.tips.v1, the only thing Pizarra keeps
+// this browser: localStorage, key whiteboard.tips.v1, the only thing Whiteboard keeps
 // in the browser. Never on a phone.
 import { h, newId } from './dom.js';
 import { keyOfTool } from './help.js';
 
-export const TIPS_KEY = 'pizarra.tips.v1';
+export const TIPS_KEY = 'whiteboard.tips.v1';
+// The trick was called Pizarra: a browser that closed the tips then keeps them closed.
+export const OLD_TIPS_KEY = 'pizarra.tips.v1';
 
 export const TIPS = [
   { id: 'sticky', title: 'tips.stickyTitle', text: 'tips.stickyText', role: 'editor', key: keyOfTool('sticky') },
@@ -33,7 +35,13 @@ export function tipParts(text, key) {
 
 // localStorage may be closed to the frame: then the tips show on each visit.
 export function tipsSeen(store = globalThis.localStorage) {
-  try { return store?.getItem(TIPS_KEY) === 'done'; } catch { return false; }
+  try {
+    if (store?.getItem(TIPS_KEY) === 'done') return true;
+    if (store?.getItem(OLD_TIPS_KEY) !== 'done') return false;
+    store.setItem(TIPS_KEY, 'done');
+    store.removeItem(OLD_TIPS_KEY);
+    return true;
+  } catch { return false; }
 }
 function markSeen(store = globalThis.localStorage) {
   try { store?.setItem(TIPS_KEY, 'done'); } catch { /* not kept */ }
