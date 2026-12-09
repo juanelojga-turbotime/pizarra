@@ -85,9 +85,11 @@ export function makeApi(trick, { setTimer = setTimeout, clearTimer = clearTimeou
     listMembers: (boardId) => call('query', 'list_members', { board_id: str(boardId) }),
     listPeople: () => call('query', 'list_people', {}),
     readCircle: () => call('query', 'read_circle', {}),
-    createBoard: (name) => call('event', 'create_board', { name }),
+    // group_id empty: the caller's one Group (issue #76); the picker for several is issue #78.
+    createBoard: (name, groupId = '') => call('event', 'create_board', { name, group_id: groupId }),
     renameBoard: (boardId, name) => call('event', 'rename_board', { board_id: boardId, name }),
-    duplicateBoard: (boardId, name) => call('event', 'duplicate_board', { board_id: boardId, name }),
+    duplicateBoard: (boardId, name, groupId = '') =>
+      call('event', 'duplicate_board', { board_id: boardId, name, group_id: groupId }),
     deleteBoard: (boardId) => call('event', 'delete_board', { board_id: boardId }),
     restoreBoard: (boardId) => call('event', 'restore_board', { board_id: boardId }),
     listTrash: () => call('query', 'list_trash', {}),

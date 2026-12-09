@@ -68,7 +68,7 @@ test('the Trash calls go out with their kinds and fields', async () => {
   await api.restoreBoard('B'.repeat(16));
   await api.listTrash();
   assert.deepEqual(calls, [
-    ['event', 'duplicate_board', { board_id: 'B'.repeat(16), name: 'Copy' }],
+    ['event', 'duplicate_board', { board_id: 'B'.repeat(16), name: 'Copy', group_id: '' }],
     ['event', 'delete_board', { board_id: 'B'.repeat(16) }],
     ['event', 'restore_board', { board_id: 'B'.repeat(16) }],
     ['query', 'list_trash', {}],

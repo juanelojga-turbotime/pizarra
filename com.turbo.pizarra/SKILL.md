@@ -1,6 +1,6 @@
 ---
 name: Pizarra
-description: Pizarra, a shared whiteboard trick meant to replace FigJam for the team. Release 0.13.0 lets a Pana work on boards from chat or a routine, as its person: read a board as text, add stickies, shapes, text, tables, sections and arrows that Pizarra lays out by itself, group stickies, draw flows, run votes (with a time limit), undo its last change, and set up retro and brainstorm boards. Boards have the People list, managers, owners, editors and viewers, locks, a selection lock, Trash and voting rounds, and everyone on a board sees changes live. Code lives in GitHub repo juanelojga-turbotime/pizarra (branch release/next). Use it when your person mentions Pizarra, the whiteboard, a board, a retro, a brainstorm, a flow on a board, its members or the People list.
+description: Pizarra, a shared whiteboard trick meant to replace FigJam for the team. Release 0.13.0 lets a Pana work on boards from chat or a routine, as its person: read a board as text, add stickies, shapes, text, tables, sections and arrows that Pizarra lays out by itself, group stickies, draw flows, run votes (with a time limit), undo its last change, and set up retro and brainstorm boards. Boards have the People list, Groups and their managers, owners, editors and viewers, locks, a selection lock, Trash and voting rounds, and everyone on a board sees changes live. Code lives in GitHub repo juanelojga-turbotime/pizarra (branch release/next). Use it when your person mentions Pizarra, the whiteboard, a board, a retro, a brainstorm, a flow on a board, its members or the People list.
 ---
 
 # Pizarra
@@ -17,8 +17,9 @@ What people do in the board itself, so you can point them to it: **Export as PNG
 
 - The **admin** is the person whose Pana runs Pizarra (Juan, the host). The admin sees every board and can do everything on it.
 - The **People list** holds everyone who may use Pizarra on this host. Each person has a Pizarra person id (`id`), and calls name people by it. A guest joins the list on their first visit; the admin can also add people from their Circle. Only the admin changes it.
-- A **manager** is a person in the People list with the manager mark. Only managers and the admin create boards.
-- Each board has one **owner**: the manager who created it (an admin board has none). The owner renames the board, adds and removes members, and can hand the board to another manager. The old owner stays as an editor.
+- A **Group** is a named set of people from the People list. Every board belongs to one Group. Everyone in a Group creates boards in it; a person in no Group cannot create boards. A person can be in several Groups.
+- A **Group manager** sees and runs every board of their Group, without being added to it: their role there is `group_manager`, with the same rights as the owner. Only the admin creates Groups and picks Group managers; the admin and a Group's managers add people to it and take them out.
+- Each board has one **owner**: the person who created it (an admin board has none). The owner renames the board, adds and removes members, and can hand the board to any other member. The old owner stays as an editor. When an owner leaves the Group or the People list, their boards go to the admin and stay in the Group.
 - An **editor** changes the board's content; a **viewer** can only look (and vote).
 - A person is their Pana user. On a guest's first call, their email (trimmed, lower case) finds the row the admin added from the Circle, and their Pana user id is tied to it; after that only the Pana user id counts. If that email's row is already tied to another Pana user, the call gets `identity_mismatch`; the admin fixes it by removing that person from the People list.
 - **You act as your person.** Every call you make has your person's role on that board, nothing more. If they are a viewer, you can only read and summarise. You are not a member of the board yourself. If your person is a guest (not the host), you reach Pizarra through the share, and the same calls and rules apply.
@@ -33,7 +34,7 @@ What people do in the board itself, so you can point them to it: **Export as PNG
 6. **Never vote.** A vote is a person's opinion. You may start or end a round if your person asks and their role allows, and read the results once a round has ended.
 7. **Remember what you changed**, for the rest of the conversation, so "undo that" works (see "Undo").
 8. **Answer in chat** with a short summary of what you did (what you added, where, what was refused), and a card that opens Pizarra on the board with `?board=<board id>`.
-9. **Ask before anything that changes who can see a board.** Adding or removing a member, changing a role, handing a board over, a manager mark, a Group or the People list: do it only when your person asks, naming the person and the role.
+9. **Ask before anything that changes who can see a board.** Adding or removing a member, changing a role, handing a board over, a Group, its managers or the People list: do it only when your person asks, naming the person and the role.
 10. Reading calls (`list_boards`, `list_trash`, `read_board_text`, `get_board`, `pull`, `list_members`, `list_people`, `list_groups`, `overview`) are always safe.
 
 ## Calls
@@ -42,12 +43,12 @@ Every call answers one JSON object. A failure is `{"ok": false, "error": "<code>
 
 ### Queries
 
-- `list_boards` (no inputs, anyone): `boards`, each with `id`, `name`, `role` (`admin`, `owner`, `editor` or `viewer`), `updated_at` (Unix seconds), `element_count`; newest first. All boards for the admin, only their own boards for a guest. Also `is_admin`, `is_manager`, `admin_name`, `my_name` (the caller's name; Pizarra names a guest from the Circle or their email on their first call), `in_trash` (how many of the caller's boards are in Trash), `manager_requested` (the guest has asked the admin to make boards and is waiting) and, for the admin, `manager_requests` (how many people are waiting).
+- `list_boards` (no inputs, anyone): `boards`, each with `id`, `name`, `role` (`admin`, `owner`, `group_manager`, `editor` or `viewer`), `updated_at` (Unix seconds), `element_count`, `group_id` and `group_name`; newest first. All boards for the admin; for a guest, the boards they are on plus every board of the Groups they manage. Also `is_admin`, `groups` (your person's Groups: `id`, `name`, `manager`; every Group for the admin), `admin_name`, `my_name` (the caller's name; Pizarra names a guest from the Circle or their email on their first call), `in_trash` (how many boards in Trash your person can restore), `access_requested` (your person is in no Group and has asked to be added to one) and `access_requests` (for the admin and Group managers, how many people are waiting). `is_manager`, `manager_requested` and `manager_requests` are old names kept for one Release: `is_manager` means "in a Group".
 - `read_board_text` (`board_id`; viewer): **the board as plain text. Use it to read, summarise or find things on a board.** Answers `board` (`id`, `name`), `role`, `version` (the board version it was read at), `bounds` (the box around the board's content, arrows left out: `x`, `y`, `w`, `h`; null on an empty board) and `text`, plus `truncated` (true when a huge board was cut at about 1.5 MB). The text has one `## Section "<name>" [<id>]` header per section, top to bottom then left to right, with the elements whose centre is inside it; then `## Not in a section`; then `## Arrows`. Each element is one line that starts with its id in brackets: `- [<id>] sticky: <text> (<author>)`, `- [<id>] rectangle: <text>`, `- [<id>] text: <text>`, `- [<id>] table, 2 rows by 3 columns:` followed by `  | a | b | c |` rows, `- [<id>] arrow: "<from text>" → "<to text>" (label: <label>)`. New lines inside a text show as ` / `. `(locked)` marks locked elements. An author shown as "Ana's Pana" was added by Ana's Pana. While a vote runs, one line names its prompt and nothing else; after it ends, lines that got votes end in `(votes: n)` and a last `Top:` line lists the elements among the three highest totals.
 - `get_board` (`board_id`, `cursor`; viewer): one page of the board's elements as JSON, with every field (positions and sizes too). Send an empty `cursor` first, then the `next_cursor` of each answer until it is null. Answers `board` (`id`, `name`), `role`, `as_of` (the board version these pages are from), `elements`, `next_cursor`. Use it when you need positions or the exact fields, for example to remember values before you change them.
 - `pull` (`board_id`, `since_version`, `presence`; viewer): what changed since a board version. Answers `version`, `role`, `changes` (whole elements changed since then, each with `version` and `deleted`), `presence` (the others who are here), `me`, `holding`, `vote` (see "Voting") and `reload`. When `reload` is true, read the board again with `get_board`.
-- `list_members` (`board_id`; viewer): `members`, the admin row first (`admin: true`), then the owner (`owner: true`), then the rest by name. Each has `id` (the person id; null for the admin row), `display_name`, `role`, `manager`, `joined`. No email. Also `me`: the caller's person id, or `"admin"`.
-- `list_people` (no inputs; managers, and owners of a live board): `people`, each with `id`, `display_name`, `joined`. The admin also gets `email`, `manager`, `source` (`visit` or `circle`) and `seen_at`. Also `circle`: people of the host's Circle not in the list yet, each with `key` and `display_name`, and `circle_ok`.
+- `list_members` (`board_id`; viewer): `members`, the admin row first (`admin: true`), then the owner (`owner: true`), then the rest by name. Each has `id` (the person id; null for the admin row), `display_name`, `role`, `manager` (manages a Group), `joined`. No email. Also `me`: the caller's person id, or `"admin"`.
+- `list_people` (no inputs; Group managers, owners of a live board, and the admin): `people`, each with `id`, `display_name`, `joined`. The admin also gets `email`, `source` (`visit` or `circle`), `seen_at` and `groups` (each `id`, `manager`). The admin and Group managers also get `access_requested_at` and `access_note`. Also `circle`: people of the host's Circle not in the list yet, each with `key` and `display_name`, and `circle_ok`.
 - `read_circle` (no inputs; admin only): the admin's Circle from the Panas trick, as `people` with `display_name`, `email`, and `listed` (already in the People list). Fails with `circle_unavailable` when the Circle cannot be read.
 - `list_trash` (no inputs, anyone): `boards` in Trash that the caller owns (all of them, for the admin), each with `id`, `name`, `element_count`, `deleted_at` and `days_left`. A board in Trash is deleted for good after 15 days.
 - `overview` (no inputs; admin only): a cheap health check for Backstage: `trick`, `version`, `schema_version`, `boards`, `elements`, `db_bytes`.
@@ -60,22 +61,22 @@ Every call answers one JSON object. A failure is `{"ok": false, "error": "<code>
   - `ids`: each `ref` you gave, mapped to the real id of the element it created.
   - `created`: the ids of every element this call created, in order. Keep them for "undo".
   A call that changes something moves the board version by one.
-- `create_board` (`name`; manager or admin): a new empty board, owned by the caller. Answers `board` (`id`, `name`, `role`, ...).
+- `create_board` (`name`, `group_id`; a member of that Group, or the admin): a new empty board in that Group, owned by the caller. Leave `group_id` empty when your person is in one Group only; when they are in several, ask which Group (the names are in `list_boards` `groups`) and send its id. A person in no Group gets `not_in_group`. Answers `board` (`id`, `name`, `role`, `group_id`, `group_name`, ...).
 - `rename_board` (`board_id`, `name`; owner).
-- `duplicate_board` (`board_id`, `name`; the owner, who must also be a manager): a new board with the same content and the same element ids, owned by the caller, with no other members and no votes. Answers `board`.
+- `duplicate_board` (`board_id`, `name`, `group_id`; the owner or a Group manager of the board, who must also be in the copy's Group): a new board with the same content and the same element ids, owned by the caller, with no other members and no votes. An empty `group_id` keeps the original's Group when your person is in it. Answers `board`.
 - `delete_board` (`board_id`; owner): moves the board to Trash. Nobody can open it there. Answers `board` with `days_left`.
 - `restore_board` (`board_id`; owner): takes the board out of Trash, with its members and content. Answers `board`.
 - `set_member` (`board_id`, `person_id`, `role`; owner): adds a person from the People list to the board, or changes their role. `role` is `editor` or `viewer`. Answers `member`.
 - `add_circle_member` (`board_id`, `circle_key`, `role`; owner): adds someone from the host's Circle (a `key` from `list_people`'s `circle`) to the People list and to the board in one step. Answers `member`.
 - `remove_member` (`board_id`, `person_id`; owner). The owner cannot be removed.
-- `set_owner` (`board_id`, `person_id`; owner): hands the board to another member who is a manager.
+- `set_owner` (`board_id`, `person_id`; owner): hands the board to any other member of it. The board stays in its Group.
 - `set_my_name` (`display_name`; any guest): the name others see for the caller.
 - `set_admin_name` (`display_name`; admin only): the name others see for the admin.
 - `add_person` (`email`, `display_name`; admin only): adds a person from the admin's Circle to the People list, with the email `read_circle` gave. Safe to repeat. Answers `person`.
-- `set_person` (`person_id`, `display_name`, `manager`; admin only): changes a listed person's name and manager mark. `manager` is a boolean. An empty `display_name` keeps their stored name. Answers `person`.
+- `set_person` (`person_id`, `display_name`, `manager`; admin only): changes a listed person's name. An empty `display_name` keeps their stored name. `manager` is ignored since 0.14.0 (send false): Groups decide who creates boards. Answers `person`.
 - `remove_person` (`person_id`; admin only): takes the person off every board and out of the People list. Boards they owned go back to the admin.
-- `request_manager` (no inputs; any guest): asks the admin to let your person make boards. The admin sees it in People. Safe to repeat. Answers `requested`: false when your person is already a manager or the admin, so there was nothing to ask.
-- `dismiss_manager_request` (`person_id`; admin only): says no to a person's request to make boards. To say yes, use `set_person` with `manager` true. Answers `person`.
+- `request_manager` (no inputs; any guest): asks to be added to a Group, so your person can make boards. The admin sees it in People. Safe to repeat. Answers `requested`: false when your person is already in a Group or is the admin, so there was nothing to ask.
+- `dismiss_manager_request` (`person_id`; admin only): says no to a person's request. To say yes, add them to a Group with `add_group_person`. Answers `person`.
 - `list_groups` (no inputs; anyone): Groups, named sets of people on the host. The admin gets every Group; anyone else the Groups they are in. Each has `id`, `name`, `count` (people in it), `boards` (live boards in it), `managers` (each `id`, `display_name`) and `manager` (whether your person manages it; true for the admin). The admin and the Group's managers also get `people`, each with `id`, `display_name`, `manager`, `joined`.
 - `create_group` (`name`; admin only), `rename_group` (`group_id`, `name`; admin only): a Group name is 1 to 60 characters and unique ignoring case (`name_taken`). Answer `group`.
 - `delete_group` (`group_id`; admin only): deletes a Group with no boards, Trash included (`group_not_empty`). Answers `deleted`.
@@ -214,7 +215,7 @@ Each example is what your person says, then what you do. Section names follow th
 
 **"List my boards."** `list_boards`. Answer with names, your person's role on each, and how many elements.
 
-**"Make a retro board for Friday and invite the team."** If `list_boards` says `is_manager` is false and `is_admin` is false, say only managers can create boards and that `admin_name` (or "the admin") decides; offer to ask them with `request_manager`, unless `manager_requested` says your person already asked. Otherwise: `create_board` ("Retro, Friday 12 Dec"); one `sync` with the retro recipe (since_version 0). Ask who "the team" is if you do not know; find each person in `list_people` (or its `circle`), confirm the names and roles with your person, then `set_member` (or `add_circle_member`) for each. Someone not in the People list or the Circle: say the admin must add them first. Answer with a card to `?board=<id>`.
+**"Make a retro board for Friday and invite the team."** If `list_boards` says `groups` is empty and `is_admin` is false, say only people in a Group can create boards and that `admin_name` (or "the admin") or a Group manager decides; offer to ask with `request_manager`, unless `access_requested` says your person already asked. If `groups` has several, ask your person which Group the board is for. Otherwise: `create_board` ("Retro, Friday 12 Dec", with that `group_id`, or empty for their one Group); one `sync` with the retro recipe (since_version 0). Ask who "the team" is if you do not know; find each person in `list_people` (or its `circle`), confirm the names and roles with your person, then `set_member` (or `add_circle_member`) for each. Someone not in the People list or the Circle: say the admin must add them first. Answer with a card to `?board=<id>`.
 
 **"Set up a brainstorm on this board."** `get_board` to find the origin (right of the content). One `sync` with the brainstorm recipe at that origin.
 
@@ -236,7 +237,7 @@ Each example is what your person says, then what you do. Section names follow th
 
 **"Undo that."** See "Undo": one `sync` that reverses your last change.
 
-**"Every Sunday night, prepare the weekly area board."** Set up a routine on your person's Pana (ask first, saying when it runs). Each run: find last week's board by name in `list_boards`; `duplicate_board` it as "<area> week of <date>" (your person must own it and be a manager); `read_board_text` the copy; delete, in one `sync`, the stickies that are done, as your person defined when setting up the routine (for example everything outside "Actions", and actions whose text starts with "Done" or "Hecho"); add members as on last week's board with `set_member`; then tell your person in chat what the new board holds, with a card. Deleting from the copy is part of the routine your person agreed to, so it needs no new yes.
+**"Every Sunday night, prepare the weekly area board."** Set up a routine on your person's Pana (ask first, saying when it runs). Each run: find last week's board by name in `list_boards`; `duplicate_board` it as "<area> week of <date>" (your person must own it, or manage its Group, and be in the Group); `read_board_text` the copy; delete, in one `sync`, the stickies that are done, as your person defined when setting up the routine (for example everything outside "Actions", and actions whose text starts with "Done" or "Hecho"); add members as on last week's board with `set_member`; then tell your person in chat what the new board holds, with a card. Deleting from the copy is part of the routine your person agreed to, so it needs no new yes.
 
 ## Housekeeping routine (the admin's Pana only)
 
@@ -252,7 +253,7 @@ Pizarra also cleans by itself at most once an hour during normal use; the routin
 - `no_caller`: the call has no caller, or a guest call has no id or email.
 - `not_member`: your person is not on this board (also when it does not exist).
 - `identity_mismatch`: on a first call, the caller's email matches a person already tied to another Pana user.
-- `not_manager`: only managers can do this (create a board, or receive one).
+- `not_manager`: only the admin or a Group manager can do this (for example add people to a Group).
 - `not_in_people`: the person id is not in the People list. Ask the admin to add the person first.
 - `not_in_circle`, `circle_unavailable`: the Circle key is unknown, or the Circle could not be read.
 - `role_refused`: your person's role on the board is too low for this call.
@@ -265,7 +266,7 @@ Pizarra also cleans by itself at most once an hour during normal use; the routin
 - `vote_running`: a round is already running on this board.
 - `no_vote`: no round is running on this board.
 - `no_votes_left`, `not_votable`: answers to a person's vote.
-- `not_in_group`: the person is not in that Group.
+- `not_in_group`: the person is not in that Group, or your person is in no Group (or not in the one named) and so cannot create a board there.
 - `group_not_empty`: a Group that still has boards, Trash included, cannot be deleted.
 - `name_taken`: another Group already has this name, ignoring case.
 - `bad_input`, `too_large`, `limit_reached`: the input is wrong, too long, or over a limit. Read the detail.
