@@ -4,7 +4,10 @@ import { askName } from './panel.js';
 import { toastError } from './notices.js';
 import { MAX_NAME } from '../limits.js';
 
-export function openNewBoard({ t, api, onCreated }) {
+// `onNotManager`: Manager was taken away since the list loaded. The list
+// reloads behind the panel, so `is_manager` and the New board button
+// follow (issue #64).
+export function openNewBoard({ t, api, onCreated, onNotManager }) {
   return askName({
     t,
     title: t('newboard.title'),
@@ -17,7 +20,10 @@ export function openNewBoard({ t, api, onCreated }) {
       const reply = await api.createBoard(name);
       onCreated(reply.board);
     },
-    onError: (err) => toastError(t, err),
+    onError: (err) => {
+      toastError(t, err);
+      if (err && err.code === 'not_manager') onNotManager?.();
+    },
   });
 }
 
