@@ -89,9 +89,13 @@ SQLite in the data folder. Created on install, with numbered migrations.
 ```
 meta(key, value)
 host(display_name)                      -- the admin's display name
-boards(id, name, created_at, version, floor_version, element_count, deleted_at, owner_email, owner_id)
-people(email, caller_id, display_name, manager, source, added_at, seen_at, id, manager_requested_at)
+boards(id, name, created_at, version, floor_version, element_count, deleted_at, owner_email, owner_id, group_id)
+people(email, caller_id, display_name, manager, source, added_at, seen_at, id, manager_requested_at,
+       access_requested_at, access_note)
     source: visit | circle
+groups(id, name, created_at)
+group_people(group_id, person_id, manager)
+    manager: 0 | 1
 members(board_id, email, caller_id, display_name, role, person_id)
     role: editor | viewer
 elements(board_id, id, type, data, z, version, updated_by, via, updated_at, deleted)
@@ -104,7 +108,8 @@ votes(round_id, voter, element_id, count)
 - There are no templates in the MVP. The `templates` table from migration 001 stays, unused, because migrations never drop tables.
 - The exact tables, settings and migrations are in `pizarra-backend.md`, sections 4 and 5.
 - `boards.deleted_at` is set when a board goes to Trash. A board in Trash is refused by every call except `restore_board` and `list_trash`. Boards whose `deleted_at` is older than 15 days are deleted for good, rows and all, by housekeeping: inside a normal call at most once an hour, or by the weekly routine (`pizarra-backend.md`, section 14). Once a board is past its 15 days, `restore_board` refuses it, so a board being deleted cannot come back half deleted.
-- **`people` is the People list** (migration 002). Each row is one person whose Pana can use the host's Pizarra, with a Pizarra **person id** (`id`, migration 003). A person is their Pana user: `caller_id` (`TRICK_CALLER_ID`) is filled on their first call, and from then on the person is found by it alone. The email is only a hidden key for that first call: a Circle entry and a Pana share carry an email and no Pana user id (`pana-platform.md`, section 3), so a row the admin added from the Circle is matched by email once, then bound. A guest's first call adds their row if there is none (`source: visit`). The admin adds rows from the host's Circle (`source: circle`). `manager` is 1 for the people the admin allowed to create and own boards. Decided by Juan, 7 Dec 2026 (issue #14). `manager_requested_at` (migration 005) is when a guest who is not a manager asked to make boards, or null; turning on `manager`, or the admin's Dismiss, sets it back to null (issue #66, 9 Dec 2026).
+- **`people` is the People list** (migration 002). Each row is one person whose Pana can use the host's Pizarra, with a Pizarra **person id** (`id`, migration 003). A person is their Pana user: `caller_id` (`TRICK_CALLER_ID`) is filled on their first call, and from then on the person is found by it alone. The email is only a hidden key for that first call: a Circle entry and a Pana share carry an email and no Pana user id (`pana-platform.md`, section 3), so a row the admin added from the Circle is matched by email once, then bound. A guest's first call adds their row if there is none (`source: visit`). The admin adds rows from the host's Circle (`source: circle`). Decided by Juan, 7 Dec 2026 (issue #14). `people.manager` (the host-wide manager mark of 0.2.0 to 0.13.x) and `manager_requested_at` (migration 005, issue #66) are no longer read from 0.14.0; they stay one Release for the code before, then a later migration stops writing them. `access_requested_at` is when a person in no Group asked for access, or null, and `access_note` is their optional note, at most 200 characters (migration 006, issue #81). Adding the person to a Group, or a Dismiss, sets both back to null.
+- **Groups** (migration 006, issue #73, 9 Dec 2026). `groups` holds each Group: id, a name unique ignoring case, created_at. `group_people` holds who is in which Group, one row per person and Group, with `manager` 1 for the Group's managers. `boards.group_id` is the Group a board belongs to; every board has one. Migration 006 makes one starting Group, "Pana team", puts every existing board in it, makes every person with `people.manager = 1` its manager and everyone else on the People list its member, and copies a waiting `manager_requested_at` into `access_requested_at`. Nobody loses access. A Group with boards (Trash included) cannot be deleted.
 - `members` points at people by `person_id`, and a person must be in `people` before they can be added to a board. Every call between the screen and the handlers names a person by person id; only `add_person` carries an email, taken from the Circle. Owners pick people by name; nobody types an email, and only the admin's People list shows one. `members.email` and `boards.owner_email` are kept in step with the person ids so the release before can still read the data; `members.caller_id` and `members.display_name` are no longer used. The columns stay because migrations only add.
 - **The admin** is on every board but is not stored as a row in `members`. Any call with `TRICK_CALLER_ROLE=owner` is the admin (the platform's `owner` is the person who runs the host's Pana, not a board's owner). The admin can do everything on every board and cannot be removed. The admin's calls carry no id or email, so the admin's display name is kept in the one-row `host` table, typed once, and the admin's caller id in presence and `updated_by` is the fixed value `admin`.
 - **A board's owner** is `boards.owner_id`, the person id of a `members` row with role `editor`; null means the admin owns the board. A handover changes only this column. `members.role` keeps its two values because migrations only add.
@@ -219,29 +224,34 @@ The platform sets these values on every call, from a signed token checked by the
 | `TRICK_CALLER_PERMISSION` | not set | always `edit` today |
 
 - The platform's `owner` is Pizarra's **admin**: the person who runs the host's Pana. It is on every board with every right, and cannot be removed or given a role. A board's **owner** is a different thing, kept by Pizarra (section 4).
-- A guest is found in `people` by `caller_id`. Only on their first call, when no row has their `caller_id` yet, does the email count: it binds the row the admin added from the Circle, or a new row is added. If that email's row is already bound to another Pana user, the call is refused (`identity_mismatch`). Their role on a board comes only from `members`, and is `owner` when their person id is the board's `owner_id`. Whether they may create boards comes from `people.manager`. `TRICK_CALLER_PERMISSION` is ignored, because Pana shares are always "edit".
+- A guest is found in `people` by `caller_id`. Only on their first call, when no row has their `caller_id` yet, does the email count: it binds the row the admin added from the Circle, or a new row is added. If that email's row is already bound to another Pana user, the call is refused (`identity_mismatch`). Their role on a board comes from `members`, and is `owner` when their person id is the board's `owner_id`. When they are not a member but are a manager of the board's Group (`group_people.manager = 1` for `boards.group_id`), their role is `group_manager`. Whether they may create a board comes from being in the chosen Group (`group_people`). `TRICK_CALLER_PERMISSION` is ignored, because Pana shares are always "edit".
 - The handler cannot tell a person's click from their Pana's action. Both arrive the same way. This is fine: a Pana has its person's rights. The one place it matters is voting: Panas do not vote, which is enforced only when the Pana labels itself with `via: "pana"`, and by the skill doc.
 - If `TRICK_CALLER_ROLE` is missing, the call is refused.
 
 ### Roles per call
 
-The full rights table is in `pizarra-product.md`, section 3. Roles rank viewer < editor < owner < admin.
+The full rights table is in `pizarra-product.md`, section 3. Roles rank viewer < editor < owner = group_manager < admin. `group_manager` passes every owner check on the boards of their Group, and is never stored in `members`.
 
 | Call | Minimum role |
 |---|---|
 | `pull`, `get_board`, `read_board_text`, `list_members`, `vote` | viewer |
-| `list_boards`, `set_my_name`, `request_manager` | anyone who can reach the trick |
-| `create_board`, `list_people` | manager (`list_people` also the owner of a live board) |
+| `list_boards`, `set_my_name`, `request_access`, `list_groups` | anyone who can reach the trick (`list_groups` lists only the caller's own Groups, all for the admin) |
+| `create_board` | a member of the chosen Group, or the admin |
+| `list_people` | a Group manager, the owner of a live board, or the admin |
+| `add_group_person`, `remove_group_person`, `dismiss_access_request` | a manager of that Group, or the admin (`dismiss_access_request`: any Group manager) |
+| `create_group`, `rename_group`, `delete_group`, `set_group_manager` | admin only |
 | `sync` element changes, `start_vote`, `clear_vote_results` | editor |
 | `end_vote` | the round's starter, or owner |
 | `set_member`, `add_circle_member`, `remove_member`, `set_owner`, `rename_board`, `delete_board`, `restore_board` | owner |
 | `list_trash` | anyone; it lists only the boards the caller owns (all, for the admin) |
-| `duplicate_board` | owner, and a manager |
-| `add_person`, `set_person`, `remove_person`, `dismiss_manager_request`, `read_circle`, `set_admin_name`, `overview`, `housekeeping` | admin only |
+| `duplicate_board` | owner, and a member of the Group the copy goes to |
+| `add_person`, `set_person`, `remove_person`, `read_circle`, `set_admin_name`, `overview`, `housekeeping` | admin only |
+| `request_manager`, `dismiss_manager_request` | kept one Release for a GUI still open on 0.13.x: `request_manager` acts as `request_access` with no note; `dismiss_manager_request` as `dismiss_access_request` |
 
 - Anyone who can reach the trick is someone the admin shared Pizarra with in Pana; the platform refuses everyone else. Pizarra cannot share itself: a trick cannot start or revoke a share (`pana-platform.md`, section 3).
-- "Manager" is not a role on a board. It is `people.manager`, set by the admin. The admin passes every manager check. The person who creates a board becomes its owner. `set_owner` only hands a board to a manager.
-- `list_boards` returns only boards where the caller is a member (a manager's own boards included), and all boards for the admin.
+- Being in a Group is not a role on a board. A Group member may create boards in that Group; a Group manager has the `group_manager` role on every board of that Group. The admin passes every Group check. The person who creates a board becomes its owner, and the board gets the chosen `group_id`. `set_owner` hands a board to any member; no manager mark is needed.
+- `list_boards` returns the boards where the caller is a member, every board of the Groups the caller manages, and all boards for the admin.
+- Taking a person out of a Group (`remove_group_person`), or off the People list (`remove_person`), gives the boards they own in that Group (or in any Group) to the admin: `owner_id` becomes null. The boards stay in their Group.
 - Nobody can remove the admin or give the admin a role. The owner cannot be removed, and changes only through `set_owner`.
 - PNG export happens in the browser. The button is shown to everyone who can edit. Because a viewer can already see the board, this is a rule of the interface, not a security boundary.
 
@@ -251,19 +261,19 @@ The full rights table is in `pizarra-product.md`, section 3. Roles rank viewer <
 |---|---|---|
 | `pull` (query) | board_id, since_version, presence | changes, version, role, presence, me, holding, vote, reload |
 | `sync` (event) | board_id, since_version, changes, presence | as `pull`, plus refused and ids |
-| `list_boards` | none | boards the caller belongs to, with role; how many of the caller's boards are in Trash; whether the caller is the admin or a manager, and the admin's name (a guest who is not a manager is told to ask the admin by that name, issue #66); whether the caller has asked to make boards, and for the admin how many people are asking |
+| `list_boards` | none | boards the caller belongs to or manages through a Group, with role and the board's Group (id and name); how many of the caller's boards are in Trash; whether the caller is the admin; the caller's Groups (id, name, whether they manage it); the admin's name (a person in no Group is told to ask the admin by that name, issue #81); whether the caller has asked for access, and for the admin and Group managers how many people are asking |
 | `get_board` | board_id, cursor | a page of elements, plus the caller's role; repeated until done so each reply stays under about 1.5 MB |
-| `create_board` | name | board; the caller owns it; manager or admin |
+| `create_board` | name, group_id | board; the caller owns it; in that Group. `group_id` may be left out when the caller is in exactly one Group (the admin with no Group: the first Group by name) |
 | `rename_board` | board_id, name | ok |
-| `duplicate_board` | board_id, name | new board; content only; the caller owns it |
+| `duplicate_board` | board_id, name, group_id | new board; content only; the caller owns it; in `group_id`, or else the original's Group if the caller is in it |
 | `delete_board` | board_id | the board, with days left; it goes to Trash |
 | `restore_board` | board_id | the board, back in the list |
 | `list_trash` | none | boards in Trash that the caller owns (all, for the admin), with days left |
 | `set_member` | board_id, person_id, role | ok; the person must be in `people` |
 | `add_circle_member` | board_id, circle_key, role | ok; adds the Circle person to `people` if needed, then to the board |
 | `remove_member` | board_id, person_id | ok; refuses the owner |
-| `set_owner` | board_id, person_id | ok; hands the board to a manager; the old owner becomes an editor |
-| `list_members` | board_id | members (person id, name, role, manager, joined; no email), the admin first, then the owner |
+| `set_owner` | board_id, person_id | ok; hands the board to any member; the old owner becomes an editor |
+| `list_members` | board_id | members (person id, name, role, joined; no email), the admin first, then the board's Group managers (`group_managers`: person id and name, the Group's name), then the owner |
 | `read_board_text` (query) | board_id | the board as plain text grouped by section, for Panas, with vote totals once a round has ended |
 | `start_vote` | board_id, prompt, votes_each | the round |
 | `vote` | board_id, element_id, delta, via | the caller's votes and votes left |
@@ -271,17 +281,24 @@ The full rights table is in `pizarra-product.md`, section 3. Roles rank viewer <
 | `clear_vote_results` | board_id | ok |
 | `set_admin_name` | display_name | ok; admin only |
 | `set_my_name` | display_name | ok; a guest's own name in `people`. The GUI no longer asks for it: the back end names every guest (issue #65) |
-| `list_people` (query) | none | the People list: person id, name, joined; also email and `manager` for the admin; for the admin also when each person asked to make boards (`manager_requested_at`); plus `circle` (the host's Circle people not on the list: an opaque key and a name, the email for the admin only) and `circle_ok`; manager, admin, or the owner of a live board |
+| `list_people` (query) | none | the People list: person id, name, joined; for the admin also email and each person's Groups; for the admin and Group managers also the access requests (`access_requested_at`, `access_note`); plus `circle` (the host's Circle people not on the list: an opaque key and a name, the email for the admin only) and `circle_ok`; a Group manager, the admin, or the owner of a live board |
 | `add_person` | email, display_name | the person; adds someone from the Circle (the email comes from `read_circle`); safe to repeat; admin only |
-| `set_person` | person_id, display_name, manager | the person; updates name and manager mark (an empty name keeps the stored one); turning the mark on clears a request to make boards; admin only |
-| `request_manager` | none | requested (false for a manager or the admin, who have nothing to ask); a guest asks the admin to make boards; safe to repeat; anyone |
-| `dismiss_manager_request` | person_id | the person; clears their request to make boards, so they can ask again; admin only |
-| `remove_person` | person_id | ok; takes the person off every board, their boards go to the admin; admin only |
+| `set_person` | person_id, display_name | the person; updates the name (an empty name keeps the stored one); admin only. A `manager` input is ignored from 0.14.0 |
+| `request_access` | note | requested (false for the admin and for a person already in a Group, who have nothing to ask); a person in no Group asks to be added to one; the note is optional, at most 200 characters; safe to repeat; anyone |
+| `dismiss_access_request` | person_id | the person; clears their request, so they can ask again; the admin or any Group manager |
+| `list_groups` (query) | none | Groups (id, name, people count, managers, and for each the people: person id, name, manager); all for the admin, the caller's own for everyone else (people listed only in the Groups they manage) |
+| `create_group` | name | the Group; admin only |
+| `rename_group` | group_id, name | the Group; admin only |
+| `delete_group` | group_id | ok; refused while the Group has boards, Trash included; admin only |
+| `set_group_manager` | group_id, person_id, manager | ok; marks or unmarks a Group manager; the person must already be in the Group; admin only |
+| `add_group_person` | group_id, person_ids | ok; puts people from the People list in the Group, clears their access requests; safe to repeat; the admin or that Group's managers |
+| `remove_group_person` | group_id, person_id | ok; takes the person out of the Group, and the boards they own in it go to the admin; the admin or that Group's managers |
+| `remove_person` | person_id | ok; takes the person off every board and out of every Group, their boards go to the admin; admin only |
 | `read_circle` (query) | none | the host's Circle (name, email), marking who is already in `people`; admin only |
 | `overview` (query) | none | schema version and counts, for Backstage's health check; admin only |
 | `housekeeping` | none | what it removed; admin only, called by a weekly routine |
 
-- Every call except `pull` and the read-only queries is an event; `list_boards`, `get_board`, `read_board_text`, `list_members`, `list_people`, `read_circle`, `list_trash` and `overview` are queries. `list_boards` also writes a little: it adds a guest to `people` on their first visit.
+- Every call except `pull` and the read-only queries is an event; `list_boards`, `get_board`, `read_board_text`, `list_members`, `list_people`, `read_circle`, `list_trash` and `overview` are queries, and so is `list_groups`. `list_boards` also writes a little: it adds a guest to `people` on their first visit.
 - `read_circle` calls the Circle trick's `get_circle` query on the host, over HTTP on the same machine (`pana-platform.md`, section 3). It is not documented for tricks, so a failure answers `circle_unavailable` and the People list still fills on first visits.
 - Lists and objects as inputs (`changes`, `presence`) are one `string` field holding JSON. Query inputs are strings; numbers are parsed in the handler. See section 5, "Field types".
 - There are no template calls in the MVP. Pana makes a retro or a brainstorm with ordinary changes through `sync`, from the two recipes in the skill doc.
@@ -356,7 +373,7 @@ Kept in mind now so the MVP does not block it. None of this is built in the MVP.
 | PDF export | A small vendored PDF library in the browser. |
 | Comments | New tables for threads and replies; viewers get a write path that is not an element change. |
 | Pages | A `page_id` on elements and a pages table. |
-| Groups | A `group_id` on elements. |
+| Grouping elements (FigJam's "Group and ungroup") | A `bundle_id` on elements. Not `group_id`: that name is taken by a board's Group (section 4). |
 | More for tables, mind maps | More table fields; a new element type with its own layout rules. |
 | Images | File storage in the data folder. Guests cannot reach the host's chat media (`/api/media/`), and handlers return only JSON, so images go out from a handler as encoded data in pieces under 2 MB, or another way the platform offers. Needs a test. |
 | Version history | Periodic copies of a board's elements. |

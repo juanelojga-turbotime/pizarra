@@ -1,6 +1,6 @@
 # Pizarra: what the trick will do
 
-Status: draft for Juan, 4 Dec 2026. Collaboration, hosting, roles, voting and templates updated on 7 Dec 2026, after the FigJam design review with Camila. Access by Pana user, the People list and managers added the same day.
+Status: draft for Juan, 4 Dec 2026. Collaboration, hosting, roles, voting and templates updated on 7 Dec 2026, after the FigJam design review with Camila. Access by Pana user, the People list and managers added the same day. Groups (issue #73) replaced the host-wide manager mark on 9 Dec 2026.
 
 This is the source of truth for what Pizarra will do. It was first agreed with Juan in a question-by-question session on 4 Dec 2026. The same evening the MVP was cut down and the scope settled again, after the planning meeting with Ramírez's side at 2:30pm and a second question-by-question session. It replaces the old spec, the old build prompts and the old features overview, which were removed from this repo on 4 Dec 2026 so they cannot cause confusion. Section 12 says what they held and what still has to be written. How the MVP is built is in `pizarra-tech.md`.
 
@@ -81,19 +81,24 @@ Phase 2 and Phase 3 features get a shorter block.
 - A person without Pana cannot join. They watch someone's shared screen.
 - There are no public links, no anonymous visitors and no "anyone with the link" option. This holds in every phase.
 
-### The admin, managers and the People list
+### The admin, Groups and the People list
 
-- **The admin is the superuser.** The admin sees and manages every board, and decides who may manage boards. Decided 7 Dec 2026.
+- **The admin is the superuser.** The admin sees and manages every board, keeps the People list and the Groups, and picks each Group's managers. Decided 7 Dec 2026; Groups added 9 Dec 2026.
 - **The People list** is the host's list of the people whose Pana can use its Pizarra. Each person is known by their Pana user. A person joins the list on their first visit to the host's Pizarra. The admin can also add someone earlier from the host's Circle, the people the host's Pana is connected with. That person is then linked to their Pana user on their first visit. Only the admin sees and changes the full list.
-- **Managers.** In the People list, the admin marks some people as managers. Only managers and the admin can create boards. A manager owns the boards they create and adds people to them.
-- **What each person sees.** The admin sees every board on the host. A manager sees the boards they own and the boards they are a member of. Everyone else sees only the boards they are a member of. Nobody sees the host's other boards.
+- **Groups.** A Group is a named set of people from the People list, for example "Design" or "Client X workshop". Only the admin creates, renames and deletes Groups and picks their managers. The admin and a Group's managers put people from the People list in the Group and take them out. A person can be in several Groups, or in none. Every Group, internal or client, lives on the one company host: Groups keep client boards apart inside it, and the admin still sees everything. Decided 9 Dec 2026 (issue #73).
+- **Every board belongs to one Group**, the one it was created in. It stays there; handing it over does not move it.
+- **Everyone in a Group creates boards.** Every Group member can create a board in that Group and becomes its owner. A person in several Groups picks the Group when they create a board. A person in no Group cannot create boards, but can still be added to boards. Decided 9 Dec 2026.
+- **Group managers.** Each Group has one or more managers. A Group manager sees every board in their Group and can open and manage it without being added, as its owner can. A Group manager cannot create Groups or pick other managers. "Manager" in Pizarra always means a Group manager. Decided 9 Dec 2026.
+- **What each person sees.** The admin sees every board on the host. A Group manager sees every board in the Groups they manage, plus the boards they are a member of. Everyone else sees only the boards they are a member of: being in a Group does not show its boards. Nobody sees the host's other boards.
+- **Why a manager sees only their Group.** Client workshop boards stay apart from internal boards, and a manager's list stays short. To have a manager who sees everything, the admin makes that person a manager of every Group.
 - **A trick cannot share itself.** Pana lets only the host share a trick, from the share panel or from chat. So the admin always shares Pizarra in Pana, and Pizarra cannot do it for them.
+- **When Groups arrive.** Groups is step 15 (0.14.0), being built since 9 Dec 2026. On the day it ships, every existing board goes into one starting Group, "Pana team". The old managers become its managers and everyone else on the People list becomes a member. Nobody loses a board. Groups replace the host-wide "Manager" switch of 0.2.0 to 0.13.x.
 
 ### How someone gets in, step by step
 
 1. The admin shares the host's Pizarra with the person's Pana, once, in Pana's share panel. The person sees the host's Pizarra in their sidebar with "Pending invitation" and accepts it once.
 2. The person opens the host's Pizarra once. Pizarra adds them to the People list, linked to their Pana user, and asks the name others will see. If the admin added them from the Circle before, they are already on the list with their Circle name.
-3. To let the person create boards, the admin marks them as a manager in the People list.
+3. To let the person create boards, the admin or a Group manager puts them in a Group. Until then, the board list tells them they have no access yet and lets them ask for it (see "Asking for access" below).
 4. To bring the person onto a board, the board's owner opens the members panel, picks them by name and gives them a role. The panel offers the People list and the people in the host's Circle who are not on the list yet; picking one of those adds them to the People list too.
 5. The person opens the host's Pizarra from their sidebar. They see only their boards, with their role.
 
@@ -110,32 +115,37 @@ Pana shares a trick in two ways. Pizarra uses both, for different things.
 
 ### Roles
 
-Each board has one owner, any number of editors and any number of viewers. Roles are set per board: the same person can be the owner of one board, an editor on another and a viewer on a third. The admin is above the roles and is on every board. Being a manager is not a role on a board: it is the admin's permission to create and own boards.
+Each board has one owner, any number of editors and any number of viewers. Roles are set per board: the same person can be the owner of one board, an editor on another and a viewer on a third. The admin is above the roles and is on every board. Being in a Group is not a role on a board either. A Group member may create boards in that Group. A Group manager has the owner's rights on every board in the Group, without being a member; the members panel shows them as "Can manage (Group)", like the admin.
 
-| What you can do | Admin | Owner | Editor | Viewer |
-|---|---|---|---|---|
-| See the board live and who is here | yes | yes | yes | yes |
-| Open links in text | yes | yes | yes | yes |
-| Add, edit, move and delete content | yes | yes | yes | no |
-| Lock and unlock elements and sections | yes | yes | yes | no |
-| Export to PNG | yes | yes | yes | no |
-| Add and remove members, change roles | yes | yes | no | no |
-| Hand the board to another member | yes | yes | no | no |
-| Rename and duplicate the board | yes | yes | no | no |
-| Delete the board (to Trash) and restore it | yes | yes | no | no |
-| Share Pizarra with a person's Pana, in Pana | yes | no | no | no |
-| Keep the People list and choose managers | yes | no | no | no |
-| See and manage every board on the host | yes | no | no | no |
+| What you can do | Admin | Group manager | Owner | Editor | Viewer |
+|---|---|---|---|---|---|
+| See the board live and who is here | yes | yes | yes | yes | yes |
+| Open links in text | yes | yes | yes | yes | yes |
+| Add, edit, move and delete content | yes | yes | yes | yes | no |
+| Lock and unlock elements and sections | yes | yes | yes | yes | no |
+| Export to PNG | yes | yes | yes | yes | no |
+| Add and remove members, change roles | yes | yes | yes | no | no |
+| Hand the board to another member | yes | yes | yes | no | no |
+| Rename and duplicate the board | yes | yes | yes | no | no |
+| Delete the board (to Trash) and restore it | yes | yes | yes | no | no |
+| Share Pizarra with a person's Pana, in Pana | yes | no | no | no | no |
+| Keep the People list, create Groups, pick Group managers | yes | no | no | no | no |
+| Add and remove people in a Group | yes | yes (their Group) | no | no | no |
+| See and manage every board in the Group | yes | yes | no | no | no |
+| See and manage every board on the host | yes | no | no | no | no |
 
-- **Only managers and the admin create boards.** The person who creates a board becomes its owner. If the admin creates one, the admin is its owner. Creating and duplicating boards is the manager's permission, so it is not in the table above.
+- The Group manager column applies to the boards of the Groups they manage. On another board, a Group manager has only the role they hold there, if any.
+- **Every Group member and the admin create boards.** The person who creates a board becomes its owner, and the board belongs to the Group it was created in. If the admin creates one, the admin is its owner. Creating and duplicating boards comes from being in a Group, not from a role on a board, so it is not in the table above. Duplicating needs the right to duplicate that board (owner, Group manager or admin) and a Group for the copy: the board's own Group if the person is in it, or else one of their Groups, which they pick. A person in no Group cannot duplicate (the admin always can).
 - **One owner per board.** The owner runs the board. The owner cannot be removed from it; the role changes only through a handover.
-- **Handing a board over.** The owner can make another member the owner, after a confirmation, if that member is a manager. The old owner becomes an editor. The admin can also make any member the owner, for example when the owner has left the company; the admin first marks them as a manager if they are not one.
-- **Asking to make boards.** Someone who is not a manager can ask the admin from the board list, with "Ask to make boards". The admin sees the request in People and says yes by turning on "Manager", or no with "Dismiss request" (issue #66, 9 Dec 2026).
-- **Taking the manager mark away.** The person keeps owning the boards they own, but can no longer create boards. The admin can hand those boards to someone else (proposed).
-- **Removing a person from the People list.** The admin removes them from every board. Their boards go to the admin, who can hand them on. Pizarra cannot stop the Pana share; the admin also stops it in Pana's share panel. If the share is still there and the person opens Pizarra again, they are back on the list, with no boards and not a manager (proposed).
+- **Handing a board over.** The owner, a Group manager of the board's Group or the admin can make any other member the owner, after a confirmation. No manager mark is needed. The old owner becomes an editor. The board stays in its Group.
+- **Asking for access.** A person on the People list who is in no Group, and has no boards yet, reads in the board list: "You don't have access to any boards yet. Ask <admin's name> or a Group manager to add you." A button "Ask for access" sends a request, with an optional short note. Under it, a ready message they can copy and send themselves in Pana's chat, Slack or email. The admin and every Group manager see the request in People, and answer it by adding the person to a Group, or dismiss it. This replaced "Ask to make boards" (issue #66) on 9 Dec 2026 (issue #81). Details are in 6.7, "Asking for access".
+- **Taking a manager mark away.** The admin can unmark a Group manager. The person stays in the Group as a member: they keep the boards they own and can still create boards, but no longer see the Group's other boards.
+- **An owner leaving a Group.** When the admin or a Group manager takes a person out of a Group, their boards in that Group go to the admin and stay in the Group. The admin can hand them on. The person stays a member of boards they were added to. Decided 9 Dec 2026.
+- **Removing a person from the People list.** The admin removes them from every board and every Group. Their boards go to the admin and stay in their Groups; the admin can hand them on. Pizarra cannot stop the Pana share; the admin also stops it in Pana's share panel. If the share is still there and the person opens Pizarra again, they are back on the list, with no boards and in no Group (proposed).
+- **Deleting a Group.** Only the admin, and only when the Group has no boards left, Trash included. Boards do not move between Groups in this version (proposed).
 - **The admin** is shown in every members list, cannot be removed and cannot be given a role. The admin can open any board, fix its members and restore anything from Trash.
-- **Everyone else sees only their boards.** The board list shows only the boards you are a member of, and Pizarra refuses any call about another board.
-- **Every call is checked.** The platform tells the host's Pizarra who is calling: the admin, or a guest with their Pana user id and email. The server sets this, so it cannot be faked. Pizarra finds the person in the People list by their Pana user, then checks the board's member list and role on every call. The interface also hides what your role cannot do.
+- **Everyone else sees only their boards.** The board list shows only the boards you are a member of (and, for a Group manager, the boards of their Groups), and Pizarra refuses any call about another board.
+- **Every call is checked.** The platform tells the host's Pizarra who is calling: the admin, or a guest with their Pana user id and email. The server sets this, so it cannot be faked. Pizarra finds the person in the People list by their Pana user, then checks the board's member list and role on every call. A person who is not a member but manages the board's Group gets the Group manager's rights. The interface also hides what your role cannot do.
 - **A Pana is not a member.** Your Pana acts as you, with your role on that board, and nothing more (see 6.9).
 - **A phone is always view-only**, whatever your role (see 6.11).
 
@@ -196,7 +206,10 @@ The meeting of 4 Dec asked for a board that people who care about design enjoy l
 | Trash | Dialog or BottomSheet with a List of deleted boards, each with "Restore" |
 | New table: rows and columns | Popover with NumberInput |
 | Members panel | Dialog or BottomSheet, with a searchable Selector to pick a person from the People list or the host's Circle, Selector for the role, List for the members, Avatar and Badge for name and role |
-| People list (admin) | Dialog or BottomSheet, with List of people (the admin's own row first, with a Badge "Admin · you"), Switch for "Manager", Badge for "Hasn't opened Pizarra", Dropdown for rename and remove, and for "Add from Circle" a second step in the same Dialog: a back Button and checkboxes |
+| People list (admin, Group managers) | Dialog or BottomSheet, with List of people (the admin's own row first, with a Badge "Admin · you"), Badges for each person's Groups, Badge for "Hasn't opened Pizarra", Dropdown for rename and remove, and for "Add from Circle" and "Groups" a second step in the same Dialog: a back Button and checkboxes |
+| Groups view (in the People dialog) | List of Groups, Button "New Group", TextInput for the name in the same Dialog step, List of a Group's people with Dropdown for "Make manager" and "Remove from Group", checkboxes for "Add people" |
+| New board: pick the Group | Selector inside the New board Dialog, shown only when the person is in more than one Group |
+| Access message | Card in the board list with a TextInput for the note, Button "Ask for access", and the ready message with a "Copy" Button |
 | "Who is here" | AvatarGroup, with "+N" when there are many |
 | "Copied", "Board duplicated", "Undo" after delete | Toast |
 | "Host is offline", "View only", "Best on a computer" | Banner |
@@ -474,9 +487,9 @@ The board looks clean and flat. It does not imitate hand drawing.
 #### Board list
 
 - **What it is.** The home screen of Pizarra: the boards on this Pizarra that you are a member of.
-- **How you use it.** Open Pizarra. Click a board to open it. "New board" creates an empty board; only managers and the admin see it. Each board's menu has rename, duplicate and delete. For a ready layout, ask your Pana (see 6.9). From an open board, "All boards" at the top of the board's name menu comes back here; so does the back button of Pana's frame.
-- **Rules.** The list shows only the boards you are a member of, which for a manager includes the boards they own; the admin sees every board on the host. Creating a board makes you its owner. Duplicate copies the content, not the members, and the person who duplicates becomes the owner of the copy. Boards hosted by other people are in their shared Pizarra in your sidebar, not in this list.
-- **Who.** Everyone sees their boards. Managers and the admin create boards. The owner and the admin rename and delete; duplicating also needs the manager mark, because it creates a board. Someone who is neither the admin nor a manager reads whom to ask, by the admin's name: "Want to make boards? Ask <admin's name> to make you a manager." ("your admin" when the admin has no name yet). It shows under the empty list's text, and above the cards when they have boards, with a button "Ask to make boards" on a computer. After they ask, it says "You asked <admin's name> to let you make boards. They will see it in People." and the button goes away (issue #66, 9 Dec 2026). For the admin, "People" carries a Badge with how many people are asking.
+- **How you use it.** Open Pizarra. Click a board to open it. The boards are grouped by Group, under each Group's name; with only one Group, the heading is left out. "New board" creates an empty board; every Group member and the admin see it. A person in more than one Group picks the Group in the New board dialog; with one Group it is chosen for them. Each board's menu has rename, duplicate and delete. For a ready layout, ask your Pana (see 6.9). From an open board, "All boards" at the top of the board's name menu comes back here; so does the back button of Pana's frame.
+- **Rules.** The list shows the boards you are a member of. A Group manager also sees every board of the Groups they manage, and the admin sees every board on the host. A board you see only as a Group manager has no role Badge, but "Can manage" instead. Creating a board makes you its owner, and the board belongs to the Group you picked. Duplicate copies the content, not the members, and the person who duplicates becomes the owner of the copy. Boards hosted by other people are in their shared Pizarra in your sidebar, not in this list.
+- **Who.** Everyone sees their boards. Every Group member and the admin create boards. The owner, a Group manager of the board's Group and the admin rename and delete; duplicating also needs a Group for the copy, because it creates a board. A person in no Group with no boards sees the access message instead of the empty-board hint (see "Asking for access" below). For the admin and every Group manager, "People" carries a Badge with how many people are asking.
 
 #### Trash
 
@@ -494,19 +507,36 @@ The board looks clean and flat. It does not imitate hand drawing.
 #### Members panel
 
 - **What it is.** The list of people on one board, with their roles.
-- **How you use it.** Click "Members" on the board. Pick a person by name, choose Editor or Viewer, click Add. The list holds the People list first, then the people in the host's Circle who are not on it yet, marked "From your Circle" (for an owner who is not the admin, "From the admin's Circle"). Adding one of those also adds them to the People list, as "Add from Circle" does. Decided by Juan, 7 Dec 2026. Change a role with the selector next to a name. Remove a person with the button on their row. To hand the board over, choose "Make owner" on a manager's row and confirm. The admin shows as the first row and the owner as the second.
-- **Rules.** You pick people by name; you never type an email, and the panel shows names, not emails. Everyone shows the name Pizarra gave them when they joined: their Circle name, or else a name made from their email ("camila.rojas@…" is "Camila Rojas"). The admin can rename anyone in the People list. A role change applies at once, without the person reloading. Removing someone closes the board for them. The admin cannot be removed. The owner cannot be removed; after a handover the old owner becomes an editor. Only a manager can be made owner. A person added from the Circle who has not opened Pizarra yet shows "Hasn't opened Pizarra". The name search ignores case and accents, so "Ramirez" finds "Ramírez". Only the Circle's live connections with an email are offered. If the Circle cannot be read, the panel shows the People list and says so. A hint above the field explains who is missing: it tells an owner to ask the admin, by name, to connect with the person in Pana and share Pizarra with them; it tells the admin to connect with them in their Circle in Pana, share Pizarra with them with the frame's share button, and then pick them. Its InfoTip says only the admin can share Pizarra with someone new, with the frame's share button or in Pana's chat (issue #24, 8 Dec 2026).
-- **Who.** Everyone on the board can open the list. The owner and the admin change it.
+- **How you use it.** Click "Members" on the board. Pick a person by name, choose Editor or Viewer, click Add. The list holds the People list first, then the people in the host's Circle who are not on it yet, marked "From your Circle" (for an owner who is not the admin, "From the admin's Circle"). Adding one of those also adds them to the People list, as "Add from Circle" does. Decided by Juan, 7 Dec 2026. Change a role with the selector next to a name. Remove a person with the button on their row. To hand the board over, choose "Make owner" on any member's row and confirm. The admin shows as the first row. Then come the managers of the board's Group, each as a fixed row "Can manage (<Group name>)" that cannot be removed or given a role here. Then the owner.
+- **Rules.** You pick people by name; you never type an email, and the panel shows names, not emails. Everyone shows the name Pizarra gave them when they joined: their Circle name, or else a name made from their email ("camila.rojas@…" is "Camila Rojas"). The admin can rename anyone in the People list. A role change applies at once, without the person reloading. Removing someone closes the board for them. The admin cannot be removed. The owner cannot be removed; after a handover the old owner becomes an editor. Any member can be made owner. A Group manager's fixed row goes away when the admin unmarks them or takes them out of the Group. People from outside the board's Group can be members: a board can include anyone on the People list. A person added from the Circle who has not opened Pizarra yet shows "Hasn't opened Pizarra". The name search ignores case and accents, so "Ramirez" finds "Ramírez". Only the Circle's live connections with an email are offered. If the Circle cannot be read, the panel shows the People list and says so. A hint above the field explains who is missing: it tells an owner to ask the admin, by name, to connect with the person in Pana and share Pizarra with them; it tells the admin to connect with them in their Circle in Pana, share Pizarra with them with the frame's share button, and then pick them. Its InfoTip says only the admin can share Pizarra with someone new, with the frame's share button or in Pana's chat (issue #24, 8 Dec 2026).
+- **Who.** Everyone on the board can open the list. The owner, the board's Group managers and the admin change it.
 
 #### People list
 
-- **What it is.** The admin's list of the people whose Pana can use this host's Pizarra, and who among them is a manager.
-- **How you use it.** The admin opens "People" from the board list. At the top, three short steps say how someone new gets in: "1. Connect with them in your Circle in Pana. 2. Share Pizarra with them: use the share button of this frame, or ask Pana in chat. 3. Add them here from your Circle, or wait: they appear when they open Pizarra." Pizarra cannot open Pana's share panel, so it points to the frame's share button. The first row is the admin: their name, a Badge "Admin · you", the line "Others see this name on boards.", and only Rename in the row's menu. With no name yet, the row says "Add your name" and opens the same Rename dialog. Pizarra asks for this name because a trick cannot learn the host's name. Each other row shows a name, the email under it in small text, and a "Manager" switch. This is the only place Pizarra shows an email: it tells two people with the same name apart. A person who has not opened Pizarra yet has a Badge "Hasn't opened Pizarra", and their second line adds "Share Pizarra with them in Pana if you haven't yet." The row's menu has rename and remove. "Add from Circle" changes the same dialog to a second step: a back button ("People"), the host's Circle with a checkbox per person not yet listed, and one "Add". After adding, the dialog goes back to the list. There is never a dialog on top of the People dialog for this. Decided by Juan, 8 Dec 2026 (issue #24).
-- **Rules.** A person joins the list on their first visit, linked to their Pana user; or the admin adds them earlier from the Circle with their Circle name, and they are linked on their first visit. Nobody is asked for a name. A person who joins on their first visit gets their name from the host's Circle, found by their email; if the Circle has no name for them or cannot be read, the name is made from the part of the email before the "@" ("camila.rojas@…" is "Camila Rojas"). A name the person already has is never replaced. The admin can rename anyone (issue #65, 9 Dec 2026). Each person is known by their Pana user. The email is only a hidden key for the first visit: a Circle entry has no Pana user, only a name and an email, so Pizarra matches a person the admin added from the Circle by email once, then knows them by their Pana user. If that email's person is already linked to another Pana user, the visit is refused with "Ask your admin". A person whose Pana email changes later stays the same person. Decided by Juan, 7 Dec 2026 (issue #14). Turning on "Manager" lets the person create and own boards; turning it off keeps the boards they own. Removing a person takes them off every board, and the admin owns their boards. Adding someone to the list does not share Pizarra with them in Pana. Decided 7 Dec 2026.
-- **Requests to make boards.** A person who asked to make boards from the board list shows first, with a Badge "Asks to make boards", oldest request first. Turning on "Manager" says yes and clears the request; "Dismiss request" in the row's menu says no, and the person can ask again later. Pizarra cannot tell the admin outside Pizarra, because a trick cannot send notifications: the admin sees requests the next time they open the board list or People. Decided by Juan, 9 Dec 2026 (issue #66).
-- **Who.** The admin. Managers see the list only as the picker in the members panel, where they also see the host's Circle by name (never the email).
+- **What it is.** The admin's list of the people whose Pana can use this host's Pizarra, with the Groups they are in. A Group manager opens it too, to keep their Groups.
+- **How you use it.** The admin opens "People" from the board list. At the top, three short steps say how someone new gets in: "1. Connect with them in your Circle in Pana. 2. Share Pizarra with them: use the share button of this frame, or ask Pana in chat. 3. Add them here from your Circle, or wait: they appear when they open Pizarra." Pizarra cannot open Pana's share panel, so it points to the frame's share button. The first row is the admin: their name, a Badge "Admin · you", the line "Others see this name on boards.", and only Rename in the row's menu. With no name yet, the row says "Add your name" and opens the same Rename dialog. Pizarra asks for this name because a trick cannot learn the host's name. Each other row shows a name, the email under it in small text, and the Groups the person is in, as Badges (a star on the Groups they manage). This is the only place Pizarra shows an email: it tells two people with the same name apart. A person who has not opened Pizarra yet has a Badge "Hasn't opened Pizarra", and their second line adds "Share Pizarra with them in Pana if you haven't yet." The row's menu has rename and remove. "Add from Circle" changes the same dialog to a second step: a back button ("People"), the host's Circle with a checkbox per person not yet listed, and one "Add". After adding, the dialog goes back to the list. There is never a dialog on top of the People dialog for this. Decided by Juan, 8 Dec 2026 (issue #24).
+- **Rules.** A person joins the list on their first visit, linked to their Pana user; or the admin adds them earlier from the Circle with their Circle name, and they are linked on their first visit. Nobody is asked for a name. A person who joins on their first visit gets their name from the host's Circle, found by their email; if the Circle has no name for them or cannot be read, the name is made from the part of the email before the "@" ("camila.rojas@…" is "Camila Rojas"). A name the person already has is never replaced. The admin can rename anyone (issue #65, 9 Dec 2026). Each person is known by their Pana user. The email is only a hidden key for the first visit: a Circle entry has no Pana user, only a name and an email, so Pizarra matches a person the admin added from the Circle by email once, then knows them by their Pana user. If that email's person is already linked to another Pana user, the visit is refused with "Ask your admin". A person whose Pana email changes later stays the same person. Decided by Juan, 7 Dec 2026 (issue #14). Putting a person in a Group lets them create and own boards in it. Removing a person takes them off every board and every Group, and the admin owns their boards. Adding someone to the list does not share Pizarra with them in Pana. Decided 7 Dec 2026.
+- **Groups.** A "Groups" button in the People dialog changes the same dialog to the Groups view, with a back button ("People"); there is never a dialog on top of the People dialog. The view lists the Groups, each with its name, its managers and how many people are in it. Opening a Group shows its people, managers first, and an "Add people" step with checkboxes from the People list. See "Groups" below.
+- **Access requests.** People who asked for access show first, in a section "<n> asking", oldest request first: their name, their note and when they asked. Adding the person to a Group answers the request and clears it; "Dismiss request" in the row's menu says no, and the person can ask again later. See "Asking for access" below.
+- **Who.** The admin sees and changes the whole list. A Group manager opens People too, but sees only the access requests and their own Groups, and changes only who is in those Groups: no emails, no rename, no remove, no new Groups, no managers. Everyone else sees people only as the picker in the members panel, where owners also see the host's Circle by name (never the email).
 - **Different from FigJam.** FigJam invites by email and has an organisation admin with seats. Pizarra uses Pana users: no emails are typed and there are no seats.
 - **Depends on.** Reading the host's Circle (section 11, item 14). If it fails, people join the list only on their first visit.
+
+#### Groups
+
+- **What it is.** Named sets of people on the host. Each board belongs to one Group. Every Group member can create boards in it; its Group managers see and manage every board in it. Decided 9 Dec 2026 (issue #73). Built in step 15 (0.14.0).
+- **How you use it.** The admin opens People, then "Groups". "New Group" asks for a name. Opening a Group shows its people. "Add people" picks people from the People list with checkboxes; each row's menu has "Make manager" or "Remove manager" (the admin only) and "Remove from Group". The Group's menu has rename and delete (the admin only). A Group manager opens People, then "Groups", and sees only the Groups they manage, where they add and remove people.
+- **Rules.** A Group name is 1 to 60 characters and unique on the host, ignoring case (proposed). A person can be in many Groups. Only people on the People list can be in a Group; adding a person from the Circle to a Group first adds them to the People list. A Group needs no manager: the admin manages every Group anyway. Taking a person out of a Group gives their boards in it to the admin. A Group can be deleted only when it has no boards left, Trash included (proposed). Limits (proposed): 50 Groups per host, 200 people per Group. Adding a whole Group to a board in one step is not in this version (issue #80): owners add people one by one.
+- **Who.** The admin creates, renames and deletes Groups and picks Group managers. The admin and a Group's managers add and remove people in it.
+- **Different from FigJam.** FigJam has teams inside an organisation, each with its own files and members, and paid seats. Pizarra's Groups live on the one host, with no seats and no team files: a board belongs to one Group, and its owner still picks its members.
+
+#### Asking for access
+
+- **What it is.** A person who joins without access to anything is told how to get it, and can ask in one click. Decided 9 Dec 2026 (issue #81). It replaced the request to become a manager (issue #66).
+- **How you use it.** A person on the People list who is in no Group and has no boards opens Pizarra. The board list says "You don't have access to any boards yet. Ask <admin's name> or a Group manager to add you." There is an optional note field ("Which team or client is this for?", up to 200 characters) and a button "Ask for access". Under it, a ready message with a "Copy" button: "Hi <admin's name>, I've opened Pizarra. Can you add me to a Group so I can see and create boards?" After asking, the list says "Request sent to <admin's name> and the Group managers." and the button cannot be pressed again until the request is answered or dismissed.
+- **Rules.** "your admin" stands in for the admin's name when the admin has no name yet. Pizarra cannot message another person, so the ready message is copied, never sent. A person in a Group with no boards sees the normal empty-board hint instead. A person in no Group who already has boards (because an owner added them) sees their boards and a short line with the same "Ask for access" button above them. The request waits in People, where the admin and every Group manager see it. Adding the person to any Group answers it; the admin alone can also make them a Group manager. "Dismiss request" clears it, and the person may ask again. The request does not wake the host's Pana in this version (open question in section 11). A Group member cannot ask to become a Group manager here; they ask the admin directly (proposed).
+- **Who.** A person in no Group asks. The admin and every Group manager answer.
+- **Different from FigJam.** FigJam's "Request access" asks a file's owner for one file. Pizarra asks for a place in a Group, which then lets the person create boards.
 
 ### 6.8 Output
 
@@ -533,7 +563,7 @@ The MVP has no templates. Built-in templates, your own templates and inserting a
   - "Draw the onboarding flow." Pana draws shapes and arrows from a description.
   - "Start a vote on which ideas go first, 3 votes each." Pana starts a round (see 6.14). Later: "Which three won? Put them in a 'Next' section."
 - **Rules.**
-  - **Pana acts as you.** It has your role on that board and nothing more. If you are a viewer, it can only read and summarise. It creates boards only if you are a manager, and adds only people from the People list. It is not a member of the board.
+  - **Pana acts as you.** It has your role on that board and nothing more. If you are a viewer, it can only read and summarise. It creates boards only in a Group you are in, and adds only people from the People list. As a Group manager, it can read and change the Group's boards as you can. It is not a member of the board.
   - **Pana asks before deleting.** It tells you in chat what it would delete and waits for your yes.
   - **Pana does not need to place things itself.** It can say which section new items go in, or leave it out; Pizarra lays them out in a neat grid inside that section, below what is already there, growing it if needed, or beside the board's content. It can move existing items into a section the same way, which is how it groups stickies.
   - **Changes land all at once.** What Pana adds appears in one step. Everyone sees it about one second later, with a soft glow on the new items that fades after about 2 seconds. To take it back, ask your Pana to undo its last change: it remembers what it added and removes it in one step, without asking again.
@@ -563,7 +593,7 @@ The meeting of 4 Dec made this a requirement: Pizarra must feel smooth, not like
 - **How you use it.** Open Pizarra on your phone. Pizarra shows the phone view by itself when it detects a touch screen without a mouse. A banner says "Best on a computer".
 - **What you can do.** Open the board list and a board, pan with one or two fingers, pinch to zoom, use "Fit", and open links.
 - **Opening a board.** A board opens where its text can be read: never below 50%. If the whole board fits at 50% or closer, it opens fitted, as on a computer. If not, it opens at 50% on the top-left part of the board, and you pinch out or press "Fit" to see the rest.
-- **What you cannot do.** Anything that changes the board. The board list offers no changes either: no "New board", no Trash, no People, and no rename, duplicate or delete on a card. An admin or a manager with no boards is told to open Pizarra on a computer to make one. The full phone view comes in Phase 2.
+- **What you cannot do.** Anything that changes the board. The board list offers no changes either: no "New board", no Trash, no People, and no rename, duplicate or delete on a card. An admin or a Group member with no boards is told to open Pizarra on a computer to make one. A person in no Group sees the access message, but asks from a computer. The full phone view comes in Phase 2.
 - **Rules.** A tablet with a mouse or trackpad gets the full editor.
 
 ### 6.12 Languages, themes and access for everyone
@@ -654,7 +684,7 @@ These are planned after the MVP. Each is described briefly. Details will be sett
 | Align | Line up a selection: left, centre, right, top, middle, bottom. |
 | Tidy up | Arrange three or more selected elements into an even grid in one click. |
 | Spacing and swap handles | After tidy up, drag a line to change the spacing, or drag an item to swap places. |
-| Group and ungroup | Make several elements behave as one. Ctrl or Cmd plus G. |
+| Group and ungroup elements | Make several elements behave as one. Ctrl or Cmd plus G. FigJam's name; it has nothing to do with Groups of people (section 3). |
 | Find and replace | Search all text on the board, jump between results, replace one or all. |
 | Rotate and flip | Rotate in 15-degree steps; flip left-right or up-down. Stickies do not rotate. |
 | Pages | Several boards inside one board file, with a page list. |
@@ -831,7 +861,7 @@ This is the full inventory from the six tutorial videos and from Figma's help pa
 | Align | 2 |
 | Tidy up | 2 |
 | Adjust spacing and swap after tidy up | 2 |
-| Group and ungroup | 2 |
+| Group and ungroup elements | 2 |
 | Rotate, flip | 2 |
 | Find and replace | 2 |
 | Pages, move to page, link to page | 2 |
@@ -1046,14 +1076,15 @@ This is the full inventory from the six tutorial videos and from Figma's help pa
 | Transfer ownership of a board | MVP (owner or admin) |
 | Trash for deleted boards | MVP (15 days) |
 | File list, rename, new board | MVP |
-| Ask to edit | 2 † |
+| Ask to edit | 2 † (asking for access to Pizarra itself is in step 15) |
 | Folders | 2 |
-| Teams, starred boards, board search | 2 † |
+| Teams | Groups, step 15 (0.14.0); before or after the pilot, Juan decides |
+| Starred boards, board search | 2 † |
 | One list of own and shared boards | 2, after a test |
 | Anyone with the link, passwords | No |
 | Embed a board elsewhere | No |
 | Seats, plans | No |
-| Admin controls | MVP (People list and managers) |
+| Admin controls | MVP (People list); Groups and Group managers in step 15 |
 
 ### AI
 
@@ -1120,8 +1151,11 @@ Juan did not decide these in the session. Each is a default that can be changed.
 - Duplicating a board does not copy its members.
 - Changes made while the host is offline wait in the browser and are sent later.
 - The admin types their own display name once, in the People list. Everyone else's name is their Circle name, or a name made from their email; the admin can rename them.
-- Taking the manager mark away keeps the boards the person owns.
-- Removing a person from the People list gives their boards to the admin. If their Pana share is still there and they open Pizarra again, they are back on the list with no boards.
+- Unmarking a Group manager keeps them in the Group as a member, with the boards they own.
+- A Group name is 1 to 60 characters, unique ignoring case; at most 50 Groups per host and 200 people per Group.
+- A Group can be deleted only when it has no boards; boards do not move between Groups.
+- A Group member cannot ask to become a Group manager through Pizarra; they ask the admin directly.
+- Removing a person from the People list gives their boards to the admin. If their Pana share is still there and they open Pizarra again, they are back on the list with no boards and in no Group.
 - "Ask your Pana to undo its last change" removes what it added without asking again, because you asked for it.
 - "Import a CSV or a list as stickies" lays the stickies out in a grid.
 - In a table cell, Tab moves to the next cell; list lines there are indented with the formatting bar.
@@ -1134,6 +1168,8 @@ Juan did not decide these in the session. Each is a default that can be changed.
 - The exact fonts. Earlier notes name Zodiak, Inter and JetBrains Mono; the design system's Type tokens are the source and have not been read in detail.
 - Whether Ramírez's side agrees with importing through Pana from PDF and CSV, instead of the Figma API import they proposed and offered to own.
 - Who builds what, if the build is shared with Ramírez's side.
+- Whether Groups (step 15) ships before the pilot or after it. Juan decides.
+- Whether an access request should also wake the host's Pana (`/_api/notify`) so the admin hears about it in chat. It costs the host tokens (section 11, item 12). Off in the first version.
 - Which Pana is the company host: a new company Pana, or Adolfo's for now (FigJam design review, 7 Dec 2026).
 - The name Pizarra must be checked for trademarks before it is shared outside the team.
 

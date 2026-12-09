@@ -1,6 +1,6 @@
 # Pizarra: implementation plan for the MVP
 
-Status: agreed with Juan, 7 Dec 2026, in a grill-me session. Updated the same day after Backstage got one repo per trick and Pana's empty shell (0.1.0) was merged as PR #7, and again after the FigJam design review and the move to Pana users (the People list and managers). Step 1 (0.1.1), step 2 (0.2.0) and step 3 (3A 0.2.1, 3B 0.3.0, and the fixes up to 0.3.3) are merged; step 4 (0.4.0) is in review.
+Status: agreed with Juan, 7 Dec 2026, in a grill-me session. Updated the same day after Backstage got one repo per trick and Pana's empty shell (0.1.0) was merged as PR #7, and again after the FigJam design review and the move to Pana users (the People list and managers). Step 1 (0.1.1), step 2 (0.2.0) and step 3 (3A 0.2.1, 3B 0.3.0, and the fixes up to 0.3.3) are merged; step 4 (0.4.0) is in review. Step 15 (Groups, 0.14.0) was added on 9 Dec 2026; whether it comes before or after the pilot (step 13) is Juan's call.
 
 This file says in what order the MVP is built, and how each step gets from a branch to Juan's Pana. What the MVP does is in `pizarra-product.md`. How it is built is in `pizarra-tech.md`, `pizarra-backend.md` and `pizarra-frontend.md`. If this plan and those documents disagree about behaviour, they win and this plan is fixed.
 
@@ -338,6 +338,41 @@ Added on 8 Dec 2026: Juan asked for a time limit on voting rounds, 3 minutes by 
   - Then, the same day, Juan asked for the request flow too: "Ask to make boards" in that hint sends `request_manager`, which sets `people.manager_requested_at` (migration `005_manager_request.sql`, additive: 0.13.x ignores it). The admin sees "People · n asking" on the board list and a Badge "Asks to make boards" on the row, listed first; turning on Manager says yes and clears it, and "Dismiss request" (`dismiss_manager_request`, admin only) says no. `list_boards` gains `manager_requested` and `manager_requests`, `list_people` gains `manager_requested_at` for the admin. Product 3 and 6.7 (People list), `GLOSSARY.md` (Manager request), `SKILL.md`, and the backend, tech and frontend docs say so. Tests: `ManagerRequestTest` in `tests/backend/test_rules.py`, `Migration005Test`, and `tests/gui/askadmin.test.js`. **Done when.** A guest asks on the dev server, the admin sees the request in People, and turning on Manager gives the guest New board on their next list load; checked on the dev server, 9 Dec 2026.
 - **Merged:** not yet.
 
+### Step 15. Groups and asking for access (0.14.0, L)
+
+Added on 9 Dec 2026 (tracking issue #73; proposal and its six decisions: "Pizarra: groups and access proposal" on claude.ai). Groups replace the host-wide manager mark: every Group member creates boards in their Group, and a Group's managers see and manage every board in it. The admin stays above everything. Owners still invite people to a board as Editor or Viewer. Issue #62 (a new guest cannot create boards) was closed in favour of this. A person in no Group is told how to get in and can ask for access, which replaces issue #66's "Ask to make boards". Building started on 9 Dec 2026. It opens a new minor version, so the pull request that first changes `com.turbo.pizarra/` sets `version` to 0.14.0 by hand; the later parts get patch numbers from CI.
+
+**Where it sits.** Juan has not decided yet. Either way the step is the same, and the migration puts everyone into one starting Group, so nobody loses a board on the day it ships.
+- *After the pilot* (the proposal's recommendation): the pilot tests the MVP as agreed and tells us how many boards and people a Group needs. Step 15 is then the first step after step 13, and its release goes to `release/next` and to Production by the normal loop.
+- *Before the pilot*: only if the team that runs the pilot already needs separate client and internal spaces. Step 13 then waits for it, and the pilot uses Groups.
+
+The parts are sub-issues of #73. Each waits for the one before it; parts 4 and 5 run side by side, and part 6 follows parts 2 and 4.
+
+| Part | Issue | Waits for | What |
+|---|---|---|---|
+| 1 | #74 | none | `GLOSSARY.md` (Group, Group member, Group manager, Access request) and the docs: product 3 and 6.7, tech 4 and 6, backend 4, 5, 10 to 13 and 15, frontend 3, 4, 15, 16, 18, 20 and 22, this step. No code. |
+| 2 | #75 | 1 | Data and the calls that keep Groups. |
+| 3 | #76 | 2 | Access rules: `board_role`, `list_boards`, creating, duplicating and handing over, owners who leave. |
+| 4 | #77 | 2 | Groups in the People dialog. |
+| 5 | #78 | 3 | Board list by Group, New board picker, members panel. |
+| 6 | #81 | 2 and 4 | Asking for access when you join. |
+| later | #80 | Groups in use | Add a whole Group to a board in one step. Not in this step. |
+
+- **Back end.** Migration `006_groups.sql`: `groups`, `group_people`, `boards.group_id`, `people.access_requested_at` and `access_note`; the starting Group "Pana team", every board in it, the old managers as its managers, everyone else on the People list as its members, waiting manager requests copied to access requests. New calls `create_group`, `rename_group`, `delete_group`, `set_group_manager` (admin only), `add_group_person`, `remove_group_person` (the admin or that Group's managers), `list_groups`, `request_access` and `dismiss_access_request`; `request_manager` and `dismiss_manager_request` stay one Release. `board_role` in `core/caller.py` gives `group_manager`, ranked like owner; `list_boards` adds the boards of the Groups a person manages and each board's Group; `create_board` and `duplicate_board` take `group_id` and check Group membership; `set_owner` hands to any member; removing a person from a Group or the People list gives their boards to the admin. New limits (50 Groups, 200 people per Group, a 60-character Group name, a 200-character note) and errors (`not_in_group`, `group_not_empty`, `name_taken`). Pana's calls follow the same `board_role`; `SKILL.md` says Pana can create a board in a Group (`pizarra-backend.md`, sections 4, 5 and 10 to 13; `pizarra-tech.md`, sections 4, 6 and 7).
+- **Front end.** `ui/groups.js` (the Groups view inside People, for the admin and Group managers); `ui/people.js` (Group Badges per person, the "{n} asking" section, People for Group managers); `ui/newboard.js` (the Group Selector); `ui/list.js` (boards by Group, "Can manage", New board for every Group member); `ui/members.js` (the fixed "Can manage (Group)" rows, Make owner on any member); `ui/access.js` (the access message, the note, "Ask for access" and the ready message with Copy). Strings in English and Spanish. Pana design system components only (`pizarra-frontend.md`, sections 3, 4, 15, 16, 18 and 20).
+- **Mockups.** The "Pizarra mockups" canvas gets a People artboard (the Groups view and the access requests), the board list by Group with the access message, the New board Group picker and the Group manager row in Members; then the files are copied into `docs/mockups/`.
+- **Product features.** Groups (3, 6.7); asking for access (3, 6.7); the board list, members panel and People list as changed by Groups (6.7).
+- **Done when.**
+  - *Part 2.* Migration 006 runs on a copy of a 0.13.x database and keeps every board, member and owner; every board is in "Pana team", every old manager manages it, everyone else is in it. Each Group call and each refusal has a test (a Group member trying to add people, a Group manager trying to create a Group or pick a manager, `delete_group` on a Group with boards). `pizarra-backend.md` matches what was built.
+  - *Part 3.* Every row of the rights table in `pizarra-product.md`, section 3, is a back-end test, as the admin, a Group manager, a Group member and a guest outside the Group. A Group manager opens and changes a Group board without a `members` row and gets `not_member` on another Group's board. An owner taken out of a Group leaves their boards to the admin, still in the Group. `set_owner` hands to any member. The `SKILL.md` contract tests pass with `group_id`. Checked on the dev server with those four people.
+  - *Part 4.* The admin creates, renames and deletes a Group, marks and unmarks a Group manager, adds and removes people; a Group manager sees only their Groups and adds and removes people there, with no New Group and no manager items. Front-end tests cover both views. Checked on the dev server in English and Spanish. The mockups and `pizarra-frontend.md` match the screens.
+  - *Part 5.* The board list groups boards by Group, and a Group manager sees every board of their Groups; every Group member sees "New board" and picks the Group when in more than one; a person in no Group does not see it; the members panel shows Group managers as fixed rows; the phone view stays read-only. Front-end tests and flows 10 and 11 (`pizarra-frontend.md`, section 22) cover a Group manager, a Group member and a person in no Group. A `.beta` check on the host with a real guest before Juan merges.
+  - *Part 6.* A guest in no Group sees the message, asks once with a note, and the admin and a Group manager both see the request in People; adding the person to a Group clears the request and shows them "New board"; the ready message holds the admin's name, or "your admin" when there is none. Back-end and front-end tests; issue #66's tests (`ManagerRequestTest`, `tests/gui/askadmin.test.js`) moved to the new call.
+  - *Whole step.* Every file named in part 1 still agrees with what was built.
+- **Rollback.** Migration 006 only adds tables and columns and leaves `people.manager` as it was, so 0.13.x can still read the data: it ignores Groups and the old managers keep working. Boards created in 0.14.0 by a person who was not an old manager are then still theirs, but they cannot create more until the code comes back.
+- **Open.** Whether an access request also wakes the host's Pana (`/_api/notify`; product document, section 11, item 12); off in the first version. Whether a Group member can ask to become a Group manager through Pizarra; proposed no.
+- **Merged:** not yet.
+
 ### Step 13. Pilot and first Production release (1.0.0)
 
 - An internal team session on Juan's Pana, run from `release/next`, with at least three people and their Panas.
@@ -361,9 +396,11 @@ From `pizarra-product.md`, section 6. A feature added there needs a row here.
 | 6.5 | Basic table | 7 |
 | 6.6 | Section; section colour; lock and unlock | 6 |
 | 6.7 | Live changes; who is here; selection lock; autosave | 3 |
-| 6.7 | Board list; members panel | 2, roles and the People picker brought in line in 3 |
-| 6.7 | People list (managers, Add from Circle) | 3 |
-| 6.7 | Ask to make boards (the board list's hint; requests in People) | issue #66, after 14 |
+| 6.7 | Board list; members panel | 2, roles and the People picker brought in line in 3, Groups added in 15 |
+| 6.7 | People list (managers, Add from Circle) | 3; the manager switch gives way to Groups in 15 |
+| 6.7 | Ask to make boards (the board list's hint; requests in People) | issue #66, after 14; replaced by asking for access in 15 |
+| 3, 6.7 | Groups (Group members create boards, Group managers see every board in their Group; board list by Group, New board Group picker, members panel rows, Groups view in People) | 15 |
+| 3, 6.7 | Asking for access (the message to a person in no Group, the note, the ready message, requests in People) | 15 |
 | 6.7 | Trash | 9 |
 | 6.8 | PNG export | 12 |
 | 6.9 | Pana from chat | 11 |
