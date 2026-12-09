@@ -75,7 +75,7 @@ import { makeMirror, mirrorName } from './mirror.js';
 import { openExport } from './export.js';
 import { renderPng, download, fileName } from '../png.js';
 import { centreInside } from '../canvas/draw/section.js';
-import { applyGlow } from './glow.js';
+import { applyGlow, planReveal } from './glow.js';
 
 // Errors that close the board and go back to the list.
 export const LEAVE_CODES = new Set(['not_member', 'board_in_trash', 'identity_mismatch', 'not_found']);
@@ -148,7 +148,10 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
 
   // The element being edited, with the text in its editor: the canvas grows a
   // shape or a text box as you type, before the text is sent.
+  // A Pana's batch not yet revealed: id -> board time it appears (planReveal).
+  const revealing = new Map();
   const live = (el) => {
+    if (el && revealing.size && revealing.has(el.id) && performance.now() < revealing.get(el.id)) return null;
     if (!el || !editor || el.id !== editor.id) return el;
     if (el.type === 'table') return cellEdit ? { ...el, cells: mergeCells(el, { [cellEdit]: editor.text() }) } : el;
     return el.type === 'arrow' ? { ...el, label: editor.text() } : { ...el, text: editor.text() };
@@ -1650,6 +1653,22 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       const theirs = (reply.changes || []).filter((c) => !(c.updated_by === reply.me && c.via !== 'pana'));
       applyGlow(glow, theirs, (c) => editorOf(c, reply), start, (c) => lastLooks.get(c.id) || null);
       lastLooks.clear();
+      // A Pana's several new cards appear one by one, each glowing as it lands.
+      const plan = planReveal(theirs, (c) => newIds.has(c.id), start, { reduced: reducedMotion() });
+      newIds.clear();
+      for (const { id, at } of plan) {
+        revealing.set(id, at);
+        const g = glow.get(id);
+        if (g) glow.set(id, { ...g, start: at });
+        const timer = setTimeout(() => {
+          revealTimers.delete(timer);
+          if (revealing.get(id) === at) revealing.delete(id);
+          canvas.markScene();
+          canvas.markOverlay();
+        }, at - start);
+        revealTimers.add(timer);
+      }
+      if (plan.length) canvas.markScene();
       if (glow.size) animateGlow();
     }
     canvas.markOverlay();
@@ -1668,8 +1687,12 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   // Elements as they looked just before the host deleted them (sync's
   // beforeMerge), for the ghost that shows who removed them.
   const lastLooks = new Map();
+  const newIds = new Set(); // ids this reply brings that were not here before
+  const revealTimers = new Set();
+  cleanups.push(() => { for (const tm of revealTimers) clearTimeout(tm); revealTimers.clear(); });
   function rememberDeleted(changes) {
     for (const c of changes) {
+      if (!c.deleted && !store.get(c.id)) newIds.add(c.id);
       if (!c.deleted) continue;
       const el = store.get(c.id);
       if (el) lastLooks.set(c.id, el);
@@ -1740,7 +1763,6 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       holding,
       hidden: () => document.hidden,
       onReply, beforeMerge: rememberDeleted,
-      beforeMerge: rememberDeleted,
       onRefused,
       onStatus: (s) => { status = s; renderNotices(); canvas.markOverlay(); },
       onLeave: (err) => leave(err),

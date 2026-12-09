@@ -43,9 +43,27 @@ export function applyGlow(glow, changes, who, start, ghostOf = () => null) {
 // shown whole and then goes.
 export function glowAlpha(g, now, { glowMs, ghostMs, reduced = false }) {
   const life = g.ghost ? ghostMs : glowMs;
+  if (now < g.start) return 0; // a staggered reveal that has not come yet
   const left = life - (now - g.start);
   if (left <= 0) return 0;
   if (reduced) return 1;
   const fade = g.ghost ? life / 2 : 1000;
   return Math.min(1, left / fade);
+}
+
+// The staggered reveal: when a Pana creates several elements in one reply,
+// they appear one by one, REVEAL_STEP_MS apart, each glowing with its name as
+// it lands, so it reads like working side by side. Only a Pana's creations
+// stagger: edits, deletions and every human change land at once (a bulk
+// delete or clear is one gesture). Reduced motion: no stagger.
+// changes: the reply's changes (already filtered to other editors');
+// isNew(c): the element was not on this board before the reply.
+// Answers [{id, at}] in reveal order, empty when nothing staggers.
+export const REVEAL_STEP_MS = 320;
+export function planReveal(changes, isNew, now, { step = REVEAL_STEP_MS, reduced = false } = {}) {
+  if (reduced || step <= 0) return [];
+  const born = changes.filter((c) => c.via === 'pana' && !c.deleted && isNew(c));
+  const ids = [...new Set(born.map((c) => c.id))];
+  if (ids.length < 2) return [];
+  return ids.map((id, i) => ({ id, at: now + i * step }));
 }

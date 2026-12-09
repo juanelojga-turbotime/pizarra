@@ -69,3 +69,30 @@ test('shadow colours are tinted with alpha', () => {
   assert.equal(withAlpha('#0f0', 0.5), 'rgba(0,255,0,0.5)');
   assert.equal(withAlpha('rgb(1, 2, 3)', 0.2), 'rgba(1,2,3,0.2)');
 });
+
+import { planReveal, REVEAL_STEP_MS } from '../../gui/ui/glow.js';
+
+test("a Pana's several new cards are revealed one by one", () => {
+  const ch = [{ id: 'a', via: 'pana' }, { id: 'b', via: 'pana' }, { id: 'c', via: 'pana' }];
+  const plan = planReveal(ch, () => true, 100);
+  assert.deepEqual(plan.map((p) => p.id), ['a', 'b', 'c']);
+  assert.deepEqual(plan.map((p) => p.at), [100, 100 + REVEAL_STEP_MS, 100 + 2 * REVEAL_STEP_MS]);
+  assert.ok(REVEAL_STEP_MS >= 250 && REVEAL_STEP_MS <= 400);
+});
+
+test('no stagger for deletions, edits, one card, humans or reduced motion', () => {
+  const del = [{ id: 'a', via: 'pana', deleted: true }, { id: 'b', via: 'pana', deleted: true }];
+  assert.deepEqual(planReveal(del, () => true, 0), []);
+  const edits = [{ id: 'a', via: 'pana' }, { id: 'b', via: 'pana' }];
+  assert.deepEqual(planReveal(edits, () => false, 0), []);
+  assert.deepEqual(planReveal([{ id: 'a', via: 'pana' }], () => true, 0), []);
+  const human = [{ id: 'a', via: '' }, { id: 'b', via: '' }];
+  assert.deepEqual(planReveal(human, () => true, 0), []);
+  assert.deepEqual(planReveal(edits, () => true, 0, { reduced: true }), []);
+});
+
+test('a glow waiting for its reveal is invisible until then', () => {
+  const opts = { glowMs: 3000, ghostMs: 1500 };
+  assert.equal(glowAlpha({ start: 500 }, 100, opts), 0);
+  assert.equal(glowAlpha({ start: 500 }, 600, opts), 1);
+});
