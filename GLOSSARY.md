@@ -45,7 +45,7 @@ A person other than the **Admin** who reaches the **Host**'s Pizarra from their 
 _Avoid_: Visitor, collaborator, external user
 
 **People**:
-The list, kept by the **Admin** on the **Host**, of the people whose Pana can use the Host's Pizarra. A person joins it on their first visit, or earlier when the Admin adds them from the Host's Circle. Each person is known by their Pana user, never by a typed email. The email is only a hidden key that matches a person added from the Circle on their first visit; after that Pizarra knows them by their Pana user and a Pizarra person id. The interface shows names; only the Admin's People list shows an email, as a second line. **Owners** pick **Members** from this list by name.
+The list, kept by the **Admin** on the **Host**, of the people whose Pana can use the Host's Pizarra. A person joins it on their first visit, or earlier when the Admin adds them from the Host's Circle. Each person is known by their Pana user, never by a typed email. Nobody types their own name: a person gets their Circle name, or a name made from their email. The email is only a hidden key that matches a person added from the Circle on their first visit; after that Pizarra knows them by their Pana user and a Pizarra person id. The interface shows names; only the Admin's People list shows an email, as a second line. **Owners** pick **Members** from this list by name.
 _Avoid_: Users, contacts, directory, team
 
 **Manager**:

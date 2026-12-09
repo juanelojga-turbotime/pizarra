@@ -113,7 +113,7 @@ votes(round_id, voter, element_id, count)
 - `elements.deleted` is a flag, not a row delete, so a deletion can travel through `sync`. These tombstones are removed after 24 hours; `boards.floor_version` then rises, and a client further behind is told to reload.
 - `elements.z` is a fractional index, so two people inserting between the same neighbours do not collide.
 - `elements.updated_by` is the caller id; `via` is `pana` when the change came from a Pana that said so, else empty.
-- `people.display_name` is the Circle name, or the name the person types on their first visit. Pana gives no names on a call (confirmed), so it is the only name.
+- `people.display_name` is the Circle name. When a guest's row is made or bound without a name, the first call fills it from the host's Circle by email, else from the email's local part, title-cased ("camila.rojas" is "Camila Rojas"), at most 60 characters; a name already there is never replaced, and a failing Circle never fails the call (issue #65, 9 Dec 2026). Pana gives no names on a call (confirmed), so it is the only name.
 - Presence is not in SQLite. Each person has their own file, `presence/<board_id>/<caller>.json`, written only by that person's calls with a temp file and a rename. So two calls at the same moment never overwrite each other's presence.
 
 ### Element data
@@ -270,7 +270,7 @@ The full rights table is in `pizarra-product.md`, section 3. Roles rank viewer <
 | `end_vote` | board_id | the totals |
 | `clear_vote_results` | board_id | ok |
 | `set_admin_name` | display_name | ok; admin only |
-| `set_my_name` | display_name | ok; a guest's own name in `people`, asked on the first visit |
+| `set_my_name` | display_name | ok; a guest's own name in `people`. The GUI no longer asks for it: the back end names every guest (issue #65) |
 | `list_people` (query) | none | the People list: person id, name, joined; also email and `manager` for the admin; for the admin also when each person asked to make boards (`manager_requested_at`); plus `circle` (the host's Circle people not on the list: an opaque key and a name, the email for the admin only) and `circle_ok`; manager, admin, or the owner of a live board |
 | `add_person` | email, display_name | the person; adds someone from the Circle (the email comes from `read_circle`); safe to repeat; admin only |
 | `set_person` | person_id, display_name, manager | the person; updates name and manager mark (an empty name keeps the stored one); turning the mark on clears a request to make boards; admin only |

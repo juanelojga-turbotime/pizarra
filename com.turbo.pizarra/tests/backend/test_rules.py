@@ -192,13 +192,14 @@ class MinimumRoleTest(BoardCase):
 
 
 class PeopleTest(BoardCase):
-    def test_a_first_call_adds_a_visit_row_and_asks_for_a_name(self):
+    def test_a_first_call_adds_a_visit_row_named_from_the_email(self):
+        # The Circle is dead in tests, so the name comes from the email (issue #65).
         r = self.ok(self.call("list_boards", role="guest", email="New@Example.com", caller_id="user_new"))
-        self.assertIsNone(r["my_name"])
+        self.assertEqual(r["my_name"], "New")
         self.assertFalse(r["is_manager"])
         self.assertFalse(r["is_admin"])
         caller_id, name, manager, source, seen = self.people_row("new@example.com")
-        self.assertEqual((caller_id, name, manager, source), ("user_new", "", 0, "visit"))
+        self.assertEqual((caller_id, name, manager, source), ("user_new", "New", 0, "visit"))
         self.assertIsNotNone(seen)
         self.ok(self.call("set_my_name", "event", payload={"display_name": " Nia "},
                           role="guest", email="new@example.com", caller_id="user_new"))
@@ -283,10 +284,9 @@ class PeopleTest(BoardCase):
     def test_set_person_with_an_empty_name_keeps_the_stored_one(self):
         r = self.ok(self.person("cy@example.com", "", True))["person"]
         self.assertEqual((r["display_name"], r["manager"]), ("Cy", True))
-        # Ana visited but never typed a name: the Manager switch must not name her.
+        # Ana was named from her email on her first visit (issue #65): the switch keeps it.
         r = self.ok(self.person("ana@example.com", "", True))["person"]
-        self.assertEqual((r["display_name"], r["manager"]), ("", True))
-        self.assertIsNone(self.ok(self.call("list_boards", **ANA))["my_name"], "so she is still asked")
+        self.assertEqual((r["display_name"], r["manager"]), ("Ana", True))
 
     def test_an_owner_who_is_no_longer_a_manager_still_picks_people(self):
         self.ok(self.person("mia@example.com", "Mia", False))
@@ -498,6 +498,87 @@ class TrashAndMissingTest(BoardCase):
         self.assertTrue(members[0]["admin"])
 
 
+class GuestNameTest(BoardCase):
+    """A guest is never asked for a name: the Circle names them, else the email (issue #65)."""
+
+    def circle(self, body, status=200):
+        srv = CircleServer(body, status)
+        self.addCleanup(srv.close)
+        return {"PIZARRA_CIRCLE_URL": srv.url}
+
+    def first(self, email, env=None, caller_id="user_new", name="list_boards"):
+        return self.ok(self.call(name, role="guest", email=email, caller_id=caller_id, extra_env=env))
+
+    def test_a_new_guest_in_the_circle_gets_the_circle_name(self):
+        env = self.circle({"people": [{"name": "Camila Vargas", "email": "Camila.V@Example.com"}]})
+        r = self.first("camila.v@example.com", env)
+        self.assertEqual(r["my_name"], "Camila Vargas")
+        self.assertEqual(self.people_row("camila.v@example.com")[1:4], ("Camila Vargas", 0, "visit"))
+
+    def test_a_guest_not_in_the_circle_gets_a_name_from_the_email(self):
+        env = self.circle({"people": [{"name": "Someone", "email": "someone@example.com"}]})
+        self.assertEqual(self.first("camila.rojas-diaz+pana@example.com", env)["my_name"], "Camila Rojas Diaz")
+
+    def test_an_empty_circle_name_falls_back_to_the_email(self):
+        env = self.circle({"people": [{"name": "  ", "email": "jo_ann@example.com"}]})
+        self.assertEqual(self.first("jo_ann@example.com", env)["my_name"], "Jo Ann")
+
+    def test_a_failing_circle_never_breaks_a_first_visit(self):
+        for i, env in enumerate([self.circle(b"not json"), self.circle({"x": 1}, 500),
+                                 {"PIZARRA_CIRCLE_URL": "http://127.0.0.1:9/x"}]):
+            r = self.first("guest%d@example.com" % i, env, caller_id="user_g%d" % i)
+            self.assertEqual(r["my_name"], "Guest%d" % i)
+
+    def test_a_long_name_is_cut_to_60_characters(self):
+        env = self.circle({"people": [{"name": "N" * 80, "email": "long@example.com"}]})
+        self.assertEqual(self.first("long@example.com", env)["my_name"], "N" * 60)
+        self.assertEqual(len(self.first(("a" * 70) + "@example.com", caller_id="user_a")["my_name"]), 60)
+
+    def test_an_existing_name_is_never_replaced(self):
+        env = self.circle({"people": [{"name": "Circle Cy", "email": "cy@example.com"},
+                                      {"name": "Circle Mia", "email": "mia@example.com"}]})
+        self.assertEqual(self.ok(self.call("list_boards", extra_env=env, **CY))["my_name"], "Cy")
+        self.assertEqual(self.ok(self.call("list_boards", extra_env=env, **MIA))["my_name"], "Mia")
+        self.ok(self.call("set_my_name", "event", payload={"display_name": "Mimi"}, **MIA))
+        self.assertEqual(self.ok(self.call("list_boards", extra_env=env, **MIA))["my_name"], "Mimi")
+
+    def test_a_circle_row_without_a_name_is_named_when_bound(self):
+        self.ok(self.call("add_person", "event", payload={"email": "dee.lee@example.com", "display_name": "X"}))
+        with self.db() as conn:
+            conn.execute("UPDATE people SET display_name = '' WHERE email = 'dee.lee@example.com'")
+        self.assertEqual(self.first("dee.lee@example.com")["my_name"], "Dee Lee")
+        self.assertEqual(self.people_row("dee.lee@example.com")[:4], ("user_new", "Dee Lee", 0, "circle"))
+
+    def test_an_older_guest_without_a_name_gets_one_on_the_next_call(self):
+        with self.db() as conn:
+            conn.execute("UPDATE people SET display_name = '' WHERE email = 'ana@example.com'")
+        env = self.circle({"people": [{"name": "Ana Torres", "email": "ana@example.com"}]})
+        self.assertEqual(self.ok(self.call("list_boards", extra_env=env, **ANA))["my_name"], "Ana Torres")
+
+    def test_pull_names_a_new_guest_from_the_email_without_the_circle(self):
+        srv = CircleServer({"people": [{"name": "Zed Zee", "email": "zed@example.com"}]})
+        self.addCleanup(srv.close)
+        r = self.call("pull", params={"board_id": self.board, "since_version": "0", "presence": ""}, role="guest",
+                      email="zed@example.com", caller_id="user_zed", extra_env={"PIZARRA_CIRCLE_URL": srv.url})
+        self.assertEqual(r.get("error"), "not_member")
+        self.assertEqual(srv.paths, [], "pull never reads the Circle")
+        self.assertEqual(self.people_row("zed@example.com")[1], "Zed")
+
+
+class EmailNameTest(TrickCase):
+    install = False
+
+    def test_email_name(self):
+        import sys
+        from helpers import BACKEND
+        sys.path.insert(0, BACKEND)
+        from core import caller
+        for email, name in [("camila.rojas@pana.com", "Camila Rojas"), ("JDOE92@x.com", "Jdoe92"),
+                            ("ana+work@x.com", "Ana"), ("a.-_b@x.com", "A B"), ("...@x.com", "..."),
+                            (" Mia@x.com ", "Mia")]:
+            self.assertEqual(caller.email_name(email), name, email)
+
+
 class CircleInPickerTest(BoardCase):
     """The members picker offers the host's Circle (issue: Members shows the Circle)."""
 
@@ -577,9 +658,10 @@ class CircleInPickerTest(BoardCase):
         admin = self.people({})["circle"]
         self.assertEqual([c["display_name"] for c in admin], ["DanaVélez", "juan.ramirez"])
         m = self.ok(self.add_from_circle(mia[1]["key"]))["member"]
-        self.assertEqual(m["display_name"], "", "shown as \"No name yet\" until they type one")
-        self.assertIsNone(self.ok(self.call("list_boards", role="guest", email="juan.ramirez@example.com",
-                                            caller_id="user_jr"))["my_name"], "so they are asked on their first visit")
+        self.assertEqual(m["display_name"], "", "shown as \"No name yet\" until their first visit")
+        self.assertEqual(self.ok(self.call("list_boards", role="guest", email="juan.ramirez@example.com",
+                                           caller_id="user_jr", extra_env=self.env))["my_name"],
+                         "Juan Ramirez", "named from the email on their first visit (issue #65)")
 
 
 class ManagerRequestTest(BoardCase):

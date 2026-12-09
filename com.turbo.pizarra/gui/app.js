@@ -98,7 +98,7 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
       onNew: () => openNewBoard({ t, api, onCreated: (board) => {
         history.pushState({ board: board.id }, '', boardSearch(location.search, board.id));
         showBoard(board.id);
-      } }),
+      }, onNotManager: () => showList() }),
       onRename: (board) => openRename({ t, api, board, onRenamed: () => showList() }),
       onDuplicate: (board) => duplicateBoard(board),
       onDelete: (board) => deleteBoard(board),
@@ -156,8 +156,10 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
     showList();
   }
 
-  // A guest's first visit: the People list has no name for them yet, so ask
-  // before anything else (pizarra-frontend.md, section 4, "Your name").
+  // A fallback only: the back end names every guest from the host's Circle or
+  // their email (issue #65), so list_boards no longer answers my_name: null for
+  // a guest. If it ever does, ask before anything else (pizarra-frontend.md,
+  // section 4, "Your name").
   let asking = false;
   function askNameOnce(data) {
     if (!data || data.is_admin || data.my_name !== null || asking) return;

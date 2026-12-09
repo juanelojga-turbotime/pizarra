@@ -238,6 +238,25 @@ body.screen-board #view { max-width: none; padding: 0; height: 100dvh; }
 body.screen-board .pana-toast-region {
   bottom: calc(max(var(--pana-space-4), env(safe-area-inset-bottom)) + var(--board-toast-lift, 0px) + var(--pana-space-2));
 }
+
+/* Issue #64: when the design system's Toast is missing, notices fall back to
+   a Banner (ui/notices.js), placed where a Toast would be, or at the top of
+   an open Dialog or BottomSheet. */
+.pizarra-notice-region {
+  position: fixed;
+  inset: auto 0 max(var(--pana-space-4), env(safe-area-inset-bottom)) 0;
+  z-index: 1000;
+  display: flex;
+  justify-content: center;
+  padding: 0 var(--pana-space-4);
+  pointer-events: none;
+}
+body.screen-board .pizarra-notice-region {
+  bottom: calc(max(var(--pana-space-4), env(safe-area-inset-bottom)) + var(--board-toast-lift, 0px) + var(--pana-space-2));
+}
+.pizarra-notice-region > .pizarra-notice { width: 400px; max-width: 100%; pointer-events: auto; }
+.pana-dialog__content > .pizarra-notice,
+.pana-bottom-sheet__body > .pizarra-notice { margin-bottom: var(--pana-space-3); }
 /* The wrappers let clicks through; only the controls in them catch them. */
 .board-top__end, .board-tools { pointer-events: none; }
 .board-top__end > *, .board-tools > * { pointer-events: auto; }
