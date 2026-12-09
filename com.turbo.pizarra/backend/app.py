@@ -208,6 +208,7 @@ def list_boards(caller):
     return {"boards": boards, "is_admin": admin,
             "groups": [{"id": i, "name": n, "manager": m} for i, n, m in groups_in],
             "admin_name": or_none(name_of_admin), "my_name": or_none(mine["display_name"]),
+            "my_id": None if admin else mine["id"],
             "in_trash": in_trash, "access_requested": requested, "access_requests": requests,
             # For one Release, for a GUI still open on 0.13.x: whoever is in a
             # Group may create boards, as a manager could.
@@ -287,10 +288,20 @@ def member_out(person_id, name, role, manager, joined, owner_id):
             "role": "owner" if owner else role, "manager": bool(manager), "joined": bool(joined)}
 
 
+# The managers of a board's Group: fixed rows in the members panel (issue #78).
+GROUP_MANAGERS = ("SELECT p.id, p.display_name, p.caller_id IS NOT NULL, g.name FROM boards b "
+                  "JOIN groups g ON g.id = b.group_id "
+                  "JOIN group_people gp ON gp.group_id = b.group_id AND gp.manager = 1 "
+                  "JOIN people p ON p.id = gp.person_id WHERE b.id = ?")
+
+
 def list_members(caller):
-    """The admin row first, then the owner, then the other members by display name.
-    Names and joined come from the People list; `manager`, kept one Release, is
-    "manages a Group". `me` is the caller's person id, or "admin"."""
+    """The admin row first, then the board's Group managers other than the owner
+    (fixed rows, `group_manager` true, `member` when they also have a members
+    row, which then is not listed again; issue #78), then the owner, then the
+    other members by display name. Names and joined come from the People list;
+    `manager`, kept one Release, is "manages a Group". `me` is the caller's
+    person id, or "admin"."""
     board_id = board_id_of(param("board_id"))
     with db.Opened() as conn:
         board_role(conn, caller, board_id)
@@ -298,13 +309,20 @@ def list_members(caller):
         name_of_admin = admin_name(conn)
         rows = conn.execute(MEMBERS, (board_id,)).fetchall()
         mine = None if is_admin(caller) else me(conn, caller)["id"]
-    others = [member_out(*r, owner_id) for r in rows]
+        managers = conn.execute(GROUP_MANAGERS, (board_id,)).fetchall()
+    on_board = {r[0] for r in rows}
+    by_name = lambda m: (m["display_name"].lower(), m["id"])  # noqa: E731
+    fixed = sorted(({"admin": False, "owner": False, "group_manager": True, "id": pid,
+                     "display_name": name, "group_name": group, "role": "group_manager",
+                     "manager": True, "joined": bool(joined), "member": pid in on_board}
+                    for pid, name, joined, group in managers if pid != owner_id), key=by_name)
+    shown = {m["id"] for m in fixed}
+    others = [member_out(*r, owner_id) for r in rows if r[0] not in shown]
     owner = [m for m in others if m["owner"]]
-    rest = sorted((m for m in others if not m["owner"]),
-                  key=lambda m: (m["display_name"].lower(), m["id"]))
+    rest = sorted((m for m in others if not m["owner"]), key=by_name)
     admin_row = {"admin": True, "owner": owner_id is None, "id": None,
                  "display_name": name_of_admin, "role": "admin", "manager": True, "joined": True}
-    return {"members": [admin_row] + owner + rest, "me": "admin" if mine is None else mine}
+    return {"members": [admin_row] + fixed + owner + rest, "me": "admin" if mine is None else mine}
 
 
 def group_named(conn, group_id):

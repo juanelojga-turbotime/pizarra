@@ -304,6 +304,48 @@ class ListBoardsTest(AccessCase):
         self.assertEqual(self.ok(self.q("list_boards"))["access_requests"], 0)
 
 
+    def test_my_id_is_the_callers_person_id(self):
+        self.assertEqual(self.ok(self.q("list_boards", who=MIA))["my_id"], self.pid(MIA))
+        self.assertEqual(self.ok(self.q("list_boards", who=EVE))["my_id"], self.pid(EVE))
+        self.assertIsNone(self.ok(self.q("list_boards"))["my_id"])
+
+
+class MembersPanelTest(AccessCase):
+    """list_members' fixed rows for the board's Group managers (issue #78)."""
+
+    def members(self, board_id, who=None):
+        return self.ok(self.q("list_members", {"board_id": board_id}, who))["members"]
+
+    def test_group_managers_come_after_the_admin_as_fixed_rows(self):
+        rows = self.members(self.plan, ED)
+        self.assertTrue(rows[0]["admin"])
+        mia = rows[1]
+        self.assertEqual((mia["id"], mia["group_manager"], mia["group_name"], mia["role"], mia["member"]),
+                         (self.pid(MIA), True, "Design", "group_manager", False))
+        self.assertTrue(rows[2]["owner"])
+        self.assertEqual([r["role"] for r in rows[3:]], ["editor", "viewer"])
+        self.assertNotIn(self.pid(BEN), [r["id"] for r in rows], "another Group's manager is not shown")
+
+    def test_a_group_manager_who_is_also_a_member_shows_once(self):
+        self.member(self.plan, MIA, "viewer", OLGA)
+        rows = self.members(self.plan)
+        mine = [r for r in rows if r["id"] == self.pid(MIA)]
+        self.assertEqual(len(mine), 1)
+        self.assertEqual((mine[0]["group_manager"], mine[0]["member"]), (True, True))
+        # So "Make owner" can hand them the board.
+        self.ok(self.ev("set_owner", {"board_id": self.plan, "person_id": self.pid(MIA)}, OLGA))
+
+    def test_an_owner_who_manages_the_group_is_the_owner_row(self):
+        mine = self.ok(self.ev("create_board", {"name": "Mia's", "group_id": self.design}, MIA))["board"]["id"]
+        rows = self.members(mine)
+        self.assertEqual([(r.get("group_manager", False), r["owner"]) for r in rows], [(False, False), (False, True)])
+
+    def test_a_board_whose_group_has_no_manager(self):
+        self.assertEqual(len(self.members(self.ops_plan)), 2, "the admin and Ben, the owner")
+        self.ok(self.ev("set_group_manager", {"group_id": self.design, "person_id": self.pid(MIA), "manager": False}))
+        self.assertFalse(any(r.get("group_manager") for r in self.members(self.plan)))
+
+
 class CreateBoardTest(AccessCase):
     def test_one_group_needs_no_group_id(self):
         board = self.ok(self.ev("create_board", {"name": "N", "group_id": ""}, ANA))["board"]

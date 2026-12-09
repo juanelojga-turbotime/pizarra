@@ -1,11 +1,12 @@
 // The board list, Whiteboard's home screen (whiteboard-frontend.md, section 15;
-// mockup Main.dc.html). One 624 px column, a Card per board, an EmptyState when
-// there are none, a Skeleton while loading. "New board" for managers and the
-// admin; "People" for the admin; "Trash" for owners and the admin. Each card's
-// Dropdown has rename, duplicate and delete for the owner and the admin;
-// duplicate also needs the manager mark, because it creates a board. Someone
-// who is neither the admin nor a manager reads whom to ask, and can ask from
-// here; the admin sees the request in People (issue #66).
+// mockup Main.dc.html). One 624 px column, a Card per board under a heading per
+// Group (issue #78), an EmptyState when there are none, a Skeleton while loading.
+// "New board" for the admin and anyone in a Group; "People" for the admin and
+// Group managers; "Trash" for them and for owners with a board in Trash. Each
+// card's Dropdown has rename, duplicate and delete for the owner, the board's
+// Group managers and the admin; duplicate also needs a Group for the copy,
+// because it creates a board. Someone in no Group reads whom to ask, and can
+// ask from here; the admin sees the request in People (issue #66).
 import { h } from './dom.js';
 import { banner, loadFailure } from './notices.js';
 import { icon } from '../icons.js';
@@ -45,12 +46,25 @@ export function versionFooter(t, backendVersion = null) {
 
 export const ROLE_BADGE = { admin: ' pana-badge--purple', owner: ' pana-badge--green', group_manager: ' pana-badge--green', editor: ' pana-badge--blue', viewer: '' };
 
+// The caller's Groups from list_boards (every Group for the admin), by name.
+export const groupsOf = (data) => data.groups || [];
+
+// The Group a copy of `board` goes to: the board's own Group when the caller is
+// in it (the admin is in every one), else their first Group by name. Null for a
+// person in no Group, who cannot duplicate. No DOM: tests import it.
+export function copyGroup(board, data) {
+  const groups = groupsOf(data);
+  if (board.group_id && (data.is_admin || groups.some((g) => g.id === board.group_id))) return board.group_id;
+  return groups[0]?.id || null;
+}
+
 // The card menu's items for one board. No DOM: tests import it. A phone is
-// view only (product 6.11, issue #44), so it gets none.
-export function cardMenuItems(t, board, { isAdmin, isManager, phone = false }) {
+// view only (product 6.11, issue #44), so it gets none. `groups`: the caller's
+// Groups; with none there is no Group to copy into, so no duplicate.
+export function cardMenuItems(t, board, { isAdmin, groups = [], phone = false }) {
   if (phone || (board.role !== 'owner' && board.role !== 'group_manager' && board.role !== 'admin')) return [];
   const items = [{ label: t('board.rename'), value: 'rename' }];
-  if (isAdmin || isManager) items.push({ label: t('list.duplicate'), value: 'duplicate' });
+  if (isAdmin || groups.length) items.push({ label: t('list.duplicate'), value: 'duplicate' });
   items.push({ type: 'divider' }, { label: t('list.delete'), value: 'delete', destructive: true });
   return items;
 }
@@ -64,10 +78,15 @@ export function copyName(t, name) {
   return t('list.copyName', { name: cut }).trim();
 }
 
-// Trash shows for the admin, for managers (who own boards), and for anyone
-// with a board of theirs in Trash (an owner who lost the manager mark).
+// Whether the caller manages at least one Group (the admin manages all).
+export function managesAGroup(data) {
+  return !!(data.is_admin || groupsOf(data).some((g) => g.manager));
+}
+
+// Trash shows for the admin, for Group managers (who see their Groups' Trash),
+// and for anyone with a board of theirs in Trash.
 export function showsTrash(data) {
-  return !!(data.is_admin || data.is_manager || data.in_trash > 0);
+  return !!(managesAGroup(data) || data.in_trash > 0);
 }
 
 // What the list's header offers. On a phone, which is view only (product 6.11,
@@ -75,7 +94,21 @@ export function showsTrash(data) {
 // (it restores), no People. No DOM: tests import it.
 export function listActions(data, { phone = false } = {}) {
   if (phone) return { create: false, trash: false, people: false };
-  return { create: !!(data.is_admin || data.is_manager), trash: showsTrash(data), people: !!data.is_admin };
+  return { create: !!(data.is_admin || groupsOf(data).length), trash: showsTrash(data), people: managesAGroup(data) };
+}
+
+// The boards by Group (issue #78): one entry per Group, by name, each with its
+// boards in the list's order. A board with no Group (none since 0.14.0, but an
+// old row could have one) goes last, under no name. No DOM: tests import it.
+export function groupBoards(boards) {
+  const byId = new Map();
+  for (const board of boards) {
+    const id = board.group_id || '';
+    if (!byId.has(id)) byId.set(id, { id, name: board.group_name || '', boards: [] });
+    byId.get(id).boards.push(board);
+  }
+  return [...byId.values()].sort((a, b) => (!a.id - !b.id)
+    || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.id.localeCompare(b.id));
 }
 
 // For a guest who cannot make boards (not the admin, not a manager): whom to
@@ -100,15 +133,16 @@ let cardMenus = [];
 export function renderList({ view, t, lang, data, phone = false, onOpen, onNew, onRename, onDuplicate, onDelete, onTrash, onPeople, onAskAdmin }) {
   for (const el of cardMenus) el.remove();
   cardMenus = [];
-  const { boards, is_admin: isAdmin, is_manager: isManager, admin_name: adminName } = data;
+  const { boards, is_admin: isAdmin, admin_name: adminName } = data;
+  const groups = groupsOf(data);
   const offer = listActions(data, { phone });
   const canCreate = offer.create;
-  const manages = isAdmin || isManager; // makes boards, on a computer
+  const manages = isAdmin || groups.length > 0; // makes boards, on a computer
   const ask = askAdminHint(t, data);
   const askButton = (extra) => (onAskAdmin && canAskAdmin(data, { phone })
     ? h('button', { type: 'button', className: `pana-button pana-button--secondary${extra}`, onClick: onAskAdmin },
       t('list.askButton')) : null);
-  const requests = isAdmin ? data.manager_requests || 0 : 0;
+  const requests = offer.people ? data.access_requests ?? data.manager_requests ?? 0 : 0;
   const trashButton = offer.trash && onTrash
     ? h('button', { type: 'button', className: 'pana-button pana-button--secondary', onClick: onTrash },
       icon('delete-02', 'pana-icon pana-icon--sm'), t('list.trash')) : null;
@@ -141,13 +175,15 @@ export function renderList({ view, t, lang, data, phone = false, onOpen, onNew, 
   }
 
   const who = isAdmin ? t('list.hostedByYou') : adminName ? t('list.hostedBy', { name: adminName }) : t('list.hostedByAdmin');
-  const cards = boards.map((board) => {
+  const sections = groupBoards(boards);
+  const headed = sections.length > 1; // one Group among the boards: no heading
+  const card = (board) => {
     const target = h('a', { className: 'pana-card__target', href: board.id ? `?board=${encodeURIComponent(board.id)}` : '#',
       'aria-label': board.name,
       onClick: (e) => { e.preventDefault(); onOpen(board); } });
     const roleBadge = h('span', { className: `pana-badge${ROLE_BADGE[board.role] || ''}` }, t(`role.${board.role}`));
     let more = null;
-    const items = cardMenuItems(t, board, { isAdmin, isManager, phone });
+    const items = cardMenuItems(t, board, { isAdmin, groups, phone });
     if (items.length) {
       more = h('button', { type: 'button', className: 'pana-button pana-button--ghost pana-icon-button list-more',
         'aria-label': t('list.moreFor', { name: board.name }) }, icon('more-horizontal', 'pana-icon pana-icon--sm'));
@@ -159,11 +195,19 @@ export function renderList({ view, t, lang, data, phone = false, onOpen, onNew, 
     return h('div', { className: 'pana-card pana-card--clickable pana-card--low list-card' },
       target,
       h('div', { className: 'list-card__main' },
-        h('h2', { className: 'pana-card__title list-card__title' }, board.name),
+        h(headed ? 'h3' : 'h2', { className: 'pana-card__title list-card__title' }, board.name),
         h('p', { className: 'list-card__meta' }, `${who} · ${t('list.edited', { when: ago(board.updated_at, lang) })}`)),
       h('div', { className: 'list-card__end' }, roleBadge, more));
-  });
-  const cardList = h('div', { className: 'list-cards' }, cards);
+  };
+  const cardList = headed
+    ? h('div', { className: 'list-groups' }, sections.map((g) => {
+      const titleId = `list-group-${g.id || 'none'}`;
+      return h('section', { className: 'list-group', 'aria-labelledby': titleId },
+        h('h2', { className: 'list-group__title', id: titleId }, g.name || t('list.noGroup'), ' ',
+          h('span', { className: 'list-group__count' }, t(g.boards.length === 1 ? 'list.countOne' : 'list.count', { n: g.boards.length }))),
+        h('div', { className: 'list-cards' }, g.boards.map(card)));
+    }))
+    : h('div', { className: 'list-cards' }, boards.map(card));
   const footer = versionFooter(t, data.version);
   if (!ask) {
     view.replaceChildren(header, cardList, footer);

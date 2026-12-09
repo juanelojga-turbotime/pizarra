@@ -1,11 +1,13 @@
 // The members panel (whiteboard-frontend.md, section 15; mockup Members.dc.html).
-// Dialog or BottomSheet. Everyone on the board can open it; only the owner and
-// the admin see the controls. The admin row first, then the owner, then the rest.
+// Dialog or BottomSheet. Everyone on the board can open it; only the owner, the
+// board's Group managers and the admin see the controls. The admin row first,
+// then a fixed row per Group manager of the board's Group, "Can manage (Group)"
+// (issue #78), then the owner, then the rest.
 // People are picked by name from the People list and the host's Circle (a
 // Typeahead over list_people). A Circle pick joins People and the board in one
 // add_circle_member event, named by an opaque circle key, never the email.
 // Rows show names, never an email, and calls name people by their person id.
-// Each other row has a role Selector, remove, and, for managers, "Make owner",
+// Each other row has a role Selector, remove, and "Make owner" (any member),
 // which asks first and hands the board over.
 import { h, newId, spinner } from './dom.js';
 import { icon } from '../icons.js';
@@ -182,7 +184,34 @@ export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
     await load();
   }
 
+  // A Group manager of the board's Group: fixed like the admin row, no role
+  // Selector and no remove. "Make owner" only when they also have a members
+  // row (`member`), since set_owner needs one.
+  function groupManagerRow(m) {
+    const you = data.me === m.id;
+    const name = nameOf(m);
+    const end = h('span', { className: 'pana-list__end members-row__end' },
+      h('span', { className: 'pana-badge pana-badge--green' }, t('role.group_manager')));
+    if (canManage && m.member && !you) {
+      const more = h('button', { type: 'button', className: 'pana-button pana-button--ghost pana-icon-button',
+        'aria-label': t('members.moreFor', { name }) }, icon('more-horizontal', 'pana-icon pana-icon--sm'));
+      const menu = window.PanaMenu?.attach(more, [{ label: t('members.makeOwner'), value: 'owner' }],
+        () => makeOwner(m), { align: 'end' });
+      keep(menu?.el, panel.el, layers);
+      end.append(more);
+    }
+    const lines = [t('members.groupManager', { group: m.group_name || '' })];
+    if (!m.joined) lines.push(t('members.notJoined'));
+    return h('li', { className: 'pana-list__item members-row members-row--group' },
+      h('span', { className: 'pana-list__start' }, avatar(name)),
+      h('span', { className: 'pana-list__content' },
+        h('span', { className: 'pana-list__title' }, you ? t('members.you', { name }) : name),
+        h('span', { className: 'pana-list__description' }, lines.join(' · '))),
+      end);
+  }
+
   function memberRow(m) {
+    if (m.group_manager) return groupManagerRow(m);
     const you = data.me === m.id;
     const name = nameOf(m);
     // `manager` now means "manages some Group", not this board's: not shown (issue #76).
