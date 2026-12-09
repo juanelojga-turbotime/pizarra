@@ -98,7 +98,7 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
       onNew: () => openNewBoard({ t, api, onCreated: (board) => {
         history.pushState({ board: board.id }, '', boardSearch(location.search, board.id));
         showBoard(board.id);
-      } }),
+      }, onNotManager: () => showList() }),
       onRename: (board) => openRename({ t, api, board, onRenamed: () => showList() }),
       onDuplicate: (board) => duplicateBoard(board),
       onDelete: (board) => deleteBoard(board),
