@@ -429,7 +429,7 @@ class ListBoardsTest(BoardCase):
         boards = r["boards"]
         self.assertEqual([b["id"] for b in boards], [newer, self.board])
         self.assertEqual(set(boards[0]), {"id", "name", "role", "updated_at", "element_count", "group_id",
-                                          "group_name"})
+                                          "group_name", "members"})
         with self.db() as conn:
             conn.execute("INSERT INTO elements (board_id, id, type, data, z, version, updated_by, updated_at) "
                          "VALUES (?, 'aaaaaaaaaaaaaaaa', 'sticky', '{}', 'a0', 1, 'admin', 300)", (self.board,))
