@@ -390,8 +390,8 @@ The board looks clean and flat. It does not imitate hand drawing.
 #### Text box
 
 - **What it is.** Text on the board that is not inside a shape. Used for titles and instructions.
-- **How you use it.** Press T, click the board and type. Choose one of three sizes: small, medium, large.
-- **Rules.** Click for a box that grows sideways as you type. Drag for a box with a fixed width that wraps. Dragging a side handle sets a fixed width. The sizes are 16, 24 and 40 board units; a new text box is medium (proposed). A text box left empty is removed when you stop editing.
+- **How you use it.** Press T, click the board and type. Choose one of three sizes: small, medium, large. The size is in the formatting bar while you type, next to bold, lists and links, and in the options bar while the text box is selected (spec #178).
+- **Rules.** Click for a box that grows sideways as you type. Drag for a box with a fixed width that wraps. Dragging a side handle sets a fixed width. The sizes are 16, 24 and 40 board units; a new text box is medium (proposed). A size is for the whole text box, never for some of its words. Selecting several text boxes changes their size at once. A text box left empty is removed when you stop editing.
 - **Who.** Editor.
 - **Different from FigJam.** FigJam has four fonts, five preset sizes and custom sizes. The MVP has one font and three sizes.
 
@@ -484,7 +484,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 - **What it is.** What you have selected is yours until you let go. Others see who has it and cannot touch it. This is how people see each other working in the MVP.
 - **How you use it.** Select an element, or several. Others see a border in your colour around each one, with your name. Typing in an element is part of having it selected. When someone holds or changes several elements at once, their name shows once, next to the topmost of them that is on screen, not on every element.
-- **Rules.** While you hold an element, nobody else can select, move, resize, restyle, delete or type in it. Selecting anything in a table holds the whole table. The lock ends when you click away, or 5 seconds after your browser stops renewing it, for example if your connection drops. What you type reaches others about once a second while you type. If two people select the same element in the same second, the first one keeps it; the other's selection is dropped, along with anything they typed, and they see who has it. While a Pana changes an element, it holds it in the same way, shown as "<person>'s Pana". Decided 7 Dec 2026; it replaces the earlier text lock, which covered only the text.
+- **Rules.** While you hold an element, nobody else can select, move, resize, restyle, delete or type in it. Selecting anything in a table holds the whole table. The lock ends when you click away, or 5 seconds after your browser stops renewing it, for example if your connection drops. What you type reaches others about once a second while you type, so they read it a second or two behind. The text they see only grows as you type: letters never disappear and come back. If two people select the same element in the same second, the first one keeps it; the other's selection is dropped, along with anything they typed, and they see who has it. While a Pana changes an element, it holds it in the same way, shown as "<person>'s Pana". Decided 7 Dec 2026; it replaces the earlier text lock, which covered only the text.
 - **Who.** Applies to everyone who can edit, and to Panas. Viewers see the borders.
 - **Different from FigJam.** FigJam shows who has selected what, but lets two people change the same element at once. Whiteboard holds it, because changes from others arrive about a second late.
 
@@ -646,7 +646,7 @@ Ramírez's board of 4 Dec lists "anti intuitivo" as one of FigJam's problems. Wh
 
 - **What it is.** Three short tips the first time a person opens a board: how to add a sticky, how to move around, and how to ask Pana for help.
 - **How you use it.** Read a tip and click "Next", or "Got it" to close them all.
-- **Rules.** They show once per person. Closing them is remembered (proposed: in the browser, so a new browser shows them once more). They never show on a phone.
+- **Rules.** Each tip shows once per person. A tip counts as seen as soon as it shows, whatever you do with it next; "Got it" closes the rest and counts them as seen too. Each tip is remembered by itself, so a Viewer who later can edit gets the two editor tips, once. It is remembered in the browser, so a new browser shows them once more (spec #178). They never show on a phone.
 - **Who.** Everyone. Viewers get only the "move around" tip.
 - **Different from FigJam.** FigJam shows similar tips. Ours are fewer and point at Pana.
 

@@ -479,7 +479,7 @@ From `whiteboard-product.md`, section 6. A feature added there needs a row here.
 | 6.1 | Copy, paste and duplicate; undo and redo | 8 |
 | 6.1 | Toolbar and shortcuts | 2 (shell), each step adds its tool, 12 (shortcuts panel) |
 | 6.2 | Sticky note; colours; two widths and growing height; author name; quick-add | 3 |
-| 6.3 | Shapes; text inside a shape; fill; text box; bold, lists and links | 4 |
+| 6.3 | Shapes; text inside a shape; fill; text box; bold, lists and links | 4; text size in the formatting bar too, spec #178 part C |
 | 6.4 | Arrow tool; straight or elbow; label | 5 |
 | 6.5 | Basic table | 7 |
 | 6.6 | Section; section colour; lock and unlock | 6 |
@@ -500,7 +500,7 @@ From `whiteboard-product.md`, section 6. A feature added there needs a row here.
 | 6.11 | Phones | 12 |
 | 6.12 | Languages and themes | 2, then every step; each person's saved language and Portuguese in #135 (0.15.5) |
 | 6.12 | Keyboard and contrast | 12 |
-| 6.13 | Hint on an empty board; shortcuts panel; first-use tips | 12 |
+| 6.13 | Hint on an empty board; shortcuts panel; first-use tips | 12; each tip once, seen when it shows, spec #178 part D |
 | 6.14 | Voting round; voting mode; results | 10 |
 | 6.14 | Voting time limit (countdown, ends by itself) | 14 |
 | 6.14 | Winners in green; closing when everyone has voted; X on my dots | #135 (0.15.5) |
