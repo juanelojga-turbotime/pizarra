@@ -86,21 +86,30 @@ export function linkHit(frame, laid, bx, by) {
 
 // A box resized by dragging handle `key` ('n', 'ne', ... 'w') by (dx, dy) board
 // units. Sides never go below `min`; the opposite side stays put. With
-// `keepRatio` (Shift, on a corner) the box keeps its proportions.
-export function resizeBox(box, key, dx, dy, min, keepRatio = false) {
+// `keepRatio` (Shift, on a corner) the box keeps its proportions. With
+// `fromCentre` (Alt) the centre stays put instead, and the two combine.
+export function resizeBox(box, key, dx, dy, min, keepRatio = false, fromCentre = false) {
   let { x, y, w, h } = box;
   const right = x + w;
   const bottom = y + h;
-  if (key.includes('e')) w = Math.max(min, w + dx);
-  if (key.includes('w')) w = Math.max(min, w - dx);
-  if (key.includes('s')) h = Math.max(min, h + dy);
-  if (key.includes('n')) h = Math.max(min, h - dy);
+  // From the centre (Alt, issue #178), the opposite side moves by the same
+  // amount: twice the growth, and the centre stays put.
+  const k2 = fromCentre ? 2 : 1;
+  if (key.includes('e')) w = Math.max(min, w + k2 * dx);
+  if (key.includes('w')) w = Math.max(min, w - k2 * dx);
+  if (key.includes('s')) h = Math.max(min, h + k2 * dy);
+  if (key.includes('n')) h = Math.max(min, h - k2 * dy);
   if (keepRatio && key.length === 2 && box.w > 0 && box.h > 0) {
     const k = Math.max(w / box.w, h / box.h);
     w = Math.max(min, box.w * k);
     h = Math.max(min, box.h * k);
   }
-  if (key.includes('w')) x = right - w;
-  if (key.includes('n')) y = bottom - h;
+  if (fromCentre) {
+    if (key.includes('e') || key.includes('w')) x = box.x + box.w / 2 - w / 2;
+    if (key.includes('n') || key.includes('s')) y = box.y + box.h / 2 - h / 2;
+  } else {
+    if (key.includes('w')) x = right - w;
+    if (key.includes('n')) y = bottom - h;
+  }
   return { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
 }

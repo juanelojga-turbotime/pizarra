@@ -78,10 +78,11 @@ export function drawSticky(ctx, el, zoom, tokens, layout, { hideText = false, au
     if (name) {
       ctx.font = `${AUTHOR_FONT}px ${tokens.font}`;
       ctx.fillStyle = ink;
-      ctx.globalAlpha = 0.7;
+      const base = ctx.globalAlpha;
+      ctx.globalAlpha = base * 0.7;
       ctx.textBaseline = 'alphabetic';
       ctx.fillText(name, el.x + STICKY_PAD, el.y + el.h - STICKY_PAD, textWidth(el.w));
-      ctx.globalAlpha = 1;
+      ctx.globalAlpha = base;
     }
   }
 }

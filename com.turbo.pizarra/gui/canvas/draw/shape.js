@@ -39,10 +39,12 @@ export function drawShape(ctx, el, zoom, tokens, layout, { hideText = false } = 
   shapePath(ctx, el.type, el.x, el.y, el.w, h);
   if (tint) { ctx.fillStyle = tint; ctx.fill(); }
   ctx.strokeStyle = tint ? ink : tokens.borderStrong;
-  ctx.globalAlpha = tint ? 0.55 : 1;
+  // Relative to the caller's alpha, so a see-through preview stays see-through.
+  const base = ctx.globalAlpha;
+  ctx.globalAlpha = base * (tint ? 0.55 : 1);
   ctx.lineWidth = Math.max(1, 1.5 / Math.max(zoom, 0.5));
   ctx.stroke();
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = base;
   if (hideText) return;
   const { frame, laid } = laidOut(el, layout, tokens, h);
   if (zoom < FAR_ZOOM) { paintFarLines(ctx, frame, laid, ink); return; }

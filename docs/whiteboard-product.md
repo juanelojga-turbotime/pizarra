@@ -283,8 +283,8 @@ The board looks clean and flat. It does not imitate hand drawing.
 #### Resize
 
 - **What it is.** Changing an element's size.
-- **How you use it.** Drag a handle on the edge or corner of the selection. Hold Shift to keep the proportions.
-- **Rules.** Each kind of element resizes in its own way. Stickies have two widths and grow in height by themselves (see 6.2). Shapes and sections resize freely. Tables resize by their columns (see 6.5). Arrows have no size; you move their ends.
+- **How you use it.** Drag a handle on the edge or corner of the selection. Hold Shift to keep the proportions. Hold Alt (Option on a Mac) to grow or shrink from the centre: the opposite side moves by the same amount, so the centre stays where it was. Alt and Shift work together.
+- **Rules.** Each kind of element resizes in its own way. Stickies have two widths and grow in height by themselves (see 6.2). Shapes and sections resize freely. Tables resize by their columns (see 6.5). Arrows have no size; you move their ends. Alt works on shapes and sections only, the elements that resize freely; stickies and tables keep their own rules. Alt counts while it is held: let go of it during the drag and the opposite side stays put again. The minimum sizes stay the same. The new size is sent once, when you let go, as for every resize (issue #178, 10 Dec 2026). The shortcuts panel lists it.
 - **Who.** Editor.
 
 #### Delete
@@ -297,8 +297,8 @@ The board looks clean and flat. It does not imitate hand drawing.
 #### Copy, paste and duplicate
 
 - **What it is.** Making more of what you already have.
-- **How you use it.** Ctrl or Cmd plus C, then V. Ctrl or Cmd plus D duplicates in one step. Alt-drag also drags out a copy. With the mouse: Duplicate and Copy are in the element's right-click menu and in its "More" menu, with their keys next to the name. A right-click on empty board offers Paste, which lands where you clicked (issue #45, 8 Dec 2026).
-- **Rules.** A copy lands next to the original, or at the pointer when you paste. Paste from the menu uses what you copied in Whiteboard; text from another app comes in with Ctrl or Cmd plus V only, because a menu cannot read your computer's clipboard. Copying also puts the text of the copied elements on your computer's clipboard, so you can paste it into chat, email or a document. Copying a section copies what is inside it at that moment. Arrows between copied elements are copied with them. Pasting plain text from another app makes one text box.
+- **How you use it.** Ctrl or Cmd plus C, then V. Ctrl or Cmd plus D duplicates in one step. Alt-drag (Option-drag on a Mac) also drags out a copy: the original stays where it is and a see-through copy follows the pointer; let go and the copy is made there. Escape during the drag cancels it. With the mouse: Duplicate and Copy are in the element's right-click menu and in its "More" menu, with their keys next to the name. A right-click on empty board offers Paste, which lands where you clicked (issue #45, 8 Dec 2026).
+- **Rules.** A copy lands next to the original, or at the pointer when you paste. With Alt-drag, Alt is read when the drag starts. Nothing is sent while you drag, so other people see the copy only once you let go; a cancelled drag sends nothing. The copy is made the same way as Duplicate: one change and one undo step, the copy becomes the selection, and arrows inside the selection are copied with it (issue #178, 10 Dec 2026). Paste from the menu uses what you copied in Whiteboard; text from another app comes in with Ctrl or Cmd plus V only, because a menu cannot read your computer's clipboard. Copying also puts the text of the copied elements on your computer's clipboard, so you can paste it into chat, email or a document. Copying a section copies what is inside it at that moment. Arrows between copied elements are copied with them. Pasting plain text from another app makes one text box.
 - **Between boards.** You can copy on one board, go back to the board list, open another board of the same host and paste there. This is how you reuse what you already made without a template. It works inside one host's Whiteboard, in the same browser tab. Copying between two hosts' Whiteboards comes in Phase 2.
 - **Who.** Editor.
 - **Depends on.** Reading the clipboard on paste (section 11, item 3). If Pana blocks it, copy and paste still work inside Whiteboard, but not from other apps.
@@ -356,11 +356,11 @@ The board looks clean and flat. It does not imitate hand drawing.
 - **Rules.** The name is the person's name in the People list, because Pana gives Whiteboard the caller's email and id but not a name. A sticky made by a Pana shows "<person>'s Pana". Hiding the name does not remove who wrote it from the data; an editor can show it again.
 - **Who.** Editor can toggle it.
 
-#### Quick-add a neighbour sticky
+#### Quick-add
 
-- **What it is.** A fast way to write many stickies in a row.
-- **How you use it.** Hover a sticky and click the plus that appears on one of its sides. A new sticky of the same colour and width appears on that side, ready to type. Ctrl or Cmd plus Enter while typing does the same to the right.
-- **Rules.** No arrow is drawn between the two stickies.
+- **What it is.** A fast way to build a row of stickies or a flowchart: a plus beside a sticky or shape adds the next one, joined by an arrow.
+- **How you use it.** Hover a sticky or a shape. One plus shows, on the side nearest the pointer; move the pointer toward another side and the plus moves there. Point at the plus to see a see-through preview of what a click adds: the new element and the arrow that joins it. Click the plus. On a sticky, a new sticky of the same colour and width appears on that side; on a shape, the same shape with the same size and fill. An arrow bound to both joins them, and you type in the new one straight away. Drag from the plus onto another element to draw only an arrow to it; drag to empty board to put the new element there. Ctrl or Cmd plus Enter while typing in a sticky adds one to the right.
+- **Rules.** Only the plus that shows takes a click. The plus stays while the pointer moves from the element out to it, at any zoom. No plus shows on an element someone else holds, or while you type. The arrow uses the last arrow style you picked. The new element and its arrow are one change and one undo step. The row and column pluses of a table are not Quick-add and work as before (see 6.5). Quick-add on shapes moved from Phase 2 into the MVP as built (issue #178, 10 Dec 2026).
 - **Who.** Editor.
 
 ### 6.3 Shapes and text
@@ -739,7 +739,6 @@ These are planned after the MVP. Each is described briefly. Details will be sett
 | Pen | Freehand drawing in a few palette colours and two widths. Each stroke is smoothed. |
 | Highlighter | A wide, see-through pen that goes over content without hiding it. |
 | Eraser | A tool that removes a whole pen or highlighter stroke when it touches it. |
-| Quick-add a connected shape | Hover a shape and click the arrow button on a side: a copy of the shape appears there, joined by an arrow, ready to type. |
 | End-point styles | Choose each end of an arrow: none, arrow, triangle, circle, diamond. |
 | Line styles | Dashed and thick arrows; curved arrows. |
 | Editable bends | Drag the bends of an elbow arrow; double-click to reset the route. |
@@ -876,6 +875,7 @@ This is the full inventory from the six tutorial videos and from Figma's help pa
 | Recenter button | MVP |
 | Move, nudge with arrow keys | MVP |
 | Resize, with Shift for proportions | MVP |
+| Resize from the centre with Alt (Option) | MVP (issue #178) |
 | Delete | MVP |
 | Copy, paste, duplicate, Alt-drag | MVP |
 | Undo and redo | MVP |
@@ -909,7 +909,7 @@ This is the full inventory from the six tutorial videos and from Figma's help pa
 | Square and wide formats | MVP |
 | Height grows with text | MVP |
 | Author name and toggle | MVP |
-| Quick-add neighbour (hover plus, Ctrl or Cmd plus Enter) | MVP |
+| Quick-add neighbour joined by an arrow (hover plus, Ctrl or Cmd plus Enter) | MVP |
 | Bold, bullets, links in stickies | MVP |
 | Stamps attach to stickies | 2 |
 | Bulk recolour of a selection | MVP † |
@@ -929,7 +929,7 @@ This is the full inventory from the six tutorial videos and from Figma's help pa
 | Text inside shapes | MVP |
 | Palette fill, no fill | MVP |
 | Free resize, text size unchanged | MVP |
-| Quick-add connected shape | 2 |
+| Quick-add connected shape | MVP (issue #178; was 2) |
 | Other basic shapes (triangle, rounded rectangle, pentagon, octagon, plus, arrows, chevron, star, speech bubble) | 2 |
 | Flowchart shapes (16) | 2 |
 | Change shape type | 2 |

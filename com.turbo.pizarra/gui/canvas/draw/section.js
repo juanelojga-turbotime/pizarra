@@ -67,14 +67,17 @@ export function drawSection(ctx, el, zoom, tokens, { hideName = false, placehold
   const fill = FILL[theme];
   ctx.beginPath();
   if (ctx.roundRect) ctx.roundRect(el.x, el.y, el.w, el.h, RADIUS); else ctx.rect(el.x, el.y, el.w, el.h);
-  ctx.globalAlpha = fill.alpha;
+  // Alphas are relative to the one the caller set, so a see-through copy
+  // (an Alt-drag, issue #178) stays see-through.
+  const base = ctx.globalAlpha;
+  ctx.globalAlpha = base * fill.alpha;
   ctx.fillStyle = fill.from === 'on' ? ink : tint;
   ctx.fill();
-  ctx.globalAlpha = BORDER_ALPHA[theme];
+  ctx.globalAlpha = base * BORDER_ALPHA[theme];
   ctx.strokeStyle = ink;
   ctx.lineWidth = 1.5 / zoom;
   ctx.stroke();
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = base;
   if (hideName) return;
   // The name, at a fixed screen size: drawn in screen pixels from the corner.
   ctx.save();

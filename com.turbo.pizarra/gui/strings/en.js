@@ -489,6 +489,8 @@ export default {
   'help.edit': "Edit the text",
   'help.stickyRight': "Sticky to the right",
   'help.thisPanel': "This panel",
+  // Issue #178, part B: Alt or Option while resizing
+  'help.resizeCentre': "Hold while resizing a shape or section: grow from the centre",
   // The first-use tips (ui/tips.js)
   'tips.count': "Tip {n} of {of}",
   'tips.next': "Next",

@@ -18,4 +18,5 @@ if [ "${1:-}" = "e2e" ]; then
   node "$TESTS/e2e/groups.mjs"
   node "$TESTS/e2e/cards.mjs"
   node "$TESTS/e2e/typing.mjs"
+  node "$TESTS/e2e/canvas.mjs"
 fi
