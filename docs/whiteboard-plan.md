@@ -301,6 +301,25 @@ Added on 7 Dec 2026, after the FigJam design review moved voting into the MVP (`
 - **0.11.1** (8 Dec 2026), from a second build of this step compared against PR #33. A create with its own id that leaves fields out is safe to send twice again, as `SKILL.md` promises (it was refused as "already used" the second time). `read_board_text` answers `bounds`, and the recipes in `SKILL.md` use it instead of paging through `get_board`. A ref used twice is named in its refusal; moving a missing element into a section is `not_found`. Tests in `test_place.py` and `test_readtext.py`.
 - **Merged:** not yet.
 
+#### Refused changes and branches back (spec #183, 10 Dec 2026)
+
+Found in the live check of #178 on the host (10 Dec 2026, 0.15.8): a Pana asked to draw a flowchart said "Done" while every step box had been refused, and its "No" arrow ran straight back through a step. Documented in the spec and in these docs; not built yet. One pull request into `release/next`, a patch version from CI.
+
+- **Back end.** Filling in a create refuses an unknown `type` first, with the list of types, so it never gets the size check's detail (`whiteboard-backend.md`, section 7). No change to `sync` or the change format: `refused` already lists each refused change with its `code`, `detail` and `ref`.
+- **Skill doc.** `SKILL.md` changes three places:
+  - Rule 8 becomes "Check `refused`, then answer in chat": `"ok": true` covers the call, not each change; after every `sync`, read `refused`; fix your own `bad_input` mistakes and send only those again, with the same refs, in one more `sync` (an arrow refused because its end was refused goes with it); never resend `held` or `locked` refusals; never say a request is done while anything is still refused; then answer with what landed and what was still refused, and why. The rule keeps number 8, so rule 10 (the reading calls) keeps its number and its test.
+  - The arrow type adds `from_anchor` and `to_anchor` (`top`, `right`, `bottom`, `left`; left out, the side facing the other end), says the label is drawn half way along, and that an elbow arrow steers round its own two elements only, so an arrow back past other elements needs its anchors.
+  - "Draw the onboarding flow" names the types (`ellipse` for start and end, `rect` per step, `diamond` per decision), puts the steps 280 apart at one `y`, straight arrows along the row with a `label` on "yes", and a branch back as `style: "elbow"`, `from_anchor: "bottom"`, `to_anchor: "bottom"` with its `label`. It ends with a ```json block of the whole flow on an empty board (Start, Collect input, Validate, Valid?, Save, Done, and a "No" back to Collect input), which the existing JSON-block test then runs.
+- **Front end.** No change. The elbow route already runs below a row with bottom anchors (`whiteboard-frontend.md`, section 9).
+- **Product features.** Pana from chat (6.9): "Done" means done, and flows read left to right; Straight or elbow (6.4).
+- **Done when.**
+  - `test_skill_doc.py`: the flow example lands in one `sync` with nothing refused, in English and in Spanish, on an empty board and beside existing content; its shapes are in one row; the branch back is stored as an elbow arrow with bottom anchors and its label.
+  - `test_skill_doc.py`: a create of an unknown type and an arrow to it are both refused, with their refs, `bad_input` and a detail naming the shape types; the other creates in the call land.
+  - `test_skill_doc.py`: rule 8 names `refused`, says never to call a request done while anything is still refused, and not to resend `held`.
+  - `gui/arrows.test.js`: in a row of three (rectangles, a diamond, a shorter last element), an elbow arrow from the bottom of the last to the bottom of the first crosses none of them and its label's point is below the row; without anchors it runs through the middle one.
+  - On the `.beta`, scenario B9 of `docs/uat/pana-from-chat-scenarios.md` passes: one answer in chat with no correction afterwards, every Element on the board, the "No" branch below the row.
+- **Out of scope.** Making `sync` fail as a whole when a change is refused, or adding a field to its answer (a short English `note` when anything was refused is a follow-up if B9 still fails after the doc change); Whiteboard choosing anchors for a Pana; elbow routes that steer round elements other than their two ends.
+
 ### Step 12. Export, phone and finishing (0.12.0, M)
 
 - **Front end.** `png.js`, `ui/export.js`; `phone.js`; `ui/help.js` (shortcuts panel), `ui/tips.js`, the hint on an empty board; `ui/mirror.js` (the hidden list); keyboard use of the toolbar and every dialog; the contrast check of every preset colour.
@@ -495,7 +514,7 @@ From `whiteboard-product.md`, section 6. A feature added there needs a row here.
 | 6.7 | Board cards (thumbnail, Member row, Refresh thumbnail; the grid, big Thumbnails that stay fresh, spec #171) | 16 |
 | 6.7 | Trash | 9 |
 | 6.8 | PNG export | 12 |
-| 6.9 | Pana from chat | 11 |
+| 6.9 | Pana from chat | 11; refused changes and branches back, spec #183 |
 | 6.10 | Smooth to use | 3 (gate), checked again in 12 |
 | 6.11 | Phones | 12 |
 | 6.12 | Languages and themes | 2, then every step; each person's saved language and Portuguese in #135 (0.15.5) |

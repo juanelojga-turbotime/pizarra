@@ -416,7 +416,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 - **What it is.** Two arrow styles: a straight line, or a line with right-angle bends.
 - **How you use it.** Select the arrow and choose the style in the options.
-- **Rules.** An elbow arrow picks its own route around the two elements. You cannot move the bends by hand in the MVP.
+- **Rules.** An elbow arrow picks its own route around the two elements. It steers around those two only, not around other elements in its way: an arrow from the last step of a row back to the first runs below the row only when both its ends sit on the bottom side (spec #183). You cannot move the bends by hand in the MVP.
 - **Who.** Editor.
 
 #### Label
@@ -590,6 +590,8 @@ The MVP has no templates. Built-in templates, your own templates and inserting a
   - **Changes land all at once.** What Pana adds appears in one step. Everyone sees it about one second later, with a soft glow on the new items that fades after about 2 seconds. To take it back, ask your Pana to undo its last change: it remembers what it added and removes it in one step, without asking again.
   - **Its changes are labelled.** "Who is here" and the author name show "<person>'s Pana" (best effort: a Pana that does not label its changes shows as its person, with the same rights).
   - **It answers in chat** with a short summary of what it did and a card that opens the board at the right place.
+  - **"Done" means done.** Whiteboard accepts or refuses each change on its own, and says why it refused one. Before it answers, Pana reads what was refused, fixes its own mistakes (a wrong type name, a wrong colour) and sends those again. It never says a request is done while part of it is still refused: it says what landed, what did not, and why. Planned in spec #183 (10 Dec 2026), after a Pana on the host said a flowchart was built while half of it had been refused.
+  - **Flows read left to right.** When Pana draws a flow, the steps sit in one row with straight arrows between them. A branch that goes back to an earlier step (a "No") runs below the row, from the bottom of the decision to the bottom of that step, so it never crosses the steps in between and its label sits below the row. Planned in spec #183.
   - **It respects the board.** It skips locked elements and elements someone has selected, and says so.
   - **Two recipes.** For a retro and a brainstorm, Pana follows a fixed layout kept in its skill doc, in English and Spanish, so those two boards come out the same every time. Any other layout comes from what you ask for in your own words. These recipes are not templates: there is no picker and nothing stored in Whiteboard.
   - **It does not vote.** A vote is a person's opinion. Pana can start or end a round, if your role allows, and read the results once a round has ended (see 6.14).
