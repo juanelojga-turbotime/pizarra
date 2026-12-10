@@ -40,8 +40,8 @@ test('no stored picture: draws; unanswered changes count as moved', () => {
   assert.equal(shouldDrawThumb({ ...base, version: null }), false, 'the board never loaded');
 });
 
-test('idle means two minutes', () => {
-  assert.equal(THUMB_IDLE_MS, 2 * 60 * 1000);
+test('idle means 15 seconds (issue #175)', () => {
+  assert.equal(THUMB_IDLE_MS, 15 * 1000);
 });
 
 const canvasGiving = (byType) => ({

@@ -1,7 +1,7 @@
 // Draws a board card thumbnail from Elements, at once (issue #118; whiteboard-
 // frontend.md, section 15, "Thumbnails"). The board screen calls it when an
 // Editor leaves a board they changed, or after THUMB_IDLE_MS idle; "Refresh
-// thumbnail" calls it too. It is synchronous, so it
+// thumbnail" and the list's healing call it too. It is synchronous, so it
 // still runs while the tab closes (pagehide): toDataURL, not toBlob.
 import { renderThumbnail } from './png.js';
 import { readLightTokens } from './canvas/tokens.js';

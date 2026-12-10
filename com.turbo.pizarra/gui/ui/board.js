@@ -93,7 +93,7 @@ export function boxOf(el) {
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, onLeave, onRenamed, clipboard = makeClipboard(), phone = false,
-  thumbVersion = null, onThumb = () => {} }) {
+  thumbVersion = null, onThumb = () => {}, onDrawn = () => {} }) {
   let alive = true;
   let tokens = readTokens();
   const grid = new SpatialGrid();
@@ -155,12 +155,13 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     }
     if (!out) return;
     thumbChanged = false;
+    onDrawn(boardId); // so the list does not draw it again (issue #175)
     // The Board version this browser has; changes still on their way are in
     // the picture too, so the label may be lower than what it shows, never higher.
     api.saveThumbnail(boardId, sync.version, out.image).then((reply) => {
       if (!reply) return;
       thumbVersion = reply.thumb_version;
-      if (reply.saved) onThumb(boardId, reply.thumb_version, out.url);
+      if (reply.saved) onThumb(boardId, reply.thumb_version, out.url, out.width);
     }).catch(() => {});
   }
 

@@ -158,12 +158,14 @@ UPDATED_AT = ("COALESCE((SELECT MAX(e.updated_at) FROM elements e WHERE e.board_
 
 
 def board_row(id_, name, role, updated_at, element_count, group_id=None, group_name=None,
-              thumb_version=None):
+              thumb_version=None, board_version=0):
     """A board for the list. thumb_version: the Board version of its stored
-    thumbnail, or None (issue #117); the list fetches the picture by it."""
+    thumbnail, or None (issue #117); the list fetches the picture by it.
+    board_version: the board's own Board version (issue #175), so the list
+    knows when the picture is out of date."""
     return {"id": id_, "name": name, "role": role, "updated_at": updated_at,
             "element_count": element_count, "group_id": group_id, "group_name": group_name,
-            "thumb_version": thumb_version}
+            "thumb_version": thumb_version, "board_version": board_version}
 
 
 # The Members of the boards not in Trash, with each board's owner, for the
@@ -196,10 +198,10 @@ def or_none(name):
     return name or None
 
 
-# A list_boards row: the board, the caller's role on it, its Group, and the
-# Board version of its thumbnail.
+# A list_boards row: the board, the caller's role on it, its Group, the
+# Board version of its thumbnail and the board's own Board version.
 BOARD_ROW = ("SELECT b.id, b.name, %s, " + UPDATED_AT + ", b.element_count, b.group_id, g.name, "
-             "t.board_version FROM boards b LEFT JOIN groups g ON g.id = b.group_id "
+             "t.board_version, b.version FROM boards b LEFT JOIN groups g ON g.id = b.group_id "
              "LEFT JOIN thumbnails t ON t.board_id = b.id ")
 
 # A guest sees board b when they are a Member of it or manage its Group (:p is
@@ -592,7 +594,7 @@ def duplicate_board(caller):
             thumb_version = copy_thumbnail(conn, board_id, new_id, 1 if count else 0, now)
             group_name = group_named(conn, group_id)
     return {"board": board_row(new_id, name, "admin" if owner is None else "owner", now, count,
-                               group_id, group_name, thumb_version)}
+                               group_id, group_name, thumb_version, 1 if count else 0)}
 
 
 def copy_thumbnail(conn, board_id, new_id, new_version, now):

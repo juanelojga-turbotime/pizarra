@@ -12,6 +12,9 @@
 //      leave the board and nothing is drawn; an Editor adds a sticky, goes back
 //      with "All boards", and the card shows the picture; the browser's back
 //      button after another change redraws it again.
+//   6. The list heals itself (issue #175): a board Pana built from chat
+//      (server-side placement) has no picture; an Editor opens the list, the
+//      card shows a Skeleton, then the new 480 px picture, and the host has it.
 //   node tests/e2e/cards.mjs
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -133,19 +136,27 @@ try {
   const placeholder = (name) => `${tile(name)}.querySelector('svg')`;
   // Every card's menu sits in <body>: take the item of the one that is open.
   const refreshItem = `[...document.querySelectorAll('[role=menuitem]')].find(e => e.textContent.trim() === 'Refresh thumbnail' && e.getClientRects().length)`;
-  ab('open', `${base}?as=admin`);
-  await until(`${listReady} && ${card('Retro')}`);
+  // A Viewer's list never draws (issue #175): Retro keeps the placeholder.
+  ab('open', `${base}?as=ben@example.com`);
+  await until(`${listReady} && ${card('Retro')} && ${placeholder('Retro')}`);
+  await sleep(1000);
   assert.equal(evalJs(`!!${img('Retro')}`), false, 'no picture yet');
-  assert.equal(evalJs(`!!${placeholder('Retro')}`), true, 'the placeholder');
+  assert.equal((await as('admin', 'query', 'list_boards')).boards.find((b) => b.name === 'Retro').thumb_version, null,
+    "a Viewer's list draws nothing");
+  // The admin's list heals it, and Refresh thumbnail still draws it by hand.
+  ab('open', `${base}?as=admin`);
+  await until(`${listReady} && ${card('Retro')} && ${img('Retro')} && ${img('Retro')}.complete && ${img('Retro')}.naturalWidth === 480`);
+  evalJs(`(window.cardBefore = ${card('Retro')}, true)`);
   evalJs(`${card('Retro')}.querySelector('.list-more').click(), true`);
   await until(refreshItem);
   evalJs(`${refreshItem}.click(), true`);
-  await until(`${img('Retro')} && ${img('Retro')}.complete && ${img('Retro')}.naturalWidth === 480`);
+  await until(`${card('Retro')} && ${card('Retro')} !== window.cardBefore`); // the list again, after the save
+  await until(`${listReady} && ${img('Retro')} && ${img('Retro')}.complete && ${img('Retro')}.naturalWidth === 480`);
   const src = evalJs(`${img('Retro')}.getAttribute('src')`);
   assert.match(src, /^data:image\/(webp|jpeg);base64,/);
   const listed = await as('admin', 'query', 'list_boards');
   assert.ok(listed.boards.find((b) => b.name === 'Retro').thumb_version > 0, 'thumb_version on the list');
-  console.log('ok 4a: Refresh thumbnail draws the board and the card shows it');
+  console.log('ok 4a: a Viewer draws nothing; the admin\'s list and Refresh thumbnail draw the board at 480 px');
 
   ab('open', `${base}?as=ben@example.com`);
   await until(`${listReady} && ${card('Retro')} && ${img('Retro')} && ${img('Retro')}.naturalWidth === 480`);
@@ -229,6 +240,32 @@ try {
   assert.ok((await thumbOf()) > first, 'the back button redrew it');
   await until(`${img('Retro')} && ${img('Retro')}.naturalWidth === 480`);
   console.log("ok 5c: the browser's back button redraws the picture too");
+
+  // 6. A board Pana built from chat gets its picture when an Editor opens the list (issue #175).
+  const built = (await as('admin', 'event', 'create_board', { name: 'From Pana', group_id: team })).board.id;
+  await as('admin', 'event', 'set_member', { board_id: built, person_id: id('mia@example.com'), role: 'editor' });
+  await as('admin', 'event', 'sync', { board_id: built, since_version: 0, presence: '',
+    changes: JSON.stringify([{ op: 'create', via: 'pana', el: { type: 'sticky', text: { s: 'Goal' } } },
+      { op: 'create', via: 'pana', el: { type: 'rect', text: { s: 'Step' } } }]) });
+  const fromPana = async () => (await as('admin', 'query', 'list_boards')).boards.find((b) => b.name === 'From Pana');
+  assert.equal((await fromPana()).thumb_version, null, 'Pana never draws a picture');
+  // Mia opens Retro by its link (no list first). Going back shows the list in
+  // the same page (popstate, as the back button inside the app does), so a
+  // watcher set now sees the Skeleton on the healing card.
+  ab('open', `${base}?as=mia@example.com&board=${board}`);
+  await until(ready);
+  assert.equal((await fromPana()).thumb_version, null, 'no list yet, so no picture yet');
+  evalJs(`(() => { window.sawHeal = false; new MutationObserver(() => {
+    const c = ${card('From Pana')};
+    if (c && c.querySelector('.list-card__thumb .list-card__thumb-skeleton')) window.sawHeal = true;
+  }).observe(document.body, { childList: true, subtree: true }); return true; })()`);
+  evalJs(`(history.pushState({}, '', '?as=mia@example.com'), dispatchEvent(new PopStateEvent('popstate', { state: {} })), true)`);
+  await until(`${listReady} && ${card('From Pana')}`);
+  await until(`${img('From Pana')} && ${img('From Pana')}.complete && ${img('From Pana')}.naturalWidth === 480`);
+  assert.equal(evalJs('window.sawHeal'), true, 'a Skeleton while it redrew');
+  const healed = await fromPana();
+  assert.equal(healed.thumb_version, healed.board_version, 'the host has the picture of the latest Board version');
+  console.log('ok 6: a board Pana built from chat gets its picture when an Editor opens the list');
   console.log('cards: all passed');
 } finally {
   try { ab('close'); } catch { /* already closed */ }
