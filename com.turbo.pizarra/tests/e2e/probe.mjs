@@ -68,7 +68,7 @@ try {
   ab('open', `${base}?probe=1&as=ben@example.com&board=abc`);
   assert.equal(await until(rowValue('Role')), 'guest');
   assert.equal(await until(rowValue('Email')), 'ben@example.com');
-  assert.match(await until(rowValue('Health check (overview)')), /^admin_only/);
+  assert.match(await until(rowValue('Health check (overview)')), /^host_only/);
   assert.equal(await until(rowValue('board parameter')), 'abc');
   console.log('ok guest: role guest, email shown, overview refused, board parameter read');
   console.log('e2e: all passed');

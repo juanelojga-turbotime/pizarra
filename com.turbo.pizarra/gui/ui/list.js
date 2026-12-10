@@ -248,11 +248,12 @@ function filterSelector(t, data, value, onChange) {
   }
   const button = h('button', { id, className: 'pana-selector__value', type: 'button', role: 'combobox' },
     h('span', {}, options.find((o) => o.value === value)?.label || ''));
+  // The Selector reads its field from the button's parent, so build the field first.
+  const field = h('div', { className: 'pana-selector pana-selector--sm' }, button,
+    icon('arrow-down-01', 'pana-icon pana-icon--sm pana-icon--secondary'));
   const control = window.PanaSelector.attach(button, options, value, onChange);
   if (control?.el) cardMenus.push(control.el);
-  return h('div', { className: 'list-filter' }, label,
-    h('div', { className: 'pana-selector pana-selector--sm' }, button,
-      icon('arrow-down-01', 'pana-icon pana-icon--sm pana-icon--secondary')));
+  return h('div', { className: 'list-filter' }, label, field);
 }
 
 export function renderList({ view, t, lang, data, phone = false, thumbs, onOpen, onNew, onRename, onDuplicate, onDelete,
