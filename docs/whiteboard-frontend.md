@@ -102,6 +102,7 @@ gui/
     view.js               the two canvases, size, devicePixelRatio, the frame loop
     camera.js             pan, zoom, screen <-> board units
     grid.js               spatial index for culling and hit testing
+    placing.js            keeps the spatial index in step with the store
     tokens.js             --pana-* tokens read into one plain object
     scene.js              draws the scene layer
     overlay.js            draws the overlay layer
@@ -125,7 +126,7 @@ gui/
 
 ### Rules for the modules
 
-- **Logic without the DOM.** `store.js`, `sync.js`, `history.js`, `clipboard.js`, `ids.js`, `limits.js`, `text/model.js`, `text/layout.js`, `canvas/camera.js`, `canvas/grid.js`, `canvas/draw/frame.js` and `canvas/route.js` never touch `document` or `window`. What they need from outside (the clock, the network, text measuring) is passed in. So they run under `node --test` (section 22).
+- **Logic without the DOM.** `store.js`, `sync.js`, `history.js`, `clipboard.js`, `ids.js`, `limits.js`, `text/model.js`, `text/layout.js`, `canvas/camera.js`, `canvas/grid.js`, `canvas/placing.js`, `canvas/draw/frame.js` and `canvas/route.js` never touch `document` or `window`. What they need from outside (the clock, the network, text measuring) is passed in. So they run under `node --test` (section 22).
 - **One way in for each call.** Only `api.js` calls the SDK.
 - **One way to change the board.** Every change, from a tool, a menu or paste, goes through the board's `apply(changes)`, which hands it to `history.js`: it records the step and calls `store.apply`, which draws it at once and queues it for `sync`. Undo and redo send their changes the same way. Only one change skips the record: a text box that goes away empty when its editor closes (its steps are forgotten too).
 - **Strings.** Every visible string is in `strings/en.js` and `strings/es.js`. A test checks both files have the same keys.
@@ -225,8 +226,8 @@ Each error code maps to one string key (section 20). A handler's English `detail
 
 ### Every reply
 
-- `version` becomes the new `since_version`.
 - `changes` go into the store (section 6).
+- `version` becomes the new `since_version`, but only once `changes` are in the store (spec #178, part A). If putting them in fails, which is a fault in this browser, not on the host, the version stays: the same changes are pulled again on the next try, after the usual back-off. No error notice shows for it; the fault goes to the console, and a batch that was being sent goes again (every change is safe to repeat).
 - `role` (`admin`, `owner`, `editor` or `viewer`) is compared with the current role. A change redraws the toolbar and the menus at once. Becoming a viewer closes an open editor, clears the selection and drops queued changes, with a Toast.
 - `presence` goes to "who is here" and the selection lock (section 14).
 - `me` and `holding` are my own caller id and my fresh holds with the time each was first held, so the browser can compare my hold times with others' (section 11, "Losing the selection lock").
@@ -298,6 +299,7 @@ Editing waits for step 7 because a half-loaded board could hide an arrow's targe
 ### What is drawn
 
 - **Culling.** `grid.js` is a uniform grid of 512-unit cells over board space. Each element is in every cell its box touches; arrows use the box of their route. The scene draws only elements in cells that touch the view.
+- **Placing in the grid** (`placing.js`, spec #178, part A). On every store change, the changed elements and the arrows attached to them are placed again. They are placed as stored, with the text of an open editor, never as they are shown now. An element a Pana added that is still waiting for its turn in the one-by-one reveal is in the grid, only not drawn yet. Before, an arrow placed during a reveal read the empty "shown now" view and threw inside the store's listener, so the rest of the grid was never updated and those elements stayed missing until a reload.
 - **Order.** Sections first, by z; then everything else, by z. So sections always sit behind (product 6.1).
 - **Dot grid.** Drawn from the border tokens, spaced in board units. When dots would be closer than 8 screen pixels, every other one is skipped.
 
@@ -717,7 +719,8 @@ Following the testing guide in `github.com/juanelojga/pana-system-design` (`docs
 ```
 tests/
   gui/store.test.js       pending on top of the server copy, merging in the queue, board versions, holds and losing a hold
-  gui/sync.test.js        one request in flight, batching, back-off, refused, reload, splitting
+  gui/sync.test.js        one request in flight, batching, back-off, refused, reload, splitting,
+                          a change during a reveal, the version kept after a failed merge
   gui/history.test.js     every inverse for every element type, skipping fields others changed, tables, joined steps, refused steps removed (step 8)
   gui/clipboard.test.js   what a copy keeps, its plain text, paste ids and z keys, arrows rewired, 200 stickies split under 100 KB and landed (step 8)
   gui/text.test.js        the text model, numbering, link rules, line breaking with a stub measure
@@ -739,6 +742,7 @@ tests/
   gui/thumbredraw.test.js the "should I draw a thumbnail" rule (changed, Board version moved, not a Viewer, not a phone), 15 seconds idle, and the synchronous encoding (issue #118)
   gui/boardgroups.test.js the board list by Group, the New board Group picker, duplicate's Group and the members panel's Group-manager rows, for a Group manager, a Group member and a person in no Group (issue #78)
   e2e/flows.mjs           the flows below, with agent-browser
+  e2e/typing.mjs          two people on one sticky, and live typing (flow 13)
   e2e/speed.mjs           the speed script
 ```
 
@@ -760,6 +764,7 @@ Against `dev/server.py` while building, and on the host against the side-by-side
 10. Roles: a guest opens Whiteboard once, is not asked for a name and appears in the admin's People list with their Circle name or a name made from their email; a guest in no Group sees the access message and no "New board"; they ask for access with a note; the admin and a Group manager both see "1 asking"; the Group manager adds them to the Group; they see "New board", create a board in that Group and own it, add a person picked from the People list, hand the board to any member; the old owner can no longer remove members.
 11. Groups (step 15): the admin creates a second Group, makes a person its manager and adds a member; the member creates a board there; the manager sees it under the Group's heading without being added, opens it, and appears in its members panel as "Can manage (Group)"; a member of the other Group does not see it; the admin takes the member out of the Group and the board becomes the admin's, still in the Group. Built in `tests/e2e/groups.mjs` (issue #78), which sets up its own Groups through the dev server's calls: a Group member creates a board with no Group picker and has no People; a Group manager sees it as "Can manage", picks a Group in New board, gets a heading per Group, is a fixed "Can manage (Design)" row in the members panel, adds a viewer and is offered "Make owner" on that row; a person in no Group has no New board and no People; the admin sees every Group's headings; on a phone the headings stay and nothing changes boards.
 12. Board cards (step 16): the Member row. Built in `tests/e2e/cards.mjs` (issue #115): the admin sees a board with four other Members as three avatars and "+1", with the names in the card link's label, and a board shared with nobody shows no row; a viewer's row leaves them out, and a click on an avatar opens the board; on a phone the row shows too. Thumbnails (issue #117): a board with no picture shows the placeholder; the admin's "Refresh thumbnail" makes the card show the picture; a Viewer then sees the same picture on their list, with no card menu; the phone shows the tile and no menu; Refresh on an emptied board brings the placeholder back. Redraw on leave (issue #118): a Viewer, and an Editor who only looks, leave the board and no picture is saved; an Editor adds a sticky, goes back with "All boards", and the card shows the picture; another change and the browser's back button redraw it.
+13. Two people on one sticky (spec #178, part A). Built in `tests/e2e/typing.mjs`, which sets up its own board through the dev server's calls, with Ana and Mia in two sessions. Ana opens a sticky and types: Mia sees her hold, is told "{name} has this selected." when she presses on it, and can neither select it nor open it. What Mia watches Ana type, recorded every 50 ms in her page, only grows: each value starts with the one before, and she sees it before Ana closes the editor. Both press on another sticky at the same moment and start typing: exactly one keeps it, the other is told who has it and is not typing, and only the keeper's words stay for both.
 
 ### What the tests read from the page
 

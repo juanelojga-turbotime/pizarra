@@ -1,8 +1,10 @@
 // The sync loop with a fake clock and a fake API.
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeStore } from '../../gui/store.js';
 import { makeSync } from '../../gui/sync.js';
+import { SpatialGrid } from '../../gui/canvas/grid.js';
+import { makePlacing } from '../../gui/canvas/placing.js';
 import { ApiError } from '../../gui/api.js';
 import { BATCH_MS, PULL_MS, PULL_HIDDEN_MS, BACKOFF_MS, MAX_FIELD_BYTES } from '../../gui/limits.js';
 
@@ -243,4 +245,87 @@ test('reload pauses the loop until resume', async () => {
   await clock.advance(0);
   assert.equal(calls.length, 2);
   assert.equal(sync.version, 9);
+});
+
+// ---- a Pana's batch still being revealed (issue #178, part A) ----
+
+const arrowEl = (id, from, to, extra = {}) => ({ id, type: 'arrow', z: 'a5', locked: false,
+  from_id: from, to_id: to, from_anchor: null, to_anchor: null, from_point: null, to_point: null,
+  style: 'straight', label: { s: '', marks: [] }, ...extra });
+
+// The board's wiring: the store, the spatial index, and a staggered reveal of
+// the Elements a reply brings, as board.js does.
+function boardSetup(replies) {
+  const t = setup();
+  const grid = new SpatialGrid();
+  const revealing = new Map(); // id -> clock time it appears
+  const shown = (e) => (e && revealing.has(e.id) && t.clock.now() < revealing.get(e.id) ? null : e);
+  const placing = makePlacing({ grid, get: t.store.get, shown, layout: null, tokens: {} });
+  t.store.onChange((ids) => placing.update(ids));
+  t.api.pull = async (board, since) => {
+    t.calls.push({ name: 'pull', since });
+    const reply = replies.shift() || { version: t.api.v, changes: [] };
+    t.api.v = reply.version;
+    return { ok: true, role: 'editor', presence: [], reload: false, ...reply };
+  };
+  return { ...t, grid, revealing, shown, placing };
+}
+
+const fromPana = (e, version) => ({ ...e, version, deleted: false, updated_by: 'me', via: 'pana' });
+
+test('a later change during a reveal reaches the store and the index, with no error', async () => {
+  const batch = [el('a'), el('b', { x: 400 }), el('c', { x: 800 }), arrowEl('ab', 'a', 'b'), arrowEl('bc', 'b', 'c')]
+    .map((e) => fromPana(e, 5));
+  const later = [fromPana(el('b', { x: 400, text: { s: 'Hello', marks: [] } }), 6)];
+  const b = boardSetup([{ version: 5, changes: batch }, { version: 6, changes: later }]);
+  // The batch shows one by one, five seconds apart: the second reply comes first.
+  let first = true;
+  b.sync = makeSync({
+    api: b.api, store: b.store, boardId: 'B', since: 0,
+    setTimer: b.clock.setTimer, clearTimer: b.clock.clearTimer, now: b.clock.now,
+    onError: (e) => b.seen.errors.push(e),
+    onReply: (reply) => {
+      if (!first) return;
+      first = false;
+      reply.changes.forEach((c, i) => b.revealing.set(c.id, b.clock.now() + 5000 * (i + 1)));
+    },
+  });
+  b.sync.start();
+  await b.clock.advance(0);
+  assert.equal(b.sync.version, 5);
+  await b.clock.advance(PULL_MS);
+  assert.deepEqual(b.calls.map((c) => c.since), [0, 5]);
+  assert.deepEqual(b.seen.errors, []);
+  assert.equal(b.sync.version, 6);
+  for (const id of ['a', 'b', 'c', 'ab', 'bc']) {
+    assert.ok(b.store.get(id), `${id} in the store`);
+    assert.ok(b.grid.boxes.get(id), `${id} in the index`);
+  }
+  assert.equal(b.store.get('b').text.s, 'Hello');
+  // In the index, but not drawn until its turn.
+  assert.equal(b.shown(b.store.get('bc')), null);
+  await b.clock.advance(30000);
+  for (const id of ['a', 'b', 'c', 'ab', 'bc']) assert.ok(b.shown(b.store.get(id)), `${id} drawn`);
+});
+
+test('the Board version does not move past a reply whose merge failed: it is pulled again', async () => {
+  const b = boardSetup([
+    { version: 3, changes: [fromPana(el('a'), 3)] },
+    { version: 3, changes: [fromPana(el('a'), 3)] },
+  ]);
+  let fail = true;
+  b.store.onChange(() => { if (fail) { fail = false; throw new Error('a drawing bug'); } });
+  const logged = [];
+  const log = console.error;
+  console.error = (e) => logged.push(e);
+  after(() => { console.error = log; });
+  b.sync.start();
+  await b.clock.advance(0);
+  assert.equal(b.sync.version, 0);
+  assert.deepEqual(b.seen.errors, []);
+  await b.clock.advance(BACKOFF_MS[0]);
+  assert.deepEqual(b.calls.map((c) => c.since), [0, 0]);
+  assert.equal(b.sync.version, 3);
+  assert.ok(b.grid.boxes.get('a'));
+  assert.equal(logged.length, 1);
 });

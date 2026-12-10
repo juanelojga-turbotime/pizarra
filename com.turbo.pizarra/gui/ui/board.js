@@ -23,6 +23,7 @@ import { drawOverlay, SELECTION_BLUE } from '../canvas/overlay.js';
 import { makeClearance } from './clear.js';
 import { readTokens, watchTheme } from '../canvas/tokens.js';
 import { SpatialGrid } from '../canvas/grid.js';
+import { makePlacing, boxOf } from '../canvas/placing.js';
 import { fit, fitReadable, stepZoom, zoomAt, viewRect, toBoard, toScreen } from '../canvas/camera.js';
 import { stickyHeight, stickyLines, stickyWidth } from '../canvas/draw/sticky.js';
 import { shapeHeight, shapeInk } from '../canvas/draw/shape.js';
@@ -85,10 +86,7 @@ export const LEAVE_CODES = new Set(['not_member', 'board_in_trash', 'identity_mi
 
 // The stored box of an element, or null if it has none. An arrow's box comes
 // from its route instead (arrowGeo).
-export function boxOf(el) {
-  const { x, y, w, h: hh } = el;
-  return [x, y, w, hh].every(Number.isFinite) && w > 0 && hh > 0 ? { x, y, w, h: hh } : null;
-}
+export { boxOf };
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -116,9 +114,6 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     table: { part: null, hover: null } };
   // The key of the table cell the editor is open on, if it is on one.
   let cellEdit = null;
-  // Which arrows are attached to each element, so they are placed again when it changes.
-  const attached = new Map();  // element id -> Set of arrow ids
-  const ends = new Map();      // arrow id -> [element ids]
   let selection = new Set();
   let held = new Map();
   const glow = new Map();
@@ -191,11 +186,19 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   const revealing = new Map();
   const live = (el) => {
     if (el && revealing.size && revealing.has(el.id) && performance.now() < revealing.get(el.id)) return null;
+    return edited(el);
+  };
+  // The element with the text typed in its open editor, if any.
+  const edited = (el) => {
     if (!el || !editor || el.id !== editor.id) return el;
     if (el.type === 'table') return cellEdit ? { ...el, cells: mergeCells(el, { [cellEdit]: editor.text() }) } : el;
     return el.type === 'arrow' ? { ...el, label: editor.text() } : { ...el, text: editor.text() };
   };
   const liveStore = { get: (id) => live(store.get(id)) };
+  // The spatial index, placed as stored: an Element still waiting for its turn
+  // in a reveal is placed, only not drawn (issue #178, part A).
+  const placing = makePlacing({ grid, get: store.get, edited, shown: live, layout, tokens: () => tokens });
+  const { attached } = placing;
   const skip = new Set();
   let clearance = null; // set just below, once the canvas is there
   const canvas = makeView(area, {
@@ -207,7 +210,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       if (state.drag) for (const id of state.drag.ids) if (store.get(id)?.type !== 'arrow') skip.add(id);
       if (state.resize) skip.add(state.resize.el.id);
       drawScene(ctx, cam, w, hh, tokens, {
-        visible: (rect) => [...grid.query(rect)].map((id) => live(store.get(id))).filter(Boolean),
+        visible: placing.visible,
         skip, editing: editor && editor.id, editCell: cellEdit, layout, authorLabel, arrowGeo: (el) => arrowGeo(el),
         renaming: naming && naming.id, sectionPlaceholder: t('section.untitled'),
       });
@@ -352,29 +355,12 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   // ---- the store, the grid and what is drawn ----
 
   store.onChange((ids) => {
-    const place = new Set();
     for (const id of ids) {
       const el = store.get(id);
-      for (const target of ends.get(id) || []) attached.get(target)?.delete(id);
-      ends.delete(id);
-      if (el && el.type === 'arrow') {
-        const targets = [el.from_id, el.to_id].filter(Boolean);
-        ends.set(id, targets);
-        for (const target of targets) {
-          if (!attached.has(target)) attached.set(target, new Set());
-          attached.get(target).add(id);
-        }
-      }
-      place.add(id);
-      for (const a of attached.get(id) || []) place.add(a);
       if (el && el.type === 'section') sections.add(id); else sections.delete(id);
       if (!el) { selection.delete(id); layout.forget(id); }
     }
-    for (const id of place) {
-      const el = store.get(id);
-      const box = el && (el.type === 'arrow' ? arrowGeo(el, true)?.box : boxOf(el));
-      if (box) grid.set(id, box); else grid.delete(id);
-    }
+    placing.update(ids);
     if (editor) {
       const el = store.get(editor.id);
       if (!el) closeEditor(false); else editor.update(el);
@@ -396,24 +382,28 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   // The box element `id` is drawn in, or null (arrows have none). Unless
   // `still`, an element being dragged or resized is where it is shown.
   function elementBox(id, still = false) {
+    if (still) return placing.elementBox(id);
     let el = store.get(id);
     if (!el || el.type === 'arrow') return null;
-    el = !still && state.resize && state.resize.el.id === id ? state.resize.el : live(el);
+    el = state.resize && state.resize.el.id === id ? state.resize.el : live(el);
+    if (!el) return null; // still waiting for its turn in a reveal
     const b = drawnBox(el, layout, tokens);
     const d = state.drag;
-    return !still && d && d.ids.has(id) ? { ...b, x: b.x + d.dx, y: b.y + d.dy } : b;
+    return d && d.ids.has(id) ? { ...b, x: b.x + d.dx, y: b.y + d.dy } : b;
   }
 
   // An arrow's route, label and box (draw/arrow.js), as it is shown now: with
   // the end being dragged, its free ends moved with a drag, its label being
   // typed. With `still`, as stored (the grid uses that).
   function arrowGeo(el, still = false) {
+    if (still) return placing.arrowGeo(el, { editing: !!editor && editor.id === el.id });
     let a = live(el);
-    if (!still && state.arrow && !state.arrow.isNew && state.arrow.el.id === el.id) a = live(state.arrow.el);
-    else if (!still && state.drag && state.drag.ids.has(el.id)) {
+    if (!a) return null; // still waiting for its turn in a reveal
+    if (state.arrow && !state.arrow.isNew && state.arrow.el.id === el.id) a = live(state.arrow.el);
+    else if (state.drag && state.drag.ids.has(el.id)) {
       a = { ...a, ...movedArrow(a, state.drag.dx, state.drag.dy, false, state.drag.ends.get(el.id)) };
     }
-    return arrowGeometry(a, (id) => elementBox(id, still), layout, tokens, { editing: !!editor && editor.id === el.id });
+    return arrowGeometry(a, (id) => elementBox(id), layout, tokens, { editing: !!editor && editor.id === el.id });
   }
 
   // How far from its line an arrow is hit, in board units.

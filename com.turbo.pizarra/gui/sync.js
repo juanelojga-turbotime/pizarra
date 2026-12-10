@@ -73,6 +73,7 @@ export function makeSync({
     if (stopped || paused || inFlight) return;
     inFlight = true;
     let sending = false;
+    let merging = false;
     try {
       let reply;
       if (store.hasPending()) {
@@ -104,9 +105,13 @@ export function makeSync({
         onReload();
         return;
       }
-      version = reply.version;
+      // The reply's Board version is taken only once its changes are in: a
+      // merge that fails pulls the same changes again (issue #178, part A).
+      merging = true;
       beforeMerge(reply.changes || []);
       store.merge(reply.changes);
+      merging = false;
+      version = reply.version;
       if (sending) {
         store.confirm(reply.refused || []);
         if (reply.refused && reply.refused.length) onRefused(reply.refused);
@@ -114,6 +119,16 @@ export function makeSync({
       onReply(reply);
     } catch (err) {
       if (stopped) return;
+      if (merging) {
+        // A fault here, not on the host: no notice. What was sent goes again
+        // (every change is safe to repeat) and the changes are pulled again.
+        console.error(err);
+        if (sending) store.retry();
+        failures += 1;
+        inFlight = false;
+        schedule();
+        return;
+      }
       if (LEAVE.has(err.code)) {
         if (sending) store.retry();
         stop();
