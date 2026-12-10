@@ -332,7 +332,7 @@ class Migration008Test(TrickCase):
         with mock.patch.object(db, "migration_files", lambda: seven):
             self.assertEqual(db.migrate(conn), 7)
         conn.execute("INSERT INTO boards (id, name, created_at, version) VALUES ('B000000000000001', 'Retro', 1, 3)")
-        self.assertEqual(db.migrate(conn), 9)
+        self.assertEqual(db.migrate(conn), db.SCHEMA_VERSION)
         self.assertEqual(conn.execute("SELECT id, name, version FROM boards").fetchall(),
                          [("B000000000000001", "Retro", 3)])
         cols = [r[1] for r in conn.execute("PRAGMA table_info(thumbnails)")]
@@ -363,8 +363,102 @@ class LanguagesMigrationTest(TrickCase):
         eight = db.migration_files()[:8]
         with mock.patch.object(db, "migration_files", lambda: eight):
             self.assertEqual(db.migrate(conn), 8)
-        self.assertEqual(db.migrate(conn), 9)
+        self.assertEqual(db.migrate(conn), db.SCHEMA_VERSION)
         cols = [r[1] for r in conn.execute("PRAGMA table_info(languages)")]
         self.assertEqual(cols, ["person_id", "lang", "set_at"])
         with self.assertRaises(sqlite3.IntegrityError):
             conn.execute("INSERT INTO languages VALUES ('admin', 'fr', 1)")
+
+
+class Migration010Test(TrickCase):
+    """A 0.15.x database (schema 9), copied with its rows, gets step 17's access
+    (whiteboard-backend.md, section 4): every board keeps its Owner, its members
+    rows and Roles, and starts with "No group" and group_role viewer; Groups,
+    their people and Admin marks stay; nobody gains access."""
+    install = False
+
+    def setUp(self):
+        super().setUp()
+        os.environ["TRICK_APP_SUPPORT"] = self.data
+        self.addCleanup(os.environ.pop, "TRICK_APP_SUPPORT", None)
+
+    def old_database(self):
+        """A 0.15.x database at schema 9: Groups with a manager (Mia) and a plain
+        member (Ana) in Design, every board in a Group, an Admin (Ada), a waiting
+        access request (Eve)."""
+        conn = db.open_db()
+        nine = db.migration_files()[:9]
+        with mock.patch.object(db, "migration_files", lambda: nine):
+            self.assertEqual(db.migrate(conn), 9)
+        people = [("PMIA000000000000", "mia@example.com", "user_mia", 0, None),
+                  ("PANA000000000000", "ana@example.com", "user_ana", 0, None),
+                  ("PBEN000000000000", "ben@example.com", "user_ben", 0, None),
+                  ("PADA000000000000", "ada@example.com", "user_ada", 1, None),
+                  ("PEVE000000000000", "eve@example.com", "user_eve", 0, 77)]
+        for pid, email, caller, admin, asked in people:
+            conn.execute("INSERT INTO people (id, email, caller_id, display_name, source, added_at, admin, "
+                         "access_requested_at) VALUES (?, ?, ?, ?, 'visit', 1, ?, ?)",
+                         (pid, email, caller, email.split("@")[0].title(), admin, asked))
+        conn.execute("INSERT INTO groups (id, name, created_at) VALUES ('GDESIGN000000000', 'Design', 1)")
+        pana = conn.execute("SELECT id FROM groups WHERE name = 'Pana team'").fetchone()[0]
+        conn.executemany("INSERT INTO group_people (group_id, person_id, manager, added_at) VALUES (?, ?, ?, 1)",
+                         [("GDESIGN000000000", "PMIA000000000000", 1), ("GDESIGN000000000", "PANA000000000000", 0),
+                          (pana, "PBEN000000000000", 0)])
+        boards = [("B000000000000001", "Retro", "PBEN000000000000", "GDESIGN000000000", None),
+                  ("B000000000000002", "Host's", None, pana, None),
+                  ("B000000000000003", "Old", "PBEN000000000000", "GDESIGN000000000", 9)]
+        for bid, name, owner, group, deleted in boards:
+            conn.execute("INSERT INTO boards (id, name, created_at, owner_id, group_id, deleted_at) "
+                         "VALUES (?, ?, 1, ?, ?, ?)", (bid, name, owner, group, deleted))
+        conn.executemany("INSERT INTO members (board_id, email, display_name, role, person_id) "
+                         "VALUES (?, ?, '', ?, ?)",
+                         [("B000000000000001", "ben@example.com", "editor", "PBEN000000000000"),
+                          ("B000000000000002", "ana@example.com", "viewer", "PANA000000000000")])
+        return conn
+
+    def snapshot(self, conn):
+        return {
+            "boards": conn.execute("SELECT id, name, owner_id, deleted_at FROM boards ORDER BY id").fetchall(),
+            "members": conn.execute("SELECT board_id, person_id, role FROM members ORDER BY 1, 2").fetchall(),
+            "groups": conn.execute("SELECT id, name FROM groups ORDER BY id").fetchall(),
+            "group_people": conn.execute("SELECT group_id, person_id, manager FROM group_people "
+                                         "ORDER BY 1, 2").fetchall(),
+            "people": conn.execute("SELECT id, admin, access_requested_at FROM people ORDER BY id").fetchall(),
+        }
+
+    def test_every_board_keeps_its_people_and_starts_with_no_group(self):
+        conn = self.old_database()
+        before = self.snapshot(conn)
+        self.assertEqual(db.migrate(conn), 10)
+        self.assertEqual(self.snapshot(conn), before, "Owners, rows, Groups, their people and Admin marks stay")
+        self.assertEqual(conn.execute("SELECT id, group_id, group_role FROM boards ORDER BY id").fetchall(),
+                         [("B000000000000001", None, "viewer"), ("B000000000000002", None, "viewer"),
+                          ("B000000000000003", None, "viewer")])
+        with self.assertRaises(sqlite3.IntegrityError):
+            conn.execute("UPDATE boards SET group_role = 'owner'")
+        self.assertEqual(conn.execute("PRAGMA foreign_key_check").fetchall(), [])
+        self.assertTrue(any(n.startswith("pre-migration-010-") for n in os.listdir(os.path.join(self.data, "backups"))))
+        conn.close()
+
+    def test_nobody_gains_access_and_old_managers_lose_what_they_only_managed(self):
+        self.old_database().close()
+        self.run_install()
+        self.run_install()  # install.sh run twice: no repair step puts the boards back in a Group
+        conn = db.open_db()
+        self.assertEqual(conn.execute("SELECT DISTINCT group_id FROM boards").fetchall(), [(None,)])
+        conn.close()
+
+        def get(caller, board="B000000000000001"):
+            r = self.call("get_board", params={"board_id": board, "cursor": ""}, role="guest",
+                          email=caller + "@example.com", caller_id="user_" + caller)
+            return r["role"] if r.get("ok") else r["error"]
+
+        self.assertEqual(get("mia"), "not_member", "a 0.15.x Group manager with no row")
+        self.assertEqual(get("ana"), "not_member", "a plain Group member with no row")
+        self.assertEqual(get("ben"), "owner")
+        self.assertEqual(get("ana", "B000000000000002"), "viewer", "her own row stays")
+        self.assertEqual(get("ben", "B000000000000002"), "not_member", "Pana team no longer opens the board")
+        self.assertEqual(get("ada"), "admin", "Admin marks stay")
+        r = self.call("list_boards", role="guest", email="eve@example.com", caller_id="user_eve")
+        self.assertEqual(r["boards"], [])
+        self.assertNotIn("access_requested", r, "open access requests are dropped")

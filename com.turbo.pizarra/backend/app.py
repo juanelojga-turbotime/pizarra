@@ -19,9 +19,9 @@ import traceback
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from core import clock, db, groups, housekeeping as hk, limits, presence, readtext, votes  # noqa: E402
-from core.caller import (ADMIN_ID, admin_name, admin_only, board_role, is_admin, is_host_owner,  # noqa: E402
-                         look_up_admin, manages_a_group, me, my_groups, need, norm_email, read_caller)
+from core import clock, db, housekeeping as hk, limits, presence, readtext, votes  # noqa: E402
+from core.caller import (ADMIN_ID, admin_name, board_role, host_only, is_admin, is_host,  # noqa: E402
+                         look_up_admin, me, need, norm_email, read_caller)
 from core.errors import Fail, check_text, internal  # noqa: E402
 from core.inputs import (board_id_of, is_board_id, is_element_id, loads, param, payload,  # noqa: E402
                          person_id_of, version_of)
@@ -42,8 +42,8 @@ def manifest_version():
 
 
 def overview(caller):
-    """Cheap health check for Backstage. Admin only. Must answer on a fresh install."""
-    admin_only(caller)
+    """Cheap health check for Backstage. The Host only. Must answer on a fresh install."""
+    host_only(caller)
     conn = db.connect()
     try:
         boards = conn.execute(
@@ -157,112 +157,144 @@ UPDATED_AT = ("COALESCE((SELECT MAX(e.updated_at) FROM elements e WHERE e.board_
               "b.created_at)")
 
 
-def board_row(id_, name, role, updated_at, element_count, group_id=None, group_name=None,
-              thumb_version=None, board_version=0):
-    """A board for the list. thumb_version: the Board version of its stored
-    thumbnail, or None (issue #117); the list fetches the picture by it.
-    board_version: the board's own Board version (issue #175), so the list
-    knows when the picture is out of date."""
-    return {"id": id_, "name": name, "role": role, "updated_at": updated_at,
-            "element_count": element_count, "group_id": group_id, "group_name": group_name,
+def board_row(id_, name, role, via, updated_at, element_count, group_id=None, group_name=None,
+              group_role=None, thumb_version=None, board_version=0):
+    """A board for the list. via: how the caller reaches it ("owner", "row",
+    "group" or "all"; step 17). The Group's fields are all null for "No group".
+    thumb_version: the Board version of its stored thumbnail, or None (issue
+    #117). board_version: the board's own Board version (issue #175)."""
+    return {"id": id_, "name": name, "role": role, "via": via, "updated_at": updated_at,
+            "element_count": element_count, "group_id": group_id,
+            "group_name": group_name if group_id else None,
+            "group_role": group_role if group_id else None,
             "thumb_version": thumb_version, "board_version": board_version}
 
 
-# The Members of the boards not in Trash, with each board's owner, for the
-# board cards' Member row (issue #115). The admin's form reads every board; a
-# guest's (GUEST_SEES) only the boards list_boards returns them.
-CARD_MEMBERS = ("SELECT m.board_id, p.id, p.display_name, m.role, p.caller_id, b.owner_id, p.email "
-                "FROM members m JOIN people p ON p.id = m.person_id "
-                "JOIN boards b ON b.id = m.board_id WHERE b.deleted_at IS NULL")
+# A list_boards row: the board, the caller's Role on it and how they reach it
+# (two %s), its Group, the Board version of its thumbnail and its own Board version.
+BOARD_ROW = ("SELECT b.id, b.name, %s, %s, " + UPDATED_AT + ", b.element_count, b.group_id, g.name, "
+             "b.group_role, t.board_version, b.version FROM boards b "
+             "LEFT JOIN groups g ON g.id = b.group_id "
+             "LEFT JOIN thumbnails t ON t.board_id = b.id ")
+
+# A Collaborator sees board b when they own it, have a row on it, or are in its
+# Group (:p is their person id). The same rule as the joins below, as one condition.
+SEES = ("(b.owner_id = :p "
+        "OR EXISTS (SELECT 1 FROM members sm WHERE sm.board_id = b.id AND sm.person_id = :p) "
+        "OR EXISTS (SELECT 1 FROM group_people sg WHERE sg.group_id = b.group_id AND sg.person_id = :p))")
+
+# A Collaborator's Role and via, as board_role gives the Role (core/caller.py).
+GUEST_ROLE = ("CASE WHEN b.owner_id = :p THEN 'owner' WHEN m.role IS NOT NULL THEN m.role "
+              "ELSE b.group_role END")
+GUEST_VIA = "CASE WHEN b.owner_id = :p THEN 'owner' WHEN m.role IS NOT NULL THEN 'row' ELSE 'group' END"
+GUEST_JOINS = ("LEFT JOIN members m ON m.board_id = b.id AND m.person_id = :p "
+               "LEFT JOIN group_people gp ON gp.group_id = b.group_id AND gp.person_id = :p ")
+GUEST_WHERE = "WHERE b.deleted_at IS NULL AND (b.owner_id = :p OR m.person_id IS NOT NULL OR gp.person_id IS NOT NULL)"
+# An Admin reaches every board; via still says whether it is theirs, a row's or a Group's.
+ADMIN_VIA = ("CASE WHEN b.owner_id = :p THEN 'owner' "
+             "WHEN EXISTS (SELECT 1 FROM members sm WHERE sm.board_id = b.id AND sm.person_id = :p) THEN 'row' "
+             "WHEN EXISTS (SELECT 1 FROM group_people sg WHERE sg.group_id = b.group_id "
+             "AND sg.person_id = :p) THEN 'group' ELSE 'all' END")
+# The Host has no row and is in no Group: their own boards have no owner_id.
+HOST_VIA = "CASE WHEN b.owner_id IS NULL THEN 'owner' ELSE 'all' END"
+
+
+def board_rows(conn, caller, extra="", args=None):
+    """The list_boards rows the caller sees, not in Trash, as tuples for
+    board_row. `extra` narrows them (" AND b.id = :b")."""
+    a = {"p": None if is_host(caller) else me(conn, caller)["id"]}
+    a.update(args or {})
+    if is_host(caller):
+        sql = BOARD_ROW % ("'host'", HOST_VIA) + "WHERE b.deleted_at IS NULL"
+    elif is_admin(caller):
+        sql = BOARD_ROW % ("'admin'", ADMIN_VIA) + "WHERE b.deleted_at IS NULL"
+    else:
+        sql = BOARD_ROW % (GUEST_ROLE, GUEST_VIA) + GUEST_JOINS + GUEST_WHERE
+    return conn.execute(sql + extra, a).fetchall()
+
+
+# Everyone with access to each board not in Trash, for the board cards' Member
+# row (issue #115): the Owner, the own rows (not the Owner's, if one is left from
+# before 0.16.0), and the board's Group people with no row of their own, with
+# the Group's Role. The Host and Admins with no row are not in it.
+CARD_MEMBERS = (
+    "SELECT * FROM ("
+    "SELECT b.id AS board_id, p.id, p.display_name, 'owner', p.caller_id, p.email FROM boards b "
+    "JOIN people p ON p.id = b.owner_id WHERE b.deleted_at IS NULL "
+    "UNION ALL "
+    "SELECT m.board_id, p.id, p.display_name, m.role, p.caller_id, p.email FROM members m "
+    "JOIN people p ON p.id = m.person_id JOIN boards b ON b.id = m.board_id "
+    "WHERE b.deleted_at IS NULL AND m.person_id IS NOT b.owner_id "
+    "UNION ALL "
+    "SELECT b.id, p.id, p.display_name, b.group_role, p.caller_id, p.email FROM boards b "
+    "JOIN group_people gp ON gp.group_id = b.group_id JOIN people p ON p.id = gp.person_id "
+    "WHERE b.deleted_at IS NULL AND p.id IS NOT b.owner_id AND NOT EXISTS "
+    "(SELECT 1 FROM members om WHERE om.board_id = b.id AND om.person_id = p.id)"
+    ") x")
 
 ROLE_ORDER = {"owner": 0, "editor": 1, "viewer": 2}
 
 
-def card_members(rows, me_id):
-    """{board id: [{"name", "color"}]}: each board's Members without the caller,
-    the Owner first, then Editors, then Viewers, each by name. The Admin and
-    Group managers are not in the members table unless added, so they never
-    show. The colour is the person's own colour, from their email, as the
-    members panel, People and "Who is here" give it (person_color)."""
-    by_board = {}
-    for board_id, pid, name, role, caller_id, owner_id, email in rows:
-        if pid == me_id:
+def card_members(conn, caller, me_id, board_id=None):
+    """{board id: [{"name", "color"}]}: each board's people with access, without
+    the caller, the Owner first, then Editors, then Viewers, each by name, each
+    person once. A Collaborator's call reads only the boards they see (SEES).
+    The colour is the person's own colour, from their email (person_color)."""
+    sql, args = CARD_MEMBERS, {"p": me_id}
+    where = []
+    if board_id is not None:
+        where.append("x.board_id = :b")
+        args["b"] = board_id
+    if not is_admin(caller):
+        where.append("x.board_id IN (SELECT b.id FROM boards b WHERE " + SEES + ")")
+    if where:
+        sql += " WHERE " + " AND ".join(where)
+    by_board, seen = {}, set()
+    for bid, pid, name, role, caller_id, email in conn.execute(sql, args).fetchall():
+        if pid == me_id or (bid, pid) in seen:
             continue
-        rank = ROLE_ORDER["owner" if pid == owner_id else role]
-        by_board.setdefault(board_id, []).append(
-            (rank, (name or "").lower(), pid, {"name": name or "", "color": person_color(caller_id or pid, email)}))
+        seen.add((bid, pid))
+        by_board.setdefault(bid, []).append(
+            (ROLE_ORDER[role], (name or "").lower(), pid,
+             {"name": name or "", "color": person_color(caller_id or pid, email)}))
     return {b: [m for *_, m in sorted(ms, key=lambda x: x[:3])] for b, ms in by_board.items()}
+
+
+def one_board(conn, caller, board_id):
+    """One board as a list_boards row, with its card members."""
+    me_id = None if is_host(caller) else me(conn, caller)["id"]
+    row = board_rows(conn, caller, " AND b.id = :b", {"b": board_id})[0]
+    return dict(board_row(*row), members=card_members(conn, caller, me_id, board_id).get(board_id, []))
 
 
 def or_none(name):
     return name or None
 
 
-# A list_boards row: the board, the caller's role on it, its Group, the
-# Board version of its thumbnail and the board's own Board version.
-BOARD_ROW = ("SELECT b.id, b.name, %s, " + UPDATED_AT + ", b.element_count, b.group_id, g.name, "
-             "t.board_version, b.version FROM boards b LEFT JOIN groups g ON g.id = b.group_id "
-             "LEFT JOIN thumbnails t ON t.board_id = b.id ")
-
-# A guest sees board b when they are a Member of it or manage its Group (:p is
-# their person id). The same rule as GUEST_BOARDS, as one condition.
-GUEST_SEES = ("(EXISTS (SELECT 1 FROM members sm WHERE sm.board_id = b.id AND sm.person_id = :p) "
-              "OR EXISTS (SELECT 1 FROM group_people sg WHERE sg.group_id = b.group_id "
-              "AND sg.person_id = :p AND sg.manager = 1))")
-
-# The boards a guest sees (issue #76): those they are a member of, and every
-# board of the Groups they manage. Their role is as board_role gives it.
-GUEST_BOARDS = (BOARD_ROW % "CASE WHEN b.owner_id = :p THEN 'owner' WHEN gp.person_id IS NOT NULL "
-                "THEN 'group_manager' ELSE m.role END" +
-                "LEFT JOIN members m ON m.board_id = b.id AND m.person_id = :p "
-                "LEFT JOIN group_people gp ON gp.group_id = b.group_id AND gp.person_id = :p AND gp.manager = 1 "
-                "WHERE b.deleted_at IS NULL AND (m.person_id IS NOT NULL OR gp.person_id IS NOT NULL)")
-
-# People with an open access request: in no Group, request not cleared (issue #81).
-WAITING = ("SELECT COUNT(*) FROM people p WHERE p.access_requested_at IS NOT NULL "
-           "AND NOT EXISTS (SELECT 1 FROM group_people gp WHERE gp.person_id = p.id)")
+def all_groups(conn):
+    return conn.execute("SELECT id, name FROM groups ORDER BY name COLLATE NOCASE, id").fetchall()
 
 
 def list_boards(caller):
-    """Boards the caller sees, not in Trash: every board for the admin; for a
-    guest, the boards they are a member of and every board of the Groups they
-    manage. Each with its Group and its Members without the caller
-    (card_members). A guest's first call adds them to the People
-    list (in run(), before this)."""
+    """Boards the caller sees, not in Trash: every board for the Host and
+    Admins; for a Collaborator, the boards they own, the boards with a row for
+    them and the boards of their Groups. Each with its Group, `via` and its
+    people (card_members). A Collaborator's first call adds them to People (in
+    run(), before this)."""
     with db.Opened() as conn:
         mine = me(conn, caller)
-        admin = is_admin(caller)
-        if admin:
-            rows = conn.execute(BOARD_ROW % "'admin'" + "WHERE b.deleted_at IS NULL").fetchall()
-        else:
-            rows = conn.execute(GUEST_BOARDS, {"p": mine["id"]}).fetchall()
-        groups_in = my_groups(conn, caller)
-        manager = any(m for _, _, m in groups_in)
-        name_of_admin = admin_name(conn)
-        if admin:
-            member_rows = conn.execute(CARD_MEMBERS).fetchall()
-        else:
-            member_rows = conn.execute(CARD_MEMBERS + " AND " + GUEST_SEES, {"p": mine["id"]}).fetchall()
-        members = card_members(member_rows, mine["id"])
-        in_trash = conn.execute("SELECT COUNT(*) FROM boards b WHERE " + TRASH_OF[admin],
+        rows = board_rows(conn, caller)
+        members = card_members(conn, caller, mine["id"])
+        in_trash = conn.execute("SELECT COUNT(*) FROM boards b WHERE " + TRASH_OF[is_admin(caller)],
                                 trash_args(conn, caller)).fetchone()[0]
-        requests = conn.execute(WAITING).fetchone()[0] if admin or manager else 0
-        requested = False
-        if not admin and not groups_in:
-            requested = conn.execute("SELECT access_requested_at IS NOT NULL FROM people WHERE id = ?",
-                                     (mine["id"],)).fetchone()[0] == 1
+        groups_all = all_groups(conn)
+        name_of_admin = admin_name(conn)
     boards = [dict(board_row(*r), members=members.get(r[0], [])) for r in rows]
     boards.sort(key=lambda b: (-b["updated_at"], b["name"].lower(), b["id"]))
-    return {"boards": boards, "is_admin": admin, "is_host_owner": is_host_owner(caller),
-            "groups": [{"id": i, "name": n, "manager": m} for i, n, m in groups_in],
+    return {"boards": boards, "is_host": is_host(caller), "is_admin": is_admin(caller),
+            "groups": [{"id": i, "name": n} for i, n in groups_all],
             "admin_name": or_none(name_of_admin), "my_name": or_none(mine["display_name"]),
-            "my_id": mine["id"],
-            "in_trash": in_trash, "access_requested": requested, "access_requests": requests,
-            # For one Release, for a GUI still open on 0.13.x: whoever is in a
-            # Group may create boards, as a manager could.
-            "is_manager": admin or bool(groups_in), "manager_requested": requested,
-            "manager_requests": requests,
-            "version": manifest_version()}
+            "my_id": mine["id"], "in_trash": in_trash, "version": manifest_version()}
 
 
 def get_board(caller):
@@ -322,10 +354,7 @@ def read_board_text(caller):
             "bounds": readtext.bounds(elements), "text": text, "truncated": truncated}
 
 
-# `manager`, kept one Release for a GUI still open on 0.13.x: manages any Group.
-MANAGES = "EXISTS (SELECT 1 FROM group_people gp WHERE gp.person_id = p.id AND gp.manager = 1)"
-
-MEMBERS = ("SELECT p.id, p.display_name, m.role, " + MANAGES + ", p.caller_id IS NOT NULL, p.email "
+MEMBERS = ("SELECT p.id, p.display_name, m.role, p.caller_id IS NOT NULL, p.email "
            "FROM members m JOIN people p ON p.id = m.person_id WHERE m.board_id = ?")
 
 
@@ -335,116 +364,114 @@ def person_color(person_id, email):
     return presence.color_of(presence.color_key(person_id, email))
 
 
-def member_out(person_id, name, role, manager, joined, owner_id, email=None):
-    """One member row. No email: the screen names people, it never shows an
-    email; `color` comes from it."""
+def member_out(person_id, name, role, joined, owner_id, email=None):
+    """One row in "Who has access". No email: the screen names people, it never
+    shows an email; `color` comes from it."""
     owner = person_id == owner_id
-    return {"admin": False, "owner": owner, "id": person_id, "display_name": name,
-            "role": "owner" if owner else role, "manager": bool(manager), "joined": bool(joined),
+    return {"host": False, "owner": owner, "id": person_id, "display_name": name,
+            "role": "owner" if owner else role, "joined": bool(joined),
             "color": person_color(person_id, email)}
 
 
-# The managers of a board's Group: fixed rows in the members panel (issue #78).
-GROUP_MANAGERS = ("SELECT p.id, p.display_name, p.caller_id IS NOT NULL, g.name, p.email FROM boards b "
-                  "JOIN groups g ON g.id = b.group_id "
-                  "JOIN group_people gp ON gp.group_id = b.group_id AND gp.manager = 1 "
-                  "JOIN people p ON p.id = gp.person_id WHERE b.id = ?")
+GROUP_PEOPLE = ("SELECT p.id, p.display_name, p.caller_id IS NOT NULL, p.email, "
+                "EXISTS (SELECT 1 FROM members m WHERE m.board_id = ? AND m.person_id = p.id) "
+                "FROM group_people gp JOIN people p ON p.id = gp.person_id WHERE gp.group_id = ? "
+                "ORDER BY p.display_name COLLATE NOCASE, p.id")
 
 
 def list_members(caller):
-    """The admin row first, then the board's Group managers other than the owner
-    (fixed rows, `group_manager` true, `member` when they also have a members
-    row, which then is not listed again but shows as `member_role`; issue #78),
-    then the owner, then the
-    other members by display name. Names and joined come from the People list;
-    `manager`, kept one Release, is "manages a Group". `me` is the caller's
-    person id, or "admin" for the Host owner (another admin has a person id)."""
+    """"Who has access": the Host row first, then the Owner (the Host row is
+    the Owner when the Host owns the board), then the own rows by display name;
+    Admins only when they have a row or own the board. `group`: the board's
+    Group with its Role and its people, or null. `me` is the caller's person
+    id, or "admin" for the Host."""
     board_id = board_id_of(param("board_id"))
     with db.Opened() as conn:
         board_role(conn, caller, board_id)
-        owner_id = board_owner(conn, board_id)
+        owner_id, group_id, group_role = conn.execute(
+            "SELECT owner_id, group_id, group_role FROM boards WHERE id = ?", (board_id,)).fetchone()
         name_of_admin = admin_name(conn)
         rows = conn.execute(MEMBERS, (board_id,)).fetchall()
-        mine = None if is_host_owner(caller) else me(conn, caller)["id"]
-        managers = conn.execute(GROUP_MANAGERS, (board_id,)).fetchall()
-    on_board = {r[0]: r[2] for r in rows}
+        owner_row = None
+        if owner_id is not None:
+            owner_row = conn.execute("SELECT id, display_name, 'owner', caller_id IS NOT NULL, email "
+                                     "FROM people WHERE id = ?", (owner_id,)).fetchone()
+        group = None
+        if group_id is not None:
+            name = conn.execute("SELECT name FROM groups WHERE id = ?", (group_id,)).fetchone()
+            people = conn.execute(GROUP_PEOPLE, (board_id, group_id)).fetchall()
+            group = {"id": group_id, "name": name[0] if name else "", "role": group_role,
+                     "people": [{"id": pid, "display_name": n, "joined": bool(j), "own_row": bool(own),
+                                 "color": person_color(pid, email)} for pid, n, j, email, own in people]}
+        mine = None if is_host(caller) else me(conn, caller)["id"]
     by_name = lambda m: (m["display_name"].lower(), m["id"])  # noqa: E731
-    fixed = sorted(({"admin": False, "owner": False, "group_manager": True, "id": pid,
-                     "display_name": name, "group_name": group, "role": "group_manager",
-                     "manager": True, "joined": bool(joined), "member": pid in on_board,
-                     "member_role": on_board.get(pid), "color": person_color(pid, email)}
-                    for pid, name, joined, group, email in managers if pid != owner_id), key=by_name)
-    shown = {m["id"] for m in fixed}
-    others = [member_out(*r[:5], owner_id, email=r[5]) for r in rows if r[0] not in shown]
-    owner = [m for m in others if m["owner"]]
-    rest = sorted((m for m in others if not m["owner"]), key=by_name)
-    admin_row = {"admin": True, "owner": owner_id is None, "id": None,
-                 "display_name": name_of_admin, "role": "admin", "manager": True, "joined": True,
-                 "color": presence.color_of(ADMIN_ID)}
-    return {"members": [admin_row] + fixed + owner + rest, "me": "admin" if mine is None else mine}
+    rest = sorted((member_out(pid, n, r, j, owner_id, email=e) for pid, n, r, j, e in rows if pid != owner_id),
+                  key=by_name)
+    owner = [member_out(*owner_row[:4], owner_id, email=owner_row[4])] if owner_row else []
+    host_row = {"host": True, "owner": owner_id is None, "id": None, "display_name": name_of_admin,
+                "role": "host", "joined": True, "color": presence.color_of(ADMIN_ID)}
+    return {"members": [host_row] + owner + rest, "group": group, "me": "admin" if mine is None else mine}
 
 
-def group_named(conn, group_id):
-    return conn.execute("SELECT name FROM groups WHERE id = ?", (group_id,)).fetchone()[0]
-
-
-def board_group(conn, caller, value):
-    """The Group a new board goes to (create_board, duplicate_board). A guest must
-    be in it (not_in_group). An empty value is the caller's first Group by name
-    (their one Group, mostly): the GUI has no Group picker until issue #78, so a
-    person in several Groups can still create boards. The admin's empty value is
-    the first Group of all by name, and on a host with no Group at all the
-    starting Group is made. Inside db.Write."""
-    if value != "":
-        group_id = group_id_of(value)
-        if is_admin(caller):
-            group_exists(conn, group_id)
-        elif conn.execute("SELECT 1 FROM group_people WHERE group_id = ? AND person_id = ?",
-                          (group_id, me(conn, caller)["id"])).fetchone() is None:
-            raise Fail("not_in_group", "You are not in this Group, so you can't create a board in it.")
-        return group_id
-    mine = my_groups(conn, caller)
-    if is_admin(caller):
-        return mine[0][0] if mine else groups.start_group(conn)
-    if not mine:
-        raise Fail("not_in_group", "You are not in any Group, so you can't create boards. Ask the admin.")
-    return mine[0][0]
-
-
-def group_id_param():
-    """group_id as sent: a Group id, or empty for the default. A missing field
-    (a GUI tab or a Pana still on 0.13.x) counts as empty."""
-    if os.environ.get("TRICK_PAYLOAD_GROUP_ID") is None:
+def group_id_param(name="group_id"):
+    """group_id as sent: a Group id, or "" for "No group". A missing field (a
+    tab or a Pana still on 0.13.x) counts as empty."""
+    if os.environ.get("TRICK_PAYLOAD_" + name.upper()) is None:
         return ""
-    value = payload("group_id")
-    if value == "":
+    value = payload(name)
+    if value == "" or value is None:
         return ""
-    if not isinstance(value, str):
-        raise Fail("bad_input", "group_id must be a string.")
-    return value
+    return group_id_of(value)
 
 
 def create_board(caller):
-    """A new empty board in a Group, owned by the caller. A member of that Group,
-    or the admin (issue #76)."""
+    """A new empty board owned by the caller, in the Group picked or "No group".
+    Any Group may be picked; the caller need not be in it (step 17). No members
+    row is made for the Owner."""
     name = check_text(payload("name"), "name", limits.MAX_NAME)
-    wanted = group_id_param()
+    group_id = group_id_param() or None
     now = int(time.time())
     with db.Opened() as conn:
-        owner = None if is_host_owner(caller) else me(conn, caller)
+        owner = None if is_host(caller) else me(conn, caller)
         with db.Write(conn):
-            group_id = board_group(conn, caller, wanted)
+            if group_id is not None:
+                group_exists(conn, group_id)
             board_id = db.new_id()
             # owner_email stays in step with owner_id, so 0.2.1 can still read it.
             conn.execute("INSERT INTO boards (id, name, created_at, owner_id, owner_email, group_id) "
                          "VALUES (?, ?, ?, ?, ?, ?)", (board_id, name, now, owner and owner["id"],
                                                        owner and owner["email"], group_id))
-            if owner is not None:
-                conn.execute("INSERT INTO members (board_id, email, person_id, display_name, role) "
-                             "VALUES (?, ?, ?, '', 'editor')", (board_id, owner["email"], owner["id"]))
-            group_name = group_named(conn, group_id)
-    return {"board": board_row(board_id, name, "admin" if owner is None else "owner", now, 0,
-                               group_id, group_name)}
+        board = one_board(conn, caller, board_id)
+    return {"board": board}
+
+
+def group_role_param():
+    """group_role as sent: "viewer", "editor", or None (empty: keep the stored one)."""
+    value = payload("group_role")
+    if value == "" or value is None:
+        return None
+    if value not in ("viewer", "editor"):
+        raise Fail("bad_input", "group_role must be viewer or editor.")
+    return value
+
+
+def set_board_group(caller):
+    """Sets the board's Group ("No group" when empty) and the Role it gives the
+    Group. Owner of the board. Applies on everyone's next call. Safe to repeat."""
+    board_id = board_id_of(payload("board_id"))
+    if os.environ.get("TRICK_PAYLOAD_GROUP_ID") is None:
+        raise Fail("bad_input", "group_id is missing.")
+    group_id = group_id_param() or None
+    group_role = group_role_param()
+    with db.Opened() as conn:
+        need(board_role(conn, caller, board_id), "owner")
+        with db.Write(conn):
+            if group_id is not None:
+                group_exists(conn, group_id)
+            conn.execute("UPDATE boards SET group_id = ?, group_role = COALESCE(?, group_role) WHERE id = ?",
+                         (group_id, group_role, board_id))
+        board = one_board(conn, caller, board_id)
+    return {"board": board}
 
 
 def rename_board(caller):
@@ -533,7 +560,7 @@ def get_thumbnails(caller):
     sql = THUMBS % ", ".join(":" + k for k in args)
     with db.Opened() as conn:
         if not is_admin(caller):
-            sql += " AND " + GUEST_SEES
+            sql += " AND " + SEES
             args["p"] = me(conn, caller)["id"]
         rows = conn.execute(sql, args).fetchall()
     return {"thumbnails": [{"board_id": b, "board_version": v, "type": t,
@@ -542,59 +569,43 @@ def get_thumbnails(caller):
 
 # ---- duplicate, Trash and housekeeping (whiteboard-backend.md, sections 10 and 14) ----
 
-# The boards in Trash a caller may see: every one for the admin, else the ones
-# they own and those of the Groups they manage (issue #76).
+# The boards in Trash a caller may see: every one for the Host and Admins, else
+# the ones they own.
 TRASH_OF = {True: "b.deleted_at IS NOT NULL",
-            False: "b.deleted_at IS NOT NULL AND (b.owner_id = ? OR b.group_id IN "
-                   "(SELECT group_id FROM group_people WHERE person_id = ? AND manager = 1))"}
+            False: "b.deleted_at IS NOT NULL AND b.owner_id = ?"}
 
 
 def trash_args(conn, caller):
     if is_admin(caller):
         return ()
-    person_id = me(conn, caller)["id"]
-    return (person_id, person_id)
+    return (me(conn, caller)["id"],)
 
 
 def duplicate_board(caller):
     """A new board with the live elements of this one, same ids, board version 1.
-    No members, votes or tombstones are copied; the thumbnail is (copy_thumbnail).
-    The caller owns the copy, so it
-    needs the owner's role on the board (a Group manager has it) and to be in the
-    copy's Group. An empty group_id keeps the original's Group when the caller is
-    in it (or is the admin), else picks as create_board does."""
+    Content only: no members, "No group", no votes or tombstones; the thumbnail
+    is copied (copy_thumbnail). The caller owns the copy, also the Host or an
+    Admin duplicating someone else's board. A group_id from an old tab is ignored."""
     board_id = board_id_of(payload("board_id"))
     name = check_text(payload("name"), "name", limits.MAX_NAME)
-    wanted = group_id_param()
     now = int(time.time())
     with db.Opened() as conn:
         need(board_role(conn, caller, board_id), "owner")
-        owner = None if is_host_owner(caller) else me(conn, caller)
+        owner = None if is_host(caller) else me(conn, caller)
         with db.Write(conn):
-            if wanted == "":
-                original = conn.execute("SELECT group_id FROM boards WHERE id = ?", (board_id,)).fetchone()[0]
-                if original is not None and (owner is None or conn.execute(
-                        "SELECT 1 FROM group_people WHERE group_id = ? AND person_id = ?",
-                        (original, owner["id"])).fetchone() is not None):
-                    wanted = original
-            group_id = board_group(conn, caller, wanted)
             new_id = db.new_id()
             count = conn.execute("SELECT COUNT(*) FROM elements WHERE board_id = ? AND deleted = 0",
                                  (board_id,)).fetchone()[0]
-            conn.execute("INSERT INTO boards (id, name, created_at, version, element_count, owner_id, owner_email, "
-                         "group_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            conn.execute("INSERT INTO boards (id, name, created_at, version, element_count, owner_id, owner_email) "
+                         "VALUES (?, ?, ?, ?, ?, ?, ?)",
                          (new_id, name, now, 1 if count else 0, count, owner and owner["id"],
-                          owner and owner["email"], group_id))
+                          owner and owner["email"]))
             conn.execute("INSERT INTO elements (board_id, id, type, data, z, version, updated_by, via, "
                          "updated_at, deleted) SELECT ?, id, type, data, z, 1, updated_by, via, ?, 0 "
                          "FROM elements WHERE board_id = ? AND deleted = 0", (new_id, now, board_id))
-            if owner is not None:
-                conn.execute("INSERT INTO members (board_id, email, person_id, display_name, role) "
-                             "VALUES (?, ?, ?, '', 'editor')", (new_id, owner["email"], owner["id"]))
-            thumb_version = copy_thumbnail(conn, board_id, new_id, 1 if count else 0, now)
-            group_name = group_named(conn, group_id)
-    return {"board": board_row(new_id, name, "admin" if owner is None else "owner", now, count,
-                               group_id, group_name, thumb_version, 1 if count else 0)}
+            copy_thumbnail(conn, board_id, new_id, 1 if count else 0, now)
+        board = one_board(conn, caller, new_id)
+    return {"board": board}
 
 
 def copy_thumbnail(conn, board_id, new_id, new_version, now):
@@ -639,8 +650,8 @@ def restore_board(caller):
             if deleted_at is not None and days_left(deleted_at, clock.now()) <= 0:
                 raise Fail("not_found", "This board's days in Trash are over.")
             conn.execute("UPDATE boards SET deleted_at = NULL WHERE id = ?", (board_id,))
-            row = conn.execute(BOARD_ROW % "?" + "WHERE b.id = ?", (role, board_id)).fetchone()
-    return {"board": board_row(*row)}
+        board = one_board(conn, caller, board_id)
+    return {"board": board}
 
 
 def days_left(deleted_at, now):
@@ -657,8 +668,8 @@ def trash_row(board_id, deleted_at, now, name=None, element_count=None):
 
 
 def list_trash(caller):
-    """Boards in Trash that the caller owns or that are in a Group they manage
-    (every one, for the admin), newest deletion first, with the days left before
+    """Boards in Trash that the caller owns (every one, for the Host and
+    Admins), newest deletion first, with the days left before
     they are gone for good."""
     now = clock.now()
     with db.Opened() as conn:
@@ -670,8 +681,8 @@ def list_trash(caller):
 
 
 def housekeeping(caller):
-    """Runs housekeeping now, for the weekly routine. Admin only."""
-    admin_only(caller)
+    """Runs housekeeping now, for the weekly routine. The Host only."""
+    host_only(caller)
     with db.Opened() as conn:
         conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)",
                      (hk.LAST_RUN, str(int(clock.now()))))
@@ -682,7 +693,7 @@ HOUSEKEEPING_BUDGET = 20.0  # seconds: the call itself must answer within the pl
 
 
 def set_admin_name(caller):
-    admin_only(caller)
+    host_only(caller)
     name = check_text(payload("display_name"), "display_name", limits.MAX_DISPLAY_NAME)
     with db.Opened() as conn:
         with db.Write(conn):
@@ -695,7 +706,7 @@ def set_my_name(caller):
     name = check_text(payload("display_name"), "display_name", limits.MAX_DISPLAY_NAME)
     with db.Opened() as conn:
         with db.Write(conn):
-            if is_host_owner(caller):
+            if is_host(caller):
                 conn.execute("UPDATE host SET display_name = ? WHERE id = 1", (name,))
             else:
                 conn.execute("UPDATE people SET display_name = ? WHERE id = ?",
@@ -708,8 +719,8 @@ LANGUAGES = ("en", "es", "pt")
 
 
 def language_key(conn, caller):
-    """The languages row key: 'admin' for the Host owner, else the People id."""
-    return ADMIN_ID if is_host_owner(caller) else me(conn, caller)["id"]
+    """The languages row key: 'admin' for the Host, else the People id."""
+    return ADMIN_ID if is_host(caller) else me(conn, caller)["id"]
 
 
 def set_language(caller):
@@ -738,7 +749,7 @@ def get_language(caller):
 
 
 def board_owner(conn, board_id):
-    """The owner's person id, or None when the admin owns the board."""
+    """The owner's person id, or None when the Host owns the board."""
     return conn.execute("SELECT owner_id FROM boards WHERE id = ?", (board_id,)).fetchone()[0]
 
 
@@ -756,11 +767,9 @@ def set_member(caller):
 def add_circle_member(caller):
     """Adds a person from the host's Circle to a board in one step: into the
     People list first (not yet bound, as add_person does), then as a member.
-    The picker names them by circle_key, so a manager never sees the email."""
+    The picker names them by circle_key, so only the Host ever sees an email."""
     board_id = board_id_of(payload("board_id"))
-    key = payload("circle_key")
-    if not isinstance(key, str) or not re.match(r"^[0-9a-f]{16}$", key):
-        raise Fail("bad_input", "circle_key must be 16 hex characters.")
+    key = circle_key_of(payload("circle_key"))
     role = role_of(payload("role"))
     with db.Opened() as conn:
         need(board_role(conn, caller, board_id), "owner")
@@ -777,13 +786,13 @@ def add_circle_member(caller):
 
 def put_member(conn, board_id, person_id, role):
     """Adds the person to the board, or changes their role. Inside db.Write."""
-    found = conn.execute("SELECT email, display_name, caller_id IS NOT NULL, " + MANAGES +
-                         " FROM people p WHERE id = ?", (person_id,)).fetchone()
+    found = conn.execute("SELECT email, display_name, caller_id IS NOT NULL FROM people p WHERE id = ?",
+                         (person_id,)).fetchone()
     if found is None:
         raise Fail("not_in_people", "This person is not in the People list.")
-    email, name, joined, manager = found
+    email, name, joined = found
     if person_id == board_owner(conn, board_id):
-        raise Fail("owner_fixed", "The owner's role changes only by handing the board over.")
+        raise Fail("owner_fixed", "The board's Owner always edits; their Role does not change.")
     row = conn.execute("SELECT role FROM members WHERE board_id = ? AND person_id = ?",
                        (board_id, person_id)).fetchone()
     if row is None:
@@ -797,7 +806,7 @@ def put_member(conn, board_id, person_id, role):
     else:
         conn.execute("UPDATE members SET role = ? WHERE board_id = ? AND person_id = ?",
                      (role, board_id, person_id))
-    return {"member": member_out(person_id, name, role, manager, joined, None, email=email)}
+    return {"member": member_out(person_id, name, role, joined, None, email=email)}
 
 
 def caller_id_of(conn, person_id):
@@ -806,98 +815,61 @@ def caller_id_of(conn, person_id):
 
 
 def remove_member(caller):
-    """Deletes the row and the person's presence file. The admin is not a row, and
-    the owner is refused, so neither can be removed."""
+    """Deletes the person's own row and, unless the board's Group still gives
+    them access, their presence file. The Host is not a row and the Owner is
+    refused, so neither can be removed. No row: nothing changes, still ok."""
     board_id = board_id_of(payload("board_id"))
     person_id = person_id_of(payload("person_id"))
     with db.Opened() as conn:
         need(board_role(conn, caller, board_id), "owner")
         with db.Write(conn):
             if person_id == board_owner(conn, board_id):
-                raise Fail("owner_fixed", "The owner can't be removed. Hand the board over first.")
-            row = conn.execute("SELECT 1 FROM members WHERE board_id = ? AND person_id = ?",
-                               (board_id, person_id)).fetchone()
-            if row is None:
-                raise Fail("not_found", "There is no such member on this board.")
+                raise Fail("owner_fixed", "The board's Owner can't be removed from it.")
             conn.execute("DELETE FROM members WHERE board_id = ? AND person_id = ?",
                          (board_id, person_id))
+            in_group = conn.execute(
+                "SELECT 1 FROM boards b JOIN group_people gp ON gp.group_id = b.group_id "
+                "WHERE b.id = ? AND gp.person_id = ?", (board_id, person_id)).fetchone()
             gone = caller_id_of(conn, person_id)
-    presence.remove(board_id, gone)
+    if not in_group:
+        presence.remove(board_id, gone)
     return {"removed": person_id}
 
 
-def set_owner(caller):
-    """Hands the board to any other member (no manager mark needed since 0.14.0,
-    issue #76). The board stays in its Group. The old owner keeps their editor
-    row; a viewer handed the board becomes an editor."""
-    board_id = board_id_of(payload("board_id"))
-    person_id = person_id_of(payload("person_id"))
-    with db.Opened() as conn:
-        need(board_role(conn, caller, board_id), "owner")
-        with db.Write(conn):
-            row = conn.execute("SELECT 1 FROM members WHERE board_id = ? AND person_id = ?",
-                               (board_id, person_id)).fetchone()
-            if row is None:
-                raise Fail("not_found", "There is no such member on this board.")
-            email = conn.execute("SELECT email FROM people WHERE id = ?", (person_id,)).fetchone()[0]
-            conn.execute("UPDATE members SET role = 'editor' WHERE board_id = ? AND person_id = ?",
-                         (board_id, person_id))
-            conn.execute("UPDATE boards SET owner_id = ?, owner_email = ? WHERE id = ?",
-                         (person_id, email, board_id))
-    return {"owner": person_id}
+# ---- People (whiteboard-backend.md, sections 10 and 11) ----
 
-
-# ---- the People list (whiteboard-backend.md, sections 10 and 11) ----
-
-def person_out(row, full, requests=False):
-    """One person. Only the admin (full) gets the email, as a second line that
-    tells two people apart, the source, the last visit and the person's Groups.
-    The admin and Group managers (requests) also get an open access request
-    (issue #81; null and '' when there is none)."""
-    person_id, email, name, joined, source, seen, requested, note, manager, in_groups, admin = row
+def person_out(row, full):
+    """One person. Only the Host (full) gets the email, as a second line that
+    tells two people apart, the source, the last visit, the Admin mark and the
+    person's Group ids."""
+    person_id, email, name, joined, source, seen, in_groups, admin = row
     p = {"id": person_id, "display_name": name, "joined": bool(joined),
          "color": person_color(person_id, email)}
     if full:
         p.update({"email": email, "source": source, "seen_at": seen, "admin": bool(admin),
-                  "groups": [{"id": g, "manager": bool(m)} for g, m in json.loads(in_groups or "[]")],
-                  # For one Release, for a GUI still open on 0.13.x.
-                  "manager": bool(manager), "manager_requested_at": requested})
-    if full or requests:
-        p.update({"access_requested_at": requested, "access_note": note or ""})
+                  "groups": json.loads(in_groups or "[]")})
     return p
 
 
-# The open access request shows only while the person is in no Group (issue #81).
 PEOPLE = ("SELECT p.id, p.email, p.display_name, p.caller_id IS NOT NULL, p.source, p.seen_at, "
-          "CASE WHEN EXISTS (SELECT 1 FROM group_people gp WHERE gp.person_id = p.id) THEN NULL "
-          "ELSE p.access_requested_at END, "
-          "CASE WHEN EXISTS (SELECT 1 FROM group_people gp WHERE gp.person_id = p.id) THEN NULL "
-          "ELSE p.access_note END, " + MANAGES + ", "
-          "(SELECT json_group_array(json_array(gp.group_id, gp.manager)) FROM group_people gp "
-          "WHERE gp.person_id = p.id), p.admin FROM people p")
+          "(SELECT json_group_array(gp.group_id) FROM group_people gp WHERE gp.person_id = p.id), "
+          "p.admin FROM people p")
 
 
 def list_people(caller):
-    """Every person, by display name. Group managers use it to add people to a
-    Group and as the members picker; so does the owner of a live board who
-    manages no Group."""
+    """Every person, by display name, for anyone: the picker in "Who has access",
+    and for the Host, People and "Add people" to a Group. Plus the Host's
+    Circle people not yet in People."""
     with db.Opened() as conn:
-        mine = me(conn, caller)
-        manager = manages_a_group(conn, caller)
-        if not manager:
-            owns = conn.execute("SELECT 1 FROM boards WHERE owner_id = ? AND deleted_at IS NULL LIMIT 1",
-                                (mine["id"],)).fetchone()
-            if not owns:
-                raise Fail("not_manager", "Only a Group manager, the owner of a board or the admin can do this.")
         rows = conn.execute(PEOPLE + " ORDER BY p.display_name COLLATE NOCASE, p.id").fetchall()
-    full = is_admin(caller)
+    full = is_host(caller)
     listed = {r[1] for r in rows}
     try:
         circle = [c for c in fetch_circle(LIST_CIRCLE_TIMEOUT) if c[1] not in listed]
         circle_ok = True
     except Fail:
         circle, circle_ok = [], False
-    return {"people": [person_out(r, full, manager) for r in rows],
+    return {"people": [person_out(r, full) for r in rows],
             "circle": [circle_out(n, e, full) for n, e in circle],
             "circle_ok": circle_ok}
 
@@ -905,6 +877,12 @@ def list_people(caller):
 def circle_key(email):
     """An opaque key for a Circle entry, so the picker never needs the email."""
     return hashlib.sha256(norm_email(email).encode("utf-8")).hexdigest()[:16]
+
+
+def circle_key_of(value):
+    if not isinstance(value, str) or not re.match(r"^[0-9a-f]{16}$", value):
+        raise Fail("bad_input", "circle_key must be 16 hex characters.")
+    return value
 
 
 def circle_out(name, email, full):
@@ -922,10 +900,10 @@ def bool_of(value, what):
 
 
 def add_person(caller):
-    """Adds a person from the host's Circle to the People list, not yet bound.
-    The email comes from read_circle, never typed: it only matches the person
-    on their first call. Adding someone already listed answers their row."""
-    admin_only(caller)
+    """Adds a person from the Host's Circle to People, not yet bound. The email
+    comes from read_circle, never typed: it only matches the person on their
+    first call. Adding someone already listed answers their row."""
+    host_only(caller)
     email = email_of(payload("email"))
     name = check_text(payload("display_name"), "display_name", limits.MAX_DISPLAY_NAME)
     with db.Opened() as conn:
@@ -949,10 +927,9 @@ def person_from_circle(conn, email, name):
 
 
 def set_person(caller):
-    """Changes the name of a person in the list. An empty name keeps the stored
-    one. `manager` is still sent by a GUI on 0.13.x and is ignored since 0.14.0:
-    Groups decide who creates boards (issue #76)."""
-    admin_only(caller)
+    """Changes the name of a person in People. An empty name keeps the stored
+    one. `manager`, still in the schema, is ignored since 0.14.0."""
+    host_only(caller)
     person_id = person_id_of(payload("person_id"))
     name = check_text(payload("display_name"), "display_name", limits.MAX_DISPLAY_NAME, empty_ok=True)
     with db.Opened() as conn:
@@ -965,16 +942,11 @@ def set_person(caller):
     return {"person": person_out(row, True)}
 
 
-def in_a_group(conn, person_id):
-    return conn.execute("SELECT 1 FROM group_people WHERE person_id = ? LIMIT 1",
-                        (person_id,)).fetchone() is not None
-
-
 def set_admin(caller):
-    """Marks or unmarks a person in the list as an admin (issue #122). Any admin,
-    on anyone in the list, themself included. The Host owner is not in the list,
-    so nobody can unmark them. Safe to repeat."""
-    admin_only(caller)
+    """Marks or unmarks a person in People as an Admin. The Host only (step 17).
+    The Host is not in People, so nobody can unmark them. Takes effect on the
+    person's next call. Safe to repeat."""
+    host_only(caller)
     person_id = person_id_of(payload("person_id"))
     admin = bool_of(payload("admin"), "admin")
     with db.Opened() as conn:
@@ -986,84 +958,40 @@ def set_admin(caller):
     return {"person": person_out(row, True)}
 
 
-def request_access(caller, note=None):
-    """A person in no Group asks to be added to one (issue #81), with an optional
-    note of at most MAX_ACCESS_NOTE characters. The first time is kept; asking
-    again replaces the note. The admin and anyone in a Group already create
-    boards, so for them nothing is stored and `requested` is false."""
-    if note is None:
-        note = check_text(payload("note"), "note", limits.MAX_ACCESS_NOTE, empty_ok=True)
-    if is_admin(caller):
-        return {"requested": False}
-    with db.Opened() as conn:
-        mine = me(conn, caller)
-        with db.Write(conn):
-            if in_a_group(conn, mine["id"]):
-                return {"requested": False}
-            conn.execute("UPDATE people SET access_requested_at = COALESCE(access_requested_at, ?), "
-                         "access_note = ? WHERE id = ?", (int(time.time()), note, mine["id"]))
-    return {"requested": True}
-
-
-def request_manager(caller):
-    """Kept one Release for a GUI on 0.13.x (issue #66): request_access with no
-    note. A note already sent stays."""
-    if is_admin(caller):
-        return {"requested": False}
-    with db.Opened() as conn:
-        mine = me(conn, caller)
-        row = conn.execute("SELECT access_note FROM people WHERE id = ?", (mine["id"],)).fetchone()
-    return request_access(caller, note=(row[0] or "") if row else "")
-
-
-def dismiss_access_request(caller):
-    """Says no to a person's access request: it is cleared and the person can ask
-    again later. The admin or any Group manager, since a Group manager could
-    answer the same request by adding the person to their Group (issue #81).
-    Safe to repeat. Answers `person`, as list_people shows it to the caller."""
-    person_id = person_id_of(payload("person_id"))
-    with db.Opened() as conn:
-        if not manages_a_group(conn, caller):
-            raise Fail("not_manager", "Only the admin or a Group manager can do this.")
-        with db.Write(conn):
-            if conn.execute("SELECT 1 FROM people WHERE id = ?", (person_id,)).fetchone() is None:
-                raise Fail("not_found", "There is no such person in the People list.")
-            conn.execute("UPDATE people SET access_requested_at = NULL, access_note = NULL WHERE id = ?",
-                         (person_id,))
-            row = conn.execute(PEOPLE + " WHERE p.id = ?", (person_id,)).fetchone()
-    return {"person": person_out(row, is_admin(caller), True)}
-
-
 def remove_person(caller):
-    """Takes a person off every board, out of every Group and out of the People
-    list, another admin included. Their boards go to the Host owner and stay in their Groups. Whiteboard cannot
-    stop the Pana share: if they call again, they are added again, as a new visit."""
-    admin_only(caller)
+    """Takes a person off every board, out of every Group and out of People, an
+    Admin included. The Host becomes the Owner of the boards they owned, Trash
+    included; the boards keep their Group and other rows. Whiteboard cannot
+    stop the Pana share: if they call again, they come back as a new visit with
+    access to no board. Answers how many boards the Host now owns from them."""
+    host_only(caller)
     person_id = person_id_of(payload("person_id"))
     with db.Opened() as conn:
         with db.Write(conn):
             row = conn.execute("SELECT caller_id FROM people WHERE id = ?", (person_id,)).fetchone()
             if row is None:
                 raise Fail("not_found", "There is no such person in the People list.")
-            boards = [r[0] for r in conn.execute("SELECT board_id FROM members WHERE person_id = ?",
-                                                 (person_id,))]
+            boards = [r[0] for r in conn.execute(
+                "SELECT board_id FROM members WHERE person_id = ? UNION "
+                "SELECT b.id FROM boards b JOIN group_people gp ON gp.group_id = b.group_id "
+                "WHERE gp.person_id = ? UNION SELECT id FROM boards WHERE owner_id = ?",
+                (person_id, person_id, person_id))]
             conn.execute("DELETE FROM members WHERE person_id = ?", (person_id,))
             conn.execute("DELETE FROM group_people WHERE person_id = ?", (person_id,))
-            conn.execute("UPDATE boards SET owner_id = NULL, owner_email = NULL WHERE owner_id = ?",
-                         (person_id,))
+            owned = conn.execute("UPDATE boards SET owner_id = NULL, owner_email = NULL WHERE owner_id = ?",
+                                 (person_id,)).rowcount
             conn.execute("DELETE FROM languages WHERE person_id = ?", (person_id,))
             conn.execute("DELETE FROM people WHERE id = ?", (person_id,))
     for board_id in boards:
         presence.remove(board_id, row[0])
-    return {"removed": person_id}
+    return {"removed": person_id, "boards": owned}
 
 
-# ---- Groups (issue #75, whiteboard-backend.md, section 10) ----
-# A Group is a named set of people from the People list. The admin creates,
-# renames and deletes Groups and picks their managers. The admin and a Group's
-# managers put people in it and take them out. What a Group gives a person on
-# boards (issue #76): its members create boards in it, its managers get the role
-# group_manager on every board in it (core/caller.py, board_role).
+# ---- Groups (whiteboard-backend.md, sections 4 and 10) ----
+# A Group is a named set of people from People. Only the Host creates, renames
+# and deletes Groups and decides who is in them. A board belongs to one Group at
+# most (`boards.group_id`), and everyone in it gets the board's group_role
+# (core/caller.py, board_role). Groups have no managers since 0.16.0.
 
 def group_id_of(value):
     if not is_board_id(value):  # a Group id has the same shape as a board id
@@ -1075,23 +1003,28 @@ def group_name_of(value):
     return check_text(value, "name", limits.MAX_GROUP_NAME)
 
 
-def person_ids_of(value):
-    """person_ids: a JSON list of person ids, sent as a string like sync's changes."""
+def json_list(value, what):
+    """A JSON list sent as a string, like sync's changes. "" or "[]" is empty."""
+    if value == "" or value is None:
+        return []
     if not isinstance(value, str):
-        raise Fail("bad_input", "person_ids must be a JSON list in a string.")
+        raise Fail("bad_input", "%s must be a JSON list in a string." % what)
     try:
-        ids = loads(value)
+        items = loads(value)
     except ValueError:
-        raise Fail("bad_input", "person_ids is not JSON.")
-    if not isinstance(ids, list) or not ids:
-        raise Fail("bad_input", "person_ids must be a list with at least one person id.")
+        raise Fail("bad_input", "%s is not JSON." % what)
+    if not isinstance(items, list):
+        raise Fail("bad_input", "%s must be a JSON list." % what)
+    if len(items) > limits.MAX_GROUP_PEOPLE:
+        raise Fail("too_large", "%s has more than %d items." % (what, limits.MAX_GROUP_PEOPLE))
+    return items
+
+
+def unique(values):
     out = []
-    for value in ids:
-        person_id = person_id_of(value)
-        if person_id not in out:
-            out.append(person_id)
-            if len(out) > limits.MAX_GROUP_PEOPLE:  # counted once duplicates are left out
-                raise Fail("too_large", "person_ids has more than %d ids." % limits.MAX_GROUP_PEOPLE)
+    for v in values:
+        if v not in out:
+            out.append(v)
     return out
 
 
@@ -1108,68 +1041,34 @@ def group_exists(conn, group_id):
         raise Fail("not_found", "There is no such Group.")
 
 
-def manages(conn, caller, group_id):
-    """The admin passes; a guest passes when they are a manager of this Group."""
-    if is_admin(caller):
-        return True
-    row = conn.execute("SELECT manager FROM group_people WHERE group_id = ? AND person_id = ?",
-                       (group_id, me(conn, caller)["id"])).fetchone()
-    return bool(row and row[0])
-
-
-def need_group_manager(conn, caller, group_id):
-    """The admin, or a manager of this Group. Anyone else gets not_manager,
-    whether or not the Group exists, so a guest learns nothing about other Groups."""
-    if is_admin(caller):
-        group_exists(conn, group_id)
-    elif not manages(conn, caller, group_id):
-        raise Fail("not_manager", "Only the admin or a manager of this Group can do this.")
-
-
-def group_out(conn, row, manager):
-    """One Group, as list_groups answers it. `manager`: whether the caller manages
-    it (always, for the admin). Only then does the Group carry `people`."""
+def group_out(conn, row):
+    """One Group, as list_groups answers it: its people, how many, and how many
+    boards use it, Trash included (the count delete_group would answer)."""
     group_id, name = row
-    count = conn.execute("SELECT COUNT(*) FROM group_people WHERE group_id = ?",
-                         (group_id,)).fetchone()[0]
-    boards = conn.execute("SELECT COUNT(*) FROM boards WHERE group_id = ? AND deleted_at IS NULL",
-                          (group_id,)).fetchone()[0]
+    boards = conn.execute("SELECT COUNT(*) FROM boards WHERE group_id = ?", (group_id,)).fetchone()[0]
     rows = conn.execute(
-        "SELECT p.id, p.display_name, gp.manager, p.caller_id IS NOT NULL FROM group_people gp "
+        "SELECT p.id, p.display_name, p.caller_id IS NOT NULL, p.email FROM group_people gp "
         "JOIN people p ON p.id = gp.person_id WHERE gp.group_id = ? "
-        "ORDER BY gp.manager DESC, p.display_name COLLATE NOCASE, p.id", (group_id,)).fetchall()
-    g = {"id": group_id, "name": name, "count": count, "boards": boards,
-         "managers": [{"id": r[0], "display_name": r[1]} for r in rows if r[2]],
-         "manager": bool(manager)}
-    if manager:
-        g["people"] = [{"id": r[0], "display_name": r[1], "manager": bool(r[2]), "joined": bool(r[3])}
-                       for r in rows]
-    return g
+        "ORDER BY p.display_name COLLATE NOCASE, p.id", (group_id,)).fetchall()
+    return {"id": group_id, "name": name, "count": len(rows), "boards": boards,
+            "people": [{"id": r[0], "display_name": r[1], "joined": bool(r[2]),
+                        "color": person_color(r[0], r[3])} for r in rows]}
 
 
-def one_group(conn, caller, group_id):
-    row = conn.execute("SELECT id, name FROM groups WHERE id = ?", (group_id,)).fetchone()
-    return group_out(conn, row, manages(conn, caller, group_id))
+def one_group(conn, group_id):
+    return group_out(conn, conn.execute("SELECT id, name FROM groups WHERE id = ?", (group_id,)).fetchone())
 
 
 def list_groups(caller):
-    """Every Group, with its people, for the admin. Anyone else gets the Groups
-    they are in, with the people only of those they manage."""
+    """Every Group by name, with its people, for anyone: any Collaborator may
+    put their board in any Group."""
     with db.Opened() as conn:
-        if is_admin(caller):
-            rows = conn.execute("SELECT id, name, 1 FROM groups "
-                                "ORDER BY name COLLATE NOCASE, id").fetchall()
-        else:
-            rows = conn.execute("SELECT g.id, g.name, gp.manager FROM groups g "
-                                "JOIN group_people gp ON gp.group_id = g.id AND gp.person_id = ? "
-                                "ORDER BY g.name COLLATE NOCASE, g.id", (me(conn, caller)["id"],)).fetchall()
-        groups = [group_out(conn, r[:2], r[2]) for r in rows]
-    return {"groups": groups}
+        return {"groups": [group_out(conn, r) for r in all_groups(conn)]}
 
 
 def create_group(caller):
-    """A new empty Group. Admin only."""
-    admin_only(caller)
+    """A new empty Group. The Host only."""
+    host_only(caller)
     name = group_name_of(payload("name"))
     with db.Opened() as conn:
         with db.Write(conn):
@@ -1180,12 +1079,12 @@ def create_group(caller):
             group_id = db.new_id()
             conn.execute("INSERT INTO groups (id, name, created_at) VALUES (?, ?, ?)",
                          (group_id, name, int(time.time())))
-            group = one_group(conn, caller, group_id)
+            group = one_group(conn, group_id)
     return {"group": group}
 
 
 def rename_group(caller):
-    admin_only(caller)
+    host_only(caller)
     group_id = group_id_of(payload("group_id"))
     name = group_name_of(payload("name"))
     with db.Opened() as conn:
@@ -1193,94 +1092,80 @@ def rename_group(caller):
             group_exists(conn, group_id)
             name_free(conn, name, group_id)
             conn.execute("UPDATE groups SET name = ? WHERE id = ?", (name, group_id))
-            group = one_group(conn, caller, group_id)
+            group = one_group(conn, group_id)
     return {"group": group}
 
 
 def delete_group(caller):
-    """Deletes a Group and its people rows. Refused while any board, Trash
-    included, is in it: boards do not move between Groups in this version."""
-    admin_only(caller)
+    """Deletes a Group at any time, in one write transaction: its boards, Trash
+    included, get "No group" (their group_role is left as it was), then its
+    people rows and the Group go. Answers how many boards lost the Group."""
+    host_only(caller)
     group_id = group_id_of(payload("group_id"))
     with db.Opened() as conn:
         with db.Write(conn):
             group_exists(conn, group_id)
-            boards = conn.execute("SELECT COUNT(*) FROM boards WHERE group_id = ?",
-                                  (group_id,)).fetchone()[0]
-            if boards:
-                raise Fail("group_not_empty",
-                           "This Group still has %d boards, Trash included." % boards)
-            conn.execute("DELETE FROM groups WHERE id = ?", (group_id,))  # group_people cascades
-    return {"deleted": group_id}
-
-
-def set_group_manager(caller):
-    """Marks or unmarks a person in the Group as one of its managers. Admin only.
-    Unmarking keeps them in the Group as a member."""
-    admin_only(caller)
-    group_id = group_id_of(payload("group_id"))
-    person_id = person_id_of(payload("person_id"))
-    manager = bool_of(payload("manager"), "manager")
-    with db.Opened() as conn:
-        with db.Write(conn):
-            group_exists(conn, group_id)
-            done = conn.execute("UPDATE group_people SET manager = ? WHERE group_id = ? AND person_id = ?",
-                                (int(manager), group_id, person_id)).rowcount
-            if not done:
-                raise Fail("not_in_group", "This person is not in the Group.")
-            group = one_group(conn, caller, group_id)
-    return {"group": group}
+            boards = conn.execute("UPDATE boards SET group_id = NULL WHERE group_id = ?",
+                                  (group_id,)).rowcount
+            conn.execute("DELETE FROM group_people WHERE group_id = ?", (group_id,))
+            conn.execute("DELETE FROM groups WHERE id = ?", (group_id,))
+    return {"deleted": group_id, "boards": boards}
 
 
 def add_group_person(caller):
-    """Puts people from the People list in the Group, as members. The admin or
-    the Group's managers. Every id must be in the People list, or nothing is
-    added. Someone already in it is left as they are. Adding a person answers
-    their access request (issue #81), so it is cleared."""
+    """Puts people in the Group: person ids from People, and Circle keys, which
+    are added to People first (as add_circle_member does). Either list may be
+    empty. Every id must be in People and every key in the Circle, or nothing is
+    added. Someone already in it is left as they are. The Host only."""
+    host_only(caller)
     group_id = group_id_of(payload("group_id"))
-    person_ids = person_ids_of(payload("person_ids"))
+    person_ids = unique(person_id_of(v) for v in json_list(payload("person_ids"), "person_ids"))
+    keys = unique(circle_key_of(v) for v in json_list(
+        payload("circle_keys") if os.environ.get("TRICK_PAYLOAD_CIRCLE_KEYS") is not None else "",
+        "circle_keys"))
+    found = []
+    if keys:
+        circle = {circle_key(e): (n, e) for n, e in fetch_circle()}
+        for key in keys:
+            if key not in circle:
+                raise Fail("not_in_circle", "A person is not in the host's Circle any more.")
+            found.append(circle[key])
     with db.Opened() as conn:
         with db.Write(conn):
-            need_group_manager(conn, caller, group_id)
+            group_exists(conn, group_id)
             for person_id in person_ids:
                 if conn.execute("SELECT 1 FROM people WHERE id = ?", (person_id,)).fetchone() is None:
                     raise Fail("not_in_people", "A person is not in the People list: %s." % person_id)
+            for name, email in found:  # rolled back by db.Write if anything fails below
+                person_id = person_from_circle(conn, email, name)[0]
+                if person_id not in person_ids:
+                    person_ids.append(person_id)
             now = int(time.time())
             for person_id in person_ids:
                 conn.execute("INSERT OR IGNORE INTO group_people (group_id, person_id, manager, added_at) "
                              "VALUES (?, ?, 0, ?)", (group_id, person_id, now))
-                conn.execute("UPDATE people SET access_requested_at = NULL, access_note = NULL "
-                             "WHERE id = ?", (person_id,))
             count = conn.execute("SELECT COUNT(*) FROM group_people WHERE group_id = ?",
                                  (group_id,)).fetchone()[0]
-            if count > limits.MAX_GROUP_PEOPLE:  # rolled back by db.Write
+            if count > limits.MAX_GROUP_PEOPLE:
                 raise Fail("limit_reached", "A Group has at most %d people." % limits.MAX_GROUP_PEOPLE)
-            group = one_group(conn, caller, group_id)
+            group = one_group(conn, group_id)
     return {"group": group}
 
 
 def remove_group_person(caller):
-    """Takes a person out of the Group. The admin or the Group's managers. A
-    Group manager may take themself out, and a member who is not a manager;
-    taking out another Group manager is the admin's alone, since only the admin
-    picks managers. The boards they own in the Group go to the admin and stay in
-    it; their members rows stay."""
+    """Takes a person out of the Group. Only the access that came through the
+    Group goes: their own boards and own rows stay. The Host only."""
+    host_only(caller)
     group_id = group_id_of(payload("group_id"))
     person_id = person_id_of(payload("person_id"))
     with db.Opened() as conn:
         with db.Write(conn):
-            need_group_manager(conn, caller, group_id)
-            row = conn.execute("SELECT manager FROM group_people WHERE group_id = ? AND person_id = ?",
-                               (group_id, person_id)).fetchone()
-            if row is None:
+            group_exists(conn, group_id)
+            done = conn.execute("DELETE FROM group_people WHERE group_id = ? AND person_id = ?",
+                                (group_id, person_id)).rowcount
+            if not done:
                 raise Fail("not_in_group", "This person is not in the Group.")
-            if row[0] and not is_admin(caller) and person_id != me(conn, caller)["id"]:
-                raise Fail("admin_only", "Only the admin can take a Group manager out of the Group.")
-            conn.execute("DELETE FROM group_people WHERE group_id = ? AND person_id = ?",
-                         (group_id, person_id))
-            conn.execute("UPDATE boards SET owner_id = NULL, owner_email = NULL "
-                         "WHERE group_id = ? AND owner_id = ?", (group_id, person_id))
-            group = one_group(conn, caller, group_id)
+            group = one_group(conn, group_id)
     return {"group": group}
 
 
@@ -1306,7 +1191,7 @@ def circle_url():
 
 def fetch_circle(timeout=CIRCLE_TIMEOUT):
     """The Circle's people as [(name, email)], once per email, or circle_unavailable.
-    The name is cleaned of control characters and can be empty: only the admin's
+    The name is cleaned of control characters and can be empty: only the Host's
     screens fall back to the email (circle_name), so no one else sees part of it."""
     import urllib.request
     url = circle_url()
@@ -1346,12 +1231,12 @@ def circle_name_of(email):
 
 
 def circle_name(name, email):
-    """A Circle name for the admin, who also sees the email: never empty."""
+    """A Circle name for the Host, who also sees the email: never empty."""
     return name or email.split("@")[0]
 
 
 def read_circle(caller):
-    admin_only(caller)
+    host_only(caller)
     circle = fetch_circle()
     with db.Opened() as conn:
         listed = {r[0] for r in conn.execute("SELECT email FROM people")}
@@ -1420,7 +1305,7 @@ CALLS = {
     "get_language": (get_language, "query"),
     "set_member": (set_member, "event"),
     "remove_member": (remove_member, "event"),
-    "set_owner": (set_owner, "event"),
+    "set_board_group": (set_board_group, "event"),
     "duplicate_board": (duplicate_board, "event"),
     "delete_board": (delete_board, "event"),
     "restore_board": (restore_board, "event"),
@@ -1433,16 +1318,10 @@ CALLS = {
     "set_person": (set_person, "event"),
     "set_admin": (set_admin, "event"),
     "remove_person": (remove_person, "event"),
-    "request_access": (request_access, "event"),
-    "dismiss_access_request": (dismiss_access_request, "event"),
-    # Kept one Release, for a GUI still open on 0.13.x (issue #66).
-    "request_manager": (request_manager, "event"),
-    "dismiss_manager_request": (dismiss_access_request, "event"),
     "list_groups": (list_groups, "query"),
     "create_group": (create_group, "event"),
     "rename_group": (rename_group, "event"),
     "delete_group": (delete_group, "event"),
-    "set_group_manager": (set_group_manager, "event"),
     "add_group_person": (add_group_person, "event"),
     "remove_group_person": (remove_group_person, "event"),
     "start_vote": (start_vote, "event"),
@@ -1452,7 +1331,7 @@ CALLS = {
 }
 
 # Calls that do not find the caller in the People list first: the probe must
-# answer even when storage is broken, and the health check is the admin's.
+# answer even when storage is broken, and the health check is the Host's.
 NO_PERSON = {"overview", "probe", "probe_echo"}
 
 
@@ -1461,16 +1340,18 @@ NO_PERSON = {"overview", "probe", "probe_echo"}
 def run(name):
     entry = CALLS.get(name)
     if entry is None:
-        raise Fail("bad_input", "Unknown call: %s." % name[:60])
+        # Also the calls removed in 0.16.0 (set_owner, the access requests and
+        # Group managers): an old tab reloads on this code.
+        raise Fail("unknown_call", "Unknown call: %s." % name[:60])
     fn, kind = entry
     given = "event" if os.environ.get("TRICK_EVENT") else "query"
     if kind != given:
         raise Fail("bad_input", "%s is a %s, not a %s." % (name, kind, given))
     caller = read_caller()
-    if not is_host_owner(caller):
-        # Every call adds or binds the guest's People row (section 11), named
-        # from the Circle or the email (issue #65); me() also marks an admin
-        # (issue #122). overview, the admin's health check, only looks the
+    if not is_host(caller):
+        # Every call adds or binds the Collaborator's People row (section 11),
+        # named from the Circle or the email (issue #65); me() also marks an
+        # Admin (issue #122). overview, the Host's health check, only looks the
         # mark up; the probe calls touch nothing.
         if name == "overview":
             with db.Opened() as conn:

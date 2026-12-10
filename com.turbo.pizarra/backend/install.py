@@ -1,5 +1,4 @@
 """Called by install.sh: create the data folder and the database, apply migrations,
-put boards with no Group into the starting Group (core/groups.py),
 and record what install.sh was given (step 1 checks whether the platform passes
 TRICK_APP_SUPPORT to install.sh). Safe to run any number of times."""
 import json
@@ -8,7 +7,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from core import db, groups  # noqa: E402
+from core import db  # noqa: E402
 
 
 def main():
@@ -18,8 +17,9 @@ def main():
     conn = db.open_db()
     try:
         conn.execute("PRAGMA journal_mode = WAL")  # sticks to the file
+        # No repair step since 0.16.0: a board with no Group is "No group", and
+        # putting boards back into "Pana team" would undo migration 010.
         version = db.migrate(conn, folder)
-        groups.repair(conn)
     finally:
         conn.close()
 

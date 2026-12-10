@@ -1,7 +1,7 @@
 {
   "id": "com.turbo.pizarra",
   "name": "Whiteboard",
-  "version": "0.15.8",
+  "version": "0.16.0",
   "icon": "hugeicons:pen-tool-03",
   "links": {
     "board": "the id of a board, from list_boards; read on boot and looked up before use",
@@ -41,8 +41,7 @@
     "duplicate_board": {
       "schema": {
         "board_id": "string",
-        "name": "string",
-        "group_id": "string"
+        "name": "string"
       },
       "handler": "scripts/run.sh"
     },
@@ -81,10 +80,11 @@
       },
       "handler": "scripts/run.sh"
     },
-    "set_owner": {
+    "set_board_group": {
       "schema": {
         "board_id": "string",
-        "person_id": "string"
+        "group_id": "string",
+        "group_role": "string"
       },
       "handler": "scripts/run.sh"
     },
@@ -128,28 +128,6 @@
       },
       "handler": "scripts/run.sh"
     },
-    "request_access": {
-      "schema": {
-        "note": "string"
-      },
-      "handler": "scripts/run.sh"
-    },
-    "dismiss_access_request": {
-      "schema": {
-        "person_id": "string"
-      },
-      "handler": "scripts/run.sh"
-    },
-    "request_manager": {
-      "schema": {},
-      "handler": "scripts/run.sh"
-    },
-    "dismiss_manager_request": {
-      "schema": {
-        "person_id": "string"
-      },
-      "handler": "scripts/run.sh"
-    },
     "create_group": {
       "schema": {
         "name": "string"
@@ -169,18 +147,11 @@
       },
       "handler": "scripts/run.sh"
     },
-    "set_group_manager": {
-      "schema": {
-        "group_id": "string",
-        "person_id": "string",
-        "manager": "boolean"
-      },
-      "handler": "scripts/run.sh"
-    },
     "add_group_person": {
       "schema": {
         "group_id": "string",
-        "person_ids": "string"
+        "person_ids": "string",
+        "circle_keys": "string"
       },
       "handler": "scripts/run.sh"
     },

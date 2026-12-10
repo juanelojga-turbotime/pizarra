@@ -1,63 +1,34 @@
-"""Groups 3/6, the access rules (issue #76; whiteboard-backend.md, sections 10 and
-11): Group managers get the role group_manager on every board of their Group,
-Group members create boards in it, any member can be handed a board, and
-`people.manager` is read by nothing. Through scripts/run.sh.
-
-AccessTableTest is the proposal's "Who can do what" table, one test per row, as
-the admin, a Group manager, a Group member, and the board's owner, editor and
-viewer. Two more people check every row is closed to them: a guest outside the
-Group and the manager of another Group. The table's last row, sharing Whiteboard
-with a person's Pana, happens in Pana's share panel and has no call.
-"""
+"""Who has access to a board (step 17, whiteboard-backend.md, sections 10 and 11):
+the Owner, own rows, the board's Group with its Role, the Host and Admins, and
+what list_boards, list_members, set_board_group and duplicate_board answer.
+Through scripts/run.sh. Every row of the rights table is in test_rules.py."""
 import json
 import os
 import sqlite3
 
 from helpers import TrickCase
-from synchelp import create, sticky
 
-ADMIN = {}
-MIA = {"role": "guest", "email": "mia@example.com", "caller_id": "user_mia"}     # manages Design
-ANA = {"role": "guest", "email": "ana@example.com", "caller_id": "user_ana"}     # in Design, not on the board
-OLGA = {"role": "guest", "email": "olga@example.com", "caller_id": "user_olga"}  # in Design, owns "Plan"
-ED = {"role": "guest", "email": "ed@example.com", "caller_id": "user_ed"}        # editor of "Plan", no Group
-VI = {"role": "guest", "email": "vi@example.com", "caller_id": "user_vi"}        # viewer of "Plan", no Group
-EVE = {"role": "guest", "email": "eve@example.com", "caller_id": "user_eve"}     # no Group, on no board
-BEN = {"role": "guest", "email": "ben@example.com", "caller_id": "user_ben"}     # manages Ops
-CY = {"role": "guest", "email": "cy@example.com", "caller_id": "user_cy"}        # a spare person to add
-
-COLUMNS = (("admin", ADMIN), ("group manager", MIA), ("group member", ANA),
-           ("owner", OLGA), ("editor", ED), ("viewer", VI))
-OUTSIDERS = (("guest outside the Group", EVE), ("manager of another Group", BEN))
-
-
-def who_name(who):
-    return who.get("email", "admin")
+MIA = {"role": "guest", "email": "mia@example.com", "caller_id": "user_mia"}   # owns "Retro"
+ANA = {"role": "guest", "email": "ana@example.com", "caller_id": "user_ana"}   # in Design
+BEN = {"role": "guest", "email": "ben@example.com", "caller_id": "user_ben"}   # in Design
+EVE = {"role": "guest", "email": "eve@example.com", "caller_id": "user_eve"}   # in Ops only
+ADA = {"role": "guest", "email": "ada@example.com", "caller_id": "user_ada"}   # an Admin
 
 
 class AccessCase(TrickCase):
-    """Design: Mia (manager), Ana and Olga. Ops: Ben (manager). Olga owns "Plan"
-    in Design, with Ed as editor and Vi as viewer; the admin owns "Other" in
-    Design, with no members; Ben owns "Ops plan" in Ops. Ed, Vi, Eve and Cy are
-    in no Group."""
+    """Mia owns "Retro", in Design with "can view". Design: Ana and Ben. Ops: Eve.
+    Ada is an Admin. Everyone has visited once."""
 
     def setUp(self):
         super().setUp()
-        for who in (MIA, ANA, OLGA, ED, VI, EVE, BEN, CY):
+        for who in (MIA, ANA, BEN, EVE, ADA):
             self.ok(self.call("list_boards", **who))
+        self.ok(self.ev("set_admin", {"person_id": self.pid("ada"), "admin": True}))
         self.design = self.ok(self.ev("create_group", {"name": "Design"}))["group"]["id"]
         self.ops = self.ok(self.ev("create_group", {"name": "Ops"}))["group"]["id"]
-        self.join(self.design, MIA, ANA, OLGA)
-        self.join(self.ops, BEN)
-        self.make_manager(self.design, MIA)
-        self.make_manager(self.ops, BEN)
-        self.plan = self.ok(self.ev("create_board", {"name": "Plan", "group_id": self.design}, OLGA))["board"]["id"]
-        self.member(self.plan, ED, "editor", OLGA)
-        self.member(self.plan, VI, "viewer", OLGA)
-        self.other = self.ok(self.ev("create_board", {"name": "Other", "group_id": self.design}))["board"]["id"]
-        self.ops_plan = self.ok(self.ev("create_board", {"name": "Ops plan", "group_id": self.ops}, BEN))["board"]["id"]
-
-    # ---- helpers ----
+        self.join(self.design, "ana", "ben")
+        self.join(self.ops, "eve")
+        self.board = self.ok(self.ev("create_board", {"name": "Retro", "group_id": self.design}, MIA))["board"]["id"]
 
     def ok(self, reply):
         self.assertTrue(reply.get("ok"), reply)
@@ -66,444 +37,290 @@ class AccessCase(TrickCase):
     def ev(self, name, payload, who=None):
         return self.call(name, "event", payload=payload, **(who or {}))
 
-    def q(self, name, params=None, who=None):
-        return self.call(name, params=params, **(who or {}))
-
     def sql(self, query, args=()):
-        conn = sqlite3.connect(os.path.join(self.data, "whiteboard.db"), isolation_level=None)
+        conn = sqlite3.connect(os.path.join(self.data, "whiteboard.db"))
         try:
-            return conn.execute(query, args).fetchall()
+            with conn:
+                return conn.execute(query, args).fetchall()
         finally:
             conn.close()
 
-    def pid(self, who):
-        return self.sql("SELECT id FROM people WHERE caller_id = ?", (who["caller_id"],))[0][0]
+    def pid(self, name):
+        return self.sql("SELECT id FROM people WHERE email = ?", (name + "@example.com",))[0][0]
 
-    def join(self, group_id, *people):
-        self.ok(self.ev("add_group_person", {"group_id": group_id,
-                                             "person_ids": json.dumps([self.pid(w) for w in people])}))
+    def join(self, group_id, *names):
+        self.ok(self.ev("add_group_person", {"group_id": group_id, "circle_keys": "[]",
+                                             "person_ids": json.dumps([self.pid(n) for n in names])}))
 
-    def make_manager(self, group_id, who):
-        self.ok(self.ev("set_group_manager", {"group_id": group_id, "person_id": self.pid(who), "manager": True}))
-
-    def member(self, board_id, who, role, by=None):
-        return self.ok(self.ev("set_member", {"board_id": board_id, "person_id": self.pid(who), "role": role}, by))
-
-    def boards(self, who):
-        return {b["id"]: b for b in self.ok(self.q("list_boards", who=who))["boards"]}
-
-    def role_on(self, board_id, who):
-        r = self.q("get_board", {"board_id": board_id, "cursor": ""}, who)
+    def role(self, who, board=None):
+        """The caller's Role from get_board, or the error code."""
+        r = self.call("get_board", params={"board_id": board or self.board, "cursor": ""}, **who)
         return r["role"] if r.get("ok") else r["error"]
 
-    def owner_of(self, board_id):
-        return self.sql("SELECT owner_id FROM boards WHERE id = ?", (board_id,))[0][0]
+    def can_edit(self, who):
+        r = self.ev("sync", {"board_id": self.board, "since_version": 0, "changes": "[]", "presence": ""}, who)
+        return r.get("ok", False) or r["error"]
 
-    def group_of(self, board_id):
-        return self.sql("SELECT group_id FROM boards WHERE id = ?", (board_id,))[0][0]
+    def set_group(self, group_id, group_role="", who=None):
+        return self.ev("set_board_group", {"board_id": self.board, "group_id": group_id or "",
+                                           "group_role": group_role}, who or MIA)
 
-
-class AccessTableTest(AccessCase):
-    """One test per row of the proposal's "Who can do what" table."""
-
-    def check_row(self, can, expected, outsiders=False):
-        """`can(who)` answers True (allowed) or False (refused) for one person;
-        `expected` is the row of the table, by column."""
-        for (column, who), want in zip(COLUMNS, expected):
-            with self.subTest(column=column):
-                self.assertEqual(can(who), want, column)
-        if outsiders:
-            for column, who in OUTSIDERS:
-                with self.subTest(column=column):
-                    self.assertFalse(can(who), column)
-
-    def allowed(self, reply, refused=("not_member", "role_refused", "not_in_group", "not_manager",
-                                      "admin_only")):
-        """True for ok, False for a refusal; anything else fails the test."""
-        if reply.get("ok"):
-            return True
-        self.assertIn(reply.get("error"), refused, reply)
-        return False
-
-    def test_see_every_board_on_the_host(self):
-        # "Ops plan" is in another Group, and none of the six is on it.
-        self.check_row(lambda who: self.ops_plan in self.boards(who),
-                       (True, False, False, False, False, False))
-
-    def test_see_every_board_in_the_group(self):
-        # "Other" is in Design, and only the admin is on it.
-        self.check_row(lambda who: self.other in self.boards(who),
-                       (True, True, False, False, False, False), outsiders=True)
-        self.assertEqual(self.boards(MIA)[self.other]["role"], "group_manager")
-        self.assertEqual((self.boards(MIA)[self.other]["group_id"], self.boards(MIA)[self.other]["group_name"]),
-                         (self.design, "Design"))
-
-    def test_create_a_board_in_the_group(self):
-        def can(who):
-            return self.allowed(self.ev("create_board", {"name": "New", "group_id": self.design}, who))
-        self.check_row(can, (True, True, True, True, False, False), outsiders=True)
-
-    def test_see_the_board_live(self):
-        def can(who):
-            return self.allowed(self.q("pull", {"board_id": self.plan, "since_version": "0", "presence": ""}, who))
-        self.check_row(can, (True, True, False, True, True, True), outsiders=True)
-
-    def test_add_edit_move_and_delete_content(self):
-        def can(who):
-            changes = json.dumps([create(sticky())])
-            r = self.ev("sync", {"board_id": self.plan, "since_version": 0, "changes": changes,
-                                 "presence": ""}, who)
-            return self.allowed(r)
-        self.check_row(can, (True, True, False, True, True, False), outsiders=True)
-
-    def test_add_and_remove_members_and_change_roles(self):
-        def can(who):
-            cy = self.pid(CY)
-            added = self.allowed(self.ev("set_member", {"board_id": self.plan, "person_id": cy, "role": "viewer"}, who))
-            if added:
-                self.ok(self.ev("set_member", {"board_id": self.plan, "person_id": cy, "role": "editor"}, who))
-                self.ok(self.ev("remove_member", {"board_id": self.plan, "person_id": cy}, who))
-            else:
-                self.assertFalse(self.allowed(self.ev("remove_member", {"board_id": self.plan,
-                                                                        "person_id": self.pid(VI)}, who)))
-            return added
-        self.check_row(can, (True, True, False, True, False, False), outsiders=True)
-
-    def test_rename_duplicate_delete_and_restore_the_board(self):
-        def can(who):
-            results = [
-                self.allowed(self.ev("rename_board", {"board_id": self.plan, "name": "Plan"}, who)),
-                self.allowed(self.ev("duplicate_board", {"board_id": self.plan, "name": "Copy",
-                                                         "group_id": ""}, who)),
-            ]
-            deleted = self.allowed(self.ev("delete_board", {"board_id": self.plan}, who))
-            if not deleted:
-                self.ok(self.ev("delete_board", {"board_id": self.plan}))
-            results += [deleted, self.allowed(self.ev("restore_board", {"board_id": self.plan}, who),
-                                              ("not_member", "role_refused"))]
-            self.sql("UPDATE boards SET deleted_at = NULL WHERE id = ?", (self.plan,))
-            self.assertEqual(len(set(results)), 1, "all four go together: %s" % results)
-            return results[0]
-        self.check_row(can, (True, True, False, True, False, False), outsiders=True)
-
-    def test_hand_the_board_to_another_member(self):
-        olga = self.pid(OLGA)
-
-        def can(who):
-            target = self.pid(VI)  # a viewer in no Group: any member can receive it
-            handed = self.allowed(self.ev("set_owner", {"board_id": self.plan, "person_id": target}, who))
-            if handed:
-                self.assertEqual(self.owner_of(self.plan), target)
-                self.assertEqual(self.group_of(self.plan), self.design, "the board stays in its Group")
-                self.ok(self.ev("set_owner", {"board_id": self.plan, "person_id": olga}))
-                self.ok(self.ev("set_member", {"board_id": self.plan, "person_id": target, "role": "viewer"}))
-            return handed
-        self.check_row(can, (True, True, False, True, False, False), outsiders=True)
-
-    def test_keep_the_people_list_create_groups_and_pick_group_managers(self):
-        def can(who):
-            name = "G %s" % who_name(who)
-            results = [
-                self.allowed(self.ev("add_person", {"email": "zed@example.com", "display_name": "Zed"}, who)),
-                self.allowed(self.ev("create_group", {"name": name}, who)),
-                self.allowed(self.ev("set_group_manager", {"group_id": self.design, "person_id": self.pid(ANA),
-                                                           "manager": False}, who)),
-            ]
-            self.assertEqual(len(set(results)), 1, "all three go together: %s" % results)
-            return results[0]
-        self.check_row(can, (True, False, False, False, False, False), outsiders=True)
+    def boards(self, who):
+        return {b["id"]: b for b in self.ok(self.call("list_boards", **who))["boards"]}
 
 
-class GroupManagerRoleTest(AccessCase):
-    def test_a_group_manager_gets_the_role_on_every_board_of_their_group_only(self):
-        self.assertEqual(self.role_on(self.plan, MIA), "group_manager")
-        self.assertEqual(self.role_on(self.other, MIA), "group_manager")
-        self.assertEqual(self.role_on(self.ops_plan, MIA), "not_member")
-        self.assertEqual(self.role_on(self.plan, BEN), "not_member")
+class GroupRoleTest(AccessCase):
+    def test_a_group_person_gets_the_groups_role_without_a_row(self):
+        self.assertEqual(self.role(ANA), "viewer")
+        self.assertEqual(self.can_edit(ANA), "role_refused")
+        self.assertEqual(self.role(EVE), "not_member")
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM members")[0][0], 0, "nothing is copied into members")
 
-    def test_being_added_never_takes_a_group_managers_rights_away(self):
-        self.member(self.plan, MIA, "viewer", OLGA)
-        self.assertEqual(self.role_on(self.plan, MIA), "group_manager")
-        self.assertEqual(self.boards(MIA)[self.plan]["role"], "group_manager")
+    def test_can_edit_lets_them_edit_at_once(self):
+        self.ok(self.set_group(self.design, "editor"))
+        self.assertEqual((self.role(ANA), self.can_edit(ANA)), ("editor", True))
 
-    def test_an_owner_who_manages_the_group_is_the_owner(self):
-        board = self.ok(self.ev("create_board", {"name": "Mine", "group_id": self.design}, MIA))["board"]
-        self.assertEqual(board["role"], "owner")
-        self.assertEqual(self.boards(MIA)[board["id"]]["role"], "owner")
+    def test_leaving_the_group_takes_the_access_on_the_next_call(self):
+        self.assertEqual(self.role(ANA), "viewer")
+        self.ok(self.ev("remove_group_person", {"group_id": self.design, "person_id": self.pid("ana")}))
+        self.assertEqual(self.role(ANA), "not_member")
+        r = self.call("pull", params={"board_id": self.board, "since_version": "0", "presence": ""}, **ANA)
+        self.assertEqual(r["error"], "not_member", "pull too")
+        self.assertEqual(self.boards(ANA), {})
 
-    def test_unmarking_a_manager_takes_the_role_away_at_once(self):
-        self.ok(self.ev("set_group_manager", {"group_id": self.design, "person_id": self.pid(MIA), "manager": False}))
-        self.assertEqual(self.role_on(self.plan, MIA), "not_member")
-        self.assertNotIn(self.plan, self.boards(MIA))
+    def test_joining_the_group_gives_access_on_the_next_call(self):
+        self.join(self.design, "eve")
+        self.assertEqual(self.role(EVE), "viewer")
 
-    def test_a_missing_board_is_not_member_for_a_group_manager(self):
-        self.assertEqual(self.role_on("Z" * 16, MIA), "not_member")
+    def test_an_own_row_beats_the_groups_role_up_and_down(self):
+        self.ok(self.ev("set_member", {"board_id": self.board, "person_id": self.pid("ana"), "role": "editor"}, MIA))
+        self.assertEqual(self.role(ANA), "editor", "up")
+        self.ok(self.set_group(self.design, "editor"))
+        self.ok(self.ev("set_member", {"board_id": self.board, "person_id": self.pid("ben"), "role": "viewer"}, MIA))
+        self.assertEqual((self.role(BEN), self.can_edit(BEN)), ("viewer", "role_refused"), "down")
+        self.ok(self.ev("remove_member", {"board_id": self.board, "person_id": self.pid("ben")}, MIA))
+        self.assertEqual(self.role(BEN), "editor", "removing the row leaves the Group's access")
 
-    def test_a_group_manager_may_end_any_round(self):
-        self.ok(self.ev("start_vote", {"board_id": self.plan, "prompt": "Which?", "votes_each": 3,
-                                       "minutes": 0}, ED))
-        r = self.ok(self.ev("end_vote", {"board_id": self.plan}, MIA))
-        self.assertTrue(r["vote"]["ended"])
+    def test_the_owner_always_edits(self):
+        self.join(self.design, "mia")
+        self.assertEqual((self.role(MIA), self.can_edit(MIA)), ("owner", True))
+        self.assertEqual(self.ev("set_member", {"board_id": self.board, "person_id": self.pid("mia"),
+                                                "role": "viewer"}, MIA)["error"], "owner_fixed")
+        self.assertEqual(self.ev("remove_member", {"board_id": self.board, "person_id": self.pid("mia")})["error"],
+                         "owner_fixed")
+
+    def test_a_group_person_may_not_manage_the_board(self):
+        self.ok(self.set_group(self.design, "editor"))
+        for name, payload in (("rename_board", {"board_id": self.board, "name": "X"}),
+                              ("set_board_group", {"board_id": self.board, "group_id": "", "group_role": ""}),
+                              ("delete_board", {"board_id": self.board})):
+            self.assertEqual(self.ev(name, payload, ANA)["error"], "role_refused", name)
 
     def test_pana_calls_follow_the_same_role(self):
-        # read_board_text and server-side placement (a create with no x and y).
-        self.assertEqual(self.ok(self.q("read_board_text", {"board_id": self.plan}, MIA))["role"], "group_manager")
-        self.assertEqual(self.q("read_board_text", {"board_id": self.plan}, ANA)["error"], "not_member")
-        placed = {"op": "create", "el": {"type": "sticky", "text": {"s": "From chat", "marks": []}}, "via": "pana"}
-        r = self.ok(self.ev("sync", {"board_id": self.plan, "since_version": 0, "changes": json.dumps([placed]),
-                                     "presence": ""}, MIA))
-        self.assertEqual(r.get("refused", []), [])
-        self.assertEqual(self.ev("sync", {"board_id": self.plan, "since_version": 0,
-                                          "changes": json.dumps([placed]), "presence": ""}, ANA)["error"],
-                         "not_member")
-
-    def test_trash_shows_a_group_managers_group_and_they_restore_it(self):
-        self.ok(self.ev("delete_board", {"board_id": self.plan}, OLGA))
-        self.ok(self.ev("delete_board", {"board_id": self.ops_plan}, BEN))
-        self.assertEqual([b["id"] for b in self.ok(self.q("list_trash", who=MIA))["boards"]], [self.plan])
-        self.assertEqual(self.ok(self.q("list_boards", who=MIA))["in_trash"], 1)
-        self.assertEqual(self.ok(self.q("list_trash", who=ANA))["boards"], [])
-        self.assertEqual(self.ok(self.q("list_boards", who=ANA))["in_trash"], 0)
-        self.assertEqual(self.ok(self.ev("restore_board", {"board_id": self.plan}, MIA))["board"]["role"],
-                         "group_manager")
-        self.assertEqual(self.ev("restore_board", {"board_id": self.ops_plan}, MIA)["error"], "not_member")
+        r = self.ok(self.call("read_board_text", params={"board_id": self.board}, **ANA))
+        self.assertEqual(r["role"], "viewer")
+        self.assertEqual(self.call("read_board_text", params={"board_id": self.board}, **EVE)["error"], "not_member")
 
 
-class ListBoardsTest(AccessCase):
-    def test_each_board_carries_its_group(self):
-        b = self.boards(OLGA)[self.plan]
-        self.assertEqual((b["role"], b["group_id"], b["group_name"]), ("owner", self.design, "Design"))
-        b = self.boards(ED)[self.plan]
-        self.assertEqual((b["role"], b["group_name"]), ("editor", "Design"))
-        self.assertEqual(set(self.boards(ADMIN)), {self.plan, self.other, self.ops_plan})
+class SetBoardGroupTest(AccessCase):
+    def test_another_group_closes_the_board_for_the_old_groups_people(self):
+        b = self.ok(self.set_group(self.ops))["board"]
+        self.assertEqual((b["group_id"], b["group_name"], b["group_role"]), (self.ops, "Ops", "viewer"))
+        self.assertEqual((self.role(ANA), self.role(EVE)), ("not_member", "viewer"))
 
-    def test_groups_and_the_old_fields(self):
-        r = self.ok(self.q("list_boards", who=MIA))
-        self.assertEqual(r["groups"], [{"id": self.design, "name": "Design", "manager": True}])
-        self.assertEqual((r["is_admin"], r["is_manager"]), (False, True))
-        r = self.ok(self.q("list_boards", who=ANA))
-        self.assertEqual(r["groups"], [{"id": self.design, "name": "Design", "manager": False}])
-        self.assertTrue(r["is_manager"], "is_manager, kept one Release: in a Group, so may create boards")
-        r = self.ok(self.q("list_boards", who=ED))
-        self.assertEqual((r["groups"], r["is_manager"]), ([], False))
-        names = [g["name"] for g in self.ok(self.q("list_boards"))["groups"]]
-        self.assertEqual(names, ["Design", "Ops", "Pana team"])
-        self.assertTrue(all(g["manager"] for g in self.ok(self.q("list_boards"))["groups"]))
+    def test_no_group_closes_it_and_keeps_the_role(self):
+        self.ok(self.set_group(self.design, "editor"))
+        b = self.ok(self.set_group(""))["board"]
+        self.assertEqual((b["group_id"], b["group_name"], b["group_role"]), (None, None, None))
+        self.assertEqual(self.role(ANA), "not_member")
+        self.assertEqual(self.sql("SELECT group_role FROM boards")[0][0], "editor", "stored even with No group")
+        self.assertEqual(self.ok(self.set_group(self.ops))["board"]["group_role"], "editor",
+                         "an empty group_role keeps the stored one")
 
-    def test_access_requests_count_for_the_admin_and_group_managers(self):
-        self.ok(self.ev("request_access", {"note": "Client X"}, EVE))
-        self.assertFalse(self.ok(self.ev("request_access", {"note": ""}, ANA))["requested"], "Ana is in a Group")
-        for who, want in ((ADMIN, 1), (MIA, 1), (BEN, 1), (ANA, 0), (OLGA, 0), (EVE, 0)):
-            with self.subTest(who=who_name(who)):
-                r = self.ok(self.q("list_boards", who=who))
-                self.assertEqual((r["access_requests"], r["manager_requests"]), (want, want))
-        r = self.ok(self.q("list_boards", who=EVE))
-        self.assertEqual((r["access_requested"], r["manager_requested"]), (True, True))
-        self.join(self.ops, EVE)
-        self.assertFalse(self.ok(self.q("list_boards", who=EVE))["access_requested"])
-        self.assertEqual(self.ok(self.q("list_boards"))["access_requests"], 0)
+    def test_the_owner_picks_a_group_they_are_not_in(self):
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM group_people WHERE person_id = ?", (self.pid("mia"),))[0][0], 0)
+        self.ok(self.set_group(self.ops, "editor"))
 
+    def test_the_host_and_an_admin_may_too(self):
+        self.ok(self.set_group(self.ops, "", {}))
+        self.ok(self.set_group(self.design, "editor", ADA))
 
-    def test_my_id_is_the_callers_person_id(self):
-        self.assertEqual(self.ok(self.q("list_boards", who=MIA))["my_id"], self.pid(MIA))
-        self.assertEqual(self.ok(self.q("list_boards", who=EVE))["my_id"], self.pid(EVE))
-        self.assertIsNone(self.ok(self.q("list_boards"))["my_id"])
+    def test_it_answers_a_list_boards_row_and_is_safe_to_repeat(self):
+        one = self.ok(self.set_group(self.ops, "editor"))["board"]
+        two = self.ok(self.set_group(self.ops, "editor"))["board"]
+        self.assertEqual(one, two)
+        listed = self.boards(MIA)[self.board]
+        self.assertEqual(one, listed)
+        self.assertEqual([m["name"] for m in one["members"]], ["Eve"])
 
+    def test_bad_inputs(self):
+        self.assertEqual(self.set_group("Z" * 16)["error"], "not_found")
+        self.assertEqual(self.set_group("nope")["error"], "bad_input")
+        self.assertEqual(self.set_group(self.ops, "owner")["error"], "bad_input")
+        self.assertEqual(self.call("set_board_group", "event", payload={"board_id": self.board},
+                                   **MIA)["error"], "bad_input")
 
-class MembersPanelTest(AccessCase):
-    """list_members' fixed rows for the board's Group managers (issue #78)."""
-
-    def members(self, board_id, who=None):
-        return self.ok(self.q("list_members", {"board_id": board_id}, who))["members"]
-
-    def test_group_managers_come_after_the_admin_as_fixed_rows(self):
-        rows = self.members(self.plan, ED)
-        self.assertTrue(rows[0]["admin"])
-        mia = rows[1]
-        self.assertEqual((mia["id"], mia["group_manager"], mia["group_name"], mia["role"], mia["member"]),
-                         (self.pid(MIA), True, "Design", "group_manager", False))
-        self.assertIsNone(mia["member_role"])
-        self.assertTrue(rows[2]["owner"])
-        self.assertEqual([r["role"] for r in rows[3:]], ["editor", "viewer"])
-        self.assertNotIn(self.pid(BEN), [r["id"] for r in rows], "another Group's manager is not shown")
-
-    def test_a_group_manager_who_is_also_a_member_shows_once(self):
-        self.member(self.plan, MIA, "viewer", OLGA)
-        rows = self.members(self.plan)
-        mine = [r for r in rows if r["id"] == self.pid(MIA)]
-        self.assertEqual(len(mine), 1)
-        self.assertEqual((mine[0]["group_manager"], mine[0]["member"], mine[0]["member_role"]),
-                         (True, True, "viewer"))
-        # So "Make owner" can hand them the board.
-        self.ok(self.ev("set_owner", {"board_id": self.plan, "person_id": self.pid(MIA)}, OLGA))
-
-    def test_an_owner_who_manages_the_group_is_the_owner_row(self):
-        mine = self.ok(self.ev("create_board", {"name": "Mia's", "group_id": self.design}, MIA))["board"]["id"]
-        rows = self.members(mine)
-        self.assertEqual([(r.get("group_manager", False), r["owner"]) for r in rows], [(False, False), (False, True)])
-
-    def test_a_board_whose_group_has_no_manager(self):
-        self.assertEqual(len(self.members(self.ops_plan)), 2, "the admin and Ben, the owner")
-        self.ok(self.ev("set_group_manager", {"group_id": self.design, "person_id": self.pid(MIA), "manager": False}))
-        self.assertFalse(any(r.get("group_manager") for r in self.members(self.plan)))
+    def test_a_board_in_trash(self):
+        self.ok(self.ev("delete_board", {"board_id": self.board}, MIA))
+        self.assertEqual(self.set_group(self.ops)["error"], "board_in_trash")
 
 
 class CreateBoardTest(AccessCase):
-    def test_one_group_needs_no_group_id(self):
-        board = self.ok(self.ev("create_board", {"name": "N", "group_id": ""}, ANA))["board"]
-        self.assertEqual((board["group_id"], board["group_name"], board["role"]), (self.design, "Design", "owner"))
-        # A GUI or Pana still on 0.13.x sends no group_id at all.
-        board = self.ok(self.ev("create_board", {"name": "N"}, ANA))["board"]
-        self.assertEqual(board["group_id"], self.design)
+    def test_no_group_by_default(self):
+        for payload in ({"name": "N"}, {"name": "N", "group_id": ""}):
+            b = self.ok(self.ev("create_board", payload, ANA))["board"]
+            self.assertEqual((b["role"], b["via"], b["group_id"], b["group_name"], b["group_role"], b["members"]),
+                             ("owner", "owner", None, None, None, []))
+            self.assertEqual(self.role(BEN, b["id"]), "not_member")
 
-    def test_several_groups_pick_by_group_id(self):
-        self.join(self.ops, ANA)
-        # Until the GUI's picker (issue #78), an empty group_id is the first of the caller's Groups by name.
-        board = self.ok(self.ev("create_board", {"name": "N", "group_id": ""}, ANA))["board"]
-        self.assertEqual((board["group_id"], board["group_name"]), (self.design, "Design"))
-        board = self.ok(self.ev("create_board", {"name": "N", "group_id": self.ops}, ANA))["board"]
-        self.assertEqual((board["group_id"], board["group_name"]), (self.ops, "Ops"))
-        self.assertEqual(self.group_of(board["id"]), self.ops)
+    def test_any_group_even_one_the_caller_is_not_in(self):
+        b = self.ok(self.ev("create_board", {"name": "N", "group_id": self.ops}, ANA))["board"]
+        self.assertEqual((b["group_id"], b["group_name"], b["group_role"]), (self.ops, "Ops", "viewer"))
+        self.assertEqual(self.role(EVE, b["id"]), "viewer")
 
-    def test_a_group_the_caller_is_not_in_is_refused(self):
-        self.assertEqual(self.ev("create_board", {"name": "N", "group_id": self.ops}, ANA)["error"], "not_in_group")
-        self.assertEqual(self.ev("create_board", {"name": "N", "group_id": "Z" * 16}, ANA)["error"], "not_in_group",
-                         "a guest learns nothing about other Groups")
-        self.assertEqual(self.ev("create_board", {"name": "N", "group_id": ""}, EVE)["error"], "not_in_group")
-        self.assertEqual(self.ev("create_board", {"name": "N", "group_id": "short"}, ANA)["error"], "bad_input")
+    def test_unknown_and_bad_group_ids(self):
+        self.assertEqual(self.ev("create_board", {"name": "N", "group_id": "Z" * 16}, ANA)["error"], "not_found")
+        self.assertEqual(self.ev("create_board", {"name": "N", "group_id": 3}, ANA)["error"], "bad_input")
 
-    def test_the_admin_creates_in_any_group(self):
-        board = self.ok(self.ev("create_board", {"name": "N", "group_id": self.ops}))["board"]
-        self.assertEqual((board["group_id"], board["role"]), (self.ops, "admin"))
-        self.assertEqual(self.ev("create_board", {"name": "N", "group_id": "Z" * 16})["error"], "not_found")
-        board = self.ok(self.ev("create_board", {"name": "N", "group_id": ""}))["board"]
-        self.assertEqual(board["group_name"], "Design", "an empty group_id: the first Group by name")
-
-    def test_the_old_manager_mark_gives_nothing(self):
-        # A person 0.13.x made a manager, left out of every Group (issue #76: nothing reads people.manager).
-        self.sql("UPDATE people SET manager = 1 WHERE caller_id = 'user_eve'")
-        self.assertEqual(self.ev("create_board", {"name": "N", "group_id": ""}, EVE)["error"], "not_in_group")
-        self.assertEqual(self.q("list_people", who=EVE)["error"], "not_manager")
-        r = self.ok(self.q("list_boards", who=EVE))
-        self.assertEqual((r["is_manager"], r["groups"]), (False, []))
-        self.assertTrue(self.ok(self.ev("request_access", {"note": ""}, EVE))["requested"])
-
-
-class AdminWithNoGroupTest(TrickCase):
-    def test_the_admin_on_a_host_with_no_group_makes_the_starting_group(self):
-        start = self.call("list_groups")["groups"][0]["id"]
-        self.assertTrue(self.call("delete_group", "event", payload={"group_id": start})["ok"])
-        r = self.call("create_board", "event", payload={"name": "First", "group_id": ""})
-        self.assertTrue(r["ok"], r)
-        self.assertEqual(r["board"]["group_name"], "Pana team")
+    def test_an_admin_owns_with_their_own_person_id(self):
+        b = self.ok(self.ev("create_board", {"name": "N"}, ADA))["board"]
+        self.assertEqual((b["role"], b["via"]), ("admin", "owner"))
+        self.assertEqual(self.sql("SELECT owner_id FROM boards WHERE id = ?", (b["id"],))[0][0], self.pid("ada"))
 
 
 class DuplicateTest(AccessCase):
-    def test_a_copy_stays_in_the_originals_group(self):
-        copy = self.ok(self.ev("duplicate_board", {"board_id": self.plan, "name": "C", "group_id": ""}, OLGA))["board"]
-        self.assertEqual((copy["group_id"], copy["role"]), (self.design, "owner"))
-        copy = self.ok(self.ev("duplicate_board", {"board_id": self.plan, "name": "C", "group_id": ""}, MIA))["board"]
-        self.assertEqual((copy["group_id"], copy["role"]), (self.design, "owner"))
-        self.assertEqual(self.owner_of(copy["id"]), self.pid(MIA))
+    def test_a_copy_has_no_group_no_people_and_the_caller_owns_it(self):
+        self.ok(self.set_group(self.design, "editor"))
+        self.ok(self.ev("set_member", {"board_id": self.board, "person_id": self.pid("eve"), "role": "editor"}, MIA))
+        for who, owner, role in ((MIA, "mia", "owner"), (ADA, "ada", "admin"), ({}, None, "host")):
+            with self.subTest(who=who.get("email", "host")):
+                b = self.ok(self.call("duplicate_board", "event", payload={
+                    "board_id": self.board, "name": "Copy", "group_id": self.design}, **who))["board"]
+                self.assertEqual((b["role"], b["via"], b["group_id"], b["group_role"], b["members"]),
+                                 (role, "owner", None, None, []), "an old tab's group_id is ignored")
+                self.assertEqual(self.sql("SELECT owner_id, group_id, group_role FROM boards WHERE id = ?",
+                                          (b["id"],)), [(owner and self.pid(owner), None, "viewer")])
+                self.assertEqual(self.sql("SELECT COUNT(*) FROM members WHERE board_id = ?", (b["id"],))[0][0], 0)
+                self.assertEqual(self.role(ANA, b["id"]), "not_member")
 
-    def test_a_copy_into_another_group(self):
-        self.assertEqual(self.ev("duplicate_board", {"board_id": self.plan, "name": "C", "group_id": self.ops},
-                                 OLGA)["error"], "not_in_group")
-        self.join(self.ops, OLGA)
-        copy = self.ok(self.ev("duplicate_board", {"board_id": self.plan, "name": "C", "group_id": self.ops},
-                               OLGA))["board"]
-        self.assertEqual(copy["group_id"], self.ops)
-        copy = self.ok(self.ev("duplicate_board", {"board_id": self.plan, "name": "C", "group_id": self.ops}))["board"]
-        self.assertEqual((copy["group_id"], copy["role"]), (self.ops, "admin"))
-
-    def test_an_owner_who_left_the_original_group_copies_into_their_one_group(self):
-        # Handed a Design board while in Ops only: the copy goes to Ops, as create_board would.
-        self.member(self.plan, BEN, "editor", OLGA)
-        self.ok(self.ev("set_owner", {"board_id": self.plan, "person_id": self.pid(BEN)}, OLGA))
-        copy = self.ok(self.ev("duplicate_board", {"board_id": self.plan, "name": "C", "group_id": ""}, BEN))["board"]
-        self.assertEqual(copy["group_id"], self.ops)
+    def test_a_group_editor_may_not_duplicate(self):
+        self.ok(self.set_group(self.design, "editor"))
+        r = self.ev("duplicate_board", {"board_id": self.board, "name": "Copy"}, ANA)
+        self.assertEqual(r["error"], "role_refused")
 
 
-class LeavingTest(AccessCase):
-    def test_an_owner_taken_out_of_the_group_leaves_the_board_to_the_admin(self):
-        self.ok(self.ev("remove_group_person", {"group_id": self.design, "person_id": self.pid(OLGA)}, MIA))
-        self.assertIsNone(self.owner_of(self.plan))
-        self.assertEqual(self.group_of(self.plan), self.design, "the board stays in its Group")
-        self.assertEqual(self.role_on(self.plan, OLGA), "editor", "her members row stays")
-        self.assertEqual(self.role_on(self.plan, MIA), "group_manager")
-        # The admin hands it on.
-        self.ok(self.ev("set_owner", {"board_id": self.plan, "person_id": self.pid(ED)}))
-        self.assertEqual(self.role_on(self.plan, ED), "owner")
+class ListBoardsTest(AccessCase):
+    def setUp(self):
+        super().setUp()
+        self.row_board = self.ok(self.ev("create_board", {"name": "Row"}, EVE))["board"]["id"]
+        self.ok(self.ev("set_member", {"board_id": self.row_board, "person_id": self.pid("ana"),
+                                       "role": "editor"}, EVE))
+        self.host_board = self.ok(self.ev("create_board", {"name": "Host's"}))["board"]["id"]
 
-    def test_an_owner_taken_off_the_people_list_leaves_the_board_to_the_admin(self):
-        self.ok(self.ev("remove_person", {"person_id": self.pid(OLGA)}))
-        rows = self.sql("SELECT owner_id, group_id FROM boards WHERE id = ?", (self.plan,))
-        self.assertEqual(rows, [(None, self.design)])
-        self.assertEqual(self.sql("SELECT COUNT(*) FROM group_people WHERE person_id NOT IN "
-                                  "(SELECT id FROM people)"), [(0,)])
-        self.assertEqual(self.role_on(self.plan, MIA), "group_manager")
+    def via(self, who):
+        return {b["id"]: (b["role"], b["via"]) for b in self.boards(who).values()}
+
+    def test_via_for_each_actor(self):
+        self.assertEqual(self.via(MIA), {self.board: ("owner", "owner")})
+        self.assertEqual(self.via(ANA), {self.board: ("viewer", "group"), self.row_board: ("editor", "row")})
+        self.assertEqual(self.via(EVE), {self.row_board: ("owner", "owner")})
+        self.assertEqual(self.via(BEN), {self.board: ("viewer", "group")})
+        self.assertEqual(self.via({}), {self.board: ("host", "all"), self.row_board: ("host", "all"),
+                                        self.host_board: ("host", "owner")})
+        self.assertEqual(self.via(ADA), {self.board: ("admin", "all"), self.row_board: ("admin", "all"),
+                                         self.host_board: ("admin", "all")})
+        self.join(self.design, "ada")
+        self.assertEqual(self.via(ADA)[self.board], ("admin", "group"))
+        self.ok(self.ev("set_member", {"board_id": self.board, "person_id": self.pid("ada"), "role": "viewer"}, MIA))
+        self.assertEqual(self.via(ADA)[self.board], ("admin", "row"), "a row comes before the Group")
+
+    def test_top_level_fields(self):
+        r = self.ok(self.call("list_boards", **ANA))
+        self.assertEqual(set(r), {"ok", "boards", "is_host", "is_admin", "groups", "admin_name", "my_name", "my_id",
+                                  "in_trash", "version"})
+        self.assertEqual((r["is_host"], r["is_admin"]), (False, False))
+        self.assertEqual(r["groups"], [{"id": self.design, "name": "Design"}, {"id": self.ops, "name": "Ops"},
+                                       {"id": r["groups"][2]["id"], "name": "Pana team"}],
+                         "every Group, also those Ana is not in")
+        r = self.ok(self.call("list_boards", **ADA))
+        self.assertEqual((r["is_host"], r["is_admin"]), (False, True))
+        r = self.ok(self.call("list_boards"))
+        self.assertEqual((r["is_host"], r["is_admin"], r["my_id"]), (True, True, None))
+        for gone in ("is_host_owner", "is_manager", "manager", "access_requested", "access_requests",
+                     "manager_requested", "manager_requests"):
+            self.assertNotIn(gone, r)
+
+    def test_card_members_count_group_people_with_the_groups_role(self):
+        self.ok(self.ev("set_member", {"board_id": self.board, "person_id": self.pid("ben"), "role": "editor"}, MIA))
+        self.ok(self.ev("set_member", {"board_id": self.board, "person_id": self.pid("eve"), "role": "viewer"}, MIA))
+        names = [m["name"] for m in self.boards({})[self.board]["members"]]
+        self.assertEqual(names, ["Mia", "Ben", "Ana", "Eve"],
+                         "Owner, then Editors (Ben by his row), then Viewers (Ana through the Group), each once")
+        self.assertEqual([m["name"] for m in self.boards(ANA)[self.board]["members"]], ["Mia", "Ben", "Eve"])
+
+    def test_trash_shows_only_what_the_caller_owns(self):
+        self.ok(self.ev("delete_board", {"board_id": self.board}, MIA))
+        self.assertEqual(self.ok(self.call("list_boards", **MIA))["in_trash"], 1)
+        self.assertEqual(self.ok(self.call("list_boards", **ANA))["in_trash"], 0, "a Group person never sees Trash")
+        self.assertEqual(self.ok(self.call("list_trash", **ANA))["boards"], [])
+        self.assertEqual(len(self.ok(self.call("list_trash", **ADA))["boards"]), 1)
+
+    def test_get_thumbnails_follows_the_same_rule(self):
+        conn = sqlite3.connect(os.path.join(self.data, "whiteboard.db"))
+        with conn:
+            for b in (self.board, self.row_board, self.host_board):
+                conn.execute("INSERT INTO thumbnails (board_id, image, type, board_version, saved_at) "
+                             "VALUES (?, ?, 'image/jpeg', 0, 1)", (b, b"\xff\xd8\xff"))
+        conn.close()
+        ids = ",".join((self.board, self.row_board, self.host_board))
+        got = lambda who: {t["board_id"] for t in self.ok(self.call(  # noqa: E731
+            "get_thumbnails", params={"board_ids": ids}, **who))["thumbnails"]}
+        self.assertEqual(got(BEN), {self.board})
+        self.assertEqual(got(ANA), {self.board, self.row_board})
+        self.assertEqual(got(ADA), {self.board, self.row_board, self.host_board})
 
 
-class ListPeopleTest(AccessCase):
-    def test_who_may_list_people(self):
-        for who, want in ((ADMIN, True), (MIA, True), (BEN, True), (OLGA, True), (ANA, False), (ED, False),
-                          (EVE, False)):
-            with self.subTest(who=who_name(who)):
-                r = self.q("list_people", who=who)
-                self.assertEqual(r.get("ok", False), want, r)
-                if not want:
-                    self.assertEqual(r["error"], "not_manager")
+class WhoHasAccessTest(AccessCase):
+    def members(self, who=None):
+        return self.ok(self.call("list_members", params={"board_id": self.board}, **(who or {})))
 
-    def test_what_each_one_sees(self):
-        self.ok(self.ev("request_access", {"note": "Ops team"}, EVE))
-        eve = self.pid(EVE)
-        admin = {p["id"]: p for p in self.ok(self.q("list_people"))["people"]}
-        self.assertEqual(admin[eve]["groups"], [])
-        self.assertEqual(admin[self.pid(MIA)]["groups"], [{"id": self.design, "manager": True}])
-        self.assertIsNotNone(admin[eve]["access_requested_at"])
-        self.assertEqual(admin[eve]["manager_requested_at"], admin[eve]["access_requested_at"])
-        mia = {p["id"]: p for p in self.ok(self.q("list_people", who=MIA))["people"]}
-        self.assertEqual(set(mia[eve]), {"id", "display_name", "joined", "color", "access_requested_at", "access_note"})
-        self.assertIsNotNone(mia[eve]["access_requested_at"])
-        self.assertEqual(mia[eve]["access_note"], "Ops team")
-        olga = {p["id"]: p for p in self.ok(self.q("list_people", who=OLGA))["people"]}
-        self.assertEqual(set(olga[eve]), {"id", "display_name", "joined", "color"})
-        self.assertNotIn("@", json.dumps(mia) + json.dumps(olga))
+    def test_host_owner_rows_and_the_group(self):
+        self.ok(self.ev("set_member", {"board_id": self.board, "person_id": self.pid("eve"), "role": "editor"}, MIA))
+        self.ok(self.ev("set_member", {"board_id": self.board, "person_id": self.pid("ben"), "role": "editor"}, MIA))
+        r = self.members(ANA)
+        self.assertEqual([(m["display_name"], m["role"], m["host"], m["owner"]) for m in r["members"]],
+                         [("", "host", True, False), ("Mia", "owner", False, True),
+                          ("Ben", "editor", False, False), ("Eve", "editor", False, False)])
+        self.assertEqual(set(r["members"][1]), {"host", "owner", "id", "display_name", "role", "joined", "color"})
+        self.assertEqual((r["group"]["id"], r["group"]["name"], r["group"]["role"]), (self.design, "Design", "viewer"))
+        self.assertEqual([(p["display_name"], p["own_row"]) for p in r["group"]["people"]],
+                         [("Ana", False), ("Ben", True)])
+        self.assertEqual(set(r["group"]["people"][0]), {"id", "display_name", "joined", "own_row", "color"})
+        self.assertEqual(r["me"], self.pid("ana"))
+        self.assertNotIn("@example.com", json.dumps(r), "no email")
 
+    def test_no_group_and_a_host_owned_board(self):
+        self.ok(self.set_group(""))
+        self.assertIsNone(self.members()["group"])
+        b = self.ok(self.ev("create_board", {"name": "Host's"}))["board"]["id"]
+        r = self.ok(self.call("list_members", params={"board_id": b}))
+        self.assertEqual(len(r["members"]), 1)
+        self.assertTrue(r["members"][0]["host"] and r["members"][0]["owner"])
+        self.assertEqual(r["me"], "admin")
 
+    def test_admins_show_only_with_a_row(self):
+        self.assertNotIn("Ada", [m["display_name"] for m in self.members()["members"]])
+        self.ok(self.ev("set_member", {"board_id": self.board, "person_id": self.pid("ada"), "role": "viewer"}, MIA))
+        self.assertIn("Ada", [m["display_name"] for m in self.members()["members"]])
 
-class DismissAccessRequestTest(AccessCase):
-    """The admin and every Group manager may dismiss an access request: they could
-    answer the same request by adding the person to a Group (issue #81)."""
-
-    def asking(self, who):
-        return self.ok(self.q("list_boards", who=who))["access_requests"]
-
-    def test_a_group_manager_dismisses(self):
-        for manager in (MIA, BEN):
-            with self.subTest(who=who_name(manager)):
-                self.ok(self.ev("request_access", {"note": "hi"}, EVE))
-                self.assertEqual(self.asking(manager), 1)
-                r = self.ok(self.ev("dismiss_access_request", {"person_id": self.pid(EVE)}, manager))["person"]
-                self.assertEqual(set(r), {"id", "display_name", "joined", "color", "access_requested_at", "access_note"},
-                                 "no email for a Group manager")
-                self.assertEqual((r["access_requested_at"], r["access_note"]), (None, ""))
-                self.assertEqual((self.asking(manager), self.asking(ADMIN)), (0, 0))
-                self.assertFalse(self.ok(self.q("list_boards", who=EVE))["access_requested"])
-
-    def test_people_who_manage_no_group_cannot_dismiss(self):
-        self.ok(self.ev("request_access", {"note": ""}, EVE))
-        for who in (ANA, OLGA, ED, EVE):
-            with self.subTest(who=who_name(who)):
-                self.assertEqual(self.ev("dismiss_access_request", {"person_id": self.pid(EVE)}, who)["error"],
-                                 "not_manager")
-        self.assertEqual(self.asking(ADMIN), 1)
-
-    def test_a_group_manager_answers_by_adding_to_their_group(self):
-        self.ok(self.ev("request_access", {"note": ""}, EVE))
-        self.ok(self.ev("add_group_person", {"group_id": self.ops, "person_ids": json.dumps([self.pid(EVE)])}, BEN))
-        self.assertEqual((self.asking(ADMIN), self.asking(MIA)), (0, 0))
-        r = self.ok(self.q("list_boards", who=EVE))
-        self.assertEqual((r["access_requested"], [g["name"] for g in r["groups"]]), (False, ["Ops"]))
-        self.assertFalse(self.ok(self.ev("request_access", {"note": ""}, EVE))["requested"],
-                         "a Group member cannot ask to become a Group manager here")
+    def test_removing_a_row_keeps_the_presence_of_a_group_person(self):
+        self.ok(self.ev("set_member", {"board_id": self.board, "person_id": self.pid("ana"), "role": "editor"}, MIA))
+        self.ok(self.ev("set_member", {"board_id": self.board, "person_id": self.pid("eve"), "role": "editor"}, MIA))
+        folder = os.path.join(self.data, "presence", self.board)
+        os.makedirs(folder)
+        for caller in ("user_ana", "user_eve"):
+            open(os.path.join(folder, caller + ".json"), "w").close()
+        for name in ("ana", "eve"):
+            self.ok(self.ev("remove_member", {"board_id": self.board, "person_id": self.pid(name)}, MIA))
+        self.assertTrue(os.path.exists(os.path.join(folder, "user_ana.json")), "Ana still has the Group's access")
+        self.assertFalse(os.path.exists(os.path.join(folder, "user_eve.json")))
