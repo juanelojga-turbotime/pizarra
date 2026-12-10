@@ -140,7 +140,7 @@ try {
   evalJs(`${card('Retro')}.querySelector('.list-more').click(), true`);
   await until(refreshItem);
   evalJs(`${refreshItem}.click(), true`);
-  await until(`${img('Retro')} && ${img('Retro')}.complete && ${img('Retro')}.naturalWidth === 192`);
+  await until(`${img('Retro')} && ${img('Retro')}.complete && ${img('Retro')}.naturalWidth === 480`);
   const src = evalJs(`${img('Retro')}.getAttribute('src')`);
   assert.match(src, /^data:image\/(webp|jpeg);base64,/);
   const listed = await as('admin', 'query', 'list_boards');
@@ -148,7 +148,7 @@ try {
   console.log('ok 4a: Refresh thumbnail draws the board and the card shows it');
 
   ab('open', `${base}?as=ben@example.com`);
-  await until(`${listReady} && ${card('Retro')} && ${img('Retro')} && ${img('Retro')}.naturalWidth === 192`);
+  await until(`${listReady} && ${card('Retro')} && ${img('Retro')} && ${img('Retro')}.naturalWidth === 480`);
   assert.equal(evalJs(`${img('Retro')}.getAttribute('src')`), src, 'the Viewer sees the same picture');
   assert.equal(evalJs(`!!${card('Retro')}.querySelector('.list-more')`), false, 'a Viewer has no Refresh');
   console.log('ok 4b: a second person sees the picture on their list');
@@ -214,7 +214,7 @@ try {
   await addSticky(0, 'Mia idea');
   assert.equal(evalJs('whiteboardDebug.thumb().changed && whiteboardDebug.thumb().idle'), true, 'changed, idle timer running');
   await allBoards();
-  await until(`${img('Retro')} && ${img('Retro')}.complete && ${img('Retro')}.naturalWidth === 192`);
+  await until(`${img('Retro')} && ${img('Retro')}.complete && ${img('Retro')}.naturalWidth === 480`);
   assert.match(evalJs(`${img('Retro')}.getAttribute('src')`), /^data:image\/(webp|jpeg);base64,/);
   const first = await thumbOf();
   assert.ok(first > 0, 'the host has the picture');
@@ -227,7 +227,7 @@ try {
   const end = Date.now() + 10000;
   while ((await thumbOf()) <= first && Date.now() < end) await sleep(250);
   assert.ok((await thumbOf()) > first, 'the back button redrew it');
-  await until(`${img('Retro')} && ${img('Retro')}.naturalWidth === 192`);
+  await until(`${img('Retro')} && ${img('Retro')}.naturalWidth === 480`);
   console.log("ok 5c: the browser's back button redraws the picture too");
   console.log('cards: all passed');
 } finally {

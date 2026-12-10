@@ -133,11 +133,16 @@ export const VOTE_WARN_S = 10;      // a timed round's bar turns to the warning 
 export const EXPORT_MARGIN = 32;    // around what a PNG shows, board units
 export const EXPORT_MAX_SIDE = 16384; // a PNG is made smaller to fit this many pixels on a side
 export const EXPORT_MAX_PIXELS = 268000000; // and this many pixels in all
-// Board card thumbnail (issue #116, spec #109): the whole board fitted into
-// 16:9, twice the 96x54 tile, WebP or JPEG at this quality.
-export const THUMB_W = 192;
-export const THUMB_H = 108;
-export const THUMB_QUALITY = 0.7;
+// Board card thumbnail (issue #116, spec #109; sharper for the grid, #173):
+// the whole board fitted into 16:9, WebP or JPEG. Encoding tries each quality
+// in THUMB_QUALITIES at THUMB_W x THUMB_H, then the same at THUMB_SMALL_W x
+// THUMB_SMALL_H, and sends the first that fits in MAX_THUMB_BYTES.
+export const THUMB_W = 480;
+export const THUMB_H = 270;
+export const THUMB_SMALL_W = 320;   // the fallback size for a busy board (#173)
+export const THUMB_SMALL_H = 180;
+export const THUMB_QUALITIES = [0.7, 0.55, 0.4, 0.25];
+export const THUMB_QUALITY = THUMB_QUALITIES[0];
 export const MAX_THUMB_BYTES = 32768; // the host refuses a bigger image (issue #117)
 export const THUMB_BATCH = 20;      // boards in one get_thumbnails call
 export const THUMB_IDLE_MS = 120000; // a browser that changed a board redraws its thumbnail after this long idle (issue #118)
