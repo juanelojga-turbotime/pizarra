@@ -4,6 +4,7 @@
 // Nobody else's votes exist in the browser: the server never sends them.
 import { VOTE_DOT_R, VOTE_DOT_GAP, VOTE_DOT_HIT, VOTE_TOP } from '../../limits.js';
 import { TINTS } from '../tokens.js';
+import { PEOPLE } from '../../colors.js';
 
 // What can get votes: stickies, shapes and text boxes (not arrows, sections or tables).
 export const VOTABLE = new Set(['sticky', 'rect', 'ellipse', 'diamond', 'text']);
@@ -58,6 +59,19 @@ export function topIds(totals, top = VOTE_TOP) {
   return new Set(Object.entries(totals).filter(([, n]) => n >= cut && n > 0).map(([id]) => id));
 }
 
+// The winners: the element(s) with the single highest total, ties included.
+export function winnerIds(totals) {
+  const best = Math.max(0, ...Object.values(totals || {}));
+  if (best <= 0) return new Set();
+  return new Set(Object.entries(totals).filter(([, n]) => n === best).map(([id]) => id));
+}
+
+// The small "x" drawn on each of my dots, so it reads as "take this vote back".
+export function dotCross(p, r = VOTE_DOT_R) {
+  const d = r * 0.42;
+  return [[p.x - d, p.y - d, p.x + d, p.y + d], [p.x + d, p.y - d, p.x - d, p.y + d]];
+}
+
 function pill(ctx, text, right, top, bg, fg, border, tokens) {
   ctx.font = `600 12px ${tokens.font}`;
   const w = Math.max(20, ctx.measureText(text).width + 12);
@@ -74,14 +88,14 @@ function pill(ctx, text, right, top, bg, fg, border, tokens) {
   ctx.textAlign = 'start';
 }
 
-// v: { mine: {id: n} | null, tint, totals: {id: n} | null, top: Set }
+// v: { mine: {id: n} | null, tint, totals: {id: n} | null, top: Set, winners?: Set }
 // boxOf(id) -> the element's screen box, or null when it is not drawn.
 export function drawVotes(ctx, tokens, v, boxOf) {
   if (!v) return;
   if (v.mine) {
     // The strong tone of my tint (the one on name tags), with a ring of the
     // surface so a dot stands out on a sticky of the same colour.
-    const color = tokens.onTints[v.tint] || tokens.accent;
+    const color = PEOPLE[v.tint] || tokens.onTints[v.tint] || tokens.accent;
     const ring = tokens.surface;
     for (const [id, n] of Object.entries(v.mine)) {
       const box = boxOf(id);
@@ -94,6 +108,13 @@ export function drawVotes(ctx, tokens, v, boxOf) {
         ctx.strokeStyle = ring;
         ctx.lineWidth = 2;
         ctx.stroke();
+        ctx.beginPath();
+        for (const [x1, y1, x2, y2] of dotCross(p)) { ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); }
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 1.6;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+        ctx.lineCap = 'butt';
       }
     }
   }
@@ -101,26 +122,29 @@ export function drawVotes(ctx, tokens, v, boxOf) {
     for (const [id, n] of Object.entries(v.totals)) {
       const box = boxOf(id);
       if (!box || n <= 0) continue;
-      const top = v.top.has(id);
-      // A top idea gets a dashed, rounded frame in the success colour, further
-      // out than the selection outline (solid accent), so it cannot be taken
-      // for a selection; its pill is in the same colour.
+      // Results are told by colour only: a winner gets a strong green wash and
+      // a thick solid green frame plus a green pill; every other idea, top
+      // ones included, stays neutral (no dashes, no pattern).
       const win = tokens.success || tokens.accent;
       const onWin = tokens.onSuccess || tokens.surface;
-      if (top) {
+      const winner = !!(v.winners && v.winners.has(id));
+      if (winner) {
         ctx.save();
-        ctx.strokeStyle = win;
-        ctx.lineWidth = 3;
-        ctx.setLineDash([8, 5]);
-        ctx.beginPath();
         const [x, y, w, h] = [box.x - 7, box.y - 7, box.w + 14, box.h + 14];
-        if (ctx.roundRect) ctx.roundRect(x, y, w, h, 8); else ctx.rect(x, y, w, h);
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(x, y, w, h, 10); else ctx.rect(x, y, w, h);
+        ctx.globalAlpha = 0.35;
+        ctx.fillStyle = win;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = win;
+        ctx.lineWidth = 5;
         ctx.stroke();
         ctx.restore();
       }
-      pill(ctx, top ? `★ ${n}` : String(n), box.x + box.w + 10, box.y - 14,
-        top ? win : tokens.surface, top ? onWin : tokens.text,
-        top ? null : tokens.borderStrong, tokens);
+      pill(ctx, winner ? `★ ${n}` : String(n), box.x + box.w + 10, box.y - 14,
+        winner ? win : tokens.surface, winner ? onWin : tokens.text,
+        winner ? null : tokens.borderStrong, tokens);
     }
   }
 }

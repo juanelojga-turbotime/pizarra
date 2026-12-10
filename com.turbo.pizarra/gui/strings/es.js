@@ -193,6 +193,7 @@ export default {
   'newboard.group': "Grupo",
   'members.groupManager': "Puede gestionar ({group})",
   'list.people': "Personas",
+  'list.settings': "Más",
   'list.emptyManagerTitle': "Aún no hay tableros",
   'list.emptyManager': "Crea un tablero y luego añade personas desde su panel de miembros.",
   'list.emptyPhone': "Abre Whiteboard en una computadora para crear un tablero.",
@@ -470,6 +471,8 @@ export default {
   'vote.minutesHelp': "De 1 a {max} minutos. La votación termina sola cuando se acaba el tiempo, y todos ven los resultados.",
   'vote.timeLeft': "Quedan {time}",
   'vote.timeUp': "Se acabó el tiempo",
+  'vote.closing': "Todos han votado. Se cierra en {n} s",
+  'vote.winners': "Ganadora: {names}",
 
   // Paso 12: el panel de atajos (ui/help.js)
   'help.title': "Atajos",

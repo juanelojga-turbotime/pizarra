@@ -1,7 +1,7 @@
 {
   "id": "com.turbo.pizarra",
   "name": "Whiteboard",
-  "version": "0.15.4",
+  "version": "0.15.5",
   "icon": "hugeicons:pen-tool-03",
   "links": {
     "board": "the id of a board, from list_boards; read on boot and looked up before use",
@@ -232,6 +232,12 @@
         "image": "string"
       },
       "handler": "scripts/run.sh"
+    },
+    "set_language": {
+      "schema": {
+        "lang": "string"
+      },
+      "handler": "scripts/run.sh"
     }
   },
   "queries": {
@@ -305,6 +311,11 @@
       "params": {
         "board_ids": "string"
       },
+      "handler": "scripts/run.sh",
+      "returns": "object"
+    },
+    "get_language": {
+      "params": {},
       "handler": "scripts/run.sh",
       "returns": "object"
     }

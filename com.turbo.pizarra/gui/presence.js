@@ -23,11 +23,6 @@ export function heldByOthers(reply) {
   return out;
 }
 
-// The tint the host gives a caller (core/presence.py, color_of): FNV-1a of the
-// caller id's UTF-8 bytes, over the nine tints.
-const TINTS = ['blue', 'cyan', 'green', 'orange', 'pink', 'purple', 'red', 'teal', 'yellow'];
-export function tintOf(caller) {
-  let h = 2166136261;
-  for (const b of new TextEncoder().encode(caller)) h = Math.imul(h ^ b, 16777619) >>> 0;
-  return TINTS[h % TINTS.length];
-}
+// The colour the host gives a caller (core/presence.py, color_of), before a
+// board's collision shift.
+export { baseColor as tintOf } from './colors.js';

@@ -77,4 +77,4 @@ If the product document and the technical design disagree about behaviour, the p
 - Excalidraw and FigJam are behaviour references only. Never copy their code or assets.
 - No Figma API, no FigJam plugin and no reading of `.jam` files.
 - The platform shapes every design choice: one process per call, a 30 s timeout, about 100 KB per input field, polling only.
-- The interface is in English and Spanish. The documents are in English, in plain words and short sentences.
+- The interface is in English, Spanish and Portuguese; each person's Pana sets their language. The documents are in English, in plain words and short sentences.

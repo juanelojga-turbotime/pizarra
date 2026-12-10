@@ -332,7 +332,7 @@ class Migration008Test(TrickCase):
         with mock.patch.object(db, "migration_files", lambda: seven):
             self.assertEqual(db.migrate(conn), 7)
         conn.execute("INSERT INTO boards (id, name, created_at, version) VALUES ('B000000000000001', 'Retro', 1, 3)")
-        self.assertEqual(db.migrate(conn), 8)
+        self.assertEqual(db.migrate(conn), 9)
         self.assertEqual(conn.execute("SELECT id, name, version FROM boards").fetchall(),
                          [("B000000000000001", "Retro", 3)])
         cols = [r[1] for r in conn.execute("PRAGMA table_info(thumbnails)")]
@@ -347,3 +347,24 @@ class Migration008Test(TrickCase):
         self.assertEqual(conn.execute("SELECT COUNT(*) FROM thumbnails").fetchone()[0], 0)
         self.assertTrue(any(n.startswith("pre-migration-008-") for n in os.listdir(os.path.join(self.data, "backups"))))
         conn.close()
+
+
+class LanguagesMigrationTest(TrickCase):
+    """Schema 8 gets an empty languages table; only en, es and pt fit."""
+    install = False
+
+    def setUp(self):
+        super().setUp()
+        os.environ["TRICK_APP_SUPPORT"] = self.data
+        self.addCleanup(os.environ.pop, "TRICK_APP_SUPPORT", None)
+
+    def test_adds_an_empty_languages_table(self):
+        conn = db.open_db()
+        eight = db.migration_files()[:8]
+        with mock.patch.object(db, "migration_files", lambda: eight):
+            self.assertEqual(db.migrate(conn), 8)
+        self.assertEqual(db.migrate(conn), 9)
+        cols = [r[1] for r in conn.execute("PRAGMA table_info(languages)")]
+        self.assertEqual(cols, ["person_id", "lang", "set_at"])
+        with self.assertRaises(sqlite3.IntegrityError):
+            conn.execute("INSERT INTO languages VALUES ('admin', 'fr', 1)")

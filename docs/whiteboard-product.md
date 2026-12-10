@@ -1,6 +1,6 @@
 # Whiteboard: what the trick will do
 
-Status: draft for Juan, 4 Dec 2026. Collaboration, hosting, roles, voting and templates updated on 7 Dec 2026, after the FigJam design review with Camila. Access by Pana user, the People list and managers added the same day. Groups (issue #73) replaced the host-wide manager mark on 9 Dec 2026.
+Status: draft for Juan, 4 Dec 2026. Collaboration, hosting, roles, voting and templates updated on 7 Dec 2026, after the FigJam design review with Camila. Access by Pana user, the People list and managers added the same day. Groups (issue #73) replaced the host-wide manager mark on 9 Dec 2026. Several admins (issue #122) and board cards (spec #109) added the same day. Updated 10 Dec 2026 for 0.15.5 (#135): people colours, each person's language and Portuguese, the More menu in the board list, and voting winners and rounds that close by themselves.
 
 This is the source of truth for what Whiteboard will do. It was first agreed with Juan in a question-by-question session on 4 Dec 2026. The same evening the MVP was cut down and the scope settled again, after the planning meeting with Ramírez's side at 2:30pm and a second question-by-question session. It replaces the old spec, the old build prompts and the old features overview, which were removed from this repo on 4 Dec 2026 so they cannot cause confusion. Section 12 says what they held and what still has to be written. How the MVP is built is in `whiteboard-tech.md`.
 
@@ -475,13 +475,14 @@ The board looks clean and flat. It does not imitate hand drawing.
 - **What it is.** A row of avatars at the top of the board, one per person on it now.
 - **How you use it.** Look at it. Hover an avatar to see the name.
 - **Rules.** The avatar is the person's initial in their colour. When there are many, the row ends in "+N". While a Pana is working on the board, its person's avatar shows "<person>'s Pana" and what it did, for example "Juan's Pana added 20 items", for a few seconds.
+  - **People colours** (9 Dec 2026, #135). Each person has their own colour, one of ten strong colours that are far apart and carry white text well. It comes from the person's email, so it is the same on every board, in the members panel, in People and on the board cards. On one board, two people never share a colour while there are ten or fewer: someone whose colour is taken gets the next free one and keeps it until they leave. A Pana is shown in a light shade of its person's colour with a dashed edge, so you can tell the person and their Pana apart. These colours are only for people; stickies, shapes and sections keep the design system's colours.
 - **Who.** Everyone.
 - **Different from FigJam.** No live cursors in the MVP. They come in Phase 2.
 
 #### Selection lock
 
 - **What it is.** What you have selected is yours until you let go. Others see who has it and cannot touch it. This is how people see each other working in the MVP.
-- **How you use it.** Select an element, or several. Others see a border in your colour around each one, with your name. Typing in an element is part of having it selected.
+- **How you use it.** Select an element, or several. Others see a border in your colour around each one, with your name. Typing in an element is part of having it selected. When someone holds or changes several elements at once, their name shows once, next to the topmost of them that is on screen, not on every element.
 - **Rules.** While you hold an element, nobody else can select, move, resize, restyle, delete or type in it. Selecting anything in a table holds the whole table. The lock ends when you click away, or 5 seconds after your browser stops renewing it, for example if your connection drops. What you type reaches others about once a second while you type. If two people select the same element in the same second, the first one keeps it; the other's selection is dropped, along with anything they typed, and they see who has it. While a Pana changes an element, it holds it in the same way, shown as "<person>'s Pana". Decided 7 Dec 2026; it replaces the earlier text lock, which covered only the text.
 - **Who.** Applies to everyone who can edit, and to Panas. Viewers see the borders.
 - **Different from FigJam.** FigJam shows who has selected what, but lets two people change the same element at once. Whiteboard holds it, because changes from others arrive about a second late.
@@ -491,7 +492,19 @@ The board looks clean and flat. It does not imitate hand drawing.
 - **What it is.** The home screen of Whiteboard: the boards on this Whiteboard that you are a member of.
 - **How you use it.** Open Whiteboard. Click a board to open it. The boards are grouped by Group, under each Group's name; with only one Group, the heading is left out. "New board" creates an empty board; every Group member and the admin see it. A person in more than one Group picks the Group in the New board dialog; with one Group it is chosen for them. Each board's menu has rename, duplicate and delete. For a ready layout, ask your Pana (see 6.9). From an open board, "All boards" at the top of the board's name menu comes back here; so does the back button of Pana's frame.
 - **Rules.** The list shows the boards you are a member of. A Group manager also sees every board of the Groups they manage, and the admin sees every board on the host. A board you see only as a Group manager has no role Badge, but "Can manage" instead. An Admin's cards have no Badge: an Admin is on every board, so it would say the same on every card. Creating a board makes you its owner, and the board belongs to the Group you picked. Duplicate copies the content, not the members, and the person who duplicates becomes the owner of the copy. Boards hosted by other people are in their shared Whiteboard in your sidebar, not in this list.
-- **Who.** Everyone sees their boards. Every Group member and the admin create boards. The owner, a Group manager of the board's Group and the admin rename and delete; duplicating also needs a Group for the copy, because it creates a board. A person in no Group with no boards sees the access message instead of the empty-board hint (see "Asking for access" below). For the admin and every Group manager, "People" carries a Badge with how many people are asking.
+- **Who.** Everyone sees their boards. Every Group member and the admin create boards. The owner, a Group manager of the board's Group and the admin rename and delete; duplicating also needs a Group for the copy, because it creates a board. A person in no Group with no boards sees the access message instead of the empty-board hint (see "Asking for access" below). "New board" is the one button at the top; "People" and "Trash" are in a "More" menu beside it (9 Dec 2026, #135). For the admin and every Group manager, the More button shows a small dot while people are asking for access, and "People" in the menu says how many.
+
+#### Board cards
+
+- **What it is.** Each board in the board list is a card that helps you find it without opening it: a small picture of the board, its name, when it last changed, who it is shared with, and your role. Added 9 Dec 2026 from the Whiteboard retro (issues #100 and #105, spec #109, plan step 16).
+- **How you use it.** Look at the list. The picture shows the whole board, fitted, always in the light theme. Hover the avatars to see the names. To fix a picture that is out of date, choose "Refresh thumbnail" in the card's menu.
+- **Rules.**
+  - **The picture.** A small picture of the whole board (the default Page, once Pages exist), drawn by a browser and kept on the host. A board with no picture shows a quiet placeholder tile with the board icon; while a picture loads, a Skeleton. In the dark theme the tile has a thin border, because the picture is always light. The list shows first, as fast as before; the pictures come after it. Voting results are never drawn on it.
+  - **When it is drawn.** Today only with "Refresh thumbnail", for the Owner, a Group manager of the board's Group and the admin, never on a phone. An empty board clears the picture. Still to build: the picture redraws by itself when an Editor who changed the board leaves it or is idle for 2 minutes (issue #118); Duplicate copies it, Trash keeps it and the final delete removes it (issue #119).
+  - **Who it is shared with.** Up to three avatars of the board's other Members, then "+N": the Owner first, then Editors, then Viewers, each by name. You are left out, and so are the admin and Group managers who are not Members. Each avatar is the person's initial in their own colour (see "Who is here"). Hovering shows the names; the "+N" lists the rest. A board shared with nobody else shows no avatars. A screen reader hears the same names in the card's label.
+  - **Phones.** The picture and the avatars show on a phone too.
+- **Who.** Everyone sees the cards. The Owner, a Group manager of the board's Group and the admin refresh the picture.
+- **Different from FigJam.** In FigJam you can pick a frame as a file's thumbnail; in Whiteboard the picture is always the whole board.
 
 #### Trash
 
@@ -600,7 +613,7 @@ The meeting of 4 Dec made this a requirement: Whiteboard must feel smooth, not l
 
 ### 6.12 Languages, themes and access for everyone
 
-- **Languages.** The whole interface is in English and Spanish and follows your Pana language setting. Board content is not translated.
+- **Languages.** The whole interface is in English, Spanish and Portuguese (Portuguese since 9 Dec 2026, #135). Each person sees their own language: their Pana sets it the first time, from the language they chat in most, and changes it when they ask. Until a Pana sets it, Whiteboard follows the browser, then English. There is no language picker in Whiteboard. Board content is not translated.
 - **Themes.** Light and dark, following Pana.
 - **Keyboard.** The toolbar and every dialog can be reached and used with the keyboard alone.
 - **Contrast.** Every preset colour for stickies, shapes and sections is checked for contrast with its text in both themes. In the dark theme, stickies are drawn a little stronger than the design system's tints, so close colours such as cyan, teal and green stay apart, and each colour swatch shows its colour's name on hover (issue #43).
@@ -642,8 +655,9 @@ Moved from Phase 2 into the MVP on 7 Dec 2026. In the FigJam design review Camil
 - **Rules.**
   - **One round at a time per board.** While a round runs, the "Vote" button shows a small dot and its tooltip says "A vote is running". Its label stays "Vote", so the toolbar does not move. Other boards are not affected.
   - **Votes per person.** 3 unless the starter changes it, from 1 to 20.
-  - **Time limit.** 3 minutes unless the starter changes it, from 1 to 60 minutes, or "No time limit". Everyone sees the time left in the voting bar, for example "2:41 left". In the last 10 seconds the bar turns to the warning colour. At zero the bar says "Time is up", the round ends by itself and the results show for everyone within a few seconds. There is no sound, because a trick cannot play one yet (see 11, fact 4). Added on 8 Dec 2026 (step 14). The time cannot be paused or extended during a round; that comes with the shared timer in Phase 2.
-  - **Who ends it.** The person who started the round, the board's owner or the admin can end it before the time is up. A round with no time limit stays open until one of them ends it.
+  - **Time limit.** 3 minutes unless the starter changes it, from 1 to 60 minutes, or "No time limit". Everyone sees the time left in the voting bar, for example "2:41 left", in a big clock of its own. In the last 10 seconds the bar turns to the warning colour and the clock to red. At zero the bar says "Time is up", the round ends by itself and the results show for everyone within a few seconds. There is no sound, because a trick cannot play one yet (see 11, fact 4). Added on 8 Dec 2026 (step 14). The time cannot be paused or extended during a round; that comes with the shared timer in Phase 2.
+  - **Ending when everyone has voted** (9 Dec 2026, #135). When everyone on the board has used all their votes, the bar says "Everyone has voted. Closing in 10 s" and counts down, and then the round ends by itself, timed or not. The 10 seconds let a last vote still be moved; taking a vote back stops the countdown. Someone on the phone view does not count, because they cannot vote. Someone who opens the board during those 10 seconds does not stop it.
+  - **Who ends it.** The person who started the round, the board's owner or the admin can end it before the time is up. A round with no time limit stays open until one of them ends it, or until everyone has voted.
   - **Who votes.** Everyone on the board, viewers included. Panas do not vote.
   - **Phones.** View-only, as everywhere in the MVP. Voting on a phone comes in Phase 2.
 - **Who.** Editor starts a round. The starter, the owner or the admin ends it. Everyone votes.
@@ -652,7 +666,7 @@ Moved from Phase 2 into the MVP on 7 Dec 2026. In the FigJam design review Camil
 #### Voting mode
 
 - **What it is.** How the board behaves for you while a round runs.
-- **How you use it.** A bar at the top shows the prompt, the time left when the round has a time limit, "You have 3 of 5 votes left" and one short line on how to vote, and "End vote" for whoever can end it. Click a sticky, shape or text box to put one of your votes on it: a dot in your colour that only you see. Click the same element again to add another vote. Click one of your dots to take that vote back. Dots are big enough to see and click at any zoom. "Leave vote" takes you back to normal editing; "Vote" brings you back while the round is still open.
+- **How you use it.** A bar at the top shows the prompt, the time left when the round has a time limit, "You have 3 of 5 votes left" and one short line on how to vote, and "End vote" for whoever can end it. Click a sticky, shape or text box to put one of your votes on it: a dot in your colour that only you see. Click the same element again to add another vote. Click one of your dots to take that vote back; each dot carries a small white X to show that. Dots are big enough to see and click at any zoom. "Leave vote" takes you back to normal editing; "Vote" brings you back while the round is still open.
 - **Rules.**
   - **What can get votes.** Stickies, shapes and text boxes. Not arrows, sections or tables; clicking them does nothing and shows a short hint. Locked elements can get votes, because a vote does not change the element. Someone else's selection lock does not block a vote, because voting is not selecting.
   - **Several votes on one idea** are allowed, as long as you have votes left. With none left, a click adds nothing: a short message says "You have no votes left." and the bar says "No votes left".
@@ -665,12 +679,12 @@ Moved from Phase 2 into the MVP on 7 Dec 2026. In the FigJam design review Camil
 #### Results
 
 - **What it is.** What everyone sees when a round ends.
-- **How you use it.** When the round ends, each element shows its total, and the ones with the most votes are highlighted: a dashed green frame and a star next to the total, so they cannot be taken for a selection. Click "Clear results" to remove them.
+- **How you use it.** When the round ends, each element shows its total. The winner, the element with the most votes, gets a green wash, a thick solid green frame and a star next to its total; when several tie for the most votes, they all win. Every other element keeps a plain total. The bar names the winner, for example "Winner: Ship the mobile view", with up to three ideas when they tie. Click "Clear results" to remove the results. Changed 9 Dec 2026 (#135): before, the three highest totals got a dashed green frame.
 - **Rules.**
   - **Hidden while the round runs.** Nobody sees other people's votes or any running totals, so nobody follows the crowd.
   - **Names are never shown.** Nobody, not even the owner or the admin, sees in Whiteboard who voted for what. Whiteboard stores each vote with its voter, to count votes left and to stop double counting. As with everything on the board, the admin could read that from the host's data (see 3).
   - **Results stay on the board** until someone who can edit clears them, or a new round starts. Undo does not touch votes.
-  - **A PNG export** taken after the round shows the totals.
+  - **A PNG export** taken after the round shows the totals, without the green winner marks (0.15.5).
   - **Pana** can read the results once the round has ended, for example to put the winners in a section (see 6.9).
 - **Who.** Everyone sees the results. Editor clears them.
 - **Different from FigJam.** FigJam can show who voted for what and keeps past rounds. Both are in Phase 2.

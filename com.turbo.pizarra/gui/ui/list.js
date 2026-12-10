@@ -1,8 +1,9 @@
 // The board list, Whiteboard's home screen (whiteboard-frontend.md, section 15;
 // mockup Main.dc.html). One 624 px column, a Card per board under a heading per
 // Group (issue #78), an EmptyState when there are none, a Skeleton while loading.
-// "New board" for the admin and anyone in a Group; "People" for the admin and
-// Group managers; "Trash" for them and for owners with a board in Trash. Each
+// "New board" for the admin and anyone in a Group; a "More" menu beside it
+// holds "People" (the admin and Group managers) and "Trash" (them and owners
+// with a board in Trash). Each
 // card's Dropdown has rename, duplicate and delete for the owner, the board's
 // Group managers and the admin; duplicate also needs a Group for the copy,
 // because it creates a board. A person in no Group reads the access message
@@ -194,19 +195,31 @@ export function renderList({ view, t, lang, data, phone = false, thumbs, onOpen,
   const manages = isAdmin || groups.length > 0; // makes boards, on a computer
   const access = accessState(data, { phone }); // a person in no Group (issue #81)
   const requests = offer.people ? data.access_requests || 0 : 0;
-  const trashButton = offer.trash && onTrash
-    ? h('button', { type: 'button', className: 'pana-button pana-button--secondary', onClick: onTrash },
-      icon('delete-02', 'pana-icon pana-icon--sm'), t('list.trash')) : null;
+  // One primary action (New board); People and Trash live in a "More" menu
+  // beside it (retro, Mau). Open access requests show in People's label and
+  // as a dot on the button.
+  const secondary = [];
+  if (offer.people && onPeople) {
+    const asking = requests ? ` · ${t(requests === 1 ? 'list.peopleRequestsOne' : 'list.peopleRequests', { n: requests })}` : '';
+    secondary.push({ label: t('list.people') + asking, value: 'people' });
+  }
+  if (offer.trash && onTrash) secondary.push({ label: t('list.trash'), value: 'trash' });
+  let moreButton = null;
+  if (secondary.length) {
+    moreButton = h('button', { type: 'button', className: 'pana-button pana-button--secondary pana-icon-button list-more',
+      'aria-label': t('list.settings') }, icon('more-horizontal', 'pana-icon pana-icon--sm'),
+    requests ? h('span', { className: 'list-more__dot', 'aria-hidden': 'true' }) : null);
+    const tip = window.PanaTooltip?.attach(moreButton, t('list.settings'));
+    if (tip?.el) cardMenus.push(tip.el);
+    const m = window.PanaMenu?.attach(moreButton, secondary, (v) => (v === 'people' ? onPeople : onTrash)?.(), { align: 'end' });
+    if (m?.el) cardMenus.push(m.el);
+  }
   const header = h('header', { className: 'list-header' },
     h('div', { className: 'list-heading' },
       h('h1', { className: 'list-title' }, t('list.title')),
       boards.length ? h('p', { className: 'list-count' }, t(boards.length === 1 ? 'list.countOne' : 'list.count', { n: boards.length })) : null),
     h('div', { className: 'list-actions' },
-      trashButton,
-      offer.people ? h('button', { type: 'button', className: 'pana-button pana-button--secondary', onClick: onPeople },
-        icon('user-group', 'pana-icon pana-icon--sm'), t('list.people'),
-        requests ? h('span', { className: 'pana-badge pana-badge--orange pana-badge--sm' },
-          t(requests === 1 ? 'list.peopleRequestsOne' : 'list.peopleRequests', { n: requests })) : null) : null,
+      moreButton,
       canCreate ? h('button', { type: 'button', className: 'pana-button pana-button--primary', onClick: onNew },
         icon('add-01', 'pana-icon pana-icon--sm'), t('list.new')) : null));
 

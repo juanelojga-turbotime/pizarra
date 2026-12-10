@@ -463,11 +463,11 @@ class ListPeopleTest(AccessCase):
         self.assertIsNotNone(admin[eve]["access_requested_at"])
         self.assertEqual(admin[eve]["manager_requested_at"], admin[eve]["access_requested_at"])
         mia = {p["id"]: p for p in self.ok(self.q("list_people", who=MIA))["people"]}
-        self.assertEqual(set(mia[eve]), {"id", "display_name", "joined", "access_requested_at", "access_note"})
+        self.assertEqual(set(mia[eve]), {"id", "display_name", "joined", "color", "access_requested_at", "access_note"})
         self.assertIsNotNone(mia[eve]["access_requested_at"])
         self.assertEqual(mia[eve]["access_note"], "Ops team")
         olga = {p["id"]: p for p in self.ok(self.q("list_people", who=OLGA))["people"]}
-        self.assertEqual(set(olga[eve]), {"id", "display_name", "joined"})
+        self.assertEqual(set(olga[eve]), {"id", "display_name", "joined", "color"})
         self.assertNotIn("@", json.dumps(mia) + json.dumps(olga))
 
 
@@ -485,7 +485,7 @@ class DismissAccessRequestTest(AccessCase):
                 self.ok(self.ev("request_access", {"note": "hi"}, EVE))
                 self.assertEqual(self.asking(manager), 1)
                 r = self.ok(self.ev("dismiss_access_request", {"person_id": self.pid(EVE)}, manager))["person"]
-                self.assertEqual(set(r), {"id", "display_name", "joined", "access_requested_at", "access_note"},
+                self.assertEqual(set(r), {"id", "display_name", "joined", "color", "access_requested_at", "access_note"},
                                  "no email for a Group manager")
                 self.assertEqual((r["access_requested_at"], r["access_note"]), (None, ""))
                 self.assertEqual((self.asking(manager), self.asking(ADMIN)), (0, 0))

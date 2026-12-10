@@ -1,16 +1,18 @@
 // Language and strings. No DOM: tests import it under node.
 import en from './strings/en.js';
 import es from './strings/es.js';
+import pt from './strings/pt.js';
 
-export const TABLES = { en, es };
+export const TABLES = { en, es, pt };
 
-// Spanish if a Spanish entry comes before any English one, else English
-// (whiteboard-frontend.md, section 4; the design system's rule).
-export function pickLanguage(languages) {
+// The screen language. `saved` is the person's own choice, set by their Pana
+// with set_language (get_language reads it), from the language its boss chats
+// in most: it wins. Unset: the first browser language we have, else English.
+export function pickLanguage(languages, saved = null) {
+  if (saved && TABLES[saved]) return saved;
   for (const tag of languages || []) {
     const lang = String(tag).toLowerCase().slice(0, 2);
-    if (lang === 'es') return 'es';
-    if (lang === 'en') return 'en';
+    if (TABLES[lang]) return lang;
   }
   return 'en';
 }

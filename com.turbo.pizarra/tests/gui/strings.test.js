@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import en from '../../gui/strings/en.js';
 import es from '../../gui/strings/es.js';
+import pt from '../../gui/strings/pt.js';
 import { pickLanguage, makeT } from '../../gui/i18n.js';
 
 const placeholders = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
@@ -12,6 +13,20 @@ test('en and es have the same keys', () => {
 
 test('en and es have the same placeholders', () => {
   for (const key of Object.keys(en)) assert.deepEqual(placeholders(es[key]), placeholders(en[key]), key);
+});
+
+test('pt has the same keys and placeholders as en', () => {
+  assert.deepEqual(Object.keys(pt).sort(), Object.keys(en).sort());
+  for (const key of Object.keys(en)) assert.deepEqual(placeholders(pt[key]), placeholders(en[key]), key);
+  for (const [key, value] of Object.entries(pt)) assert.ok(value.trim(), key);
+});
+
+test('language: the saved one wins over the browser, then browser, then English', () => {
+  assert.equal(pickLanguage(['en-US'], 'es'), 'es');
+  assert.equal(pickLanguage(['es-EC'], 'pt'), 'pt');
+  assert.equal(pickLanguage(['pt-BR', 'en'], null), 'pt');
+  assert.equal(pickLanguage(['de'], 'fr'), 'en');
+  assert.equal(pickLanguage([], null), 'en');
 });
 
 test('no string is empty', () => {
@@ -29,6 +44,7 @@ test('every error code has a string, in both languages', async () => {
   for (const code of [...backend, 'server_error', 'offline', 'share_ended', 'bad_request']) {
     assert.ok(en[`error.${code}`], code);
     assert.ok(es[`error.${code}`], code);
+    assert.ok(pt[`error.${code}`], code);
   }
 });
 

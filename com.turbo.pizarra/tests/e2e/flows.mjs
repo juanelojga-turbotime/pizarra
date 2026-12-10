@@ -126,7 +126,7 @@ const byText = (sel, text) => `[...document.querySelectorAll(${JSON.stringify(se
 const fill = (sel, value) => evalJs(`(() => { const i = ${q(sel)}; i.value = ${JSON.stringify(value)}; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
 const submit = (sel) => evalJs(`(${q(sel)}).requestSubmit(), true`);
 // The People button of the list (step 9 put Trash, also secondary, before it).
-const peopleButton = `[...document.querySelectorAll('.list-actions button')].find(b => b.textContent.trim() === 'People')`;
+const peopleButton = `[...document.querySelectorAll('[role=menuitem]')].find(b => b.textContent.trim().startsWith('People'))`; // in the More menu
 const toastSeen = (text) => until(`[...document.querySelectorAll('.pana-toast')].some(t => t.textContent.includes(${JSON.stringify(text)}))`);
 const cardRole = `[...document.querySelectorAll('.list-card')].map(c => c.querySelector('.list-card__title').textContent + '|' + c.querySelector('.pana-badge').textContent).join(',')`;
 

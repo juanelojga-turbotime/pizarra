@@ -12,7 +12,7 @@ import { icon } from '../icons.js';
 import { openPanel, textField } from './panel.js';
 import { toast, toastError } from './notices.js';
 import { MAX_PROMPT, VOTES_EACH, MAX_VOTES_EACH, VOTE_MINUTES, MAX_VOTE_MINUTES } from '../limits.js';
-import { VOTABLE, tintOf, topIds } from '../canvas/draw/vote.js';
+import { VOTABLE, tintOf, topIds, winnerIds } from '../canvas/draw/vote.js';
 import { makeDeadline, clockText, phaseOf } from '../votetimer.js';
 
 // The dialog that starts a round: a prompt, the votes each person gets and the
@@ -70,30 +70,44 @@ export function openVoteDialog({ t, api, boardId, onStarted }) {
 //   (the round has ended on the server; its totals come with that pull).
 // readOnly: the phone view, which shows the bar and the results but cannot vote
 // (whiteboard-frontend.md, section 10).
-export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, onTimeUp = () => {}, readOnly = false }) {
+// textOf(id): an element's short text, for the "Winner: …" line.
+export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, onTimeUp = () => {}, textOf = () => '', readOnly = false }) {
   let vote = null;        // the last vote object, with my calls applied
   let me = '';
+  let myColor = '';       // my colour on this board, as the host gives it (pull's my_color)
   let mode = false;
   let left = null;        // the round id I left with "Leave vote", so a pull does not bring me back
   let pending = 0;        // vote calls not answered yet: pulls do not overwrite their effect
   let queue = Promise.resolve();
   let top = new Set();
+  let winners = new Set();
   const deadline = makeDeadline();
+  const closingDeadline = makeDeadline(); // everyone here voted: when the round closes
   let tick = null;        // the one-second interval of a timed round's countdown
   let clockEl = null;     // the bar's clock, updated in place by the tick
+  let closingEl = null;   // the bar's "Closing in N s", updated in place by the tick
   let shownPhase = null;  // the countdown phase the bar was last built for
 
   const running = () => !!vote && !vote.ended;
   const timeLeft = () => (running() ? deadline.left() : null);
   const phaseNow = () => { const s = timeLeft(); return s === null ? null : phaseOf(s); };
+  const closingLeft = () => (running() ? closingDeadline.left() : null);
+  const closingText = () => t('vote.closing', { n: Math.ceil(closingLeft()) });
 
   // The countdown each second while a timed round runs. Only the clock's text
   // changes in place, so the bar's buttons keep focus and clicks; the bar is
   // built again only when the phase changes (warning colour, "Time is up").
+  // The closing countdown ticks the same way, and asks for a pull at 0.
   function syncTick() {
-    const want = running() && deadline.timed();
+    const want = running() && (deadline.timed() || closingDeadline.timed());
     if (want && tick === null) {
       tick = setInterval(() => {
+        const closing = closingLeft();
+        if (closing !== null) {
+          if (closing <= 0) onTimeUp();
+          if (closingEl && closingEl.isConnected) closingEl.textContent = closingText();
+        }
+        if (!deadline.timed()) return;
         const phase = phaseNow();
         if (phase === 'up') onTimeUp();
         if (phase !== shownPhase || !clockEl || !clockEl.isConnected) onChange();
@@ -105,8 +119,10 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, onTimeU
     }
   }
 
-  // The vote object without `ends_in`, which changes with every poll.
-  const settled = (v) => (v ? JSON.stringify({ ...v, ends_in: undefined }) : 'null');
+  // The vote object without `ends_in` and `closing_in`, which change with every
+  // poll; only whether the round is closing (a number or null) counts.
+  const settled = (v) => (v ? JSON.stringify({ ...v, ends_in: undefined,
+    closing_in: typeof v.closing_in === 'number' ? 0 : null }) : 'null');
 
   function setMode(on) {
     if (on === mode) return;
@@ -120,7 +136,14 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, onTimeU
   function set(next) {
     vote = next || null;
     top = vote && vote.ended ? topIds(vote.totals) : new Set();
-    if (running()) deadline.update(vote.id, vote.ends_in); else deadline.clear();
+    winners = vote && vote.ended ? winnerIds(vote.totals) : new Set();
+    if (running()) {
+      deadline.update(vote.id, vote.ends_in);
+      closingDeadline.update(vote.id, vote.closing_in);
+    } else {
+      deadline.clear();
+      closingDeadline.clear();
+    }
     syncTick();
     if (!running()) setMode(false);
     else if (vote.id !== left && !readOnly) setMode(true);
@@ -129,11 +152,15 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, onTimeU
 
   function fromReply(reply) {
     if (reply.me) me = reply.me;
+    if (reply.my_color) myColor = reply.my_color;
     if (pending) return; // my own vote calls answer with a fresher object
     const next = reply.vote || null;
     if (settled(next) === settled(vote)) {
       // Same round, same votes: only the deadline may need a nudge.
-      if (next && !next.ended) deadline.update(next.id, next.ends_in);
+      if (next && !next.ended) {
+        deadline.update(next.id, next.ends_in);
+        closingDeadline.update(next.id, next.closing_in);
+      }
       return;
     }
     set(next);
@@ -250,15 +277,22 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, onTimeU
       if (canEdit()) btn(t('vote.clear'), 'secondary', clear);
     }
     const starter = running() && vote.started_by_name ? t('vote.startedBy', { name: vote.started_by_name }) : null;
+    // Everyone here has used all their votes: the round closes in a few seconds.
+    // Its own span, so the tick changes the number in place.
+    const closing = running() && closingDeadline.timed()
+      ? h('span', { className: 'board-vote-bar__closing' }, closingText()) : null;
+    closingEl = closing;
     // A timed round: "2:41 left", then "Time is up" until the pull brings the results.
     const secs = timeLeft();
     const phase = secs === null ? null : phaseOf(secs);
     shownPhase = phase;
+    // The clock: big and on its own, so everyone sees the time at a glance.
     const clock = phase === null ? null
-      : h('span', { className: 'board-vote-bar__clock', 'aria-live': 'off' },
+      : h('span', { className: `board-vote-bar__clock board-vote-bar__clock--${phase}`, 'aria-live': 'off' },
         phase === 'up' ? t('vote.timeUp') : t('vote.timeLeft', { time: clockText(secs) }));
     clockEl = clock;
-    const parts = [line, starter].filter(Boolean).join(' · ');
+    const won = !running() && winners.size ? winnerLine() : null;
+    const parts = [line, starter, won].filter(Boolean).join(' · ');
     // How to vote: one short line under the counter, only while I vote.
     const how = !readOnly && running() && mode
       ? h('div', { className: 'pana-banner__description board-vote-bar__how' }, t('vote.how')) : null;
@@ -268,9 +302,16 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, onTimeU
         h('div', { className: 'pana-banner__icon-wrap' }, icon('checkmark-circle-02', 'pana-icon pana-banner__icon')),
         h('div', { className: 'pana-banner__content' },
           h('div', { className: 'pana-banner__title' }, vote.prompt),
-          h('div', { className: 'pana-banner__description' }, clock ? [clock, ' · ', parts] : parts),
+          h('div', { className: 'pana-banner__description' }, closing ? [parts, ' · ', closing] : parts),
           how),
+        clock,
         h('div', { className: 'pana-banner__end' }, actions)));
+  }
+
+  // "Winner: <text>", from the winning elements' text (the caller passes textOf).
+  function winnerLine() {
+    const names = [...winners].map((id) => textOf(id)).filter(Boolean).slice(0, 3);
+    return names.length ? t('vote.winners', { names: names.join(', ') }) : null;
   }
 
   return {
@@ -290,8 +331,8 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, onTimeU
     // What the overlay draws: my dots while a round runs, totals after.
     draw: () => {
       if (!vote) return null;
-      if (running()) return { mine: vote.mine || {}, tint: tintOf(me), totals: null, top };
-      return { mine: null, tint: null, totals: vote.totals || {}, top };
+      if (running()) return { mine: vote.mine || {}, tint: myColor || tintOf(me), totals: null, top };
+      return { mine: null, tint: null, totals: vote.totals || {}, top, winners };
     },
   };
 }

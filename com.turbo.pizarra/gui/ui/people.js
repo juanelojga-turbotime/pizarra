@@ -22,9 +22,12 @@ import { confirmAction } from './confirm.js';
 import { errorText, toast, toastError } from './notices.js';
 import { MAX_DISPLAY_NAME } from '../limits.js';
 import { openGroupsView, visibleGroups } from './groups.js';
+import { baseColor } from '../colors.js';
 
-function avatar(name) {
-  return h('span', { className: 'pana-avatar pana-avatar--sm', 'aria-hidden': 'true' },
+function avatar(name, key, color) {
+  const c = color || (key ? baseColor(key) : '');
+  const tint = c ? ` board-who__avatar board-who__avatar--${c}` : '';
+  return h('span', { className: `pana-avatar pana-avatar--sm${tint}`, 'aria-hidden': 'true' },
     h('span', { className: 'pana-avatar__initials' }, initials(name)));
 }
 
@@ -198,7 +201,7 @@ export function openPeople({ t, api, lang = 'en', adminName, onChanged, isAdmin 
         h('button', { type: 'button', className: 'pana-link people-admin__add' }, t('people.addYourName')));
     title.querySelector('button')?.addEventListener('click', renameAdmin);
     return h('li', { className: 'pana-list__item people-admin' },
-      h('span', { className: 'pana-list__start' }, avatar(name || t('members.adminNoName'))),
+      h('span', { className: 'pana-list__start' }, avatar(name || t('members.adminNoName'), 'admin')),
       h('span', { className: 'pana-list__content' }, title,
         isHostOwner ? h('span', { className: 'pana-list__description' }, t('people.adminHelp')) : null),
       h('span', { className: 'pana-list__end members-row__end' },
@@ -276,7 +279,7 @@ export function openPeople({ t, api, lang = 'en', adminName, onChanged, isAdmin 
     const more = moreButton(t('members.moreFor', { name: who }), personMenuItems(t, p),
       (value) => actions[value]?.());
     return h('li', { className: `pana-list__item members-row${p.joined ? '' : ' pana-list__item--wrap'}` },
-      h('span', { className: 'pana-list__start' }, avatar(who)),
+      h('span', { className: 'pana-list__start' }, avatar(who, null, p.color)),
       h('span', { className: 'pana-list__content' },
         h('span', { className: 'pana-list__title' }, who),
         h('span', { className: 'pana-list__description' },
