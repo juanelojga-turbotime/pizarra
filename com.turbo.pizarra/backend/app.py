@@ -556,7 +556,8 @@ def trash_args(conn, caller):
 
 def duplicate_board(caller):
     """A new board with the live elements of this one, same ids, board version 1.
-    No members, votes or tombstones are copied. The caller owns the copy, so it
+    No members, votes or tombstones are copied; the thumbnail is (copy_thumbnail).
+    The caller owns the copy, so it
     needs the owner's role on the board (a Group manager has it) and to be in the
     copy's Group. An empty group_id keeps the original's Group when the caller is
     in it (or is the admin), else picks as create_board does."""
@@ -588,9 +589,28 @@ def duplicate_board(caller):
             if owner is not None:
                 conn.execute("INSERT INTO members (board_id, email, person_id, display_name, role) "
                              "VALUES (?, ?, ?, '', 'editor')", (new_id, owner["email"], owner["id"]))
+            thumb_version = copy_thumbnail(conn, board_id, new_id, 1 if count else 0, now)
             group_name = group_named(conn, group_id)
     return {"board": board_row(new_id, name, "admin" if owner is None else "owner", now, count,
-                               group_id, group_name)}
+                               group_id, group_name, thumb_version)}
+
+
+def copy_thumbnail(conn, board_id, new_id, new_version, now):
+    """Gives the copy the original's thumbnail (issue #119) and answers the
+    copy's thumb_version, or None when nothing was copied. A picture of the
+    original's current Board version shows the copy as it is, so it gets the
+    copy's Board version. An out-of-date picture gets 0, so the browser still
+    sees it as out of date and draws it again. An empty copy gets no picture."""
+    if new_version == 0:
+        return None
+    row = conn.execute("SELECT t.image, t.type, t.board_version = b.version FROM thumbnails t "
+                       "JOIN boards b ON b.id = t.board_id WHERE t.board_id = ?", (board_id,)).fetchone()
+    if row is None:
+        return None
+    version = new_version if row[2] else 0
+    conn.execute("INSERT INTO thumbnails (board_id, image, type, board_version, saved_at) "
+                 "VALUES (?, ?, ?, ?, ?)", (new_id, row[0], row[1], version, now))
+    return version
 
 
 def delete_board(caller):
