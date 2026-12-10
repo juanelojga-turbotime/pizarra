@@ -27,6 +27,7 @@ const BATCH_BYTES = MAX_FIELD_BYTES - 1000;
 
 export function makeSync({
   api, store, boardId, since = 0,
+  phone = false,           // the read-only phone view: present, but it cannot vote
   holding = () => [],
   hidden = () => false,
   setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(),
@@ -52,7 +53,7 @@ export function makeSync({
   }
 
   function presence() {
-    return { holding: holding(), via: '', note: '' };
+    return phone ? { holding: holding(), via: '', note: '', phone: true } : { holding: holding(), via: '', note: '' };
   }
 
   function schedule(ms) {

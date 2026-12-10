@@ -25,11 +25,53 @@ export function params() {
   return { board: q.get('board'), probe: q.get('probe'), phone: q.get('phone') };
 }
 
+// The language a Pana saved for this person, null when none is set, or
+// undefined when we could not tell (an older host without get_language, an
+// error, or no answer within LANGUAGE_WAIT ms).
+export const LANGUAGE_WAIT = 2500;
+export async function savedLanguage(api, wait = LANGUAGE_WAIT) {
+  let timer = null;
+  try {
+    const r = await Promise.race([api.getLanguage(), new Promise((ok) => { timer = setTimeout(() => ok(null), wait); })]);
+    if (!r) return undefined;
+    return r.lang || null;
+  } catch {
+    return undefined;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// The last answer of get_language, kept in this browser so boot never waits
+// for it: 'none' when no language is set. localStorage may be closed to the frame.
+const LANG_KEY = 'whiteboard.lang.v1';
+export function cachedLanguage(store = globalThis.localStorage) {
+  try { return store?.getItem(LANG_KEY) || null; } catch { return null; }
+}
+// Only a real answer is kept: undefined (no answer) leaves the cache as it is.
+export function cacheLanguage(lang, store = globalThis.localStorage) {
+  if (lang === undefined) return;
+  try { store?.setItem(LANG_KEY, lang || 'none'); } catch { /* not kept */ }
+}
+
 export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
-  const lang = pickLanguage(navigator.languages || [navigator.language]);
+  const api = makeApi(trick);
+  // The person's saved language (set by their Pana) wins over the browser's.
+  // Known from an earlier visit: used at once and refreshed in the background
+  // (a change shows on the next open). First visit: asked, at most LANGUAGE_WAIT.
+  const cached = cachedLanguage();
+  let saved;
+  if (cached) {
+    saved = cached === 'none' ? null : cached;
+    savedLanguage(api).then(cacheLanguage);
+  } else {
+    saved = await savedLanguage(api);
+    cacheLanguage(saved);
+    saved = saved ?? null;
+  }
+  const lang = pickLanguage(navigator.languages || [navigator.language], saved);
   document.documentElement.lang = lang;
   const t = makeT(lang);
-  const api = makeApi(trick);
   const view = document.getElementById('view');
   const p = params();
   if (p.probe === '1') {

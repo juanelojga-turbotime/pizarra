@@ -16,6 +16,7 @@ import { initials } from '../format.js';
 import { openPanel } from './panel.js';
 import { confirmAction } from './confirm.js';
 import { toast, toastError } from './notices.js';
+import { baseColor } from '../colors.js';
 
 const LEAVE = new Set(['not_member', 'board_in_trash', 'identity_mismatch', 'not_found']);
 
@@ -51,8 +52,10 @@ function roleSelector(t, value, label, onChange, home, layers) {
   return el;
 }
 
-function avatar(name) {
-  return h('span', { className: 'pana-avatar pana-avatar--sm', 'aria-hidden': 'true' },
+function avatar(name, key, color) {
+  const c = color || (key ? baseColor(key) : '');
+  const tint = c ? ` board-who__avatar board-who__avatar--${c}` : '';
+  return h('span', { className: `pana-avatar pana-avatar--sm${tint}`, 'aria-hidden': 'true' },
     h('span', { className: 'pana-avatar__initials' }, initials(name)));
 }
 
@@ -155,7 +158,7 @@ export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
     const you = data.me === 'admin';
     const name = m.display_name || t('members.adminNoName');
     return h('li', { className: 'pana-list__item members-row' },
-      h('span', { className: 'pana-list__start' }, avatar(name)),
+      h('span', { className: 'pana-list__start' }, avatar(name, 'admin')),
       h('span', { className: 'pana-list__content' },
         h('span', { className: 'pana-list__title' }, you ? t('members.you', { name }) : name),
         h('span', { className: 'pana-list__description' }, t(m.owner ? 'members.adminOwner' : 'members.adminRole'))),
@@ -265,7 +268,7 @@ export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
       end.append(more);
     }
     return h('li', { className: 'pana-list__item members-row' },
-      h('span', { className: 'pana-list__start' }, avatar(name)),
+      h('span', { className: 'pana-list__start' }, avatar(name, null, m.color)),
       h('span', { className: 'pana-list__content' },
         h('span', { className: 'pana-list__title' }, you ? t('members.you', { name }) : name),
         desc ? h('span', { className: 'pana-list__description' }, desc) : null),

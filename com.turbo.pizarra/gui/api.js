@@ -101,6 +101,8 @@ export function makeApi(trick, { setTimer = setTimeout, clearTimer = clearTimeou
     housekeeping: () => call('event', 'housekeeping', {}),
     setAdminName: (displayName) => call('event', 'set_admin_name', { display_name: displayName }),
     setMyName: (displayName) => call('event', 'set_my_name', { display_name: displayName }),
+    getLanguage: () => call('query', 'get_language', {}),
+    setLanguage: (lang) => call('event', 'set_language', { lang: str(lang) }),
     // People are named by their Whiteboard person id. The email travels only in
     // add_person, from the Circle to the handler: nobody types it.
     setMember: (boardId, personId, role) => call('event', 'set_member', { board_id: boardId, person_id: personId, role }),

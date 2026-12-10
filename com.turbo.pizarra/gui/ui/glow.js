@@ -67,3 +67,27 @@ export function planReveal(changes, isNew, now, { step = REVEAL_STEP_MS, reduced
   if (ids.length < 2) return [];
   return ids.map((id, i) => ({ id, at: now + i * step }));
 }
+
+// One name per person: when several elements share a holder or editor (a
+// multi-select move, a batch), their name pill shows once. items:
+// [{person, box: {x, y, w, h}, alpha?}]. Answers [{person, box, anchor, alpha}]
+// with one entry per editor, in first-seen order: box is the box round them
+// all, anchor the box the name sits on, the topmost (then leftmost) of the
+// elements that are visible(box), so the name stays next to an element on
+// screen even when the elements are far apart.
+const above = (a, b) => a.y < b.y || (a.y === b.y && a.x < b.x);
+export function groupByPerson(items, visible = () => true) {
+  const groups = new Map();
+  for (const { person, box, alpha = 1 } of items) {
+    const k = editorKey(person);
+    const g = groups.get(k);
+    const seen = visible(box);
+    if (!g) { groups.set(k, { person, box: { ...box }, anchor: box, seen, alpha }); continue; }
+    if ((seen && !g.seen) || (seen === g.seen && above(box, g.anchor))) { g.anchor = box; g.seen = seen; }
+    const x = Math.min(g.box.x, box.x);
+    const y = Math.min(g.box.y, box.y);
+    g.box = { x, y, w: Math.max(g.box.x + g.box.w, box.x + box.w) - x, h: Math.max(g.box.y + g.box.h, box.y + box.h) - y };
+    g.alpha = Math.max(g.alpha, alpha);
+  }
+  return [...groups.values()].map(({ seen, ...g }) => g);
+}

@@ -14,7 +14,8 @@ import { shapePath } from './draw/shape.js';
 import { ANCHORS, anchorPoint } from './route.js';
 import { drawTableChrome } from './draw/table.js';
 import { drawVotes } from './draw/vote.js';
-import { glowAlpha } from '../ui/glow.js';
+import { glowAlpha, groupByPerson } from '../ui/glow.js';
+import { personColor } from '../colors.js';
 
 const SIDES = ['right', 'bottom', 'left', 'top'];
 
@@ -168,21 +169,24 @@ function lockBadge(ctx, b, tokens) {
   ctx.restore();
 }
 
-function tag(ctx, text, x, y, color, tokens) {
+function tag(ctx, text, x, y, pc, tokens) {
+  ctx.save();
   ctx.font = `600 11px ${tokens.font}`;
   const w = ctx.measureText(text).width + 10;
-  ctx.fillStyle = color;
+  ctx.fillStyle = pc.fill;
   ctx.beginPath();
   ctx.roundRect ? ctx.roundRect(x, y - 18, w, 16, 4) : ctx.rect(x, y - 18, w, 16);
   ctx.fill();
-  ctx.fillStyle = tokens.surface;
+  if (pc.pana) { ctx.setLineDash([3, 2]); ctx.strokeStyle = pc.solid; ctx.lineWidth = 1; ctx.stroke(); }
+  ctx.restore();
+  ctx.fillStyle = pc.ink;
   ctx.textBaseline = 'middle';
   ctx.fillText(text, x + 5, y - 10);
 }
 
 // A name pill outside the element: its bottom-left at (x, y). Small, quiet
 // and rounded: the editor's colour, a hairline lighter edge, a soft shadow.
-function pill(ctx, text, x, y, color, tokens) {
+function pill(ctx, text, x, y, pc, tokens) {
   ctx.save();
   ctx.font = `500 11px ${tokens.font}`;
   const w = Math.ceil(ctx.measureText(text).width) + 14;
@@ -195,15 +199,17 @@ function pill(ctx, text, x, y, color, tokens) {
   ctx.shadowBlur = 6;
   ctx.shadowOffsetY = 1;
   ctx.globalAlpha *= 0.94;
-  ctx.fillStyle = color;
+  ctx.fillStyle = pc.fill;
   path();
   ctx.fill();
   ctx.shadowColor = 'transparent';
-  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+  ctx.strokeStyle = pc.pana ? pc.solid : 'rgba(255,255,255,0.22)';
+  if (pc.pana) ctx.setLineDash([3, 2]);
   ctx.lineWidth = 1;
   path();
   ctx.stroke();
-  ctx.fillStyle = tokens.surface;
+  ctx.setLineDash([]);
+  ctx.fillStyle = pc.ink;
   ctx.textBaseline = 'middle';
   ctx.fillText(text, x + 7, y - hgt / 2 + 0.5);
   ctx.restore();
@@ -292,25 +298,35 @@ export function drawOverlay(ctx, cam, width, height, tokens, s) {
     return s.drag && s.drag.ids.has(el.id) ? { ...el, x: el.x + s.drag.dx, y: el.y + s.drag.dy } : el;
   };
 
-  // Others' holds.
+  // Others' holds. One name per holder, above the box round all they hold.
+  const heldTags = [];
   for (const [id, person] of s.held) {
     const el = s.store.get(id);
     if (!el) continue;
     const b = screenBox(cam, off(el), s);
-    const color = tokens.onTints[person.color] || tokens.accent;
+    const pc = personColor(person.color, person.via);
+    const color = pc.solid;
     const geo = el.type === 'arrow' && s.arrowGeo ? s.arrowGeo(el) : null;
-    if (geo) strokeRoute(ctx, cam, geo.points, color, 4);
+    ctx.save();
+    if (pc.pana) ctx.setLineDash([6, 4]);
+    if (geo) strokeRoute(ctx, cam, geo.points, pc.pana ? pc.light : color, 4);
     ctx.strokeStyle = color;
     ctx.lineWidth = 2;
     const g = frameGap(el) + 1;
     if (!geo) ctx.strokeRect(b.x - g, b.y - g, b.w + 2 * g, b.h + 2 * g);
-    tag(ctx, s.nameTag(person), b.x - g, b.y - g - 1, color, tokens);
+    ctx.restore();
+    heldTags.push({ person, box: { x: b.x - g, y: b.y - g - 1, w: b.w + 2 * g, h: b.h + 2 * g } });
+  }
+  const onScreen = (b) => b.x + b.w > 0 && b.y + b.h > 0 && b.x < width && b.y < height;
+  for (const { person, anchor } of groupByPerson(heldTags, onScreen)) {
+    tag(ctx, s.nameTag(person), anchor.x, anchor.y, personColor(person.color, person.via), tokens);
   }
 
   // Who is working on what: a soft drop shadow in the editor's colour under
   // the element, and their name in a small pill above its top-left corner.
   // A deleted element stays as a ghost (its last geometry) and fades out, so
-  // the viewer sees who removed it.
+  // the viewer sees who removed it. Several elements of one editor: one pill.
+  const glowTags = [];
   for (const [id, g] of s.glow) {
     const live = s.store.get(id);
     const el = live || g.ghost;
@@ -319,7 +335,8 @@ export function drawOverlay(ctx, cam, width, height, tokens, s) {
     const alpha = glowAlpha(g, s.now, { glowMs: GLOW_MS, ghostMs: GHOST_MS, reduced: !!s.reducedMotion });
     if (alpha <= 0) continue;
     const b = screenBox(cam, off(el), s);
-    const color = tokens.onTints[g.person.color] || tokens.accent;
+    const pc = personColor(g.person.color, g.person.via);
+    const color = pc.pana ? pc.light : pc.solid;
     ctx.save();
     ctx.globalAlpha = alpha;
     const geo = el.type === 'arrow' && s.arrowGeo && !g.ghost ? s.arrowGeo(el) : null;
@@ -338,7 +355,21 @@ export function drawOverlay(ctx, cam, width, height, tokens, s) {
       drawElement(ctx, el, z, tokens, s.layout, { authorLabel: s.authorLabel });
       ctx.restore();
     }
-    pill(ctx, s.nameTag(g.person), b.x, b.y - 6, color, tokens);
+    if (pc.pana && el.type !== 'arrow') {
+      ctx.save();
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = pc.solid;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(b.x - 3, b.y - 3, b.w + 6, b.h + 6);
+      ctx.restore();
+    }
+    ctx.restore();
+    glowTags.push({ person: g.person, box: b, alpha });
+  }
+  for (const { person, anchor, alpha } of groupByPerson(glowTags, onScreen)) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    pill(ctx, s.nameTag(person), anchor.x, anchor.y - 6, personColor(person.color, person.via), tokens);
     ctx.restore();
   }
 

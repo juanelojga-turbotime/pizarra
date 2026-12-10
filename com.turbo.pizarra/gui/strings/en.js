@@ -193,6 +193,7 @@ export default {
   'newboard.group': "Group",
   'members.groupManager': "Can manage ({group})",
   'list.people': "People",
+  'list.settings': "More",
   'list.emptyManagerTitle': "No boards yet",
   'list.emptyManager': "Make a board, then add people to it from its members panel.",
   'list.emptyPhone': "Open Whiteboard on a computer to make a board.",
@@ -470,6 +471,8 @@ export default {
   'vote.minutesHelp': "From 1 to {max} minutes. The vote ends by itself when the time is up, and everyone sees the results.",
   'vote.timeLeft': "{time} left",
   'vote.timeUp': "Time is up",
+  'vote.closing': "Everyone has voted. Closing in {n} s",
+  'vote.winners': "Winner: {names}",
 
   // Step 12: the shortcuts panel (ui/help.js)
   'help.title': "Shortcuts",

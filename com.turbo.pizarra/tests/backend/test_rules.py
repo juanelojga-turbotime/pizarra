@@ -291,12 +291,12 @@ class PeopleTest(BoardCase):
         self.ok(self.call("set_my_name", "event", payload={"display_name": "Ana"}, **ANA))
         admin = self.ok(self.call("list_people"))["people"]
         ana = [p for p in admin if p["email"] == "ana@example.com"][0]
-        self.assertEqual(set(ana), {"id", "email", "display_name", "joined", "admin", "manager", "source", "seen_at",
+        self.assertEqual(set(ana), {"id", "email", "display_name", "joined", "color", "admin", "manager", "source", "seen_at",
                                     "groups", "access_requested_at", "access_note", "manager_requested_at"})
         self.assertEqual(ana["id"], self.pid("ana@example.com"))
         self.assertRegex(ana["id"], r"^[A-Za-z0-9]{16}$")
         mia = self.ok(self.call("list_people", **MIA))["people"]
-        self.assertEqual(set(mia[0]), {"id", "display_name", "joined"},
+        self.assertEqual(set(mia[0]), {"id", "display_name", "joined", "color"},
                          "an owner sees the picker fields only: no email")
         self.assertEqual(len(admin), len(mia))
         cy = [p for p in mia if p["id"] == self.pid("cy@example.com")][0]

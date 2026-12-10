@@ -20,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 from core import clock, db, groups, housekeeping as hk, limits, presence, readtext, votes  # noqa: E402
-from core.caller import (admin_name, admin_only, board_role, is_admin, is_host_owner,  # noqa: E402
+from core.caller import (ADMIN_ID, admin_name, admin_only, board_role, is_admin, is_host_owner,  # noqa: E402
                          look_up_admin, manages_a_group, me, my_groups, need, norm_email, read_caller)
 from core.errors import Fail, check_text, internal  # noqa: E402
 from core.inputs import (board_id_of, is_board_id, is_element_id, loads, param, payload,  # noqa: E402
@@ -169,7 +169,7 @@ def board_row(id_, name, role, updated_at, element_count, group_id=None, group_n
 # The Members of the boards not in Trash, with each board's owner, for the
 # board cards' Member row (issue #115). The admin's form reads every board; a
 # guest's (GUEST_SEES) only the boards list_boards returns them.
-CARD_MEMBERS = ("SELECT m.board_id, p.id, p.display_name, m.role, p.caller_id, b.owner_id "
+CARD_MEMBERS = ("SELECT m.board_id, p.id, p.display_name, m.role, p.caller_id, b.owner_id, p.email "
                 "FROM members m JOIN people p ON p.id = m.person_id "
                 "JOIN boards b ON b.id = m.board_id WHERE b.deleted_at IS NULL")
 
@@ -180,16 +180,15 @@ def card_members(rows, me_id):
     """{board id: [{"name", "color"}]}: each board's Members without the caller,
     the Owner first, then Editors, then Viewers, each by name. The Admin and
     Group managers are not in the members table unless added, so they never
-    show. The colour is the person's presence colour (presence.color_of of
-    their Pana user, as "Who is here" gives it); a person who has not called
-    yet has no Pana user, so their person id stands in until they do."""
+    show. The colour is the person's own colour, from their email, as the
+    members panel, People and "Who is here" give it (person_color)."""
     by_board = {}
-    for board_id, pid, name, role, caller_id, owner_id in rows:
+    for board_id, pid, name, role, caller_id, owner_id, email in rows:
         if pid == me_id:
             continue
         rank = ROLE_ORDER["owner" if pid == owner_id else role]
         by_board.setdefault(board_id, []).append(
-            (rank, (name or "").lower(), pid, {"name": name or "", "color": presence.color_of(caller_id or pid)}))
+            (rank, (name or "").lower(), pid, {"name": name or "", "color": person_color(caller_id or pid, email)}))
     return {b: [m for *_, m in sorted(ms, key=lambda x: x[:3])] for b, ms in by_board.items()}
 
 
@@ -324,19 +323,27 @@ def read_board_text(caller):
 # `manager`, kept one Release for a GUI still open on 0.13.x: manages any Group.
 MANAGES = "EXISTS (SELECT 1 FROM group_people gp WHERE gp.person_id = p.id AND gp.manager = 1)"
 
-MEMBERS = ("SELECT p.id, p.display_name, m.role, " + MANAGES + ", p.caller_id IS NOT NULL "
+MEMBERS = ("SELECT p.id, p.display_name, m.role, " + MANAGES + ", p.caller_id IS NOT NULL, p.email "
            "FROM members m JOIN people p ON p.id = m.person_id WHERE m.board_id = ?")
 
 
-def member_out(person_id, name, role, manager, joined, owner_id):
-    """One member row. No email: the screen names people, it never shows an email."""
+def person_color(person_id, email):
+    """A person's own colour, the one presence gives them (before a board's
+    collision shift): from their email, so it is the same on every screen."""
+    return presence.color_of(presence.color_key(person_id, email))
+
+
+def member_out(person_id, name, role, manager, joined, owner_id, email=None):
+    """One member row. No email: the screen names people, it never shows an
+    email; `color` comes from it."""
     owner = person_id == owner_id
     return {"admin": False, "owner": owner, "id": person_id, "display_name": name,
-            "role": "owner" if owner else role, "manager": bool(manager), "joined": bool(joined)}
+            "role": "owner" if owner else role, "manager": bool(manager), "joined": bool(joined),
+            "color": person_color(person_id, email)}
 
 
 # The managers of a board's Group: fixed rows in the members panel (issue #78).
-GROUP_MANAGERS = ("SELECT p.id, p.display_name, p.caller_id IS NOT NULL, g.name FROM boards b "
+GROUP_MANAGERS = ("SELECT p.id, p.display_name, p.caller_id IS NOT NULL, g.name, p.email FROM boards b "
                   "JOIN groups g ON g.id = b.group_id "
                   "JOIN group_people gp ON gp.group_id = b.group_id AND gp.manager = 1 "
                   "JOIN people p ON p.id = gp.person_id WHERE b.id = ?")
@@ -363,14 +370,15 @@ def list_members(caller):
     fixed = sorted(({"admin": False, "owner": False, "group_manager": True, "id": pid,
                      "display_name": name, "group_name": group, "role": "group_manager",
                      "manager": True, "joined": bool(joined), "member": pid in on_board,
-                     "member_role": on_board.get(pid)}
-                    for pid, name, joined, group in managers if pid != owner_id), key=by_name)
+                     "member_role": on_board.get(pid), "color": person_color(pid, email)}
+                    for pid, name, joined, group, email in managers if pid != owner_id), key=by_name)
     shown = {m["id"] for m in fixed}
-    others = [member_out(*r, owner_id) for r in rows if r[0] not in shown]
+    others = [member_out(*r[:5], owner_id, email=r[5]) for r in rows if r[0] not in shown]
     owner = [m for m in others if m["owner"]]
     rest = sorted((m for m in others if not m["owner"]), key=by_name)
     admin_row = {"admin": True, "owner": owner_id is None, "id": None,
-                 "display_name": name_of_admin, "role": "admin", "manager": True, "joined": True}
+                 "display_name": name_of_admin, "role": "admin", "manager": True, "joined": True,
+                 "color": presence.color_of(ADMIN_ID)}
     return {"members": [admin_row] + fixed + owner + rest, "me": "admin" if mine is None else mine}
 
 
@@ -673,6 +681,40 @@ def set_my_name(caller):
     return {"display_name": name}
 
 
+# ---- Screen language (set by a Pana from its boss's most used chat language) ----
+LANGUAGES = ("en", "es", "pt")
+
+
+def language_key(conn, caller):
+    """The languages row key: 'admin' for the Host owner, else the People id."""
+    return ADMIN_ID if is_host_owner(caller) else me(conn, caller)["id"]
+
+
+def set_language(caller):
+    """The caller's screen language, for every board and the list. Any caller,
+    for themselves only. An empty lang clears it: the screen follows the browser."""
+    lang = str(payload("lang") or "").strip().lower()
+    if lang and lang not in LANGUAGES:
+        raise Fail("bad_input", "lang must be one of en, es, pt, or empty to clear it.")
+    with db.Opened() as conn:
+        with db.Write(conn):
+            key = language_key(conn, caller)
+            if lang:
+                conn.execute("INSERT OR REPLACE INTO languages (person_id, lang, set_at) VALUES (?, ?, ?)",
+                             (key, lang, int(clock.now())))
+            else:
+                conn.execute("DELETE FROM languages WHERE person_id = ?", (key,))
+    return {"lang": lang or None}
+
+
+def get_language(caller):
+    """The caller's screen language, or null when no Pana has set it."""
+    with db.Opened() as conn:
+        row = conn.execute("SELECT lang FROM languages WHERE person_id = ?",
+                           (language_key(conn, caller),)).fetchone()
+    return {"lang": row[0] if row else None}
+
+
 def board_owner(conn, board_id):
     """The owner's person id, or None when the admin owns the board."""
     return conn.execute("SELECT owner_id FROM boards WHERE id = ?", (board_id,)).fetchone()[0]
@@ -733,7 +775,7 @@ def put_member(conn, board_id, person_id, role):
     else:
         conn.execute("UPDATE members SET role = ? WHERE board_id = ? AND person_id = ?",
                      (role, board_id, person_id))
-    return {"member": member_out(person_id, name, role, manager, joined, None)}
+    return {"member": member_out(person_id, name, role, manager, joined, None, email=email)}
 
 
 def caller_id_of(conn, person_id):
@@ -791,7 +833,8 @@ def person_out(row, full, requests=False):
     The admin and Group managers (requests) also get an open access request
     (issue #81; null and '' when there is none)."""
     person_id, email, name, joined, source, seen, requested, note, manager, in_groups, admin = row
-    p = {"id": person_id, "display_name": name, "joined": bool(joined)}
+    p = {"id": person_id, "display_name": name, "joined": bool(joined),
+         "color": person_color(person_id, email)}
     if full:
         p.update({"email": email, "source": source, "seen_at": seen, "admin": bool(admin),
                   "groups": [{"id": g, "manager": bool(m)} for g, m in json.loads(in_groups or "[]")],
@@ -986,6 +1029,7 @@ def remove_person(caller):
             conn.execute("DELETE FROM group_people WHERE person_id = ?", (person_id,))
             conn.execute("UPDATE boards SET owner_id = NULL, owner_email = NULL WHERE owner_id = ?",
                          (person_id,))
+            conn.execute("DELETE FROM languages WHERE person_id = ?", (person_id,))
             conn.execute("DELETE FROM people WHERE id = ?", (person_id,))
     for board_id in boards:
         presence.remove(board_id, row[0])
@@ -1318,7 +1362,17 @@ def end_vote(caller):
 
 def vote(caller):
     element_id, delta, via = payload("element_id"), payload("delta"), payload("via")
-    return vote_call(caller, lambda conn, b, role: votes.cast(conn, b, caller, element_id, delta, via))
+
+    def act(conn, b, role):
+        votes.cast(conn, b, caller, element_id, delta, via)
+        # Everyone here who can vote has used all their votes: the round ends
+        # a little later by itself. One file per caller, whoever wrote it last
+        # (the person or their Pana); the read-only phone view cannot vote.
+        present = {d.get("caller", "") for d in presence.read_all(b) if not d.get("phone")}
+        present.discard("")
+        present.add(caller["id"])
+        votes.note_all_voted(conn, b, present)
+    return vote_call(caller, act)
 
 
 def clear_vote_results(caller):
@@ -1340,6 +1394,8 @@ CALLS = {
     "rename_board": (rename_board, "event"),
     "set_admin_name": (set_admin_name, "event"),
     "set_my_name": (set_my_name, "event"),
+    "set_language": (set_language, "event"),
+    "get_language": (get_language, "query"),
     "set_member": (set_member, "event"),
     "remove_member": (remove_member, "event"),
     "set_owner": (set_owner, "event"),

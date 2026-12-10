@@ -11,6 +11,7 @@ from helpers import BACKEND, TrickCase, load_module
 from test_rules import ANA, BEN, EVE, MIA, BoardCase
 
 sys.path.insert(0, BACKEND)
+from core import presence  # noqa: E402
 from core.presence import color_of  # noqa: E402
 
 
@@ -65,7 +66,10 @@ class MembersTest(BoardCase):
         r = self.members()
         self.assertEqual(r["me"], "admin")
         self.assertEqual(r["members"][0], {"admin": True, "owner": False, "id": None, "display_name": "Juan",
-                                           "role": "admin", "manager": True, "joined": True})
+                                           "role": "admin", "manager": True, "joined": True,
+                                           "color": presence.color_of("admin")})
+        for m in r["members"]:
+            self.assertIn(m["color"], presence.PALETTE, "every row has the person's colour")
         self.assertEqual([(m["id"], m["display_name"], m["role"], m["owner"], m["manager"], m["joined"])
                           for m in r["members"][1:]],
                          [(self.pid("mia@example.com"), "Mia M.", "owner", True, False, True),
@@ -149,10 +153,11 @@ class CardMembersTest(BoardCase):
 
     def test_colour_is_the_presence_colour(self):
         colours = {m["name"]: m["color"] for m in self.row()[self.board]}
-        self.assertEqual(colours["ana"], color_of(ANA["caller_id"]))
-        self.assertEqual(colours["Mia"], color_of(MIA["caller_id"]))
-        self.assertEqual(colours["Cy"], color_of(self.pid("cy@example.com")),
-                         "no Pana user yet: the person id stands in")
+        # The person's own colour, from their email, as everywhere else.
+        self.assertEqual(colours["ana"], color_of("ana@example.com"))
+        self.assertEqual(colours["Mia"], color_of("mia@example.com"))
+        self.assertEqual(colours["Cy"], color_of("cy@example.com"),
+                         "no Pana user yet: the email still gives the colour")
         for m in self.row()[self.board]:
             self.assertEqual(set(m), {"name", "color"}, "no ids or emails on the card")
 

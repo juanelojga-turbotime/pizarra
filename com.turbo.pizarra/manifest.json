@@ -232,6 +232,12 @@
         "image": "string"
       },
       "handler": "scripts/run.sh"
+    },
+    "set_language": {
+      "schema": {
+        "lang": "string"
+      },
+      "handler": "scripts/run.sh"
     }
   },
   "queries": {
@@ -305,6 +311,11 @@
       "params": {
         "board_ids": "string"
       },
+      "handler": "scripts/run.sh",
+      "returns": "object"
+    },
+    "get_language": {
+      "params": {},
       "handler": "scripts/run.sh",
       "returns": "object"
     }
