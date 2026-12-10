@@ -169,7 +169,7 @@ def board_row(id_, name, role, updated_at, element_count, group_id=None, group_n
 # The Members of the boards not in Trash, with each board's owner, for the
 # board cards' Member row (issue #115). The admin's form reads every board; a
 # guest's (GUEST_SEES) only the boards list_boards returns them.
-CARD_MEMBERS = ("SELECT m.board_id, p.id, p.display_name, m.role, p.caller_id, b.owner_id "
+CARD_MEMBERS = ("SELECT m.board_id, p.id, p.display_name, m.role, p.caller_id, b.owner_id, p.email "
                 "FROM members m JOIN people p ON p.id = m.person_id "
                 "JOIN boards b ON b.id = m.board_id WHERE b.deleted_at IS NULL")
 
@@ -180,16 +180,15 @@ def card_members(rows, me_id):
     """{board id: [{"name", "color"}]}: each board's Members without the caller,
     the Owner first, then Editors, then Viewers, each by name. The Admin and
     Group managers are not in the members table unless added, so they never
-    show. The colour is the person's presence colour (presence.color_of of
-    their Pana user, as "Who is here" gives it); a person who has not called
-    yet has no Pana user, so their person id stands in until they do."""
+    show. The colour is the person's own colour, from their email, as the
+    members panel, People and "Who is here" give it (person_color)."""
     by_board = {}
-    for board_id, pid, name, role, caller_id, owner_id in rows:
+    for board_id, pid, name, role, caller_id, owner_id, email in rows:
         if pid == me_id:
             continue
         rank = ROLE_ORDER["owner" if pid == owner_id else role]
         by_board.setdefault(board_id, []).append(
-            (rank, (name or "").lower(), pid, {"name": name or "", "color": presence.color_of(caller_id or pid)}))
+            (rank, (name or "").lower(), pid, {"name": name or "", "color": person_color(caller_id or pid, email)}))
     return {b: [m for *_, m in sorted(ms, key=lambda x: x[:3])] for b, ms in by_board.items()}
 
 

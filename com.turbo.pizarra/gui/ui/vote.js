@@ -255,6 +255,8 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, onTimeU
       if (canEdit()) btn(t('vote.clear'), 'secondary', clear);
     }
     const starter = running() && vote.started_by_name ? t('vote.startedBy', { name: vote.started_by_name }) : null;
+    // Everyone here has used all their votes: the round closes in a few seconds.
+    const closing = running() && typeof vote.closing_in === 'number' ? t('vote.closing', { n: vote.closing_in }) : null;
     // A timed round: "2:41 left", then "Time is up" until the pull brings the results.
     const secs = timeLeft();
     const phase = secs === null ? null : phaseOf(secs);
@@ -265,7 +267,7 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, onTimeU
         phase === 'up' ? t('vote.timeUp') : t('vote.timeLeft', { time: clockText(secs) }));
     clockEl = clock;
     const won = !running() && winners.size ? winnerLine() : null;
-    const parts = [line, starter, won].filter(Boolean).join(' · ');
+    const parts = [line, starter, closing, won].filter(Boolean).join(' · ');
     // How to vote: one short line under the counter, only while I vote.
     const how = !readOnly && running() && mode
       ? h('div', { className: 'pana-banner__description board-vote-bar__how' }, t('vote.how')) : null;

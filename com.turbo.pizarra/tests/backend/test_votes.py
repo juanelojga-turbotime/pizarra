@@ -352,7 +352,8 @@ class AutoEndTest(VoteCase):
         self.assertFalse(self.state(MIA).get("ended", False))
         v = self.ok(self.vote(self.b["id"], ANA))["vote"]
         self.assertFalse(v.get("ended", False), "the last vote can still be moved")
-        self.assertLessEqual(v["ends_in"], 10)
+        self.assertLessEqual(v["closing_in"], 10)
+        self.assertIsNone(v["ends_in"], "an untimed round shows no timer")
         self.grace_passes()
         v = self.state(ANA)
         self.assertTrue(v["ended"])
@@ -369,6 +370,17 @@ class AutoEndTest(VoteCase):
         self.ok(self.vote(self.b["id"], ANA))
         self.grace_passes()
         self.assertTrue(self.state(MIA)["ended"])
+
+    def test_a_deleted_element_gives_votes_back_and_keeps_the_round_open(self):
+        self.ok(self.start(ANA, each=1))
+        self.ok(self.vote(self.b["id"], MIA))
+        self.ok(self.vote(self.a["id"], ANA))
+        self.assertIsNotNone(self.state(ANA)["closing_in"])
+        self.ok(self.sync([delete(self.a["id"])], since=1, who=MIA))
+        self.grace_passes()
+        v = self.state(ANA)
+        self.assertFalse(v.get("ended", False))
+        self.assertIsNone(v["closing_in"])
 
     def test_a_person_whose_pana_wrote_last_still_counts(self):
         self.ok(self.start(ANA, each=1))

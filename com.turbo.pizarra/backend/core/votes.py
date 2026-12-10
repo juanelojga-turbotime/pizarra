@@ -32,13 +32,13 @@ def _round(conn, board_id):
     if row is None:
         return None
     ends_at = row[6]
-    if row[7] is not None:
-        # Everyone here has used all their votes: the round ends a little later.
-        grace_end = row[7] + limits.VOTE_GRACE_SECONDS
-        ends_at = grace_end if ends_at is None else min(ends_at, grace_end)
-    timed_out = ends_at is not None and clock.now() >= ends_at
+    # Everyone here has used all their votes: the round ends a little later.
+    closing_at = None if row[7] is None else row[7] + limits.VOTE_GRACE_SECONDS
+    now = clock.now()
+    timed_out = (ends_at is not None and now >= ends_at) or (closing_at is not None and now >= closing_at)
     return {"id": row[0], "prompt": row[1], "votes_each": row[2], "started_by": row[3],
-            "ended": row[4] is not None or timed_out, "cleared": bool(row[5]), "ends_at": ends_at}
+            "ended": row[4] is not None or timed_out, "cleared": bool(row[5]), "ends_at": ends_at,
+            "closing_at": closing_at}
 
 
 def _running(conn, board_id):
@@ -82,13 +82,17 @@ def state(conn, board_id, caller, role):
             "started_by_name": _starter_name(conn, r["started_by"]),
             "can_end": can_end(r, caller, role), "mine": mine,
             "left": max(0, r["votes_each"] - sum(mine.values())),
-            "ends_in": None if r["ends_at"] is None else max(0, int(r["ends_at"] - clock.now()))}
+            "ends_in": None if r["ends_at"] is None else max(0, int(r["ends_at"] - clock.now())),
+            "closing_in": None if r["closing_at"] is None else max(0, int(r["closing_at"] - clock.now()))}
 
 
 def note_all_voted(conn, board_id, present):
     """Marks the running round when every person present (caller ids) has used
     all their votes: it then ends VOTE_GRACE_SECONDS later, so a last vote can
-    still be moved. When someone has votes left again, the mark is cleared."""
+    still be moved. When someone has votes left again, the mark is cleared.
+    Checked on vote calls only, so pull stays read-only: someone who opens the
+    board during those seconds does not hold the round open (accepted: the
+    window is VOTE_GRACE_SECONDS)."""
     r = _round(conn, board_id)
     if r is None or r["ended"] or not present:
         return
@@ -110,10 +114,14 @@ def forget(conn, board_id, element_ids):
     if r is None or r["ended"]:
         return
     ids = list(element_ids)
+    dropped = 0
     for i in range(0, len(ids), 500):
         part = ids[i:i + 500]
-        conn.execute("DELETE FROM votes WHERE round_id = ? AND element_id IN (%s)"
-                     % ",".join("?" * len(part)), [r["id"]] + part)
+        dropped += conn.execute("DELETE FROM votes WHERE round_id = ? AND element_id IN (%s)"
+                                % ",".join("?" * len(part)), [r["id"]] + part).rowcount
+    if dropped:
+        # Votes went back to their voters: not everyone has voted any more.
+        conn.execute("UPDATE vote_rounds SET all_voted_at = NULL WHERE id = ?", (r["id"],))
 
 
 def votes_each_of(value):

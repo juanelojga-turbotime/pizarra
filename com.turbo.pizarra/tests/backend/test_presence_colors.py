@@ -28,3 +28,12 @@ class PresenceColors(unittest.TestCase):
         presence.assign_colors(files)
         self.assertEqual(files[0]["color"], presence.color_of("ana2@x.io"))
         self.assertNotEqual(files[1]["color"], files[0]["color"])
+
+    def test_two_who_kept_the_same_colour_are_told_apart(self):
+        files = [{"caller": "z", "key": "mia@x.io", "joined": 5, "sticky": True, "color": "red"},
+                 {"caller": "y", "key": "ana@x.io", "joined": 5, "sticky": True, "color": "red"},
+                 {"caller": "x", "key": "bo@x.io", "joined": 1, "sticky": True, "color": "teal"}]
+        presence.assign_colors(files)
+        self.assertEqual(files[2]["color"], "teal")
+        self.assertEqual(files[1]["color"], "red", "the same join time: the lower caller id keeps it")
+        self.assertNotIn(files[0]["color"], ("red", "teal"))

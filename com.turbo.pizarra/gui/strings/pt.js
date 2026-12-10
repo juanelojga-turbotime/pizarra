@@ -441,6 +441,7 @@ export default {
   'vote.minutesHelp': "De 1 a {max} minutos. A votação termina sozinha quando o tempo acaba, e todos veem os resultados.",
   'vote.timeLeft': "Faltam {time}",
   'vote.timeUp': "O tempo acabou",
+  'vote.closing': "Todos votaram. Fecha em {n} s",
   'vote.winners': "Vencedora: {names}",
   'help.title': "Atalhos",
   'help.subtitle': "No Mac, Cmd em vez de Ctrl. Só o que seu papel pode usar.",

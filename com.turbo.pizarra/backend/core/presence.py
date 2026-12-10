@@ -77,11 +77,17 @@ def assign_colors(files):
     gave it when the person joined, so nobody changes colour while they stay.
     A file without one (an older release's) gets one in join order (then
     caller id): a person whose colour is taken shifts to the next free one."""
-    used = {d["color"] for d in files if d.get("sticky") and d.get("color") in PALETTE}
     ordered = sorted(files, key=lambda d: (d.get("joined", d.get("seen", 0)), d.get("caller", "")))
+    used = set()
+    shift = []
     for data in ordered:
-        if data.get("sticky") and data.get("color") in PALETTE:
-            continue
+        if data.get("sticky") and data.get("color") in PALETTE and data["color"] not in used:
+            used.add(data["color"])
+        else:
+            # No colour yet, or two who joined at once kept the same one: the
+            # later joiner shifts, the same way for everyone viewing the board.
+            shift.append(data)
+    for data in shift:
         data["color"] = free_color(data.get("key") or data.get("caller", ""), used)
         used.add(data["color"])
     return files
