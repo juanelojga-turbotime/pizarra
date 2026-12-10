@@ -21,7 +21,7 @@ class CreateAndRenameTest(TrickCase):
         self.assertTrue(r["ok"], r)
         b = r["board"]
         self.assertRegex(b["id"], r"^[A-Za-z0-9]{16}$")
-        self.assertEqual((b["name"], b["role"], b["element_count"]), ("Planning, ñ", "admin", 0))
+        self.assertEqual((b["name"], b["role"], b["element_count"]), ("Planning, ñ", "host", 0))
         self.assertEqual(self.call("overview")["boards"], 1)
 
     def test_names_are_checked(self):
@@ -65,16 +65,17 @@ class MembersTest(BoardCase):
             self.ok(self.call("set_my_name", "event", payload={"display_name": name}, **who))
         r = self.members()
         self.assertEqual(r["me"], "admin")
-        self.assertEqual(r["members"][0], {"admin": True, "owner": False, "id": None, "display_name": "Juan",
-                                           "role": "admin", "manager": True, "joined": True,
+        self.assertEqual(r["members"][0], {"host": True, "owner": False, "id": None, "display_name": "Juan",
+                                           "role": "host", "joined": True,
                                            "color": presence.color_of("admin")})
         for m in r["members"]:
             self.assertIn(m["color"], presence.PALETTE, "every row has the person's colour")
-        self.assertEqual([(m["id"], m["display_name"], m["role"], m["owner"], m["manager"], m["joined"])
+        self.assertEqual([(m["id"], m["display_name"], m["role"], m["owner"], m["host"], m["joined"])
                           for m in r["members"][1:]],
                          [(self.pid("mia@example.com"), "Mia M.", "owner", True, False, True),
                           (self.pid("ana@example.com"), "Ana", "editor", False, False, True),
                           (self.pid("ben@example.com"), "Ben", "viewer", False, False, True)])
+        self.assertIsNone(r["group"], "No group")
         for m in r["members"]:
             self.assertNotIn("email", m, "no call shows a member's email")
         self.assertEqual(self.members(ANA)["me"], self.pid("ana@example.com"))
@@ -105,7 +106,7 @@ class MembersTest(BoardCase):
     def test_member_limit(self):
         with self.db() as conn:
             conn.executemany("INSERT INTO members (board_id, email, display_name, role) VALUES (?, ?, '', 'viewer')",
-                             [(self.board, "p%d@example.com" % i) for i in range(97)])
+                             [(self.board, "p%d@example.com" % i) for i in range(98)])  # with Ana and Ben: 100
         r = self.add("cy@example.com", "viewer")
         self.assertEqual(r["error"], "limit_reached")
         self.ok(self.add("ana@example.com", "viewer"))  # updating is still fine
@@ -122,7 +123,7 @@ class MembersTest(BoardCase):
         self.assertFalse(os.path.exists(path))
         r = self.call("get_board", params={"board_id": self.board, "cursor": ""}, **BEN)
         self.assertEqual(r["error"], "not_member")
-        self.assertEqual(self.ev("remove_member", {"board_id": self.board, "person_id": ben})["error"], "not_found")
+        self.ok(self.ev("remove_member", {"board_id": self.board, "person_id": ben}))  # no row: nothing changes
 
     def test_the_owner_manages_members(self):
         self.ok(self.add("cy@example.com", "viewer", who=MIA))
@@ -161,11 +162,13 @@ class CardMembersTest(BoardCase):
         for m in self.row()[self.board]:
             self.assertEqual(set(m), {"name", "color"}, "no ids or emails on the card")
 
-    def test_group_managers_who_are_not_members_are_left_out(self):
-        self.join("ben@example.com", manager=True)
+    def test_group_people_count_with_the_groups_role(self):
+        self.join("ben@example.com")
+        self.ok(self.ev("set_board_group", {"board_id": self.board, "group_id": self.start_group(),
+                                            "group_role": "viewer"}, MIA))
         self.ok(self.ev("remove_member", {"board_id": self.board, "person_id": self.pid("ben@example.com")}, MIA))
-        self.assertEqual(self.names(ANA), ["Mia", "Eve", "Cy"])
-        self.assertEqual(self.names(BEN), ["Mia", "ana", "Eve", "Cy"], "a manager sees the board's Members")
+        self.assertEqual(self.names(ANA), ["Mia", "Eve", "Ben", "Cy"], "Ben through the Group, as a Viewer")
+        self.assertEqual(self.names(BEN), ["Mia", "ana", "Eve", "Cy"])
 
     def test_a_board_shared_with_nobody_has_no_members(self):
         alone = self.ok(self.call("create_board", "event", payload={"name": "Mine"}, **MIA))["board"]["id"]
@@ -191,7 +194,7 @@ class GetBoardTest(BoardCase):
     def test_an_empty_board(self):
         r = self.get()
         self.assertEqual((r["board"]["name"], r["role"], r["as_of"], r["elements"], r["next_cursor"]),
-                         ("Retro", "admin", 0, [], None))
+                         ("Retro", "host", 0, [], None))
         self.assertEqual(self.get(who=MIA)["role"], "owner")
         self.assertEqual(self.get(who=BEN)["role"], "viewer")
 

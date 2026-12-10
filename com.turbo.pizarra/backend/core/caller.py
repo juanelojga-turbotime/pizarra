@@ -1,24 +1,24 @@
-"""Who is calling, the People list, and roles (whiteboard-backend.md, section 11).
+"""Who is calling, People, and Roles (whiteboard-backend.md, section 11).
 
-The platform sets TRICK_CALLER_* from a signed token; the guest's screen cannot
-fake them. TRICK_CALLER_ROLE=owner is the platform's word for the person who runs
-the host's Pana: in Whiteboard, the Host owner, always an admin. The Host owner
-is on every board, is not in `people` and is not a row in `members`.
+The platform sets TRICK_CALLER_* from a signed token; the Collaborator's screen
+cannot fake them. TRICK_CALLER_ROLE=owner is the platform's word for the person
+who hosts Whiteboard: the Host. The Host is on every board, is not in `people`
+and is not a row in `members`; their caller id is the fixed value "admin".
 
-Other admins (issue #122) are `people` rows with admin = 1. `me()` marks the
-caller as an admin once their row is found, so is_admin() is true for them from
-then on in the call; is_host_owner() is the check for code that relies on the
-Host owner having no People row.
+Admins (issue #122) are `people` rows with admin = 1, marked by the Host only.
+`me()` marks the caller as an Admin once their row is found, so is_admin() is
+true for them from then on in the call; is_host() is the check for the Host's
+own calls (Host-only calls, and code that relies on the Host having no row).
 
-A guest is found in `people` by their Pana user id. On their first call the
-email matches the row the admin added from the Circle and binds it to that user
-id, or a new row is added; after that the email plays no part. A guest is
-never asked for a name (issue #65): the row gets one when it is made or bound,
-from the host's Circle when app.py can read it, else from the email (email_name).
-Calls name a
-person by `people.id`. A board's owner is `boards.owner_id`; everyone else's
-role is their `members` row. A Group manager who is not the owner gets the role
-"group_manager" on every board of their Group (issue #76), ranked like owner.
+A Collaborator is found in `people` by their Pana user id. On their first call
+the email matches the row added from the Circle and binds it to that user id,
+or a new row is added; after that the email plays no part. Nobody is asked for
+a name (issue #65): the row gets one when it is made or bound, from the Host's
+Circle when app.py can read it, else from the email (email_name).
+
+A board's Role (step 17, 0.16.0), first that applies: Host, Admin, Owner
+(`boards.owner_id`), the person's own `members` row, the board's Group with
+`boards.group_role`, else not_member. There are no Group managers any more.
 
 hot.py imports this module, so it imports only what hot.py may (section 3).
 """
@@ -32,7 +32,7 @@ from core.errors import Fail
 from core import limits
 
 ADMIN_ID = "admin"
-RANK = {"viewer": 1, "editor": 2, "owner": 3, "group_manager": 3, "admin": 4}
+RANK = {"viewer": 1, "editor": 2, "owner": 3, "admin": 4, "host": 4}
 SEEN_EVERY = 60  # seconds between seen_at writes
 
 
@@ -52,21 +52,22 @@ def read_caller(environ=None):
     raise Fail("no_caller", "The platform gave no caller role.")
 
 
-def is_host_owner(caller):
-    """The person who runs the host's Pana. Always an admin; has no People row."""
+def is_host(caller):
+    """The person who hosts Whiteboard (TRICK_CALLER_ROLE=owner). Has no People row."""
     return caller["role"] == "owner"
 
 
 def is_admin(caller):
-    """The Host owner, or a guest whose People row says admin (issue #122). For a
-    guest this is true only once me() has found their row; run() and
+    """The Host, or a Collaborator whose People row says admin (issue #122). For a
+    Collaborator this is true only once me() has found their row; run() and
     board_role() see to that before any check."""
-    return is_host_owner(caller) or bool(caller.get("admin"))
+    return is_host(caller) or bool(caller.get("admin"))
 
 
-def admin_only(caller):
-    if not is_admin(caller):
-        raise Fail("admin_only", "Only the admin can do this.")
+def host_only(caller):
+    """Host-only calls (step 17): an Admin is refused like everyone else."""
+    if not is_host(caller):
+        raise Fail("host_only", "Only the Host can do this.")
 
 
 def norm_email(email):
@@ -152,7 +153,7 @@ def person(conn, caller, touch=True, name_for=None):
     passes a Circle lookup that never fails. Without it (hot.py) the name is
     email_name, and a nameless old row is left for the next app.py call.
     """
-    if is_host_owner(caller):
+    if is_host(caller):
         return {"id": None, "email": None, "caller_id": ADMIN_ID,
                 "display_name": admin_name(conn), "admin": True}
     email, caller_id = guest_key(caller)
@@ -191,53 +192,54 @@ def me(conn, caller, touch=True, name_for=None):
 def look_up_admin(conn, caller):
     """For a call that skips the People row (overview, probe): marks a guest as an
     admin from their row, if they have one, without adding or binding it."""
-    if not is_host_owner(caller) and caller.get("id"):
+    if not is_host(caller) and caller.get("id"):
         row = conn.execute("SELECT admin FROM people WHERE caller_id = ?", (caller["id"],)).fetchone()
         caller["admin"] = bool(row and row[0])
 
 
 def mark_admin(caller):
     """Sets caller["admin"] from the person found by me(). The Host owner always is."""
-    caller["admin"] = is_host_owner(caller) or bool(caller["person"].get("admin"))
+    caller["admin"] = is_host(caller) or bool(caller["person"].get("admin"))
 
 
-# One indexed query per call: the board, the caller's members row and, when they
-# manage the board's Group, their group_people row (whiteboard-backend.md, section 11).
-ROLE_OF = ("SELECT b.deleted_at, b.owner_id, m.role, gp.person_id IS NOT NULL FROM boards b "
+# One indexed query per call: the board, the caller's own members row and their
+# group_people row for the board's Group (none for "No group"; section 11).
+ROLE_OF = ("SELECT b.deleted_at, b.owner_id, m.role, b.group_role, gp.person_id IS NOT NULL "
+           "FROM boards b "
            "LEFT JOIN members m ON m.board_id = b.id AND m.person_id = ? "
-           "LEFT JOIN group_people gp ON gp.group_id = b.group_id AND gp.person_id = ? AND gp.manager = 1 "
+           "LEFT JOIN group_people gp ON gp.group_id = b.group_id AND gp.person_id = ? "
            "WHERE b.id = ?")
 
 
 def board_role(conn, caller, board_id, allow_trash=False, touch=True):
-    """The caller's role on a board: "admin", "owner", "group_manager", "editor"
-    or "viewer", or a Fail.
+    """The caller's Role on a board: "host", "admin", "owner", "editor" or
+    "viewer", or a Fail.
 
-    The owner is "owner". A manager of the board's Group is "group_manager", even
-    with a members row as editor or viewer: being added never takes rights away.
-    Anyone else is their members row. A guest who is none of these gets
-    not_member, whether or not the board exists, so a guest learns nothing about
-    the host's other boards.
+    First that applies: the Host, an Admin, the Owner, the person's own members
+    row (it decides over the Group's Role, up or down), the board's Group with
+    the board's group_role. A Collaborator who is none of these gets
+    not_member, whether or not the board exists, so they learn nothing about
+    other boards. The Host and Admins get not_found for a missing board.
     """
-    if not is_host_owner(caller):
-        me(conn, caller, touch)  # finds the guest, so a marked admin counts (hot.py too)
+    if not is_host(caller):
+        me(conn, caller, touch)  # finds the person, so a marked Admin counts (hot.py too)
     if is_admin(caller):
         row = conn.execute("SELECT deleted_at FROM boards WHERE id = ?", (board_id,)).fetchone()
         if row is None:
             raise Fail("not_found", "There is no such board.")
-        role = "admin"
+        role = "host" if is_host(caller) else "admin"
     else:
         person_id = me(conn, caller, touch)["id"]
         row = conn.execute(ROLE_OF, (person_id, person_id, board_id)).fetchone()
         if row is None:
             raise Fail("not_member", "You are not a member of this board.")
-        deleted_at, owner_id, member_role, manages = row
+        deleted_at, owner_id, member_role, group_role, in_group = row
         if owner_id is not None and owner_id == person_id:
             role = "owner"
-        elif manages:
-            role = "group_manager"
         elif member_role is not None:
             role = member_role
+        elif in_group:
+            role = group_role
         else:
             raise Fail("not_member", "You are not a member of this board.")
     if row[0] is not None and not allow_trash:
@@ -248,23 +250,3 @@ def board_role(conn, caller, board_id, allow_trash=False, touch=True):
 def need(role, minimum):
     if RANK[role] < RANK[minimum]:
         raise Fail("role_refused", "Your role on this board does not allow this.")
-
-
-def my_groups(conn, caller):
-    """The caller's Groups by name: [(id, name, manager)]. Every Group for the
-    admin, with manager True. Empty for a person in no Group."""
-    if is_admin(caller):
-        rows = conn.execute("SELECT id, name, 1 FROM groups ORDER BY name COLLATE NOCASE, id").fetchall()
-    else:
-        rows = conn.execute("SELECT g.id, g.name, gp.manager FROM groups g "
-                            "JOIN group_people gp ON gp.group_id = g.id AND gp.person_id = ? "
-                            "ORDER BY g.name COLLATE NOCASE, g.id", (me(conn, caller)["id"],)).fetchall()
-    return [(i, n, bool(m)) for i, n, m in rows]
-
-
-def manages_a_group(conn, caller):
-    """The admin, or a manager of at least one Group."""
-    if is_admin(caller):
-        return True
-    return conn.execute("SELECT 1 FROM group_people WHERE person_id = ? AND manager = 1 LIMIT 1",
-                        (me(conn, caller)["id"],)).fetchone() is not None

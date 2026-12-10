@@ -64,7 +64,7 @@ def _starter_name(conn, started_by):
 
 
 def can_end(r, caller, role):
-    return caller["id"] == r["started_by"] or role in ("owner", "group_manager", "admin")
+    return caller["id"] == r["started_by"] or role in ("owner", "admin", "host")
 
 
 def state(conn, board_id, caller, role):

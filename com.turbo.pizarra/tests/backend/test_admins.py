@@ -1,126 +1,111 @@
-"""Several admins (issue #122; whiteboard-backend.md, section 11): the Host owner
-marks people on the People list as admins, and any admin has every admin right,
-the hot path included. Through scripts/run.sh."""
-from test_access import ADMIN, BEN, CY, ED, MIA, AccessCase
-from test_rules import MinimumRoleTest
+"""Admins (issue #122, redesigned in step 17; whiteboard-backend.md, section 11):
+only the Host marks people on People as Admins; an Admin sees and manages every
+board, the hot path included, and nothing more: every Host-only call answers
+host_only. Through scripts/run.sh. The Admin column of the rights table is in
+test_rules.py."""
+from test_access import ADA, ANA, BEN, EVE, MIA, AccessCase
 
-ZOE = {"role": "guest", "email": "zoe@example.com", "caller_id": "user_zoe"}
-
-
-class MarkedAdminRoleTest(MinimumRoleTest):
-    """The whole minimum-role table again, with a guest marked admin in the
-    admin's column: every row the Host owner passes, she passes."""
-    ADMIN = ZOE
-
-    def setUp(self):
-        super().setUp()
-        self.ok(self.call("list_boards", **ZOE))
-        self.ok(self.ev("set_admin", {"person_id": self.pid("zoe@example.com"), "admin": True}))
+HOST_ONLY = {
+    "set_admin": lambda t: {"person_id": t.pid("eve"), "admin": True},
+    "add_person": lambda t: {"email": "zed@example.com", "display_name": "Zed"},
+    "set_person": lambda t: {"person_id": t.pid("eve"), "display_name": "E", "manager": False},
+    "remove_person": lambda t: {"person_id": t.pid("eve")},
+    "set_admin_name": lambda t: {"display_name": "Juan"},
+    "create_group": lambda t: {"name": "Clients"},
+    "rename_group": lambda t: {"group_id": t.design, "name": "Product"},
+    "delete_group": lambda t: {"group_id": t.ops},
+    "add_group_person": lambda t: {"group_id": t.ops, "person_ids": "[]", "circle_keys": "[]"},
+    "remove_group_person": lambda t: {"group_id": t.design, "person_id": t.pid("ana")},
+    "housekeeping": lambda t: {},
+}
 
 
 class AdminsTest(AccessCase):
-    """Cy, in no Group and on no board, is marked admin by the Host owner."""
-
-    def setUp(self):
-        super().setUp()
-        self.mark(CY, True)
-
-    def mark(self, who, admin, by=ADMIN):
-        return self.ok(self.ev("set_admin", {"person_id": self.pid(who), "admin": admin}, by))
+    def mark(self, name, admin, by=None):
+        return self.ok(self.ev("set_admin", {"person_id": self.pid(name), "admin": admin}, by))
 
     def refused(self, reply, error):
         self.assertFalse(reply.get("ok"), reply)
         self.assertEqual(reply["error"], error, reply)
 
     def test_set_admin_answers_the_person(self):
-        person = self.mark(ED, True)["person"]
-        self.assertEqual(person["id"], self.pid(ED))
-        self.assertTrue(person["admin"])
-        self.assertFalse(self.mark(ED, False)["person"]["admin"])
+        person = self.mark("eve", True)["person"]
+        self.assertEqual((person["id"], person["admin"]), (self.pid("eve"), True))
+        self.assertFalse(self.mark("eve", False)["person"]["admin"])
         self.refused(self.ev("set_admin", {"person_id": "Z" * 16, "admin": True}), "not_found")
 
-    def test_list_people_says_who_is_an_admin(self):
-        people = {p["id"]: p for p in self.ok(self.q("list_people"))["people"]}
-        self.assertTrue(people[self.pid(CY)]["admin"])
-        self.assertFalse(people[self.pid(MIA)]["admin"])
-        # Cy sees the full list, emails included, as the Host owner does.
-        mine = {p["id"]: p for p in self.ok(self.q("list_people", who=CY))["people"]}
-        self.assertEqual(mine[self.pid(MIA)]["email"], "mia@example.com")
+    def test_an_admin_or_a_collaborator_gets_host_only_from_every_host_only_call(self):
+        for name, payload in HOST_ONLY.items():
+            for who in (ADA, MIA):
+                with self.subTest(call=name, who=who["email"]):
+                    self.refused(self.ev(name, payload(self), who), "host_only")
+        for name in ("overview", "read_circle"):
+            for who in (ADA, MIA):
+                self.refused(self.call(name, **who), "host_only")
+        self.assertEqual(self.sql("SELECT admin FROM people WHERE email = 'eve@example.com'"), [(0,)])
 
-    def test_list_boards_tells_an_admin_from_the_host_owner(self):
-        host = self.ok(self.q("list_boards"))
-        self.assertTrue(host["is_admin"])
-        self.assertTrue(host["is_host_owner"])
-        self.assertIsNone(host["my_id"])
-        cy = self.ok(self.q("list_boards", who=CY))
-        self.assertTrue(cy["is_admin"])
-        self.assertFalse(cy["is_host_owner"])
-        self.assertEqual(cy["my_id"], self.pid(CY))
+    def test_an_admin_cannot_unmark_themself_or_another(self):
+        self.ok(self.call("list_boards", role="guest", email="zoe@example.com", caller_id="user_zoe"))
+        self.mark("zoe", True)
+        self.refused(self.ev("set_admin", {"person_id": self.pid("zoe"), "admin": False}, ADA), "host_only")
+        self.refused(self.ev("set_admin", {"person_id": self.pid("ada"), "admin": False}, ADA), "host_only")
 
-    def test_a_marked_admin_sees_every_board_and_all_of_trash(self):
-        boards = self.boards(CY)
-        for board_id in (self.plan, self.other, self.ops_plan):
-            self.assertEqual(boards[board_id]["role"], "admin")
-            self.assertEqual(self.role_on(board_id, CY), "admin")
-        self.ok(self.ev("delete_board", {"board_id": self.ops_plan}, BEN))
-        trash = [b["id"] for b in self.ok(self.q("list_trash", who=CY))["boards"]]
-        self.assertIn(self.ops_plan, trash)
-        self.ok(self.ev("restore_board", {"board_id": self.ops_plan}, CY))
+    def test_list_people_gives_emails_to_the_host_only(self):
+        host = {p["id"]: p for p in self.ok(self.call("list_people"))["people"]}
+        self.assertTrue(host[self.pid("ada")]["admin"])
+        self.assertFalse(host[self.pid("mia")]["admin"])
+        ada = {p["id"]: p for p in self.ok(self.call("list_people", **ADA))["people"]}
+        self.assertNotIn("email", ada[self.pid("mia")], "an Admin does not keep People")
 
-    def test_a_marked_admin_owns_the_boards_they_create(self):
-        board = self.ok(self.ev("create_board", {"name": "Cy's", "group_id": self.ops}, CY))["board"]
-        self.assertEqual(self.owner_of(board["id"]), self.pid(CY))
-        self.assertEqual(self.group_of(board["id"]), self.ops)
-        copy = self.ok(self.ev("duplicate_board", {"board_id": self.plan, "name": "Copy"}, CY))["board"]
-        self.assertEqual(self.owner_of(copy["id"]), self.pid(CY))
-        # The Host owner's boards still have no owner row.
-        self.assertIsNone(self.owner_of(self.other))
+    def test_an_admin_sees_and_manages_every_board_and_all_of_trash(self):
+        eve = self.ok(self.ev("create_board", {"name": "Eve's"}, EVE))["board"]["id"]
+        boards = self.boards(ADA)
+        self.assertEqual({b["role"] for b in boards.values()}, {"admin"})
+        self.assertLessEqual({self.board, eve}, set(boards))
+        self.assertEqual(self.role(ADA, eve), "admin")
+        self.ok(self.ev("rename_board", {"board_id": eve, "name": "Renamed"}, ADA))
+        self.ok(self.ev("set_member", {"board_id": eve, "person_id": self.pid("ben"), "role": "viewer"}, ADA))
+        self.ok(self.ev("delete_board", {"board_id": eve}, EVE))
+        self.assertIn(eve, [b["id"] for b in self.ok(self.call("list_trash", **ADA))["boards"]])
+        self.ok(self.ev("restore_board", {"board_id": eve}, ADA))
 
-    def test_a_marked_admin_manages_every_group(self):
-        groups = self.ok(self.q("list_groups", who=CY))["groups"]
-        every = {g["id"] for g in self.ok(self.q("list_groups"))["groups"]}
-        self.assertEqual({g["id"] for g in groups}, every)
-        self.assertLessEqual({self.design, self.ops}, every)
-        self.assertTrue(all(g["manager"] for g in groups))
-        new = self.ok(self.ev("create_group", {"name": "Clients"}, CY))["group"]["id"]
-        self.ok(self.ev("add_group_person", {"group_id": new, "person_ids": '["%s"]' % self.pid(ED)}, CY))
-        self.ok(self.ev("set_group_manager", {"group_id": new, "person_id": self.pid(ED), "manager": True}, CY))
-        # Only an admin takes another Group manager out.
-        self.ok(self.ev("remove_group_person", {"group_id": self.design, "person_id": self.pid(MIA)}, CY))
+    def test_an_admin_owns_the_boards_they_create_and_their_copies(self):
+        b = self.ok(self.ev("create_board", {"name": "Ada's", "group_id": self.ops}, ADA))["board"]["id"]
+        copy = self.ok(self.ev("duplicate_board", {"board_id": self.board, "name": "Copy"}, ADA))["board"]["id"]
+        self.assertEqual(self.sql("SELECT owner_id FROM boards WHERE id IN (?, ?)", (b, copy)),
+                         [(self.pid("ada"),), (self.pid("ada"),)])
+        vias = {x["id"]: x["via"] for x in self.boards(ADA).values()}
+        self.assertEqual((vias[b], vias[copy], vias[self.board]), ("owner", "owner", "all"))
 
-    def test_a_marked_admin_runs_the_host_calls(self):
-        self.ok(self.ev("set_admin_name", {"display_name": "Juan"}, CY))
-        self.ok(self.ev("housekeeping", {}, CY))
-        self.ok(self.q("overview", who=CY))
+    def test_the_hot_path_knows_an_admin_by_their_own_name(self):
+        pull = {"board_id": self.board, "since_version": "0", "presence": ""}
+        self.assertEqual(self.ok(self.call("pull", params=pull, **ADA))["role"], "admin")
+        self.ok(self.ev("sync", {"board_id": self.board, "since_version": 0, "changes": "[]", "presence": ""}, ADA))
+        seen = self.ok(self.call("pull", params=pull, **ANA))
+        self.assertEqual({p["caller"]: p["name"] for p in seen["presence"]}["user_ada"], "Ada")
 
-    def test_any_admin_marks_unmarks_and_removes_another(self):
-        self.mark(ED, True, by=CY)
-        self.mark(CY, False, by=ED)
-        self.refused(self.ev("create_group", {"name": "Nope"}, CY), "admin_only")
-        self.mark(CY, True, by=ED)
-        self.ok(self.ev("remove_person", {"person_id": self.pid(ED)}, CY))
-        self.assertEqual(self.sql("SELECT COUNT(*) FROM people WHERE email = 'ed@example.com'")[0][0], 0)
-
-    def test_an_admin_can_unmark_themself(self):
-        self.mark(CY, False, by=CY)
-        self.refused(self.ev("set_admin", {"person_id": self.pid(CY), "admin": True}, CY), "admin_only")
-
-    def test_only_an_admin_marks_admins(self):
-        for who in (MIA, ED):
-            self.refused(self.ev("set_admin", {"person_id": self.pid(ED), "admin": True}, who), "admin_only")
-
-    def test_the_hot_path_knows_a_marked_admin_by_their_own_name(self):
-        r = self.ok(self.q("pull", {"board_id": self.ops_plan, "since_version": "0", "presence": ""}, CY))
-        self.assertEqual(r["role"], "admin")
-        self.ok(self.ev("sync", {"board_id": self.ops_plan, "since_version": 0, "changes": "[]",
-                                 "presence": ""}, CY))
-        seen = self.ok(self.q("pull", {"board_id": self.ops_plan, "since_version": "0", "presence": ""}, BEN))
-        names = {p["caller"]: p["name"] for p in seen["presence"]}
-        self.assertEqual(names["user_cy"], "Cy")
-
-    def test_unmarking_takes_effect_on_the_next_call(self):
-        self.mark(CY, False)
-        self.refused(self.q("pull", {"board_id": self.ops_plan, "since_version": "0", "presence": ""}, CY),
+    def test_unmarking_takes_effect_on_the_next_call_pull_and_sync_included(self):
+        own = self.ok(self.ev("create_board", {"name": "Ada's"}, ADA))["board"]["id"]
+        self.ok(self.ev("set_member", {"board_id": self.board, "person_id": self.pid("ada"), "role": "viewer"}, MIA))
+        eve = self.ok(self.ev("create_board", {"name": "Eve's"}, EVE))["board"]["id"]
+        self.mark("ada", False)
+        self.refused(self.call("pull", params={"board_id": eve, "since_version": "0", "presence": ""}, **ADA),
                      "not_member")
-        self.assertNotIn(self.ops_plan, self.boards(CY))
-        self.refused(self.q("overview", who=CY), "admin_only")
+        self.refused(self.ev("sync", {"board_id": eve, "since_version": 0, "changes": "[]", "presence": ""}, ADA),
+                     "not_member")
+        self.assertEqual({b: r["role"] for b, r in self.boards(ADA).items()}, {own: "owner", self.board: "viewer"},
+                         "she keeps her own boards and rows")
+        self.assertFalse(self.ok(self.call("list_boards", **ADA))["is_admin"])
+
+    def test_the_host_removes_an_admin(self):
+        b = self.ok(self.ev("create_board", {"name": "Ada's"}, ADA))["board"]["id"]
+        self.assertEqual(self.ok(self.ev("remove_person", {"person_id": self.pid("ada")}))["boards"], 1)
+        self.assertEqual(self.sql("SELECT owner_id FROM boards WHERE id = ?", (b,)), [(None,)])
+        r = self.ok(self.call("list_boards", **ADA))
+        self.assertEqual((r["boards"], r["is_admin"]), ([], False), "back as a Collaborator with no access")
+
+
+class BenIsUntouchedTest(AccessCase):
+    def test_a_collaborator_is_no_admin(self):
+        r = self.ok(self.call("list_boards", **BEN))
+        self.assertEqual((r["is_host"], r["is_admin"]), (False, False))
