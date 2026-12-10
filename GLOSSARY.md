@@ -93,7 +93,7 @@ _Avoid_: Reader, spectator, observer
 ### Working together and releases
 
 **Voting round**:
-A time on one **Board** when everyone on it places a set number of **Votes** on the **Elements** they prefer. Only one runs per Board at a time. Totals stay hidden until it ends. It may have a time limit (3 minutes unless changed); then it ends by itself at zero.
+A time on one **Board** when everyone on it places a set number of **Votes** on the **Elements** they prefer. Only one runs per Board at a time. Totals stay hidden until it ends. It may have a time limit (3 minutes unless changed); then it ends by itself at zero. It also ends by itself 10 seconds after everyone on the Board has used all their Votes. The Element or Elements with the most Votes are its winners.
 _Avoid_: Poll, session (alone), voting session
 
 **Vote**:

@@ -1,6 +1,6 @@
 # Whiteboard: technical design for the MVP
 
-Status: draft for Juan, 4 Dec 2026. No code yet. Updated the same evening for the smaller MVP agreed after the planning meeting with Ramírez's side. Updated 5 Dec 2026 with the trick platform facts from the pana-system-design repo (manifest, handlers, SDK, host, frame), and again the same day to match the backend design. Updated 7 Dec 2026 to match the frontend design, and again the same day for the FigJam design review: the selection lock, the admin and owner roles, voting, and no templates in the MVP.
+Status: draft for Juan, 4 Dec 2026. No code yet. Updated the same evening for the smaller MVP agreed after the planning meeting with Ramírez's side. Updated 5 Dec 2026 with the trick platform facts from the pana-system-design repo (manifest, handlers, SDK, host, frame), and again the same day to match the backend design. Updated 7 Dec 2026 to match the frontend design, and again the same day for the FigJam design review: the selection lock, the admin and owner roles, voting, and no templates in the MVP. Updated 10 Dec 2026 for 0.15.5 (#135): people colours, each person's saved language and Portuguese, and voting rounds that close by themselves.
 
 This file says how the MVP is built. What the MVP does is in `whiteboard-product.md`, section 6. If the two disagree about behaviour, the product document wins. The order of the build steps is in `whiteboard-plan.md`. There are no build prompts: Claude Code writes the code directly (decided 7 Dec 2026).
 
@@ -51,7 +51,7 @@ The GUI runs in an iframe in Pana's panel and talks to the handlers through the 
 
 The full file list and the rules for each module are in `whiteboard-frontend.md`, section 3. In short:
 
-- `app.js`: boot, language, theme, routing between the board list and a board. Reads `?board=<id>` on boot, treats it as untrusted, and looks the id up. Opening a board is a `history.pushState`, so Pana shows its Back button; going back in code uses `navigation.back()`, never `history.back()`.
+- `app.js`: boot, language (the person's saved one, section 8), theme, routing between the board list and a board. Reads `?board=<id>` on boot, treats it as untrusted, and looks the id up. Opening a board is a `history.pushState`, so Pana shows its Back button; going back in code uses `navigation.back()`, never `history.back()`.
 - `api.js`: one wrapper per query and event. Turns both a thrown error and `{"ok": false}` into one error. Handles "refused", "host offline" (504 or no answer) and "share ended" (410; the SDK tells Pana, which closes the trick).
 - `store.js`: the board's elements in memory, by id, with their board versions. Holds my unsent changes and applies them on top of what the server sends.
 - `sync.js`: the polling loop (`pull`), sending changes (`sync`), and the retry of unsent changes.
@@ -62,7 +62,8 @@ The full file list and the rules for each module are in `whiteboard-frontend.md`
 - `phone.js`: the read-only phone view.
 - `png.js`: PNG export, and the board card thumbnail drawn with the same scene code.
 - `thumbs.js`: the board card thumbnails in the list: the cache by board id and `thumb_version`, loading in batches of 20, and "Refresh thumbnail" (issue #117).
-- `strings/en.js`, `strings/es.js`.
+- `colors.js`: the ten people colours (section 5), the same list as the back end's.
+- `strings/en.js`, `strings/es.js`, `strings/pt.js`.
 
 ## 3. Design system
 
@@ -92,7 +93,7 @@ meta(key, value)
 host(display_name)                      -- the Host owner's display name
 boards(id, name, created_at, version, floor_version, element_count, deleted_at, owner_email, owner_id, group_id)
 people(email, caller_id, display_name, manager, source, added_at, seen_at, id, manager_requested_at,
-       access_requested_at, access_note)
+       access_requested_at, access_note, admin)
     source: visit | circle
 groups(id, name, created_at)
 group_people(group_id, person_id, manager)
@@ -101,9 +102,11 @@ members(board_id, email, caller_id, display_name, role, person_id)
     role: editor | viewer
 elements(board_id, id, type, data, z, version, updated_by, via, updated_at, deleted)
 templates(id, name, data, created_by, created_at)      -- from 001, unused in the MVP
-vote_rounds(id, board_id, prompt, votes_each, started_by, started_at, ended_at, cleared)
+vote_rounds(id, board_id, prompt, votes_each, started_by, started_at, ended_at, cleared, ends_at, all_voted_at)
 votes(round_id, voter, element_id, count)
 thumbnails(board_id, image, type, board_version, saved_at)   -- one picture per board (issue #117)
+languages(person_id, lang, set_at)      -- each person's screen language (migration 009, #135)
+    lang: en | es | pt; person_id is people.id, or 'admin' for the Host owner
 ```
 
 - `boards.version` is a counter. Each `sync` call that changes something takes the next number, shared by all its changes.
@@ -117,7 +120,8 @@ thumbnails(board_id, image, type, board_version, saved_at)   -- one picture per 
 - **Other admins** are people rows with `admin = 1`. They have every admin right, on every call, and keep their own person id, name and caller id; boards they create are theirs (`owner_id` is their person id).
 - **A board's owner** is `boards.owner_id`, the person id of a `members` row with role `editor`; null means the Host owner owns the board. A handover changes only this column. `members.role` keeps its two values because migrations only add.
 - **Thumbnails** (migration 008, issue #117). One small picture per board (WebP or JPEG, at most 32 KB), drawn in a browser and stored with the Board version it shows. Trash keeps it; the final delete removes it (`ON DELETE CASCADE`). A rollback to 0.15.x ignores the table.
-- **Votes** are stored with their voter, so votes left can be counted, but no call returns who voted for what. A board keeps at most one round: the running one, or the last ended one with its results.
+- **Languages** (migration 009, #135, 9 Dec 2026). One row per person who has a saved screen language. A person's Pana sets it with `set_language`; with no row, the screen follows the browser. `remove_person` deletes the row. A rollback to 0.15.4 or earlier ignores the table.
+- **Votes** are stored with their voter, so votes left can be counted, but no call returns who voted for what. A board keeps at most one round: the running one, or the last ended one with its results. A round ends by itself at `ends_at` (its time limit), or 10 seconds after `all_voted_at`, when everyone on the board had used all their votes (migration 009, 0.15.5); nothing is written when it ends that way.
 - `elements.version` is the board version at which the element last changed.
 - `elements.deleted` is a flag, not a row delete, so a deletion can travel through `sync`. These tombstones are removed after 24 hours; `boards.floor_version` then rises, and a client further behind is told to reload.
 - `elements.z` is a fractional index, so two people inserting between the same neighbours do not collide.
@@ -188,7 +192,7 @@ The manifest has only `string`, `integer`, `number` and `boolean` fields, with n
 
 ### Presence file contents
 
-One file per person, written only by that person's calls: caller id, display name, colour, `holding` (each held id with when it was first held), last seen. When the change came from a Pana: `via: "pana"` and a short note such as "added 20 items", kept for a few seconds. No cursor positions in the MVP.
+One file per person, written only by that person's calls: caller id, display name, colour, `holding` (each held id with when it was first held), last seen, and since 0.15.5 what the colour hashes, when the visit started and whether the person is on the phone view. The colour is one of ten people colours, not the nine content tints. It comes from the person's email, so it is the same on every board and screen; on one board a person whose colour is taken gets the next free one and keeps it for the visit (`whiteboard-backend.md`, section 9). Past ten people, colours repeat. When the change came from a Pana: `via: "pana"` and a short note such as "added 20 items", kept for a few seconds. No cursor positions in the MVP.
 
 ### Your own changes first
 
@@ -239,7 +243,7 @@ The full rights table is in `whiteboard-product.md`, section 3. Roles rank viewe
 | Call | Minimum role |
 |---|---|
 | `pull`, `get_board`, `read_board_text`, `list_members`, `vote` | viewer |
-| `list_boards`, `set_my_name`, `request_access`, `list_groups` | anyone who can reach the trick (`list_groups` lists only the caller's own Groups, all for the admin) |
+| `list_boards`, `set_my_name`, `get_language`, `set_language`, `request_access`, `list_groups` | anyone who can reach the trick (`list_groups` lists only the caller's own Groups, all for the admin; the language is the caller's own) |
 | `create_board` | a member of the chosen Group, or the admin |
 | `list_people` | a Group manager, the owner of a live board, or the admin |
 | `add_group_person`, `remove_group_person`, `dismiss_access_request` | a manager of that Group, or the admin (`dismiss_access_request`: any Group manager; `remove_group_person` on another Group manager: the admin only) |
@@ -264,7 +268,7 @@ The full rights table is in `whiteboard-product.md`, section 3. Roles rank viewe
 
 | Call | Inputs | Returns |
 |---|---|---|
-| `pull` (query) | board_id, since_version, presence | changes, version, role, presence, me, holding, vote, reload |
+| `pull` (query) | board_id, since_version, presence | changes, version, role, presence, me, holding, my_color, pana_names, vote, reload |
 | `sync` (event) | board_id, since_version, changes, presence | as `pull`, plus refused and ids |
 | `list_boards` | none | boards the caller belongs to or manages through a Group, with role, the board's Group (id and name), its Members for the card (issue #115) and `thumb_version`, the Board version of its thumbnail or null (issue #117); how many of the caller's boards are in Trash; whether the caller is an admin, and whether they are the Host owner; the caller's Groups (id, name, whether they manage it); the Host owner's name (a person in no Group is told to ask the admin by that name, issue #81); whether the caller has asked for access, and for the admin and Group managers how many people are asking |
 | `get_board` | board_id, cursor | a page of elements, plus the caller's role; repeated until done so each reply stays under about 1.5 MB |
@@ -288,6 +292,7 @@ The full rights table is in `whiteboard-product.md`, section 3. Roles rank viewe
 | `clear_vote_results` | board_id | ok |
 | `set_admin_name` | display_name | ok; admin only |
 | `set_my_name` | display_name | ok; a guest's own name in `people`. The GUI no longer asks for it: the back end names every guest (issue #65) |
+| `set_language` | lang (`en`, `es`, `pt`, or empty to clear) | lang; the caller's own screen language, sent by their Pana (0.15.5, #135) |
 | `list_people` (query) | none | the People list: person id, name, joined; for an admin also email, each person's Groups and whether they are an admin; for the admin and Group managers also the access requests (`access_requested_at`, `access_note`); plus `circle` (the host's Circle people not on the list: an opaque key and a name, the email for the admin only) and `circle_ok`; a Group manager, the admin, or the owner of a live board |
 | `add_person` | email, display_name | the person; adds someone from the Circle (the email comes from `read_circle`); safe to repeat; admin only |
 | `set_person` | person_id, display_name | the person; updates the name (an empty name keeps the stored one); admin only. A `manager` input is ignored from 0.14.0 |
@@ -304,20 +309,21 @@ The full rights table is in `whiteboard-product.md`, section 3. Roles rank viewe
 | `remove_person` | person_id | ok; takes the person off every board and out of every Group, their boards go to the Host owner; any admin, other admins included; admin only |
 | `read_circle` (query) | none | the host's Circle (name, email), marking who is already in `people`; admin only |
 | `overview` (query) | none | schema version and counts, for Backstage's health check; admin only |
+| `get_language` (query) | none | lang, or null when none is saved (0.15.5, #135) |
 | `housekeeping` | none | what it removed; admin only, called by a weekly routine |
 
 - Every call except `pull` and the read-only queries is an event; `list_boards`, `get_board`, `read_board_text`, `list_members`, `list_people`, `read_circle`, `list_trash` and `overview` are queries, and so are `list_groups` and `get_thumbnails`. `list_boards` also writes a little: it adds a guest to `people` on their first visit.
 - `read_circle` calls the Circle trick's `get_circle` query on the host, over HTTP on the same machine (`pana-platform.md`, section 3). It is not documented for tricks, so a failure answers `circle_unavailable` and the People list still fills on first visits.
 - Lists and objects as inputs (`changes`, `presence`) are one `string` field holding JSON. Query inputs are strings; numbers are parsed in the handler. See section 5, "Field types".
 - There are no template calls in the MVP. Pana makes a retro or a brainstorm with ordinary changes through `sync`, from the two recipes in the skill doc.
-- While a round runs, `pull` and `sync` carry only the caller's own votes and votes left; after it ends, only totals. Details: `whiteboard-backend.md`, section 10, "Voting".
+- While a round runs, `pull` and `sync` carry only the caller's own votes and votes left, the seconds left (`ends_in`) and, once everyone has voted, the seconds until it closes (`closing_in`); after it ends, only totals. Details: `whiteboard-backend.md`, section 10, "Voting".
 - A Pana uses the same calls. To add many elements it sends them in one `sync` call, split into several calls so each `changes` field stays under about 100 KB.
 
 ## 8. Screens and devices
 
 - **Phone or computer.** Pana gives no flag. Use `pointer: coarse` and `hover: none`, whatever the panel width (Juan, 8 Dec 2026, step 12). Touch without a mouse gets the read-only phone view. A mouse or trackpad gets the full editor, even in the half-width panel.
 - **Phone view.** Board list, a board, pan, pinch zoom, Fit, links. No tools. A Banner says "Best on a computer". It still polls, so it shows live changes.
-- **Language.** `whiteboard-product.md` says the interface follows the person's Pana language setting. How a trick reads that setting is **unknown**; the design system's rule is to pick from `navigator.languages`. Until the first build step finds out, use `navigator.languages`: Spanish if it comes first, else English.
+- **Language.** English, Spanish and Portuguese. Since 0.15.5 (#135) each person has their own saved language: their Pana sets it with `set_language`, from the language its person chats in most, and the GUI reads it with `get_language` at boot, keeping the last answer in the browser so later visits do not wait. With none saved, the first browser language Whiteboard has (`navigator.languages`), else English. This goes past the design system's rule (browser language only, no stored language; `pana-platform.md`, section 2): a trick still cannot read Pana's own language setting, so the person's Pana tells Whiteboard instead. There is no picker in Whiteboard. Details: `whiteboard-frontend.md`, sections 4 and 18.
 - **Hidden frame.** Closing the trick hides its frame but keeps it running. Polling slows while `document.hidden` (section 5).
 - **Window sizes.** The editor works in Pana's half-screen panel, in Pana's "Expand" view and at full browser width. Pana's panel can also be dragged to about three quarters. The toolbar and popovers stay usable at the narrowest.
 - **Shortcuts.** Listen on the trick's document, and give a key to the board when the board area, the page itself or a button of the board's own chrome has the focus, never a text field, the editor, a dialog or a menu (issue #36; `whiteboard-frontend.md`, section 10, "Keys"). The SDK takes Cmd or Ctrl plus K for Pana's command palette, so Whiteboard never binds it. **Unknown** which other keys Pana takes first. Every shortcut also has a button. Shift plus 1 is fit; "?" opens the shortcuts panel. Tab indents a list line while typing, except in a table cell, where it moves to the next cell.

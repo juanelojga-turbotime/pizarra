@@ -99,7 +99,7 @@ Step 1 measures the real cap on the host.
 
 ## 5. The steps
 
-Each step lists what it builds, the gates or checks it settles, its size, and "Done when". Every "Done when" also includes: `tests/run.sh` passes locally and in GitHub Actions; `SKILL.md` describes what the step added; the strings exist in English and Spanish; both themes work; any platform fact found is written into `pana-platform.md`.
+Each step lists what it builds, the gates or checks it settles, its size, and "Done when". Every "Done when" also includes: `tests/run.sh` passes locally and in GitHub Actions; `SKILL.md` describes what the step added; the strings exist in English and Spanish (and Portuguese, from 0.15.5); both themes work; any platform fact found is written into `pana-platform.md`.
 
 ### Step 1. Probe (0.1.1, S)
 
@@ -377,6 +377,45 @@ The parts are sub-issues of #73, except part 7 (#122). Each waits for the one be
 - **Open.** Whether an access request should later also wake the host's Pana (`/_api/notify`; product document, section 11, item 12); off in 0.14.x (part 6). A Group member cannot ask to become a Group manager through Whiteboard; they ask the admin directly (part 6 took the proposed answer).
 - **Merged:** not yet.
 
+### Step 16. Board cards: thumbnails and Members (0.15.0, M)
+
+Added on 9 Dec 2026 from the Whiteboard retro (issues #100 and #105; joint spec #109, decided by Juan in a grilling session the same day). Each card in the board list gets a small picture of the board and a row of the board's other Members, so people can tell boards apart without opening them. It comes after Groups part 5 (#78), which changes the same board list. It opened 0.15.0.
+
+The parts are sub-issues of #109. Each waits for the one before it, except part 1, which stands alone.
+
+| Part | Issue | Waits for | What | State |
+|---|---|---|---|---|
+| 1 | #115 | none | The Member row on the board card: `list_boards`' `members`, the AvatarGroup, the "shared with" label. | Merged (PR #123) |
+| 2 | #116 | none | Draw a board into a small fitted picture, always in the light theme (`renderThumbnail`, `encodeThumbnail`, `readLightTokens`). | Merged (PR #121); token test follow-up PR #126 |
+| 3 | #117 | 2 | Thumbnails on the card, through "Refresh thumbnail": migration 008, `save_thumbnail`, `get_thumbnails`, `thumb_version`, `thumbs.js`. | Merged (PR #125) |
+| 4 | #118 | 3 | Redraw the thumbnail by itself when an Editor who changed the board leaves it or is idle for 2 minutes. | Open |
+| 5 | #119 | 3 | The thumbnail through Trash, the final delete and Duplicate (the copy starts with the original's picture). | Open |
+| 6 | #120 | 4 and 5 | The mockups and the host check. | Open |
+
+- **Back end.** Migration `008_thumbnails.sql` (one picture per board, WebP or JPEG, at most 32 KB, with the Board version it shows; `ON DELETE CASCADE`). `save_thumbnail` (editor; an older Board version is ignored, an empty image clears the picture), `get_thumbnails` (up to 20 ids, filtered to what the caller sees), and `list_boards`' `thumb_version` and `members` (`whiteboard-backend.md`, sections 4, 5 and 10; `whiteboard-tech.md`, sections 4 and 7).
+- **Front end.** `png.js` shares its scene drawing with `renderThumbnail`; `canvas/tokens.js` gains `readLightTokens`; `thumbs.js` loads pictures in batches of 20, caches them by board id and `thumb_version`, and runs "Refresh thumbnail"; `ui/list.js` draws the tile and the Member row (`whiteboard-frontend.md`, sections 3, 15 and 17).
+- **Product features.** Board cards (6.7).
+- **Done when.**
+  - *Parts 1 to 3.* `list_boards` returns `members` in the agreed order without the caller, the admin or Group managers who are not Members, and `thumb_version`; `save_thumbnail` lets an Editor save and refuses a Viewer and the manager of another Group, refuses an image over 32 KB or not WebP or JPEG, ignores an older Board version and clears on an empty image; `get_thumbnails` leaves out boards the caller may not see; migration 008 has a test. Front-end tests cover the tile's three states, the batches and the cache, "Refresh thumbnail" in the card menu (never on a phone), the Member row and its capped "+N" Tooltip, and a thumbnail drawn with light tokens in the dark theme (`tests/gui/thumbnail.test.js`, `tests/gui/cardthumbs.test.js`).
+  - *Part 4.* An Editor who changed a board and leaves it, or stays idle for 2 minutes, sends a new picture; looking only, a Viewer and a phone send none; nothing is sent when the Board version has not moved since the stored picture.
+  - *Part 5.* Trash keeps the picture, the final delete removes it, and Duplicate copies it.
+  - *Part 6.* The "Whiteboard mockups" canvas shows the new cards, copied into `docs/mockups/`; a `.beta` check on the host with a real guest before Juan merges.
+- **Rollback.** Migration 008 only adds a table. 0.14.x ignores it; the final delete still removes a board's picture through the cascade.
+- **Merged:** parts 1 to 3.
+
+### Retro follow-ups: voting, people colours, language (#135, 0.15.5)
+
+Merged on 9 Dec 2026 as one pull request marked WIP, so parts may still change. Ported from changes made by hand on the installed 0.13.10 copy, and from Mau's retro notes. Not a numbered step: it changes features of steps 3, 10, 12 and 14.
+
+- **Voting.** The winners (the single highest total, ties included) get a green wash, a solid green frame and a star; the dashed frame on the top three is gone. My dots carry a small X. The round closes 10 seconds after everyone on the board has used all their votes (`vote_rounds.all_voted_at`, `closing_in`, `VOTE_GRACE_SECONDS`); the phone view does not count. The bar shows "Winner: …" and a big clock.
+- **People colours.** Ten colours of their own (`core/presence.py` `PALETTE`, `gui/colors.js`), from the person's email, moved to the next free one on a board when taken, kept for the whole visit. A Pana in a light shade of its person's colour with a dashed edge. One name per person over several elements. `list_members`, `list_people`, `list_boards`' `members` and the `pull` and `sync` replies (`my_color`) carry the colour.
+- **Language.** Portuguese strings. Each person's screen language, set by their Pana with `set_language` and read with `get_language` (migration `009_languages.sql`), cached in the browser; with none, the browser, then English. `SKILL.md` tells every Pana to set it on first use.
+- **Board list and toolbar.** "People" and "Trash" move into a "More" menu beside "New board". On narrow windows the toolbar scrolls sideways and the zoom control keeps its place.
+- **Product features.** Voting results and closing (6.14); people colours (6.7, who is here); languages (6.12); board list (6.7).
+- **Done when.** Back-end tests (`tests/backend/test_votes.py`, `test_language.py`, `test_presence_colors.py`, `test_migrations.py` for 009) and front-end tests (`tests/gui/closing.test.js`, `votefixes.test.js`, `strings.test.js` for Portuguese, `presence.test.js`) pass; the docs say what was built (10 Dec 2026). Still to do: a `.beta` check on the host with at least three people (colours, closing when everyone has voted) and a Pana that sets the language; PNG export does not draw the green winner marks yet.
+- **Left out on purpose.** A lock on editing while a vote runs, and a Pana voting as its own participant.
+- **Rollback.** Migration 009 only adds a table and a column. 0.15.4 and earlier ignore both: screens follow the browser again, and rounds no longer close when everyone has voted.
+
 ### Step 13. Pilot and first Production release (1.0.0)
 
 - An internal team session on Juan's Pana, run from `release/next`, with at least three people and their Panas.
@@ -400,22 +439,25 @@ From `whiteboard-product.md`, section 6. A feature added there needs a row here.
 | 6.5 | Basic table | 7 |
 | 6.6 | Section; section colour; lock and unlock | 6 |
 | 6.7 | Live changes; who is here; selection lock; autosave | 3 |
+| 6.7 | People colours (ten colours from the email, one per person on a board; a Pana's light shade) | #135 (0.15.5) |
 | 6.7 | Board list; members panel | 2, roles and the People picker brought in line in 3, Groups added in 15 |
 | 6.7 | People list (managers, Add from Circle) | 3; the manager switch gives way to Groups in 15 |
 | 3, 6.7 | Several admins (the Host owner and the admins they mark; Make admin and Remove admin in People) | 15, part 7 |
 | 6.7 | Ask to make boards (the board list's hint; requests in People) | issue #66, after 14; replaced by asking for access in 15 |
 | 3, 6.7 | Groups (Group members create boards, Group managers see every board in their Group; board list by Group, New board Group picker, members panel rows, Groups view in People) | 15 |
 | 3, 6.7 | Asking for access (the message to a person in no Group, the note, the ready message, requests in People) | 15 |
+| 6.7 | Board cards (thumbnail, Member row, Refresh thumbnail) | 16 |
 | 6.7 | Trash | 9 |
 | 6.8 | PNG export | 12 |
 | 6.9 | Pana from chat | 11 |
 | 6.10 | Smooth to use | 3 (gate), checked again in 12 |
 | 6.11 | Phones | 12 |
-| 6.12 | Languages and themes | 2, then every step |
+| 6.12 | Languages and themes | 2, then every step; each person's saved language and Portuguese in #135 (0.15.5) |
 | 6.12 | Keyboard and contrast | 12 |
 | 6.13 | Hint on an empty board; shortcuts panel; first-use tips | 12 |
 | 6.14 | Voting round; voting mode; results | 10 |
 | 6.14 | Voting time limit (countdown, ends by itself) | 14 |
+| 6.14 | Winners in green; closing when everyone has voted; X on my dots | #135 (0.15.5) |
 
 ## 7. Changes to make outside this repo
 
