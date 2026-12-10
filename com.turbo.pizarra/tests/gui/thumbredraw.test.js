@@ -11,7 +11,7 @@ const base = { changed: true, role: 'editor', phone: false, version: 12, thumbVe
 
 test('an Editor who changed the board and moved the Board version draws', () => {
   assert.equal(shouldDrawThumb(base), true);
-  for (const role of ['owner', 'group_manager', 'admin']) assert.equal(shouldDrawThumb({ ...base, role }), true, role);
+  for (const role of ['owner', 'admin', 'host']) assert.equal(shouldDrawThumb({ ...base, role }), true, role);
 });
 
 test('only looking at a board draws nothing', () => {

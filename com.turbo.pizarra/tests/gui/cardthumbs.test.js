@@ -16,22 +16,20 @@ const es = makeT('es');
 const values = (items) => items.map((i) => i.value || i.type);
 const board = (id, v = null) => ({ id, thumb_version: v });
 
-test('menu: Refresh thumbnail for the Owner, a Group manager and the Admin', () => {
-  for (const role of ['owner', 'group_manager', 'admin']) {
-    const items = cardMenuItems(en, { role }, { isAdmin: role === 'admin', groups: [{ id: 'g' }] });
+test('menu: Refresh thumbnail for the Owner, an Admin and the Host', () => {
+  for (const role of ['owner', 'admin', 'host']) {
+    const items = cardMenuItems(en, { role });
     assert.deepEqual(values(items), ['rename', 'duplicate', 'refreshThumb', 'divider', 'delete'], role);
     assert.equal(items[2].label, 'Refresh thumbnail');
   }
-  assert.equal(cardMenuItems(es, { role: 'owner' }, { groups: [] })[1].label, 'Actualizar miniatura');
-  assert.deepEqual(values(cardMenuItems(en, { role: 'owner' }, { groups: [] })),
-    ['rename', 'refreshThumb', 'divider', 'delete'], 'no Group to copy into: no duplicate, still refresh');
+  assert.equal(cardMenuItems(es, { role: 'owner' })[2].label, 'Actualizar miniatura');
 });
 
 test('menu: never for an Editor or a Viewer, never on a phone', () => {
-  assert.deepEqual(cardMenuItems(en, { role: 'editor' }, { groups: [{ id: 'g' }] }), []);
-  assert.deepEqual(cardMenuItems(en, { role: 'viewer' }, { groups: [{ id: 'g' }] }), []);
-  for (const role of ['owner', 'group_manager', 'admin']) {
-    assert.deepEqual(cardMenuItems(en, { role }, { isAdmin: true, groups: [{ id: 'g' }], phone: true }), [], role);
+  assert.deepEqual(cardMenuItems(en, { role: 'editor' }), []);
+  assert.deepEqual(cardMenuItems(en, { role: 'viewer' }), []);
+  for (const role of ['owner', 'admin', 'host']) {
+    assert.deepEqual(cardMenuItems(en, { role }, { phone: true }), [], role);
   }
 });
 
@@ -142,7 +140,7 @@ test('rule: missing, older or narrower than 320 px is out of date', () => {
 
 test('rule: never for a Viewer, on a phone or on an empty board', () => {
   const old = card('A', { thumb_version: null });
-  for (const role of ['owner', 'group_manager', 'admin']) assert.equal(rule({ ...old, role }), true, role);
+  for (const role of ['owner', 'admin', 'host']) assert.equal(rule({ ...old, role }), true, role);
   assert.equal(rule({ ...old, role: 'viewer' }), false);
   assert.equal(rule(old, makeThumbCache(), { phone: true }), false);
   assert.equal(rule({ ...old, element_count: 0 }), false);

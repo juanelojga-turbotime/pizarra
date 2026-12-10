@@ -1,22 +1,20 @@
 // The board list, Whiteboard's home screen (whiteboard-frontend.md, section 15;
-// mockup Main.dc.html). A grid of Board cards about 960 px wide (issue #174):
-// as many cards per row as fit at about 260 px each, under a heading per Group
-// (issue #78); an EmptyState when there are none, Skeletons in the card's
-// shape while loading. "New board" for the admin and anyone in a Group; a
-// "More" menu beside it holds "People" (the admin and Group managers) and
-// "Trash" (them and owners with a board in Trash). Each card's Dropdown has
-// rename, duplicate and delete for the owner, the board's Group managers and
-// the admin; duplicate also needs a Group for the copy, because it creates a
-// board. A person in no Group reads the access message (ui/access.js, issue
-// #81) and can ask from here; the admin and the Group managers see the request
-// in People. Each card, top to bottom: the Thumbnail, full width and 16:9 (a
+// mockup Main.dc.html). One grid of Board cards about 960 px wide (issue #174),
+// latest edited first, as many cards per row as fit at about 260 px each, with a
+// filter above it (step 17): "All", "Mine", "Shared with me" and each Group,
+// from each board's `via` and `group_id`. An EmptyState when there are none,
+// Skeletons in the card's shape while loading. "New board" for everyone: every
+// Collaborator creates boards. A "More" menu beside it holds "Trash" (everyone)
+// and "People" (the Host only). Each card's Dropdown has rename, duplicate,
+// "Refresh thumbnail" and delete for the Owner, the Host and Admins; a copy has
+// "No group". Each card, top to bottom: the Thumbnail, full width and 16:9 (a
 // Skeleton while it loads, or a placeholder; issue #117, the pictures load
 // after the list, in thumbs.js); the name on one line with the menu; "Edited
 // …"; the board's other Members as a small AvatarGroup (issue #115) and the
-// Role Badge.
+// Role Badge: the caller's Role, or for the Host and Admins "Owner" on the
+// boards they own and no Badge on the others.
 import { h } from './dom.js';
 import { loadFailure } from './notices.js';
-import { accessBanner, accessEmpty, accessState } from './access.js';
 import { icon } from '../icons.js';
 import { ago } from '../format.js';
 import { MAX_NAME } from '../limits.js';
@@ -60,32 +58,76 @@ export function versionFooter(t, backendVersion = null) {
     v.mismatch ? t('list.versionMismatch', { version: v.gui, host: v.backend }) : t('list.version', { version: v.gui }));
 }
 
-// No badge for 'admin': an Admin is on every board, so it would say the same on every card.
-export const ROLE_BADGE = { owner: ' pana-badge--green', group_manager: ' pana-badge--green', editor: ' pana-badge--blue', viewer: '' };
+// The colour of each Role Badge.
+export const ROLE_BADGE = { owner: ' pana-badge--green', editor: ' pana-badge--blue', viewer: '' };
 
-// The caller's Groups from list_boards (every Group for the admin), by name.
-export const groupsOf = (data) => data.groups || [];
+// Roles that may rename, duplicate and delete a board.
+export const MANAGES = new Set(['owner', 'host', 'admin']);
 
-// The Group a copy of `board` goes to: the board's own Group when the caller is
-// in it (the admin is in every one), else their first Group by name. Null for a
-// person in no Group, who cannot duplicate. No DOM: tests import it.
-export function copyGroup(board, data) {
-  const groups = groupsOf(data);
-  if (board.group_id && (data.is_admin || groups.some((g) => g.id === board.group_id))) return board.group_id;
-  return groups[0]?.id || null;
+// The Role Badge of a card: {role, cls}, or null for none. The Host and Admins
+// reach every board, so a Badge saying so would be on every card: they get
+// "Owner" on the boards they own (`via` 'owner') and no Badge on the others.
+// No DOM: tests import it.
+export function roleBadge(board) {
+  if (board.role === 'host' || board.role === 'admin') {
+    return board.via === 'owner' ? { role: 'owner', cls: ROLE_BADGE.owner } : null;
+  }
+  if (!(board.role in ROLE_BADGE)) return null;
+  return { role: board.role, cls: ROLE_BADGE[board.role] };
+}
+
+// The filter's entries: All, Mine, Shared with me, then each Group by name
+// from list_boards' `groups`. A Group's value is "group:<id>". No DOM: tests import it.
+export function filterOptions(t, data) {
+  return [
+    { value: 'all', label: t('list.all') },
+    { value: 'mine', label: t('list.mine') },
+    { value: 'shared', label: t('list.shared') },
+    ...(data.groups || []).map((g) => ({ value: `group:${g.id}`, label: g.name })),
+  ];
+}
+
+// The boards a filter keeps, in the list's order. "Mine": the boards the caller
+// owns; "Shared with me": the boards they reach through a row of their own or
+// the board's Group; a Group: the boards whose Group it is. A board the Host or
+// an Admin reaches only through their mark (`via` 'all') shows only under "All"
+// and its Group. An unknown filter (a Group deleted since) keeps every board.
+// No DOM: tests import it.
+export function filterBoards(boards, filter = 'all') {
+  const list = boards || [];
+  if (filter === 'mine') return list.filter((b) => b.via === 'owner');
+  if (filter === 'shared') return list.filter((b) => b.via === 'row' || b.via === 'group');
+  if (typeof filter === 'string' && filter.startsWith('group:')) {
+    const id = filter.slice(6);
+    return list.filter((b) => b.group_id === id);
+  }
+  return list;
+}
+
+// The filter picked, for this tab only: "All" each time the page loads, kept
+// while the person moves between the list and boards. A Group that is gone
+// falls back to "All".
+let currentFilter = 'all';
+export function pickedFilter(data, picked = currentFilter) {
+  return filterOptions((k) => k, data).some((o) => o.value === picked) ? picked : 'all';
+}
+export function setFilter(value) {
+  currentFilter = value || 'all';
 }
 
 // The card menu's items for one board. No DOM: tests import it. A phone is
-// view only (product 6.11, issue #44), so it gets none. `groups`: the caller's
-// Groups; with none there is no Group to copy into, so no duplicate.
+// view only (product 6.11, issue #44), so it gets none. The Owner, the Host and
+// Admins get every item; a copy has "No group", so anyone of them may duplicate.
 // "Refresh thumbnail" (issue #117): the same people as Rename.
-export function cardMenuItems(t, board, { isAdmin, groups = [], phone = false }) {
-  if (phone || (board.role !== 'owner' && board.role !== 'group_manager' && board.role !== 'admin')) return [];
-  const items = [{ label: t('board.rename'), value: 'rename' }];
-  if (isAdmin || groups.length) items.push({ label: t('list.duplicate'), value: 'duplicate' });
-  items.push({ label: t('list.refreshThumb'), value: 'refreshThumb' });
-  items.push({ type: 'divider' }, { label: t('list.delete'), value: 'delete', destructive: true });
-  return items;
+export function cardMenuItems(t, board, { phone = false } = {}) {
+  if (phone || !MANAGES.has(board.role)) return [];
+  return [
+    { label: t('board.rename'), value: 'rename' },
+    { label: t('list.duplicate'), value: 'duplicate' },
+    { label: t('list.refreshThumb'), value: 'refreshThumb' },
+    { type: 'divider' },
+    { label: t('list.delete'), value: 'delete', destructive: true },
+  ];
 }
 
 // The duplicate's name, "<name> (copy)", within MAX_NAME characters. The
@@ -97,38 +139,13 @@ export function copyName(t, name) {
   return t('list.copyName', { name: cut }).trim();
 }
 
-// Whether the caller manages at least one Group (the admin manages all).
-export function managesAGroup(data) {
-  return !!(data.is_admin || groupsOf(data).some((g) => g.manager));
-}
-
-// Trash shows for the admin, for Group managers (who see their Groups' Trash),
-// and for anyone with a board of theirs in Trash.
-export function showsTrash(data) {
-  return !!(managesAGroup(data) || data.in_trash > 0);
-}
-
 // What the list's header offers. On a phone, which is view only (product 6.11,
 // issue #44), nothing that changes boards or people: no New board, no Trash
-// (it restores), no People. No DOM: tests import it.
-// People: the admin and every Group manager, who answer access requests (issue #81).
+// (it restores), no People. Everyone else creates boards and has Trash; People
+// is the Host's only (step 17). No DOM: tests import it.
 export function listActions(data, { phone = false } = {}) {
   if (phone) return { create: false, trash: false, people: false };
-  return { create: !!(data.is_admin || groupsOf(data).length), trash: showsTrash(data), people: managesAGroup(data) };
-}
-
-// The boards by Group (issue #78): one entry per Group, by name, each with its
-// boards in the list's order. A board with no Group (none since 0.14.0, but an
-// old row could have one) goes last, under no name. No DOM: tests import it.
-export function groupBoards(boards) {
-  const byId = new Map();
-  for (const board of boards) {
-    const id = board.group_id || '';
-    if (!byId.has(id)) byId.set(id, { id, name: board.group_name || '', boards: [] });
-    byId.get(id).boards.push(board);
-  }
-  return [...byId.values()].sort((a, b) => (!a.id - !b.id)
-    || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.id.localeCompare(b.id));
+  return { create: true, trash: true, people: !!data.is_host };
 }
 
 // The card's Member row (issue #115): the board's other Members from
@@ -217,31 +234,43 @@ export function cardLabel(t, board) {
 // <body>, so each render drops the ones before it.
 let cardMenus = [];
 
+// The filter Selector above the grid (step 17): the design system's Selector,
+// or a plain select when it is missing. Its list opens in <body>; the render
+// drops it with the card menus.
+function filterSelector(t, data, value, onChange) {
+  const id = 'list-filter';
+  const options = filterOptions(t, data);
+  const label = h('label', { className: 'pana-selector-label', for: id }, t('list.filter'));
+  if (!window.PanaSelector?.attach) {
+    const select = h('select', { id }, options.map((o) => h('option', { value: o.value, selected: o.value === value }, o.label)));
+    select.addEventListener('change', () => onChange(select.value));
+    return h('div', { className: 'list-filter' }, label, select);
+  }
+  const button = h('button', { id, className: 'pana-selector__value', type: 'button', role: 'combobox' },
+    h('span', {}, options.find((o) => o.value === value)?.label || ''));
+  const control = window.PanaSelector.attach(button, options, value, onChange);
+  if (control?.el) cardMenus.push(control.el);
+  return h('div', { className: 'list-filter' }, label,
+    h('div', { className: 'pana-selector pana-selector--sm' }, button,
+      icon('arrow-down-01', 'pana-icon pana-icon--sm pana-icon--secondary')));
+}
+
 export function renderList({ view, t, lang, data, phone = false, thumbs, onOpen, onNew, onRename, onDuplicate, onDelete,
-  onRefreshThumb, onTrash, onPeople, onAsk }) {
+  onRefreshThumb, onTrash, onPeople }) {
   for (const el of cardMenus) el.remove();
   cardMenus = [];
-  const { boards, is_admin: isAdmin } = data;
-  const groups = groupsOf(data);
+  const { boards } = data;
   const offer = listActions(data, { phone });
   const canCreate = offer.create;
-  const manages = isAdmin || groups.length > 0; // makes boards, on a computer
-  const access = accessState(data, { phone }); // a person in no Group (issue #81)
-  const requests = offer.people ? data.access_requests || 0 : 0;
   // One primary action (New board); People and Trash live in a "More" menu
-  // beside it (retro, Mau). Open access requests show in People's label and
-  // as a dot on the button.
+  // beside it (retro, Mau). No dot or count on it.
   const secondary = [];
-  if (offer.people && onPeople) {
-    const asking = requests ? ` · ${t(requests === 1 ? 'list.peopleRequestsOne' : 'list.peopleRequests', { n: requests })}` : '';
-    secondary.push({ label: t('list.people') + asking, value: 'people' });
-  }
+  if (offer.people && onPeople) secondary.push({ label: t('list.people'), value: 'people' });
   if (offer.trash && onTrash) secondary.push({ label: t('list.trash'), value: 'trash' });
   let moreButton = null;
   if (secondary.length) {
     moreButton = h('button', { type: 'button', className: 'pana-button pana-button--secondary pana-icon-button list-more',
-      'aria-label': t('list.settings') }, icon('more-horizontal', 'pana-icon pana-icon--sm'),
-    requests ? h('span', { className: 'list-more__dot', 'aria-hidden': 'true' }) : null);
+      'aria-label': t('list.settings') }, icon('more-horizontal', 'pana-icon pana-icon--sm'));
     const tip = window.PanaTooltip?.attach(moreButton, t('list.settings'));
     if (tip?.el) cardMenus.push(tip.el);
     const m = window.PanaMenu?.attach(moreButton, secondary, (v) => (v === 'people' ? onPeople : onTrash)?.(), { align: 'end' });
@@ -256,32 +285,26 @@ export function renderList({ view, t, lang, data, phone = false, thumbs, onOpen,
       canCreate ? h('button', { type: 'button', className: 'pana-button pana-button--primary', onClick: onNew },
         icon('add-01', 'pana-icon pana-icon--sm'), t('list.new')) : null));
 
-  if (!boards.length && access) {
-    view.replaceChildren(header, accessEmpty({ t, data, phone, onAsk }), versionFooter(t, data.version));
-    return;
-  }
   if (!boards.length) {
     view.replaceChildren(header, h('div', { className: 'pana-empty-state list-narrow' },
       h('div', { className: 'pana-empty-state__icon', 'aria-hidden': 'true' }, icon('grid-view', 'pana-icon pana-icon--lg pana-icon--secondary')),
       h('div', { className: 'pana-empty-state__text' },
-        h('h2', { className: 'pana-empty-state__title' }, t(manages ? 'list.emptyManagerTitle' : 'list.emptyGuestTitle')),
-        h('p', { className: 'pana-empty-state__description' }, t(!manages ? 'list.emptyGuest' : phone ? 'list.emptyPhone' : 'list.emptyManager'))),
+        h('h2', { className: 'pana-empty-state__title' }, t('list.emptyManagerTitle')),
+        h('p', { className: 'pana-empty-state__description' }, t(phone ? 'list.emptyPhone' : 'list.emptyManager'))),
       canCreate ? h('div', { className: 'pana-empty-state__actions' },
         h('button', { type: 'button', className: 'pana-button pana-button--primary', onClick: onNew }, t('list.new'))) : null),
       versionFooter(t, data.version));
     return;
   }
 
-  const sections = groupBoards(boards);
-  const headed = sections.length > 1; // one Group among the boards: no heading
   const card = (board) => {
     const target = h('a', { className: 'pana-card__target', href: board.id ? `?board=${encodeURIComponent(board.id)}` : '#',
       'aria-label': cardLabel(t, board),
       onClick: (e) => { e.preventDefault(); onOpen(board); } });
-    const roleBadge = board.role === 'admin' ? null
-      : h('span', { className: `pana-badge${ROLE_BADGE[board.role] || ''}` }, t(`role.${board.role}`));
+    const badge = roleBadge(board);
+    const roleEl = badge ? h('span', { className: `pana-badge${badge.cls}` }, t(`role.${badge.role}`)) : null;
     let more = null;
-    const items = cardMenuItems(t, board, { isAdmin, groups, phone });
+    const items = cardMenuItems(t, board, { phone });
     if (items.length) {
       more = h('button', { type: 'button', className: 'pana-button pana-button--ghost pana-icon-button list-more',
         'aria-label': t('list.moreFor', { name: board.name }) }, icon('more-horizontal', 'pana-icon pana-icon--sm'));
@@ -297,11 +320,11 @@ export function renderList({ view, t, lang, data, phone = false, thumbs, onOpen,
       h('div', { className: 'list-card__body' },
         h('div', { className: 'list-card__top' },
           // Above the card link, so its hover title shows the full name; a click opens the board.
-          h(headed ? 'h3' : 'h2', { className: 'pana-card__title list-card__title', title: board.name,
+          h('h2', { className: 'pana-card__title list-card__title', title: board.name,
             onClick: () => onOpen(board) }, board.name),
           more),
         h('p', { className: 'list-card__meta' }, t('list.edited', { when: ago(board.updated_at, lang) })),
-        members || roleBadge ? h('div', { className: 'list-card__foot' }, members, roleBadge) : null));
+        members || roleEl ? h('div', { className: 'list-card__foot' }, members, roleEl) : null));
   };
   // The Member row: not focusable and hidden from screen readers (the card
   // link's label says the same); a click opens the board, like the card.
@@ -320,21 +343,21 @@ export function renderList({ view, t, lang, data, phone = false, thumbs, onOpen,
     group.removeAttribute('data-pana-tooltip-focus');
     return group;
   };
-  const cardList = headed
-    ? h('div', { className: 'list-groups' }, sections.map((g) => {
-      const titleId = `list-group-${g.id || 'none'}`;
-      return h('section', { className: 'list-group', 'aria-labelledby': titleId },
-        h('h2', { className: 'list-group__title', id: titleId }, g.name || t('list.noGroup'), ' ',
-          h('span', { className: 'list-group__count' }, t(g.boards.length === 1 ? 'list.countOne' : 'list.count', { n: g.boards.length }))),
-        h('div', { className: 'list-cards' }, g.boards.map(card)));
-    }))
-    : h('div', { className: 'list-cards' }, boards.map(card));
-  const footer = versionFooter(t, data.version);
-  if (!access) {
-    view.replaceChildren(header, cardList, footer);
-    return;
-  }
-  const note = accessBanner({ t, data, phone, onAsk });
-  note.classList.add('list-narrow');
-  view.replaceChildren(header, note, cardList, footer);
+  // The filter narrows the grid in place: only the cards are drawn again.
+  const filter = pickedFilter(data);
+  const grid = h('div', { className: 'list-cards' });
+  let mark = 0; // the card layers start here in cardMenus
+  const drawCards = (value) => {
+    for (const el of cardMenus.splice(mark)) el.remove();
+    const shown = filterBoards(boards, value);
+    grid.replaceChildren(...(shown.length ? shown.map(card)
+      : [h('div', { className: 'pana-empty-state list-filter-empty' },
+        h('div', { className: 'pana-empty-state__text' },
+          h('p', { className: 'pana-empty-state__description' }, t('list.filterEmpty'))))]));
+  };
+  const filterRow = h('div', { className: 'list-filter-row' },
+    filterSelector(t, data, filter, (value) => { setFilter(value); drawCards(value); }));
+  mark = cardMenus.length;
+  drawCards(filter);
+  view.replaceChildren(header, filterRow, grid, versionFooter(t, data.version));
 }

@@ -1,22 +1,25 @@
-// The members panel (whiteboard-frontend.md, section 15; mockup Members.dc.html).
-// Dialog or BottomSheet. Everyone on the board can open it; only the owner, the
-// board's Group managers and the admin see the controls. The admin row first,
-// then a fixed row per Group manager of the board's Group, "Can manage (Group)"
-// (issue #78), then the owner, then the rest.
-// People are picked by name from the People list and the host's Circle (a
-// Typeahead over list_people). A Circle pick joins People and the board in one
-// add_circle_member event, named by an opaque circle key, never the email.
+// "Who has access", the members panel (whiteboard-frontend.md, section 15;
+// mockup Members.dc.html; step 17). Dialog or BottomSheet, opened by the
+// "Members" button and the board menu. Everyone on the board can open it; only
+// the Owner, the Host and Admins see the controls, and never on a phone. For
+// everyone else it is the same content, read-only.
+// - The board's Group at the top: a Group Selector ("No group" first) and the
+//   Group's Role ("can view" or "can edit"; set_board_group), a small
+//   AvatarGroup of its people, then the Group's people read-only (those with a
+//   row of their own, the Host and the Owner are left out: their row decides).
+// - The rows: the Host first, then the Owner, both fixed, then each own row by
+//   name with a Role Selector (set_member) and remove (remove_member). There is
+//   no "Make owner": ownership never moves.
+// - Adding a person: a Typeahead over list_people, then the Host's Circle (an
+//   add_circle_member event, named by an opaque circle key, never the email).
 // Rows show names, never an email, and calls name people by their person id.
-// A Group manager's row shows their members-row role, if any, with remove and
-// "Make owner" then. Each other row has a role Selector, remove, and "Make owner" (any member),
-// which asks first and hands the board over.
 import { h, newId, spinner } from './dom.js';
 import { icon } from '../icons.js';
 import { initials } from '../format.js';
 import { openPanel } from './panel.js';
-import { confirmAction } from './confirm.js';
 import { toast, toastError } from './notices.js';
 import { baseColor } from '../colors.js';
+import { memberRow as avatarsOf } from './list.js';
 
 const LEAVE = new Set(['not_member', 'board_in_trash', 'identity_mismatch', 'not_found']);
 
@@ -30,24 +33,27 @@ function keep(el, home, layers) {
   }
 }
 
-function roleSelector(t, value, label, onChange, home, layers) {
+// A small Selector: `options` [{value, label}], or the two Roles by default.
+function roleSelector(t, value, label, onChange, home, layers, options = null) {
   const id = newId('role');
-  const roles = ['editor', 'viewer'];
+  const opts = options || ['editor', 'viewer'].map((r) => ({ value: r, label: t(`role.${r}`) }));
+  const roles = opts.map((o) => o.value);
+  const labelOf = (v) => opts.find((o) => o.value === v)?.label || '';
   if (!window.PanaSelector?.attach) {
     // The design system's Selector is missing: a plain select still works.
     const select = h('select', { id },
-      roles.map((r) => h('option', { value: r, selected: r === value }, t(`role.${r}`))));
+      opts.map((o) => h('option', { value: o.value, selected: o.value === value }, o.label)));
     select.addEventListener('change', () => onChange(select.value));
     return h('span', { className: 'members-role' },
       h('label', { className: 'pana-selector-label', for: id }, label), select);
   }
   const button = h('button', { id, className: 'pana-selector__value', type: 'button', role: 'combobox' },
-    h('span', {}, t(`role.${value}`)));
+    h('span', {}, labelOf(value)));
   const el = h('span', { className: 'members-role' },
     h('label', { className: 'pana-selector-label', for: id }, label),
     h('div', { className: 'pana-selector pana-selector--sm' }, button,
       icon('arrow-down-01', 'pana-icon pana-icon--sm pana-icon--secondary')));
-  const control = window.PanaSelector.attach(button, roles.map((r) => ({ value: r, label: t(`role.${r}`) })), value, onChange);
+  const control = window.PanaSelector.attach(button, opts, value, onChange);
   keep(control?.el, home, layers);
   return el;
 }
@@ -75,10 +81,11 @@ export const circleRow = (c) => ({ id: `circle:${c.key}`, key: c.key, display_na
 // The people who can still be added: the People list first, then the Circle
 // people who are not in it yet, minus who is on the board.
 // The search is by name only, ignoring case and accents.
+// list_members gives the Host, the Owner and own rows only, so someone with
+// access only through the board's Group can still get a row of their own,
+// which then decides their Role.
 export function candidates(people, members, query, circle = []) {
-  // A Group manager with no members row can still be added, so the owner can
-  // then hand them the board (set_owner needs a members row).
-  const on = new Set(members.filter((m) => !(m.group_manager && !m.member)).map((m) => m.id).filter(Boolean));
+  const on = new Set(members.map((m) => m.id).filter(Boolean));
   const q = fold(query).trim();
   return [...people.filter((p) => !on.has(p.id)), ...circle.map(circleRow)]
     .filter((p) => !q || fold(p.display_name).includes(q));
@@ -101,16 +108,77 @@ export function pickMessage(people, query, circle = []) {
   return 'members.pickSomeone';
 }
 
-// role: the caller's role on the board. onRoleChanged: the caller's own role
-// changed here (handed the board over), so the board re-reads it.
-export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
-  const canManage = role === 'owner' || role === 'group_manager' || role === 'admin';
-  // The Host owner's own Circle is "your Circle"; any other admin's is the Host
-  // owner's (issue #122). list_members' `me` is "admin" for the Host owner only.
-  const hostOwner = () => data?.me === 'admin';
+// Whether the caller may change who has access: the Owner, the Host and
+// Admins, on a computer. No DOM: tests import it.
+export const CHANGERS = new Set(['owner', 'host', 'admin']);
+export function canChangeAccess(role, { phone = false } = {}) {
+  return !phone && CHANGERS.has(role);
+}
+
+// The Group Selector's entries: "No group" (value '') first, then every Group
+// by name from list_groups (or the board's own Group alone when it failed).
+// No DOM: tests import it.
+export function groupOptions(t, groups = [], current = null) {
+  const list = [...groups];
+  if (current && !list.some((g) => g.id === current.id)) list.push({ id: current.id, name: current.name });
+  list.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+  return [{ value: '', label: t('group.none') }, ...list.map((g) => ({ value: g.id, label: g.name }))];
+}
+
+// The Group Role's entries.
+export function groupRoleOptions(t) {
+  return [{ value: 'viewer', label: t('members.groupView') }, { value: 'editor', label: t('members.groupEdit') }];
+}
+
+// The top line for someone who cannot change it: "Group: Design · can view",
+// or "No group". No DOM: tests import it.
+export function groupLine(t, group) {
+  if (!group) return t('group.none');
+  return t('members.groupLine', { group: group.name,
+    role: t(group.role === 'editor' ? 'members.groupEdit' : 'members.groupView') });
+}
+
+// The Group's people shown read-only under the Selectors: everyone in the
+// Group except those with a row of their own, the Owner and the Host, whose
+// row below decides their Role. No DOM: tests import it.
+export function groupPeopleShown(data) {
+  const group = data?.group;
+  if (!group) return [];
+  const fixed = new Set((data.members || []).filter((m) => m.owner || m.host).map((m) => m.id).filter(Boolean));
+  return (group.people || []).filter((p) => !p.own_row && !fixed.has(p.id));
+}
+
+// The rows, in list_members' order: the Host, the Owner (when not the Host),
+// then own rows. Each says what it shows: `kind` ('host', 'owner' or 'row'),
+// and for a row whether it gets a Role Selector and a remove button. Never a
+// remove button on the caller's own row. No DOM: tests import it.
+export function accessRows(data, { canChange = false } = {}) {
+  return (data?.members || []).map((m) => {
+    const kind = m.host ? 'host' : m.owner ? 'owner' : 'row';
+    const you = m.host ? data.me === 'admin' : !!m.id && m.id === data.me;
+    const editable = canChange && kind === 'row';
+    return { member: m, kind, you, selector: editable, remove: editable && !you };
+  });
+}
+
+// The hint above "Add a person": the Host connects and shares in Pana; anyone
+// else asks the Host, by name. No DOM: tests import it.
+export function addHint(t, { isHost, hostName }) {
+  if (isHost) return t('members.hostHint');
+  return hostName ? t('members.askHost', { host: hostName }) : t('members.askHostNoName');
+}
+
+// role: the caller's Role on the board. phone: the read-only phone view.
+// onRoleChanged: the caller lost the right to change it here (an Admin
+// unmarked, say), so the board re-reads the Role.
+export function openMembers({ t, api, board, role, phone = false, onLeave, onRoleChanged }) {
+  const canManage = canChangeAccess(role, { phone });
+  // list_members' `me` is "admin" for the Host only.
+  const isHost = () => data?.me === 'admin';
   const body = h('div', { className: 'members' });
   const panel = openPanel({ title: t('members.title'), body, t, form: false, width: 560 });
   let data = null;
+  let groups = [];
   let people = [];
   let circle = [];
   let circleOk = true;
@@ -126,8 +194,8 @@ export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
     if (gone) return;
     if (LEAVE.has(err.code)) { leave(err); return; }
     toastError(t, err);
-    if (err.code === 'role_refused') {
-      // No longer the owner (handed over elsewhere): the board re-reads the role.
+    if (err.code === 'role_refused' || err.code === 'host_only') {
+      // No longer allowed to change it: the board re-reads the Role.
       gone = true;
       panel.close();
       onRoleChanged?.();
@@ -137,14 +205,17 @@ export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
   async function load() {
     if (gone) return;
     try {
-      const [members, list] = await Promise.all([
+      const [members, list, groupList] = await Promise.all([
         api.listMembers(board.id),
         canManage ? api.listPeople() : Promise.resolve({ people: [] }),
+        // The Group picker's names; the panel still works without them.
+        canManage ? api.listGroups().catch(() => ({ groups: [] })) : Promise.resolve({ groups: [] }),
       ]);
       data = members;
-      people = list.people;
+      people = list.people || [];
       circle = list.circle || [];
       circleOk = list.circle_ok !== false;
+      groups = groupList.groups || [];
       render();
     } catch (err) {
       fail(err);
@@ -153,49 +224,19 @@ export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
 
   // Someone who opened Whiteboard but has not typed a name yet has none to show.
   const nameOf = (m) => m.display_name || t('members.noName');
+  const hostName = () => (data.members || []).find((m) => m.host)?.display_name || '';
 
-  function adminRow(m) {
-    const you = data.me === 'admin';
-    const name = m.display_name || t('members.adminNoName');
-    return h('li', { className: 'pana-list__item members-row' },
-      h('span', { className: 'pana-list__start' }, avatar(name, 'admin')),
-      h('span', { className: 'pana-list__content' },
-        h('span', { className: 'pana-list__title' }, you ? t('members.you', { name }) : name),
-        h('span', { className: 'pana-list__description' }, t(m.owner ? 'members.adminOwner' : 'members.adminRole'))),
-      h('span', { className: 'pana-list__end' }, h('span', { className: 'pana-badge pana-badge--purple' }, t('role.admin'))));
+  function badge(roleName) {
+    const cls = { owner: ' pana-badge--green', editor: ' pana-badge--blue', host: ' pana-badge--purple' }[roleName] || '';
+    return h('span', { className: `pana-badge${cls}` }, t(roleName === 'host' ? 'members.host' : `role.${roleName}`));
   }
 
-  function badge(m) {
-    const cls = { owner: ' pana-badge--green', editor: ' pana-badge--blue' }[m.role] || '';
-    return h('span', { className: `pana-badge${cls}` }, t(`role.${m.role}`));
-  }
-
-  async function makeOwner(m) {
-    const name = nameOf(m);
-    const yes = await confirmAction({ t, title: t('members.makeOwnerTitle', { name }),
-      text: t('members.makeOwnerText', { name }), confirmLabel: t('members.makeOwner') });
-    if (!yes || gone) return;
-    try {
-      await api.setOwner(board.id, m.id);
-      toast(t('members.nowOwner', { name }));
-      if (role === 'owner') {
-        // I handed my board over: I am an editor now, and the panel loses its controls.
-        gone = true;
-        panel.close();
-        onRoleChanged?.();
-        return;
-      }
-    } catch (err) {
-      fail(err);
-    }
-    await load();
-  }
-
-  // Takes `m`'s members row off the board.
+  // Takes `m`'s own row off the board; Group access, if any, stays.
   function removeButton(m, name) {
     const remove = h('button', { type: 'button', className: 'pana-button pana-button--ghost pana-icon-button',
       'aria-label': t('members.remove', { name }) }, icon('delete-02', 'pana-icon pana-icon--sm'));
-    window.PanaTooltip?.attach(remove, t('members.remove', { name }));
+    const tip = window.PanaTooltip?.attach(remove, t('members.remove', { name }));
+    keep(tip?.el, panel.el, layers);
     remove.addEventListener('click', async () => {
       remove.setAttribute('aria-busy', 'true');
       try {
@@ -210,44 +251,16 @@ export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
     return remove;
   }
 
-  // A Group manager of the board's Group: fixed like the admin row, no role
-  // Selector. When they also have a members row (`member`), its role shows in
-  // the description, and the row offers remove (that members row only) and
-  // "Make owner", since set_owner needs one.
-  function groupManagerRow(m) {
-    const you = data.me === m.id;
-    const name = nameOf(m);
-    const end = h('span', { className: 'pana-list__end members-row__end' },
-      h('span', { className: 'pana-badge pana-badge--green' }, t('role.group_manager')));
-    if (canManage && m.member && !you) {
-      end.append(removeButton(m, name));
-      const more = h('button', { type: 'button', className: 'pana-button pana-button--ghost pana-icon-button',
-        'aria-label': t('members.moreFor', { name }) }, icon('more-horizontal', 'pana-icon pana-icon--sm'));
-      const menu = window.PanaMenu?.attach(more, [{ label: t('members.makeOwner'), value: 'owner' }],
-        () => makeOwner(m), { align: 'end' });
-      keep(menu?.el, panel.el, layers);
-      end.append(more);
-    }
-    const lines = [t('members.groupManager', { group: m.group_name || '' })];
-    if (m.member && m.member_role) lines.push(t(`role.${m.member_role}`));
-    if (!m.joined) lines.push(t('members.notJoined'));
-    return h('li', { className: 'pana-list__item members-row members-row--group' },
-      h('span', { className: 'pana-list__start' }, avatar(name)),
-      h('span', { className: 'pana-list__content' },
-        h('span', { className: 'pana-list__title' }, you ? t('members.you', { name }) : name),
-        h('span', { className: 'pana-list__description' }, lines.join(' · '))),
-      end);
-  }
-
-  function memberRow(m) {
-    if (m.group_manager) return groupManagerRow(m);
-    const you = data.me === m.id;
-    const name = nameOf(m);
-    // `manager` now means "manages some Group", not this board's: not shown (issue #76).
-    const desc = m.joined ? '' : t('members.notJoined');
+  function row({ member: m, kind, you, selector, remove }) {
+    const name = kind === 'host' ? (m.display_name || t('members.adminNoName')) : nameOf(m);
     const end = h('span', { className: 'pana-list__end members-row__end' });
-    if (!canManage || m.owner) {
-      end.append(badge(m));
+    if (kind === 'host') {
+      end.append(badge('host'));
+      if (m.owner) end.append(badge('owner'));
+    } else if (kind === 'owner') {
+      end.append(badge('owner'));
+    } else if (!selector) {
+      end.append(badge(m.role));
     } else {
       end.append(roleSelector(t, m.role, t('members.roleOf', { name }), async (value) => {
         try {
@@ -258,21 +271,80 @@ export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
         }
         await load();
       }, panel.el, layers));
-      end.append(removeButton(m, name));
-      // Any member can receive the board since 0.14.0 (issue #76).
-      const more = h('button', { type: 'button', className: 'pana-button pana-button--ghost pana-icon-button',
-        'aria-label': t('members.moreFor', { name }) }, icon('more-horizontal', 'pana-icon pana-icon--sm'));
-      const menu = window.PanaMenu?.attach(more, [{ label: t('members.makeOwner'), value: 'owner' }],
-        () => makeOwner(m), { align: 'end' });
-      keep(menu?.el, panel.el, layers);
-      end.append(more);
+      if (remove) end.append(removeButton(m, name));
     }
+    const desc = kind !== 'host' && !m.joined ? t('members.notJoined') : '';
     return h('li', { className: 'pana-list__item members-row' },
-      h('span', { className: 'pana-list__start' }, avatar(name, null, m.color)),
+      h('span', { className: 'pana-list__start' }, avatar(name, kind === 'host' ? 'admin' : null, m.color)),
       h('span', { className: 'pana-list__content' },
         h('span', { className: 'pana-list__title' }, you ? t('members.you', { name }) : name),
         desc ? h('span', { className: 'pana-list__description' }, desc) : null),
       end);
+  }
+
+  // A small AvatarGroup of the Group's people ("Juan +5"), names in the Tooltip.
+  function groupAvatars(group) {
+    const full = groups.find((g) => g.id === group.id);
+    const list = (full?.people || group.people || []).map((p) => ({ name: p.display_name, color: p.color }));
+    const shown = avatarsOf(t, list);
+    if (!shown) return null;
+    const items = shown.avatars.map((p) => h('span', { className: `pana-avatar board-who__avatar board-who__avatar--${p.color}` },
+      h('span', { className: 'pana-avatar__initials' }, p.initial)));
+    if (shown.more) items.push(h('span', { className: 'pana-avatar-group__more' }, shown.more.text));
+    const el = h('div', { className: 'pana-avatar-group pana-avatar-group--sm members-group__avatars',
+      role: 'img', 'aria-label': shown.tip }, items);
+    const tip = window.PanaTooltip?.attach(el, shown.tip);
+    keep(tip?.el, panel.el, layers);
+    return el;
+  }
+
+  async function saveGroup(groupId, groupRole) {
+    try {
+      await api.setBoardGroup(board.id, groupId, groupRole);
+      toast(t('members.groupSaved'));
+    } catch (err) {
+      fail(err);
+    }
+    await load();
+  }
+
+  // The board's Group, at the top: Selectors for those who can change it,
+  // plain text for everyone else; then the Group's people, read-only.
+  function groupSection() {
+    const group = data.group || null;
+    const role = group?.role === 'editor' ? 'editor' : 'viewer';
+    const parts = [];
+    if (canManage) {
+      const pickers = h('div', { className: 'members-group__pickers' },
+        roleSelector(t, group?.id || '', t('members.group'), (value) => {
+          if ((value || '') !== (group?.id || '')) saveGroup(value || '', role);
+        }, panel.el, layers, groupOptions(t, groups, group)));
+      if (group) {
+        pickers.append(roleSelector(t, role, t('members.groupRole'), (value) => {
+          if (value !== role) saveGroup(group.id, value);
+        }, panel.el, layers, groupRoleOptions(t)));
+        const avatars = groupAvatars(group);
+        if (avatars) pickers.append(avatars);
+      }
+      parts.push(pickers);
+    } else {
+      const line = h('p', { className: 'members-group__line' }, groupLine(t, group));
+      parts.push(group ? h('div', { className: 'members-group__pickers' }, line, groupAvatars(group)) : line);
+    }
+    const shown = groupPeopleShown(data);
+    if (group && shown.length) {
+      const roleText = t(role === 'editor' ? 'members.groupEdit' : 'members.groupView');
+      parts.push(h('ul', { className: 'pana-list members-list members-group__people', role: 'list',
+        'aria-label': t('members.groupPeople', { group: group.name }) },
+      shown.map((p) => h('li', { className: 'pana-list__item members-row' },
+        h('span', { className: 'pana-list__start' }, avatar(nameOf(p), null, p.color)),
+        h('span', { className: 'pana-list__content' },
+          h('span', { className: 'pana-list__title' }, p.id && p.id === data.me ? t('members.you', { name: nameOf(p) }) : nameOf(p)),
+          h('span', { className: 'pana-list__description' },
+            p.joined ? roleText : `${roleText} · ${t('members.notJoined')}`))))));
+    }
+    return h('div', { className: 'members-section members-group' },
+      h('h3', { className: 'members-heading' }, t('members.group')), ...parts.filter(Boolean));
   }
 
   function addForm() {
@@ -285,11 +357,10 @@ export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
     const box = h('div', { className: 'pana-typeahead members-pick' },
       icon('search-01', 'pana-typeahead__icon'), input, list);
     window.PanaTypeahead?.attach(box, (q) => {
-      const fromCircle = t(hostOwner() ? 'members.fromCircle' : 'members.fromAdminCircle');
-      const found = candidates(people, data.members, q, circle).slice(0, 50)
+      const fromCircle = t(isHost() ? 'members.fromYourCircle' : 'members.fromHostCircle');
+      return candidates(people, data.members, q, circle).slice(0, 50)
         .map((p) => ({ label: nameOf(p),
           description: p.fromCircle ? fromCircle : (p.joined ? '' : t('members.notJoined')), value: p.id }));
-      return found;
     }, (item) => { picked = item.value; });
     input.addEventListener('input', () => { picked = null; });
     const roleEl = roleSelector(t, role, t('members.role'), (value) => { role = value; }, panel.el, layers);
@@ -333,21 +404,19 @@ export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
   function render() {
     for (const layer of layers) layer.remove();
     layers = [];
-    const [admin, ...rest] = data.members;
-    const parts = [];
+    const parts = [groupSection()];
+    parts.push(h('ul', { className: 'pana-list pana-list--divided members-list', role: 'list', 'aria-label': t('members.title') },
+      accessRows(data, { canChange: canManage }).map(row)));
     if (canManage) {
       const tip = h('button', { type: 'button', className: 'pana-infotip', 'aria-label': t('members.shareAbout'),
         'data-pana-infotip': t('members.shareTip') }, icon('information-circle', ''));
       // The hint sits above the field, so the suggestions list never covers it.
       parts.push(h('div', { className: 'members-section' },
         h('h3', { className: 'members-heading' }, t('members.addTitle'), tip),
-        h('p', { className: 'members-hint members-hint--top' }, hostOwner() ? t('members.addFromCircle')
-          : admin.display_name ? t('members.askAdmin', { admin: admin.display_name }) : t('members.askAdminNoName')),
+        h('p', { className: 'members-hint members-hint--top' }, addHint(t, { isHost: isHost(), hostName: hostName() })),
         addForm(),
         circleOk ? null : h('p', { className: 'members-hint', role: 'status' }, t('members.circleDown'))));
     }
-    parts.push(h('ul', { className: 'pana-list pana-list--divided members-list', role: 'list', 'aria-label': t('members.title') },
-      adminRow(admin), rest.map(memberRow)));
     body.replaceChildren(...parts);
     window.PanaInfoTip?.init(body);
   }

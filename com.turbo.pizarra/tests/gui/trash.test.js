@@ -4,42 +4,31 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeT } from '../../gui/i18n.js';
 import { makeApi } from '../../gui/api.js';
-import { cardMenuItems, copyName, showsTrash } from '../../gui/ui/list.js';
+import { cardMenuItems, copyName, listActions } from '../../gui/ui/list.js';
 import { daysLeftText } from '../../gui/ui/trash.js';
 import { boardMenuItems } from '../../gui/ui/menu.js';
 
 const t = makeT('en');
 const values = (items) => items.filter((i) => i.value).map((i) => i.value);
 
-const DESIGN = { id: 'D'.repeat(16), name: 'Design', manager: false };
-
-test('card menu: rename, duplicate and delete for the owner and the admin only', () => {
-  const member = { isAdmin: false, groups: [DESIGN] };
-  assert.deepEqual(values(cardMenuItems(t, { role: 'owner' }, member)), ['rename', 'duplicate', 'refreshThumb', 'delete']);
-  assert.deepEqual(values(cardMenuItems(t, { role: 'admin' }, { isAdmin: true, groups: [] })),
-    ['rename', 'duplicate', 'refreshThumb', 'delete']);
-  assert.deepEqual(values(cardMenuItems(t, { role: 'editor' }, member)), []);
-  assert.deepEqual(values(cardMenuItems(t, { role: 'viewer' }, member)), []);
-  assert.ok(cardMenuItems(t, { role: 'owner' }, member).find((i) => i.value === 'delete').destructive);
+test('card menu: rename, duplicate and delete for the Owner, Admins and the Host only', () => {
+  for (const role of ['owner', 'admin', 'host']) {
+    assert.deepEqual(values(cardMenuItems(t, { role })), ['rename', 'duplicate', 'refreshThumb', 'delete'], role);
+  }
+  assert.deepEqual(values(cardMenuItems(t, { role: 'editor' })), []);
+  assert.deepEqual(values(cardMenuItems(t, { role: 'viewer' })), []);
+  assert.ok(cardMenuItems(t, { role: 'owner' }).find((i) => i.value === 'delete').destructive);
 });
 
-test('card menu and board menu: a Group manager gets the owner\'s items (issue #76)', () => {
-  const inGroup = { isAdmin: false, groups: [{ ...DESIGN, manager: true }] };
-  assert.deepEqual(values(cardMenuItems(t, { role: 'group_manager' }, inGroup)), ['rename', 'duplicate', 'refreshThumb', 'delete']);
-  assert.deepEqual(values(boardMenuItems(t, 'group_manager')), values(boardMenuItems(t, 'owner')));
+test('board menu: Admins and the Host get the Owner\'s items (step 17)', () => {
+  assert.deepEqual(values(boardMenuItems(t, 'admin')), values(boardMenuItems(t, 'owner')));
+  assert.deepEqual(values(boardMenuItems(t, 'host')), values(boardMenuItems(t, 'owner')));
 });
 
-test('card menu: an owner in no Group any more cannot duplicate', () => {
-  assert.deepEqual(values(cardMenuItems(t, { role: 'owner' }, { isAdmin: false, groups: [] })),
-    ['rename', 'refreshThumb', 'delete']);
-});
-
-test('Trash shows for the admin, Group managers, and anyone with a board in Trash', () => {
-  assert.equal(showsTrash({ is_admin: true, groups: [], in_trash: 0 }), true);
-  assert.equal(showsTrash({ is_admin: false, groups: [{ ...DESIGN, manager: true }], in_trash: 0 }), true);
-  assert.equal(showsTrash({ is_admin: false, groups: [DESIGN], in_trash: 0 }), false);
-  assert.equal(showsTrash({ is_admin: false, groups: [], in_trash: 1 }), true);
-  assert.equal(showsTrash({ is_admin: false, groups: [], in_trash: 0 }), false);
+test('Trash is in the More menu for everyone on a computer (step 17)', () => {
+  assert.equal(listActions({ is_host: false, is_admin: false, in_trash: 0 }).trash, true);
+  assert.equal(listActions({ is_host: true, is_admin: true, in_trash: 0 }).trash, true);
+  assert.equal(listActions({ is_host: false, is_admin: false, in_trash: 2 }, { phone: true }).trash, false);
 });
 
 test('a copy name keeps its suffix within MAX_NAME', () => {
@@ -77,7 +66,7 @@ test('the Trash calls go out with their kinds and fields', async () => {
   await api.restoreBoard('B'.repeat(16));
   await api.listTrash();
   assert.deepEqual(calls, [
-    ['event', 'duplicate_board', { board_id: 'B'.repeat(16), name: 'Copy', group_id: '' }],
+    ['event', 'duplicate_board', { board_id: 'B'.repeat(16), name: 'Copy' }],
     ['event', 'delete_board', { board_id: 'B'.repeat(16) }],
     ['event', 'restore_board', { board_id: 'B'.repeat(16) }],
     ['query', 'list_trash', {}],

@@ -1,15 +1,16 @@
-// The Groups view inside People (whiteboard-frontend.md, section 15; issue #77).
-// It swaps the People Dialog's body and footer, never a Dialog on top (issue #24):
-// - Groups: a back Button ("People", the admin only), "Groups" and a List of the
-//   Groups by name: name, "{n} people · {b} boards" and the managers. The admin
-//   gets "New Group" in the footer and a Dropdown per Group with Rename and Delete.
-// - One Group: a back Button ("Groups"), its name, its people (managers first,
-//   with a Badge), a Dropdown per row, and "Add people" in the footer.
-// - Add people: the People list minus those already in the Group, a search field,
-//   a checkbox per person and one "Add" (one add_group_person).
-// A Group manager sees only the Groups they manage: no "New Group", no Group
-// menu, no "Make manager"; they may take out themself and people who are not
-// managers (the back end checks the same).
+// The Groups view inside People, the Host's only (whiteboard-frontend.md,
+// section 15; step 17). It swaps the People Dialog's body and footer, never a
+// Dialog on top (issue #24):
+// - Groups: a back Button ("People"), "Groups" and a List of the Groups by
+//   name: name, a small AvatarGroup of its people ("Juan +5") and "{n} people".
+//   "New Group" in the footer; a Dropdown per Group with Rename and Delete,
+//   which says first how many boards lose the Group's access. A Group can
+//   always be deleted.
+// - One Group: a back Button ("Groups"), its name, its people by name, each
+//   with "Remove from Group" (asks first), and "Add people" in the footer.
+// - Add people: People minus those already in the Group, then the Host's
+//   Circle people not yet in People, a search field, a checkbox per person and
+//   one "Add" (one add_group_person with person ids and Circle keys).
 import { h, newId, spinner } from './dom.js';
 import { icon } from '../icons.js';
 import { initials } from '../format.js';
@@ -17,86 +18,81 @@ import { textField } from './panel.js';
 import { confirmAction } from './confirm.js';
 import { errorText, toast, toastError } from './notices.js';
 import { MAX_GROUP_NAME } from '../limits.js';
+import { memberRow as avatarsOf } from './list.js';
 
-// The Groups a person sees here: all for the admin, the managed ones for anyone
-// else. Sorted by name (list_groups already is; this keeps it so after a change).
-export function visibleGroups(groups, isAdmin) {
-  return (groups || []).filter((g) => isAdmin || g.manager)
-    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+const byName = (a, b) => (a.name || a.display_name || '').localeCompare(b.name || b.display_name || '', undefined, { sensitivity: 'base' });
+
+// The Groups by name (list_groups already is; this keeps it so after a change).
+// No DOM: tests import it.
+export function sortGroups(groups) {
+  return [...(groups || [])].sort(byName);
 }
 
-// The Dropdown on a Group row: the admin's only. Delete is disabled while the
-// Group has boards. `boards` leaves Trash out, but the back end counts it, so
-// group_not_empty can still come; it shows in a Toast.
-export function groupMenuItems(t, group, isAdmin) {
-  if (!isAdmin) return [];
+// The Dropdown on a Group row: Rename and Delete. Delete is never disabled:
+// a Group can always be deleted (step 17). No DOM: tests import it.
+export function groupMenuItems(t) {
   return [
     { label: t('groups.rename'), value: 'rename' },
-    group.boards > 0
-      ? { label: t('groups.deleteBlocked'), value: 'delete', disabled: true }
-      : { label: t('groups.delete'), value: 'delete', destructive: true },
+    { type: 'divider' },
+    { label: t('groups.delete'), value: 'delete', destructive: true },
   ];
 }
 
-// Whether the caller may take this person out of the Group: the admin always; a
-// Group manager on their own row and on rows that are not managers.
-export function canRemoveFromGroup(person, { isAdmin, myId }) {
-  if (isAdmin) return true;
-  return !person.manager || (!!myId && person.id === myId);
+// The delete AlertDialog's text: how many boards lose the Group's access, from
+// list_groups' `boards` (Trash included). No DOM: tests import it.
+export function deleteWarning(t, group) {
+  const b = group?.boards || 0;
+  if (!b) return t('groups.deleteNoBoards');
+  return b === 1 ? t('groups.deleteWarnOne') : t('groups.deleteWarn', { b });
 }
 
-// The Dropdown on a person row in a Group.
-export function personMenuItems(t, person, ctx) {
-  const items = [];
-  if (ctx.isAdmin) {
-    items.push(person.manager
-      ? { label: t('groups.removeManager'), value: 'unmanager' }
-      : { label: t('groups.makeManager'), value: 'manager' });
-  }
-  if (canRemoveFromGroup(person, ctx)) {
-    items.push({ label: t('groups.remove'), value: 'remove', destructive: true });
-  }
-  return items;
-}
-
-// Managers first, then by name; list_groups sends them so, this keeps it so.
-export function managersFirst(people) {
-  return [...(people || [])].sort((a, b) => (b.manager - a.manager)
-    || (a.display_name || '').localeCompare(b.display_name || '', undefined, { sensitivity: 'base' }));
+// "{n} people", "1 person".
+export function peopleCount(t, n) {
+  return t(n === 1 ? 'groups.countOne' : 'groups.count', { n });
 }
 
 // Folded for search: no case, no accents (as the members picker).
 const fold = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-// Who "Add people" offers: the People list minus the Group's people, matching the search.
-export function addable(people, group, query = '') {
+// Who "Add people" offers: People minus the Group's people, then the Host's
+// Circle people not yet in People (`circle` from list_people, marked
+// `fromCircle` with their key), matching the search by name. No DOM: tests import it.
+export function addable(people, group, query = '', circle = []) {
   const inGroup = new Set((group?.people || []).map((p) => p.id));
   const q = fold(query.trim());
-  return (people || []).filter((p) => !inGroup.has(p.id) && (!q || fold(p.display_name).includes(q)));
+  const match = (p) => !q || fold(p.display_name).includes(q);
+  return [
+    ...(people || []).filter((p) => !inGroup.has(p.id) && match(p)),
+    ...(circle || []).filter(match).map((c) => ({ id: `circle:${c.key}`, key: c.key, display_name: c.display_name,
+      email: c.email, fromCircle: true })),
+  ];
 }
 
-// "{n} people · {b} boards", then "Managers: a, b" or "No manager yet".
-export function groupLines(t, group, nameOf) {
-  const count = t(group.count === 1 ? 'groups.countOne' : 'groups.count', { n: group.count });
-  const boards = t(group.boards === 1 ? 'groups.boardsOne' : 'groups.boards', { n: group.boards });
-  const managers = (group.managers || []).map(nameOf);
-  return [`${count} · ${boards}`,
-    managers.length ? t('groups.managers', { names: managers.join(', ') }) : t('groups.noManager')];
+// The ticked ids split for add_group_person: person ids and Circle keys.
+// No DOM: tests import it.
+export function splitPicked(ids) {
+  const personIds = [];
+  const circleKeys = [];
+  for (const id of ids || []) {
+    if (String(id).startsWith('circle:')) circleKeys.push(String(id).slice(7));
+    else personIds.push(id);
+  }
+  return { personIds, circleKeys };
 }
 
-function avatar(name) {
-  return h('span', { className: 'pana-avatar pana-avatar--sm', 'aria-hidden': 'true' },
+function avatar(name, color) {
+  const tint = color ? ` board-who__avatar board-who__avatar--${color}` : '';
+  return h('span', { className: `pana-avatar pana-avatar--sm${tint}`, 'aria-hidden': 'true' },
     h('span', { className: 'pana-avatar__initials' }, initials(name)));
 }
 
-// openGroupsView({t, api, panel, body, footer, isAdmin, myId, start, onBack, onChanged})
-// -> {leave()}. `onBack`: back to People (null for a Group manager with no
-// requests, whose People is this view). `onChanged`: a Group changed (the board
-// list may follow). `start`: {groupId, personId} opens that Group's "Add people"
-// step with the person ticked ("Add to Group" on an access request, issue #81).
-export function openGroupsView({ t, api, panel, body, footer, isAdmin, myId = null, start = null, onBack = null, onChanged }) {
+// openGroupsView({t, api, panel, body, footer, onBack, onChanged}) -> {leave()}.
+// `onBack`: back to People. `onChanged`: a Group changed (the board list may follow).
+// `onFailed`: shows a failed call (People closes on host_only).
+export function openGroupsView({ t, api, panel, body, footer, onBack = null, onChanged, onFailed = null }) {
+  // A failed call: People's handler when given (it closes on host_only), else a Toast.
+  const failed = (err) => (onFailed ? onFailed(err) : toastError(t, err));
   const nameOf = (p) => p.display_name || t('members.noName');
-  const ctx = { isAdmin, myId };
   let groups = [];
   let layers = [];
   let step = 'groups';
@@ -127,22 +123,17 @@ export function openGroupsView({ t, api, panel, body, footer, isAdmin, myId = nu
 
   async function load() {
     try {
-      groups = visibleGroups((await api.listGroups()).groups, isAdmin);
+      groups = sortGroups((await api.listGroups()).groups);
     } catch (err) {
       if (left) return;
       // Only the Groups step is drawn from this list. On a Group or on "Add
       // people" the person stays where they are, and the error shows in a Toast.
       if (step === 'groups') body.replaceChildren(...head(), errorBanner(err));
-      else toastError(t, err);
+      else failed(err);
       return;
     }
     if (left) return;
-    if (start) {
-      const { groupId, personId } = start;
-      start = null;
-      if (groups.some((g) => g.id === groupId)) { showGroup(groupId); showAdd(personId); return; }
-    }
-    // Deleted, or taken out of it: back to the Groups, with their footer.
+    // Deleted meanwhile: back to the Groups, with their footer.
     if (step === 'group' && !current()) { showGroups(); return; }
     if (step === 'groups') renderGroups();
     else if (step === 'group') renderGroup();
@@ -175,8 +166,8 @@ export function openGroupsView({ t, api, panel, body, footer, isAdmin, myId = nu
   }
 
   function groupsFooter() {
-    footer.replaceChildren(...(isAdmin ? [newGroupButton()] : []));
-    footer.hidden = !isAdmin;
+    footer.replaceChildren(newGroupButton());
+    footer.hidden = false;
   }
 
   // The footer turns into a name field with "Create"/"Save" and "Cancel".
@@ -226,7 +217,7 @@ export function openGroupsView({ t, api, panel, body, footer, isAdmin, myId = nu
           input.setAttribute('aria-describedby', status.id);
           input.focus();
         } else {
-          toastError(t, err);
+          failed(err);
         }
         return;
       }
@@ -238,7 +229,7 @@ export function openGroupsView({ t, api, panel, body, footer, isAdmin, myId = nu
   }
 
   async function removeGroup(g) {
-    const yes = await confirmAction({ t, title: t('groups.deleteTitle', { name: g.name }), text: t('groups.deleteText'),
+    const yes = await confirmAction({ t, title: t('groups.deleteTitle', { name: g.name }), text: deleteWarning(t, g),
       confirmLabel: t('groups.delete'), destructive: true });
     if (!yes) return;
     try {
@@ -246,30 +237,42 @@ export function openGroupsView({ t, api, panel, body, footer, isAdmin, myId = nu
       toast(t('groups.deleted', { name: g.name }));
       onChanged?.();
     } catch (err) {
-      toastError(t, err);
+      failed(err);
     }
     await load();
   }
 
+  // A small AvatarGroup of the Group's people ("Juan +5"), names in the Tooltip.
+  function groupAvatars(g) {
+    const shown = avatarsOf(t, (g.people || []).map((p) => ({ name: p.display_name, color: p.color })));
+    if (!shown) return null;
+    const items = shown.avatars.map((p) => h('span', { className: `pana-avatar board-who__avatar board-who__avatar--${p.color}` },
+      h('span', { className: 'pana-avatar__initials' }, p.initial)));
+    if (shown.more) items.push(h('span', { className: 'pana-avatar-group__more' }, shown.more.text));
+    const el = h('div', { className: 'pana-avatar-group pana-avatar-group--sm groups-row__avatars', 'aria-hidden': 'true' }, items);
+    const tip = window.PanaTooltip?.attach(el, shown.tip);
+    if (tip?.el) { panel.el.append(tip.el); layers.push(tip.el); }
+    el.removeAttribute('tabindex');
+    return el;
+  }
+
   function groupRow(g) {
-    const [line1, line2] = groupLines(t, g, nameOf);
-    const items = groupMenuItems(t, g, isAdmin);
-    const more = items.length ? moreButton(t('groups.moreFor', { name: g.name }), items, (value) => {
+    const more = moreButton(t('groups.moreFor', { name: g.name }), groupMenuItems(t), (value) => {
       if (value === 'rename') {
         nameForm({ value: g.name, submitLabel: t('common.save'), async save(name) { await api.renameGroup(g.id, name); } });
-      } else if (value === 'delete' && !(g.boards > 0)) removeGroup(g);
-    }) : null;
+      } else if (value === 'delete') removeGroup(g);
+    });
+    const count = g.count ?? (g.people || []).length;
     const row = h('li', { className: 'pana-list__item pana-list__item--wrap groups-row', tabindex: '0',
       'aria-label': t('groups.openLabel', { name: g.name }) },
     h('span', { className: 'pana-list__start' }, icon('user-group', 'pana-icon')),
     h('span', { className: 'pana-list__content' },
       h('span', { className: 'pana-list__title' }, g.name),
-      h('span', { className: 'pana-list__description' }, line1),
-      h('span', { className: 'pana-list__description' }, line2)),
+      h('span', { className: 'pana-list__description groups-row__people' }, groupAvatars(g), peopleCount(t, count))),
     h('span', { className: 'pana-list__end members-row__end' }, more,
       icon('arrow-right-01', 'pana-icon pana-icon--sm')));
     const open = (e) => {
-      if (more && more.contains(e.target)) return;
+      if (more.contains(e.target)) return;
       if (e.target.closest?.('.pana-menu')) return;
       showGroup(g.id);
     };
@@ -286,7 +289,7 @@ export function openGroupsView({ t, api, panel, body, footer, isAdmin, myId = nu
       groups.length
         ? h('ul', { className: 'pana-list pana-list--divided members-list', role: 'list', 'aria-label': t('groups.title') },
           groups.map(groupRow))
-        : h('p', { className: 'members-hint' }, t(isAdmin ? 'groups.emptyAdmin' : 'groups.empty')));
+        : h('p', { className: 'members-hint' }, t('groups.emptyAdmin')));
   }
 
   function showGroups() {
@@ -300,21 +303,8 @@ export function openGroupsView({ t, api, panel, body, footer, isAdmin, myId = nu
 
   // ---- One Group ------------------------------------------------------------
 
-  async function setManager(g, p, on) {
-    try {
-      await api.setGroupManager(g.id, p.id, on);
-      toast(t(on ? 'groups.nowManager' : 'groups.noLongerManager', { name: nameOf(p), group: g.name }));
-      onChanged?.();
-    } catch (err) {
-      toastError(t, err);
-    }
-    await load();
-  }
-
   async function removePerson(g, p) {
-    const self = !!myId && p.id === myId;
-    const yes = await confirmAction({ t,
-      title: t(self ? 'groups.leaveTitle' : 'groups.removeTitle', { name: nameOf(p), group: g.name }),
+    const yes = await confirmAction({ t, title: t('groups.removeTitle', { name: nameOf(p), group: g.name }),
       text: t('groups.removeConfirm'), confirmLabel: t('groups.remove'), destructive: true });
     if (!yes) return;
     try {
@@ -322,37 +312,32 @@ export function openGroupsView({ t, api, panel, body, footer, isAdmin, myId = nu
       toast(t('groups.removed', { name: nameOf(p), group: g.name }));
       onChanged?.();
     } catch (err) {
-      toastError(t, err);
+      failed(err);
     }
     await load();
   }
 
   function personRow(g, p) {
     const who = nameOf(p);
-    const items = personMenuItems(t, p, ctx);
-    const more = items.length ? moreButton(t('members.moreFor', { name: who }), items, (value) => {
-      if (value === 'manager') setManager(g, p, true);
-      else if (value === 'unmanager') setManager(g, p, false);
-      else if (value === 'remove') removePerson(g, p);
-    }) : null;
+    const remove = h('button', { type: 'button', className: 'pana-button pana-button--secondary pana-button--sm groups-remove',
+      'aria-label': `${t('groups.remove')}: ${who}` }, t('groups.remove'));
+    remove.addEventListener('click', () => removePerson(g, p));
     return h('li', { className: 'pana-list__item members-row' },
-      h('span', { className: 'pana-list__start' }, avatar(who)),
+      h('span', { className: 'pana-list__start' }, avatar(who, p.color)),
       h('span', { className: 'pana-list__content' },
         h('span', { className: 'pana-list__title' }, who),
         p.joined ? null : h('span', { className: 'pana-list__description' }, t('people.notJoined'))),
-      h('span', { className: 'pana-list__end members-row__end' },
-        p.manager ? h('span', { className: 'pana-badge pana-badge--purple pana-badge--sm' }, t('groups.manager')) : null,
-        more));
+      h('span', { className: 'pana-list__end members-row__end' }, remove));
   }
 
   function renderGroup() {
     const g = current();
     clearLayers();
-    const people = managersFirst(g.people);
+    const people = [...(g.people || [])].sort(byName);
     body.replaceChildren(backButton(t('groups.title'), showGroups),
       h('div', {},
         h('h3', { className: 'members-heading' }, g.name),
-        h('p', { className: 'members-hint members-hint--top' }, groupLines(t, g, nameOf)[0]),
+        h('p', { className: 'members-hint members-hint--top' }, peopleCount(t, g.count ?? people.length)),
         people.length
           ? h('ul', { className: 'pana-list pana-list--divided members-list', role: 'list', 'aria-label': g.name },
             people.map((p) => personRow(g, p)))
@@ -374,15 +359,16 @@ export function openGroupsView({ t, api, panel, body, footer, isAdmin, myId = nu
 
   // ---- Add people -----------------------------------------------------------
 
-  // preset: a person id to tick at once (from an access request).
-  function showAdd(preset = null) {
+  function showAdd() {
     const g = current();
     if (!g) return;
     step = 'add';
     clearLayers();
     panel.el.dataset.purpose = 'form'; // ticks must not be lost on a scrim click
-    const picked = new Set(typeof preset === 'string' ? [preset] : []);
+    const picked = new Set();
     let people = null;
+    let circle = [];
+    let circleOk = true;
     const searchId = newId('search');
     const search = h('input', { className: 'pana-text-input__input', id: searchId, type: 'search', autocomplete: 'off',
       placeholder: t('groups.search'), 'aria-label': t('groups.search') });
@@ -405,35 +391,40 @@ export function openGroupsView({ t, api, panel, body, footer, isAdmin, myId = nu
 
     const draw = () => {
       if (!people) return;
-      const all = addable(people, g);
-      const shown = addable(people, g, search.value);
+      const all = addable(people, g, '', circle);
+      const shown = addable(people, g, search.value, circle);
+      const down = circleOk ? null : h('p', { className: 'members-hint', role: 'status' }, t('groups.circleDown'));
       if (!all.length) {
-        content.replaceChildren(h('p', { className: 'members-hint' }, t('groups.allIn')));
+        content.replaceChildren(...[h('p', { className: 'members-hint' }, t('groups.allIn')), down].filter(Boolean));
         return;
       }
       if (!shown.length) {
-        content.replaceChildren(h('p', { className: 'members-hint' }, t('groups.noMatch')));
+        content.replaceChildren(...[h('p', { className: 'members-hint' }, t('groups.noMatch')), down].filter(Boolean));
         return;
       }
-      content.replaceChildren(h('ul', { className: 'people-circle__list', role: 'list' }, shown.map((p) => {
+      content.replaceChildren(...[h('ul', { className: 'people-circle__list', role: 'list' }, shown.map((p) => {
         const id = newId('pick');
         const box = h('input', { type: 'checkbox', className: 'pana-checkbox', id, checked: picked.has(p.id) });
         box.addEventListener('change', () => {
           if (box.checked) picked.add(p.id); else picked.delete(p.id);
           sync();
         });
+        const desc = [p.email, p.fromCircle ? t('members.fromYourCircle') : ''].filter(Boolean).join(' · ');
         return h('li', { className: 'pana-checkbox-input' },
           h('label', { className: 'pana-checkbox-input__row', for: id }, box,
             h('span', { className: 'pana-checkbox-input__labels' },
               h('span', { className: 'pana-checkbox-input__label' }, nameOf(p)),
-              p.email ? h('span', { className: 'pana-checkbox-input__description' }, p.email) : null)));
-      })));
+              desc ? h('span', { className: 'pana-checkbox-input__description' }, desc) : null)));
+      })), down].filter(Boolean));
     };
     search.addEventListener('input', draw);
 
     (async () => {
       try {
-        people = (await api.listPeople()).people;
+        const list = await api.listPeople();
+        people = list.people || [];
+        circle = list.circle || [];
+        circleOk = list.circle_ok !== false;
       } catch (err) {
         if (step === 'add') content.replaceChildren(errorBanner(err));
         return;
@@ -444,13 +435,14 @@ export function openGroupsView({ t, api, panel, body, footer, isAdmin, myId = nu
     addBtn.addEventListener('click', async () => {
       if (!picked.size || addBtn.getAttribute('aria-busy')) return;
       addBtn.setAttribute('aria-busy', 'true');
+      const { personIds, circleKeys } = splitPicked([...picked]);
       try {
-        await api.addGroupPerson(g.id, [...picked]);
+        await api.addGroupPerson(g.id, personIds, circleKeys);
         toast(t(picked.size === 1 ? 'groups.addedOne' : 'groups.added', { n: picked.size, group: g.name }));
         onChanged?.();
       } catch (err) {
         addBtn.removeAttribute('aria-busy');
-        toastError(t, err);
+        failed(err);
         return;
       }
       showGroup(g.id);

@@ -1,116 +1,124 @@
-// Groups 5/6 (issue #78): the board list by Group, the New board Group picker
-// and the members panel's Group-manager rows, for a Group manager, a Group
-// member and a person in no Group (whiteboard-frontend.md, section 15).
+// The board list and New board for step 17 (whiteboard-frontend.md, section
+// 15): one grid with a filter (All, Mine, Shared with me, each Group) driven
+// by each board's `via` and `group_id`, the Role Badge rule for the Host and
+// Admins, the New board Group picker set to "No group", and duplicate sending
+// no Group. Fake list_boards replies as the back end sends them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeT } from '../../gui/i18n.js';
 import { makeApi } from '../../gui/api.js';
-import { cardMenuItems, copyGroup, groupBoards, listActions, managesAGroup } from '../../gui/ui/list.js';
-import { forgetGroup, presetGroup } from '../../gui/ui/newboard.js';
-import { candidates } from '../../gui/ui/members.js';
+import { filterBoards, filterOptions, listActions, pickedFilter, roleBadge, setFilter } from '../../gui/ui/list.js';
+import { groupChoices } from '../../gui/ui/newboard.js';
 
 const t = makeT('en');
 const es = makeT('es');
-const values = (items) => items.filter((i) => i.value).map((i) => i.value);
+const pt = makeT('pt');
 
 const DESIGN = 'D'.repeat(16);
 const OPS = 'O'.repeat(16);
-const board = (id, group, role = 'editor') => ({
-  id: id.repeat(16), name: id, role, updated_at: 1, group_id: group,
-  group_name: { [DESIGN]: 'design', [OPS]: 'Ops' }[group] || null,
+const NAMES = { [DESIGN]: 'Design', [OPS]: 'ops' };
+const board = (id, role, via, group = null, groupRole = null) => ({
+  id: id.repeat(16), name: id, role, via, updated_at: 1, element_count: 0,
+  group_id: group, group_name: NAMES[group] || null, group_role: group ? groupRole || 'viewer' : null, members: [],
+});
+const groups = [{ id: DESIGN, name: 'Design' }, { id: OPS, name: 'ops' }];
+
+// list_boards for a Collaborator: one board of theirs, one shared by a row,
+// one through the Design Group.
+const collaborator = {
+  is_host: false, is_admin: false, admin_name: 'Juan', groups, in_trash: 0,
+  boards: [board('a', 'owner', 'owner'), board('b', 'editor', 'row', OPS), board('c', 'viewer', 'group', DESIGN)],
+};
+// list_boards for the Host: every board; one is theirs.
+const host = {
+  is_host: true, is_admin: true, admin_name: 'Juan', groups, in_trash: 0,
+  boards: [board('h', 'host', 'owner'), board('x', 'host', 'all', DESIGN), board('y', 'host', 'all')],
+};
+// list_boards for an Admin: one board of theirs, one with a row, the rest by their mark.
+const admin = {
+  is_host: false, is_admin: true, admin_name: 'Juan', groups, in_trash: 0,
+  boards: [board('m', 'admin', 'owner', OPS), board('r', 'admin', 'row'), board('z', 'admin', 'all', DESIGN)],
+};
+const names = (list) => list.map((b) => b.name);
+
+test('the filter offers All, Mine, Shared with me, then each Group', () => {
+  assert.deepEqual(filterOptions(t, collaborator).map((o) => o.label), ['All', 'Mine', 'Shared with me', 'Design', 'ops']);
+  assert.deepEqual(filterOptions(t, collaborator).map((o) => o.value), ['all', 'mine', 'shared', `group:${DESIGN}`, `group:${OPS}`]);
+  assert.deepEqual(filterOptions(es, { groups: [] }).map((o) => o.label), ['Todos', 'Míos', 'Compartidos conmigo']);
+  assert.deepEqual(filterOptions(pt, { groups: [] }).map((o) => o.label), ['Todos', 'Meus', 'Compartilhados comigo']);
+  assert.equal(t('list.filter'), 'Show');
+  assert.equal(es('list.filterEmpty'), 'No hay tableros aquí.');
 });
 
-// list_boards as each of the three sees it.
-const mia = { is_admin: false, in_trash: 0, my_id: 'M'.repeat(16), // manages Design, member of Ops
-  groups: [{ id: DESIGN, name: 'design', manager: true }, { id: OPS, name: 'Ops', manager: false }] };
-const ana = { is_admin: false, in_trash: 0, my_id: 'A'.repeat(16), // a member of Design only
-  groups: [{ id: DESIGN, name: 'design', manager: false }] };
-const eve = { is_admin: false, in_trash: 0, my_id: 'E'.repeat(16), groups: [] }; // in no Group
-const admin = { is_admin: true, in_trash: 0, my_id: null,
-  groups: [{ id: DESIGN, name: 'design', manager: true }, { id: OPS, name: 'Ops', manager: true }] };
-
-test('boards are grouped by Group, Groups by name ignoring case, boards in list order', () => {
-  const boards = [board('a', OPS), board('b', DESIGN), board('c', OPS), board('d', null)];
-  const groups = groupBoards(boards);
-  assert.deepEqual(groups.map((g) => g.name), ['design', 'Ops', '']);
-  assert.deepEqual(groups[1].boards.map((b) => b.name), ['a', 'c']);
-  assert.equal(groups[2].id, '', 'a board with no Group goes last');
-  assert.deepEqual(groupBoards([]), []);
-  assert.equal(groupBoards([board('a', OPS), board('b', OPS)]).length, 1, 'one Group: the list shows no heading');
+test('a Collaborator: Mine is what they own, Shared with me a row or the Group, a Group its boards', () => {
+  const { boards } = collaborator;
+  assert.deepEqual(names(filterBoards(boards, 'all')), ['a', 'b', 'c']);
+  assert.deepEqual(names(filterBoards(boards, 'mine')), ['a']);
+  assert.deepEqual(names(filterBoards(boards, 'shared')), ['b', 'c']);
+  assert.deepEqual(names(filterBoards(boards, `group:${DESIGN}`)), ['c']);
+  assert.deepEqual(names(filterBoards(boards, `group:${OPS}`)), ['b']);
+  assert.deepEqual(filterBoards([], 'mine'), []);
 });
 
-test('a Group manager: New board, People and Trash, and the owner\'s menu on their Group\'s boards', () => {
-  assert.deepEqual(listActions(mia), { create: true, trash: true, people: true });
-  assert.equal(managesAGroup(mia), true);
-  const items = values(cardMenuItems(t, board('b', DESIGN, 'group_manager'), { isAdmin: false, groups: mia.groups }));
-  assert.deepEqual(items, ['rename', 'duplicate', 'refreshThumb', 'delete']);
-  assert.equal(t('role.group_manager'), 'Can manage');
-  assert.equal(es('role.group_manager'), 'Puede gestionar');
+test('the Host and Admins: a board reached only by their mark shows under All and its Group only', () => {
+  assert.deepEqual(names(filterBoards(host.boards, 'mine')), ['h']);
+  assert.deepEqual(names(filterBoards(host.boards, 'shared')), []);
+  assert.deepEqual(names(filterBoards(host.boards, `group:${DESIGN}`)), ['x']);
+  assert.deepEqual(names(filterBoards(admin.boards, 'mine')), ['m']);
+  assert.deepEqual(names(filterBoards(admin.boards, 'shared')), ['r']);
 });
 
-test('a Group member: New board, but no People; Trash only with a board in it', () => {
-  assert.deepEqual(listActions(ana), { create: true, trash: false, people: false });
-  assert.deepEqual(listActions({ ...ana, in_trash: 2 }), { create: true, trash: true, people: false });
-  assert.equal(managesAGroup(ana), false);
-  assert.deepEqual(values(cardMenuItems(t, board('b', DESIGN, 'editor'), { isAdmin: false, groups: ana.groups })), []);
+test('the filter starts on All, is kept for the tab, and falls back when its Group is gone', () => {
+  setFilter('all');
+  assert.equal(pickedFilter(collaborator), 'all');
+  setFilter(`group:${OPS}`);
+  assert.equal(pickedFilter(collaborator), `group:${OPS}`);
+  assert.equal(pickedFilter({ ...collaborator, groups: [groups[0]] }), 'all', 'ops was deleted');
+  setFilter('mine');
+  assert.equal(pickedFilter(collaborator), 'mine');
+  setFilter('all');
 });
 
-test('a person in no Group: no New board, no People, no duplicate', () => {
-  assert.deepEqual(listActions(eve), { create: false, trash: false, people: false });
-  assert.deepEqual(values(cardMenuItems(t, board('b', DESIGN, 'owner'), { isAdmin: false, groups: [] })), ['rename', 'refreshThumb', 'delete']);
-  assert.equal(copyGroup(board('b', DESIGN, 'owner'), eve), null);
+test('the Badge: a Collaborator sees their Role on each card', () => {
+  assert.deepEqual(collaborator.boards.map((b) => roleBadge(b)?.role), ['owner', 'editor', 'viewer']);
+  assert.equal(t(`role.${roleBadge(collaborator.boards[1]).role}`), 'Editor');
 });
 
-test('the phone view stays read-only for all three', () => {
-  for (const data of [mia, ana, eve, admin]) {
+test('the Badge: the Host and Admins see "Owner" only on boards they own, and no Badge otherwise', () => {
+  assert.deepEqual(host.boards.map((b) => roleBadge(b)?.role ?? null), ['owner', null, null]);
+  assert.deepEqual(admin.boards.map((b) => roleBadge(b)?.role ?? null), ['owner', null, null]);
+  for (const tr of [t, es, pt]) assert.notEqual(tr('role.owner'), 'role.owner');
+  assert.equal(pt('role.owner'), 'Dono');
+});
+
+test('everyone creates boards; People only for the Host; nothing on a phone', () => {
+  assert.deepEqual(listActions(collaborator), { create: true, trash: true, people: false });
+  assert.deepEqual(listActions(admin), { create: true, trash: true, people: false });
+  assert.deepEqual(listActions(host), { create: true, trash: true, people: true });
+  for (const data of [collaborator, admin, host]) {
     assert.deepEqual(listActions(data, { phone: true }), { create: false, trash: false, people: false });
-    assert.deepEqual(cardMenuItems(t, board('b', DESIGN, 'owner'), { isAdmin: data.is_admin, groups: data.groups, phone: true }), []);
   }
 });
 
-test('a copy goes to the board\'s own Group when the caller is in it, else their first Group', () => {
-  assert.equal(copyGroup(board('b', DESIGN, 'owner'), ana), DESIGN);
-  assert.equal(copyGroup(board('b', OPS, 'owner'), ana), DESIGN, 'Ana left Ops: the copy goes to Design');
-  assert.equal(copyGroup(board('b', OPS, 'admin'), admin), OPS);
-  assert.equal(copyGroup(board('b', OPS, 'group_manager'), mia), OPS);
+test('New board: the Group picker starts on "No group", then every Group by name', () => {
+  assert.deepEqual(groupChoices(t, [{ id: OPS, name: 'ops' }, { id: DESIGN, name: 'Design' }]),
+    [{ value: '', label: 'No group' }, { value: DESIGN, label: 'Design' }, { value: OPS, label: 'ops' }]);
+  assert.deepEqual(groupChoices(t, []), [{ value: '', label: 'No group' }], 'the picker shows with "No group" alone');
+  assert.equal(groupChoices(es, [])[0].label, 'Sin grupo');
+  assert.equal(groupChoices(pt, [])[0].label, 'Sem grupo');
+  assert.equal(t('newboard.group'), 'Group');
 });
 
-test('New board starts on the last Group picked, while the person is still in it, else the first by name', () => {
-  forgetGroup();
-  assert.equal(presetGroup(mia.groups), DESIGN);
-  assert.equal(presetGroup(mia.groups, OPS), OPS);
-  assert.equal(presetGroup(ana.groups, OPS), DESIGN, 'no longer in Ops');
-  assert.equal(presetGroup([]), null);
-});
-
-test('New board and duplicate send the chosen group_id', async () => {
+test('New board sends the chosen group_id ("" for No group); duplicate sends no Group', async () => {
   const calls = [];
   const answer = (kind) => (name, input) => { calls.push([kind, name, input]); return Promise.resolve({ ok: true }); };
   const api = makeApi({ query: answer('query'), sendEvent: answer('event') }, { log: { info() {}, error() {} } });
   await api.createBoard('Retro', OPS);
-  await api.duplicateBoard('B'.repeat(16), 'Retro (copy)', DESIGN);
+  await api.createBoard('Plan', '');
+  await api.duplicateBoard('B'.repeat(16), 'Retro (copy)');
   assert.deepEqual(calls, [
     ['event', 'create_board', { name: 'Retro', group_id: OPS }],
-    ['event', 'duplicate_board', { board_id: 'B'.repeat(16), name: 'Retro (copy)', group_id: DESIGN }],
+    ['event', 'create_board', { name: 'Plan', group_id: '' }],
+    ['event', 'duplicate_board', { board_id: 'B'.repeat(16), name: 'Retro (copy)' }],
   ]);
-});
-
-test('members panel: a Group manager with no members row can still be added, one with a row cannot', () => {
-  const members = [
-    { admin: true, id: null, display_name: 'Juan' },
-    { group_manager: true, id: 'M'.repeat(16), display_name: 'Mia', group_name: 'design', member: false },
-    { group_manager: true, id: 'B'.repeat(16), display_name: 'Ben', group_name: 'design', member: true, member_role: 'viewer' },
-    { owner: true, id: 'O'.repeat(16), display_name: 'Olga', role: 'owner' },
-  ];
-  const people = [{ id: 'M'.repeat(16), display_name: 'Mia' }, { id: 'B'.repeat(16), display_name: 'Ben' },
-    { id: 'A'.repeat(16), display_name: 'Ana' }];
-  assert.deepEqual(candidates(people, members, '').map((p) => p.display_name), ['Mia', 'Ana']);
-  assert.equal(t('members.groupManager', { group: 'Design' }), 'Can manage (Design)');
-  assert.equal(es('members.groupManager', { group: 'Design' }), 'Puede gestionar (Design)');
-});
-
-test('the new strings exist in both languages', () => {
-  for (const key of ['list.noGroup', 'newboard.group', 'members.groupManager']) {
-    for (const tr of [t, es]) assert.notEqual(tr(key), key, key);
-  }
 });

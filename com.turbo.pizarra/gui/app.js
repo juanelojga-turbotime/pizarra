@@ -6,10 +6,9 @@ import { pickLanguage, makeT } from './i18n.js';
 import { startProbe } from './probe.js';
 import { boardSearch, pickStart } from './nav.js';
 import {
-  copyGroup, copyName, renderList, renderListFailure, renderListLoading, showTile, showTileState, tileOf,
+  copyName, renderList, renderListFailure, renderListLoading, showTile, showTileState, tileOf,
 } from './ui/list.js';
 import { healThumbs, loadThumbs, makeThumbCache, refreshThumbnail } from './thumbs.js';
-import { askForAccess } from './ui/access.js';
 import { openNewBoard, openRename } from './ui/newboard.js';
 import { openBoard } from './ui/board.js';
 import { askMyName } from './ui/name.js';
@@ -175,15 +174,12 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
         showBoard(board.id);
       }, onRefused: () => showList() }),
       onRename: (board) => openRename({ t, api, board, onRenamed: () => showList() }),
-      onDuplicate: (board) => duplicateBoard(board, copyGroup(board, data)),
+      onDuplicate: (board) => duplicateBoard(board),
       onDelete: (board) => deleteBoard(board),
       onRefreshThumb: (board) => refreshThumb(board),
       onTrash: () => openTrash({ t, api, onRestored: () => showList() }),
-      // A Group manager's People is the Groups view alone (issue #77).
-      onPeople: () => openPeople({ t, api, lang, adminName: data.admin_name, isAdmin: !!data.is_admin,
-        isHostOwner: data.is_host_owner ?? !!data.is_admin,
-        myId: data.my_id || null, onChanged: () => showList() }),
-      onAsk: async (note) => { await askForAccess({ t, api, note }); showList(); },
+      // People and its Groups view: the Host only (step 17).
+      onPeople: () => openPeople({ t, api, hostName: data.admin_name || '', onChanged: () => showList() }),
     });
     view.focus({ preventScroll: true });
     askNameOnce(data);
@@ -225,12 +221,12 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
   }
 
   // Duplicate from the card menu: the copy is named "<name> (copy)" and can be
-  // renamed like any board. Content only; the caller owns the copy, in
-  // `groupId` (the board's own Group when the caller is in it).
-  async function duplicateBoard(board, groupId) {
+  // renamed like any board. Content only: the caller owns the copy, with no
+  // people and "No group" (step 17).
+  async function duplicateBoard(board) {
     const name = copyName(t, board.name);
     try {
-      await api.duplicateBoard(board.id, name, groupId || '');
+      await api.duplicateBoard(board.id, name);
       toast(t('list.duplicated'));
     } catch (err) {
       toastError(t, err);
@@ -266,7 +262,7 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
   // section 4, "Your name").
   let asking = false;
   function askNameOnce(data) {
-    if (!data || (data.is_host_owner ?? data.is_admin) || data.my_name !== null || asking) return;
+    if (!data || data.is_host || data.my_name !== null || asking) return;
     asking = true;
     askMyName({ t, api, onDone: () => { asking = false; if (!screen) showList(); } });
   }
