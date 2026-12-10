@@ -80,11 +80,12 @@ test('board, member and People calls send what the manifest declares', async () 
   await api.setMyName('Ana');
   await api.setMember('AAAAAAAAAAAAAAAA', 'PanaAnaAAAAAAAAA', 'editor');
   await api.removeMember('AAAAAAAAAAAAAAAA', 'PanaAnaAAAAAAAAA');
-  await api.setOwner('AAAAAAAAAAAAAAAA', 'PanaMiaAAAAAAAAA');
+  await api.setBoardGroup('AAAAAAAAAAAAAAAA', 'GGGGGGGGGGGGGGGG', 'editor');
+  await api.setBoardGroup('AAAAAAAAAAAAAAAA', '');
   await api.listPeople();
   await api.readCircle();
   await api.addPerson('cy@example.com', 'Cy');
-  await api.setPerson('PanaCyAAAAAAAAAA', 'Cy', 1);
+  await api.setPerson('PanaCyAAAAAAAAAA', 'Cy');
   await api.removePerson('PanaCyAAAAAAAAAA');
   assert.deepEqual(trick.calls.map((c) => [c.kind, c.name, c.input]), [
     ['query', 'list_boards', {}],
@@ -97,11 +98,12 @@ test('board, member and People calls send what the manifest declares', async () 
     ['event', 'set_my_name', { display_name: 'Ana' }],
     ['event', 'set_member', { board_id: 'AAAAAAAAAAAAAAAA', person_id: 'PanaAnaAAAAAAAAA', role: 'editor' }],
     ['event', 'remove_member', { board_id: 'AAAAAAAAAAAAAAAA', person_id: 'PanaAnaAAAAAAAAA' }],
-    ['event', 'set_owner', { board_id: 'AAAAAAAAAAAAAAAA', person_id: 'PanaMiaAAAAAAAAA' }],
+    ['event', 'set_board_group', { board_id: 'AAAAAAAAAAAAAAAA', group_id: 'GGGGGGGGGGGGGGGG', group_role: 'editor' }],
+    ['event', 'set_board_group', { board_id: 'AAAAAAAAAAAAAAAA', group_id: '', group_role: '' }],
     ['query', 'list_people', {}],
     ['query', 'read_circle', {}],
     ['event', 'add_person', { email: 'cy@example.com', display_name: 'Cy' }],
-    ['event', 'set_person', { person_id: 'PanaCyAAAAAAAAAA', display_name: 'Cy', manager: true }],
+    ['event', 'set_person', { person_id: 'PanaCyAAAAAAAAAA', display_name: 'Cy', manager: false }],
     ['event', 'remove_person', { person_id: 'PanaCyAAAAAAAAAA' }],
   ]);
   for (const c of trick.calls.filter((c) => c.kind === 'query')) {
@@ -116,8 +118,14 @@ test('every manifest call has a wrapper', async () => {
   const trick = { query: (n) => { seen.add(n); return Promise.resolve({ ok: true }); }, sendEvent: (n) => { seen.add(n); return Promise.resolve({ ok: true }); } };
   const api = makeApi(trick, { log: quiet });
   for (const fn of Object.values(api)) await fn('AAAAAAAAAAAAAAAA', 'x', 'y', 'editor');
-  // Kept one Release in the manifest for a GUI still open on 0.13.x; this GUI never sends them (issue #81).
-  const kept = new Set(['request_manager', 'dismiss_manager_request']);
-  assert.deepEqual([...seen].sort(),
-    [...Object.keys(manifest.queries), ...Object.keys(manifest.events)].filter((n) => !kept.has(n)).sort());
+  // Removed in 0.16.0 (step 17): the back end answers them `unknown_call`, and
+  // this GUI has no wrapper for them, whether or not the manifest still lists them.
+  const removed = new Set(['set_owner', 'set_group_manager', 'request_access', 'dismiss_access_request',
+    'request_manager', 'dismiss_manager_request']);
+  // New in 0.16.0; the back end adds it to the manifest in the same step.
+  const added = new Set(['set_board_group']);
+  const declared = [...Object.keys(manifest.queries), ...Object.keys(manifest.events)].filter((n) => !removed.has(n));
+  for (const name of declared) assert.ok(seen.has(name), `no wrapper for ${name}`);
+  for (const name of seen) assert.ok(declared.includes(name) || added.has(name), `${name} is not in the manifest`);
+  for (const name of removed) assert.ok(!seen.has(name), `${name} was removed in 0.16.0`);
 });

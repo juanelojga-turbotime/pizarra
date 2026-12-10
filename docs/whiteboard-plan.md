@@ -1,6 +1,6 @@
 # Whiteboard: implementation plan for the MVP
 
-Status: agreed with Juan, 7 Dec 2026, in a grill-me session. Updated the same day after Backstage got one repo per trick and Pana's empty shell (0.1.0) was merged as PR #7, and again after the FigJam design review and the move to Pana users (the People list and managers). Step 1 (0.1.1), step 2 (0.2.0) and step 3 (3A 0.2.1, 3B 0.3.0, and the fixes up to 0.3.3) are merged; step 4 (0.4.0) is in review. Step 15 (Groups, 0.14.0) was added on 9 Dec 2026; whether it comes before or after the pilot (step 13) is Juan's call. Step 17 (People page and a simpler role model, issue #163) was added on 10 Dec 2026.
+Status: agreed with Juan, 7 Dec 2026, in a grill-me session. Updated the same day after Backstage got one repo per trick and Pana's empty shell (0.1.0) was merged as PR #7, and again after the FigJam design review and the move to Pana users (the People list and managers). Step 1 (0.1.1), step 2 (0.2.0) and step 3 (3A 0.2.1, 3B 0.3.0, and the fixes up to 0.3.3) are merged; step 4 (0.4.0) is in review. Step 15 (Groups, 0.14.0) was added on 9 Dec 2026; whether it comes before or after the pilot (step 13) is Juan's call. Step 17 (0.16.0, people, access and Groups redesigned) added on 10 Dec 2026; it supersedes most of step 15.
 
 This file says in what order the MVP is built, and how each step gets from a branch to Juan's Pana. What the MVP does is in `whiteboard-product.md`. How it is built is in `whiteboard-tech.md`, `whiteboard-backend.md` and `whiteboard-frontend.md`. If this plan and those documents disagree about behaviour, they win and this plan is fixed.
 
@@ -340,6 +340,8 @@ Added on 8 Dec 2026: Juan asked for a time limit on voting rounds, 3 minutes by 
 
 ### Step 15. Groups and asking for access (0.14.0, L)
 
+**Superseded on 10 Dec 2026 by step 17 (0.16.0).** Group managers, access requests, several admins who keep People and Groups, and handing a board over are gone; Groups now give access to the boards that pick them. What follows is kept as the record of what 0.14.x and 0.15.x built.
+
 Added on 9 Dec 2026 (tracking issue #73; proposal and its six decisions: "Whiteboard: groups and access proposal" on claude.ai). Groups replace the host-wide manager mark: every Group member creates boards in their Group, and a Group's managers see and manage every board in it. The admin stays above everything. Owners still invite people to a board as Editor or Viewer. Issue #62 (a new guest cannot create boards) was closed in favour of this. A person in no Group is told how to get in and can ask for access, which replaces issue #66's "Ask to make boards". Building started on 9 Dec 2026. It opens a new minor version, so the pull request that first changes `com.turbo.pizarra/` sets `version` to 0.14.0 by hand; the later parts get patch numbers from CI.
 
 **Where it sits.** Juan has not decided yet. Either way the step is the same, and the migration puts everyone into one starting Group, so nobody loses a board on the day it ships.
@@ -434,31 +436,27 @@ Merged on 9 Dec 2026 as one pull request marked WIP, so parts may still change. 
 - **Left out on purpose.** A lock on editing while a vote runs, and a Pana voting as its own participant.
 - **Rollback.** Migration 009 only adds a table and a column. 0.15.4 and earlier ignore both: screens follow the browser again, and rounds no longer close when everyone has voted.
 
-### Step 17. People page and a simpler role model (0.16.0, M)
+### Step 17. People, access and Groups, redesigned (0.16.0, M)
 
-Added on 10 Dec 2026 (issue #163, decided by Juan in a grilling session the same day, after Camila's review). It changes step 15's Groups: Group managers go, every Group member sees the Group's boards, boards can be private, People becomes a page of its own, and "Add from Circle" lives only in the members panel. Design first: the mockups and the docs come before the code. It opens 0.16.0 and comes after step 16 part 6, which changes the same board list. Renames (#140) and the board list grid (#160) are separate.
+Added on 10 Dec 2026, after the second FigJam design review with Camila, Adolfo and Juan Ramírez (Granola, "(Hold) UnSaaScribe design review 2: FigJam") and Juan's decisions in a question-by-question session the same day (`whiteboard-product.md`, section 3). It replaces most of step 15, and the earlier design for this step from issue #163 (Admins keep Groups, every Group member views every Group board, Private boards, a People page of its own), which reached the docs the same day with spec #171 and was never built. There are two levels: the whole trick (the Host, Admins the Host marks, and Collaborators) and each board (one Owner for good, Editors and Viewers). A board belongs to one Group at most, and the Group gives everyone in it access to that board, "can view" unless the Owner changes it. Group managers, access requests and handing a board over are gone. It opens a new minor version, so the pull request that first changes `com.turbo.pizarra/` sets `version` to 0.16.0 by hand.
 
-Proposed parts, to become sub-issues of #163. Each waits for the one before it, except where the table says otherwise.
+**Where it sits.** The design review set the goal of inviting the whole team and leaving FigJam on 11 Dec 2026, so this step comes before the pilot, and before the trick moves to the Official Tricks repo. Juan decides the order of those last two.
 
-| Part | Waits for | What |
-|---|---|---|
-| 1 | none | Mockups on the "Whiteboard mockups" canvas (the People page with its People and Groups parts, the members panel with the Group line and the waiting notice, the New board description, a private card), copied to `docs/mockups/`. The docs (this step, product 3 and 6.7, tech 4, 6 and 7, `GLOSSARY.md`) and the backend and frontend docs were changed on 10 Dec 2026. |
-| 2 | 1 | Back end: migration `010_private_boards.sql` (`boards.private`, no default, 1 on every board that exists, null read as private, and its `install.sh` repair step), the `group_viewer` role, `set_private`, `list_boards` and `list_members` with `private` and `waiting`, admin-only Group calls, `set_group_manager` a no-op, no more `group_manager`. |
-| 3 | 2 | Members panel: one title "Add member" with an InfoTip, the Group line with its Switch, the "hasn't opened Whiteboard yet" notice (with Pana's share for the Host owner, #130), no Group manager rows, "frame" gone from the share tip, in EN, ES and PT. |
-| 4 | 2 | The People page: a page beside the board list, admins only, with a back arrow and one title, the explanation at the top, a SegmentedControl for People and Groups, access requests first, no "Add from Circle", read-only on a phone. The More menu loses "People"; an admin gets a "People" button. |
-| 5 | 2 | Board list and New board: the Group's boards for every Group member with "Can view", the lock icon on a private card, the Group description at the top of New board, the access message without Group managers. |
-
-- **Back end.** Migration 010; `core/caller.py` gives `group_viewer` instead of `group_manager`; `vote` refuses `group_viewer`; `set_private` (owner); `add_group_person`, `remove_group_person`, `dismiss_access_request` admin only; `list_people` for the admin and the owner of a live board; `list_groups` names only for non-admins; `add_circle_member`, `set_member` and `list_members` say `waiting` (`whiteboard-tech.md`, sections 4, 6 and 7).
-- **Front end.** `ui/people.js` and `ui/groups.js` become the People page; `ui/members.js` (the Group line, the Switch, the notice, the simpler header); `ui/list.js` (Group boards, "Can view", the lock icon, the People button); `ui/newboard.js` (the description); the strings in three languages.
-- **Product features.** Roles and Groups (3); board list, members panel, People list, Groups, asking for access (6.7).
+- **Back end.** Migration `010_access.sql`: `boards.group_role` (`viewer` by default) and `group_id` set to null on every existing board, so nobody gains access they did not have; Groups and their people stay. The repair step in `install.sh` that put boards with no Group into "Pana team" is removed. `board_role` in `core/caller.py` works out the Role in this order: Host, Admin, Owner, own `members` row, the board's Group with `group_role`, else `not_member`. `group_manager` is gone. New call `set_board_group` (owner). `create_board` takes an empty `group_id` as "No group" and any Group; `duplicate_board` gives the copy "No group". `list_boards` adds the boards of the caller's Groups and every Group for the filter. `list_people` and `list_groups` answer anyone, with emails only for the Host. Host only: `set_admin`, `add_person`, `set_person`, `remove_person`, `read_circle`, `set_admin_name`, the Group calls, `overview` and `housekeeping`. `add_group_person` takes Circle keys too. `delete_group` works at any time and clears the Group from its boards. `remove_person` makes the Host the Owner of the person's boards. Removed, answering `unknown_call`: `set_owner`, `set_group_manager`, `request_access`, `dismiss_access_request`, `request_manager`, `dismiss_manager_request`. `SKILL.md`: a Pana creates a board with "No group" unless its person names a Group (`whiteboard-backend.md`; `whiteboard-tech.md`, sections 4, 6 and 7).
+- **Front end.** `ui/list.js` (one list, newest first, the filter All, Mine, Shared with me, one Group; "People" in the More menu for the Host only; no access message); `ui/newboard.js` (the Group picker, "No group" first, every Group); `ui/members.js` becomes "Who has access" (the board's Group and its Role at the top with the Group's people, the Host and Owner rows, own rows; no "Make owner", no "Can manage" rows); `ui/people.js` (the Host's dialog: Admin switch and "Remove from Whiteboard"; no "Add from Circle" step, no requests); `ui/groups.js` (Host only, AvatarGroup per Group, Circle people in "Add people", the delete warning); `ui/access.js` and its strings are removed. Strings in English, Spanish and Portuguese (`whiteboard-frontend.md`).
+- **Mockups.** The "Whiteboard mockups" canvas gets "Who has access" with a Group, the board list filter and the New board Group picker, and the Host's People and Groups; then the files are copied into `docs/mockups/`.
+- **Product features.** People, access and roles (3); board list, board cards, Trash, Who has access, People and Groups (6.7).
 - **Done when.**
-  - *Part 1.* Juan agrees the mockups; they are on the canvas and in `docs/mockups/`; the backend and frontend docs agree with the tech doc.
-  - *Part 2.* Every row of the rights table in `whiteboard-product.md`, section 3, is a back-end test, for the admin, the owner, an editor, a viewer, a Group member who is not a member (on an open and a private board) and a person outside the Group. Migration 010 runs on a copy of a 0.15.x database: every board is private, no member or owner changes, a board created by 0.15.x after a rollback is private again after the repair step, a copy of a private board is private, and the former Group managers see only the boards they are members of. A Group member cannot vote, change content or add members on a board they only view, and does not stop a round from closing when everyone else has voted. A former Group manager's calls to Group calls are refused (`admin_only`).
-  - *Part 3.* The owner turns the Group's view off and on; a Group member who is not a member loses and gets back the board within one `pull`. Adding someone who has never opened Whiteboard, from the Circle or from the People list, shows the notice; the Host owner's notice offers the share. Front-end tests cover the Switch, the notice and the three languages.
-  - *Part 4.* Only an admin sees "People" and can open the page; the page has no "Add from Circle"; access requests show first; on a phone nothing can be changed. Front-end tests cover both parts of the page.
-  - *Part 5.* A Group member sees an open board of their Group with "Can view" and opens it read-only; a private board shows a lock icon to those who see it and does not show to the rest of the Group.
-  - A `.beta` check on the host with a real guest in a Group and a former Group manager, before Juan merges part 5.
-- **Rollback.** Migration 010 only adds a column and leaves `group_people.manager` as it was. 0.15.x ignores `private` and finds its Group managers again; Group members then see only the boards they are members of. Boards 0.15.x creates meanwhile get `private` null (the column has no default); on the next roll-forward a repair step in `install.sh` makes them private, so nobody sees a board they could not see before (`whiteboard-tech.md`, section 4).
+  - Every row of the rights table in `whiteboard-product.md`, section 3, is a back-end test, as the Host, an Admin, the Owner, an Editor, a Viewer, a person in the board's Group, and a Collaborator with no access.
+  - A person in the board's Group gets the Group's Role without a `members` row, loses it on the next call after the Host takes them out of the Group, and a person's own row beats the Group's Role both up and down. The Owner always edits.
+  - An Admin gets `host_only` from every Host-only call. `set_admin` by an Admin is refused.
+  - `delete_group` leaves its boards with "No group", Trash included. `remove_person` makes the Host the Owner of the person's boards and takes them out of every Group.
+  - Migration 010 runs on a copy of a 0.15.x database: every board keeps its Owner, Members and Roles, has no Group, and nobody can open a board they could not open before. Groups, their people and Admins are kept.
+  - The removed calls answer `unknown_call`. The `SKILL.md` contract tests pass.
+  - Front-end tests cover the filter, the New board picker, "Who has access" for the Owner and read-only for an Editor, and the Host-only People and Groups. Checked on the dev server in English, Spanish and Portuguese with the Host, an Admin and two Collaborators.
+  - A `.beta` check on the host with a real Collaborator before Juan merges.
+  - `GLOSSARY.md`, the product, tech, backend and frontend docs and the mockups agree with what was built.
+- **Rollback.** Migration 010 only adds a column and clears `group_id`. 0.15.x reads the data again, but its repair step puts every board without a Group into "Pana team" and its Group managers come back from `group_people.manager`, so a rollback should be short. When 0.16.0 comes back, migration 010 does not run again, so every board in "Pana team" would open to everyone in it: the Host clears "Pana team" from those boards, or deletes it, before moving forward again (proposed).
 - **Merged:** not yet.
 
 ### Step 13. Pilot and first Production release (1.0.0)
@@ -485,13 +483,11 @@ From `whiteboard-product.md`, section 6. A feature added there needs a row here.
 | 6.6 | Section; section colour; lock and unlock | 6 |
 | 6.7 | Live changes; who is here; selection lock; autosave | 3 |
 | 6.7 | People colours (ten colours from the email, one per person on a board; a Pana's light shade) | #135 (0.15.5) |
-| 6.7 | Board list; members panel | 2, roles and the People picker brought in line in 3, Groups added in 15; the Group line, private boards and the waiting notice in 17 |
-| 6.7 | People list (managers, Add from Circle) | 3; the manager switch gives way to Groups in 15; a page of its own, admins only, without "Add from Circle", in 17 |
-| 3, 6.7 | Several admins (the Host owner and the admins they mark; Make admin and Remove admin in People) | 15, part 7 |
-| 6.7 | Ask to make boards (the board list's hint; requests in People) | issue #66, after 14; replaced by asking for access in 15 |
-| 3, 6.7 | Groups (Group members create boards; board list by Group, New board Group picker, Groups view in People) | 15; Group managers removed and every Group member sees the Group's boards in 17 |
-| 3, 6.7 | Private boards (the members panel's Switch, the lock icon on the card) | 17 |
-| 3, 6.7 | Asking for access (the message to a person in no Group, the note, the ready message, requests in People) | 15; admins only answer in 17 |
+| 6.7 | Board list; Who has access (the members panel) | 2, roles and the People picker brought in line in 3, Groups added in 15, redesigned in 17 (filter, New board Group picker, the board's Group and its Role) |
+| 6.7 | People (the Host's dialog: Admins, Remove from Whiteboard) | 3; Groups in 15; Host only in 17 |
+| 3, 6.7 | Admins (marked by the Host; manage every board) | 15, part 7; narrowed in 17 |
+| 3 | Host, Collaborators, one Owner for good, removing a person gives their boards to the Host | 17 |
+| 3, 6.7 | Groups (made by the Host; a board belongs to one Group at most, which gives its people access with one Role; Groups view in People) | 15; redesigned in 17 |
 | 6.7 | Board cards (thumbnail, Member row, Refresh thumbnail; the grid, big Thumbnails that stay fresh, spec #171) | 16 |
 | 6.7 | Trash | 9 |
 | 6.8 | PNG export | 12 |

@@ -26,7 +26,11 @@ export function toast(message, opts = {}) {
 
 export function toastError(t, err, vars) {
   if (err && err.code === 'share_ended') return null; // Pana closes the trick itself
-  return toast(errorText(t, err, vars), { kind: 'error' });
+  const shown = toast(errorText(t, err, vars), { kind: 'error' });
+  // An old tab called a call removed in 0.16.0 (set_owner, request_access and
+  // the like): the page reloads with the new GUI.
+  if (err && err.code === 'unknown_call' && typeof location !== 'undefined') setTimeout(() => location.reload(), 1500);
+  return shown;
 }
 
 // The fallback when the design system's Toast is missing (issue #64): one

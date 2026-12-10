@@ -17,7 +17,7 @@ class VersionsTest(SyncCase):
     def test_an_empty_board_pulls_nothing(self):
         r = self.ok(self.pull(0))
         self.assertEqual((r["version"], r["changes"], r["reload"], r["vote"], r["role"]),
-                         (0, [], False, None, "admin"))
+                         (0, [], False, None, "host"))
         self.assertEqual(self.ok(self.pull(0, who=BEN))["role"], "viewer")
         self.assertEqual(self.ok(self.pull(0, who=MIA))["role"], "owner")
 

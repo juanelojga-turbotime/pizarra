@@ -1,18 +1,20 @@
-// Browser flow for Groups 5/6 (issue #78; whiteboard-frontend.md, section 22,
-// flow 11), driven by agent-browser against dev/server.py. It sets up its own
-// Groups through the dev server's calls, then, as each person:
-//   1. Ana, a member of Design only: "New board" with no Group picker, no
-//      People; Ana creates "Ana's plan".
-//   2. Mia, a manager of Design and a member of Ops: sees "Ana's plan" as
-//      "Can manage" without being added; New board offers the Group, Mia picks
-//      Ops; Mia's list then has a heading per Group; People shows.
-//   3. Mia in the members panel of "Ana's plan": a fixed row "Can manage
-//      (Design)" with no role Selector or remove; Mia has the controls, adds
-//      Ben as a viewer, and "Make owner" is offered on his row.
-//   4. Ben, in no Group: the board he was added to, no New board, no People,
-//      no card menu.
-//   5. The admin: every Group's boards under their headings.
-//   6. Mia on a phone: the headings, and nothing that changes boards.
+// Browser flow for people, access and Groups as redesigned in step 17 (issue
+// #180, Testing Decisions item 4), driven by agent-browser against
+// dev/server.py on its own port and data folder. As each person:
+//   1. The Host: People in the More menu; Groups -> "New Group" Design, adds
+//      Ana and Ben from "Add people"; back in People, "Make Admin" on Cy.
+//   2. Ana, a Collaborator: New board with "No group" picked by default; then
+//      in "Who has access" she puts the board in Design ("can view").
+//   3. Ben, in Design with no row of his own: the board under "Shared with me"
+//      with a Viewer Badge; on the board, the view-only banner and no undo; a
+//      read-only "Who has access" ("Group: Design · can view"). In English,
+//      Spanish and Portuguese (set_language, as a Pana sets it).
+//   4. Ana gives Ben a row of his own, "Editor"; Ben now edits.
+//   5. Cy, an Admin: the board without being added, under "All" but not
+//      "Shared with me", no Badge, no People in the More menu (three
+//      languages), and an editable "Who has access".
+//   6. Dana, with no access: no board.
+//   7. Ben on a phone: the board read-only, nothing that changes boards.
 //   node tests/e2e/groups.mjs
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -20,11 +22,14 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
+import { TABLES } from '../../gui/i18n.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '../../..');
 const port = 9000 + Math.floor(Math.random() * 100);
 const session = `whiteboard-groups-${process.pid}`;
+const LANGS = ['en', 'es', 'pt'];
+const T = (lang, key, vars = {}) => TABLES[lang][key].replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
 
 const ab = (...args) => execFileSync('agent-browser', ['--session', session, ...args], { encoding: 'utf8', timeout: 120000 }).trim();
 function evalJs(js) {
@@ -46,17 +51,29 @@ async function until(js, ms = 20000) {
 }
 const q = (sel) => `document.querySelector(${JSON.stringify(sel)})`;
 const click = (sel) => evalJs(`(${q(sel)}).click(), true`);
+const clickJs = (js) => evalJs(`(${js}).click(), true`);
 const byText = (sel, text) => `[...document.querySelectorAll(${JSON.stringify(sel)})].find(e => e.textContent.trim() === ${JSON.stringify(text)})`;
 const fill = (sel, value) => evalJs(`(() => { const i = ${q(sel)}; i.value = ${JSON.stringify(value)}; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
 const submit = (sel) => evalJs(`(${q(sel)}).requestSubmit(), true`);
+// Picks `label` in the Selector whose combobox is `combo` (JS): opens it, then
+// clicks the visible option, until the combobox shows the label.
+const pick = (combo, label) => until(`(() => { const c = ${combo};
+  if (c.textContent.trim() === ${JSON.stringify(label)}) return true;
+  const o = [...document.querySelectorAll('[role=option]')].find(e => e.textContent.trim() === ${JSON.stringify(label)} && e.checkVisibility());
+  if (o) o.click(); else c.click();
+  return false; })()`);
 const newButton = q('.list-actions .pana-button--primary');
-const peopleButton = `[...document.querySelectorAll('[role=menuitem]')].find(b => b.textContent.trim().startsWith('People'))`; // in the More menu
+const moreItems = `[...document.getElementById(document.querySelector('.list-actions .list-more').getAttribute('aria-controls')).querySelectorAll('[role=menuitem]')].map(b => b.textContent.trim())`; // the header's More menu
+const menuItem = (text) => byText('[role=menuitem]', text);
 const listReady = `${q('.list-title')} && !${q('[aria-busy=true]')}`;
-const headings = `[...document.querySelectorAll('.list-group__title')].map(h => h.firstChild.textContent).join(',')`;
 const titles = `[...document.querySelectorAll('.list-card__title')].map(e => e.textContent).sort().join(',')`;
 const card = (name) => `[...document.querySelectorAll('.list-card')].find(c => c.querySelector('.list-card__title').textContent === ${JSON.stringify(name)})`;
-const rowWith = (text) => `[...document.querySelectorAll('dialog[open] .members-row')].find(r => r.querySelector('.pana-list__title').textContent === ${JSON.stringify(text)})`;
+const badgeOf = (name) => `(${card(name)}.querySelector('.list-card__foot .pana-badge')?.textContent ?? '')`;
+const filterCombo = q('#list-filter');
+const rowWith = (text) => `[...document.querySelectorAll('dialog[open] .members-row')].find(r => r.querySelector('.pana-list__title')?.textContent === ${JSON.stringify(text)})`;
 const boardReady = `${q('.board-loading')}.hidden && ${q('.board-name')}`;
+const membersButton = (lang = 'en') => byText('.board-top__end button', T(lang, 'board.members'));
+const undoHidden = `${q('.board-tools .board-undo')}?.hidden`;
 
 let server;
 const data = mkdtempSync(path.join(tmpdir(), 'whiteboard-groups-'));
@@ -68,114 +85,202 @@ try {
   });
   const base = `http://127.0.0.1:${port}/tricks/com.turbo.pizarra/`;
 
-  // A call as someone, straight to the dev server, to set up Groups (the
-  // Groups view itself is covered by tests/gui/groups.test.js).
-  async function as(who, kind, name, body = {}) {
+  // A call as someone, straight to the dev server: first visits, the
+  // language a Pana sets, and checks of what each person reaches.
+  async function as(who, kind, name, body = {}, { ok = true } = {}) {
     const url = `${base}_api/${kind === 'event' ? 'events' : 'queries'}/${name}`;
     const res = kind === 'event'
       ? await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Dev-As': who }, body: JSON.stringify(body) })
       : await fetch(`${url}?${new URLSearchParams(body)}`, { headers: { 'X-Dev-As': who } });
     const reply = await res.json();
-    assert.ok(reply.ok, `${name}: ${JSON.stringify(reply)}`);
+    if (ok) assert.ok(reply.ok, `${name}: ${JSON.stringify(reply)}`);
     return reply;
   }
-  for (const who of ['admin', 'mia@example.com', 'ana@example.com', 'ben@example.com']) await as(who, 'query', 'list_boards');
+  // Opens Whiteboard as `who`. The language get_language gave last is kept in
+  // localStorage for the whole origin, so it is dropped first: each person
+  // opens in their own language.
+  let opened = false;
+  function openAs(who, extra = '') {
+    if (opened) evalJs(`localStorage.removeItem('whiteboard.lang.v1'), true`);
+    ab('open', `${base}?as=${who}${extra}`);
+    opened = true;
+  }
+  const ANA = 'ana@example.com', BEN = 'ben@example.com', CY = 'cy@example.com', DANA = 'dana@example.com';
+  for (const who of ['admin', ANA, BEN, CY, DANA]) await as(who, 'query', 'list_boards');
   await as('admin', 'event', 'set_admin_name', { display_name: 'Juan' });
   const people = (await as('admin', 'query', 'list_people')).people;
-  const id = (email) => people.find((p) => p.email === email).id;
   const nameOf = (email) => people.find((p) => p.email === email).display_name;
-  const [mia, ana, ben] = ['mia@example.com', 'ana@example.com', 'ben@example.com'].map(nameOf);
-  const design = (await as('admin', 'event', 'create_group', { name: 'Design' })).group.id;
-  const ops = (await as('admin', 'event', 'create_group', { name: 'Ops' })).group.id;
-  await as('admin', 'event', 'add_group_person', { group_id: design, person_ids: JSON.stringify([id('mia@example.com'), id('ana@example.com')]) });
-  await as('admin', 'event', 'add_group_person', { group_id: ops, person_ids: JSON.stringify([id('mia@example.com')]) });
-  await as('admin', 'event', 'set_group_manager', { group_id: design, person_id: id('mia@example.com'), manager: true });
-  await as('admin', 'event', 'create_board', { name: 'Kickoff', group_id: ops });
+  const [ana, ben, cy] = [ANA, BEN, CY].map(nameOf);
+  const boardOf = async (who, name) => (await as(who, 'query', 'list_boards')).boards.find((b) => b.name === name);
 
-  // 1. Ana, a member of Design only.
-  ab('open', `${base}?as=ana@example.com`);
+  // 1. The Host makes Design with Ana and Ben, and marks Cy as Admin.
+  openAs('admin');
+  await until(`${listReady} && ${menuItem('People')}`);
+  clickJs(menuItem('People'));
+  await until(rowWith(ana));
+  click('dialog[open] .people-groups');
+  await until(q('dialog[open] .groups-new'));
+  click('dialog[open] .groups-new');
+  await until(q('dialog[open] .groups-name-form input'));
+  fill('dialog[open] .groups-name-form input', 'Design');
+  submit('dialog[open] .groups-name-form');
+  const designRow = `[...document.querySelectorAll('dialog[open] .groups-row')].find(r => r.querySelector('.pana-list__title').textContent === 'Design')`;
+  await until(designRow);
+  clickJs(designRow);
+  await until(q('dialog[open] .groups-add'));
+  click('dialog[open] .groups-add');
+  const tick = (name) => `[...document.querySelectorAll('dialog[open] .pana-checkbox-input')].find(r => r.querySelector('.pana-checkbox-input__label').textContent === ${JSON.stringify(name)})?.querySelector('input')`;
+  await until(`${tick(ana)} && ${tick(ben)}`);
+  for (const name of [ana, ben]) clickJs(tick(name));
+  click('dialog[open] .groups-add-picked');
+  await until(`${rowWith(ana)} && ${rowWith(ben)} && ${q('dialog[open] .groups-add')}`);
+  assert.equal(evalJs(`!!${rowWith(cy)}`), false, 'only Ana and Ben are in Design');
+  clickJs(byText('dialog[open] .people-back', 'Groups'));
+  await until(q('dialog[open] .groups-new'));
+  clickJs(byText('dialog[open] .people-back', 'People'));
+  await until(`${rowWith(cy)} && ${q('dialog[open] .people-groups')}`);
+  // Every row has its own menu: take the one Cy's button controls.
+  clickJs(`[...document.getElementById(${rowWith(cy)}.querySelector('button[aria-label^="More for"]').getAttribute('aria-controls'))
+    .querySelectorAll('[role=menuitem]')].find(e => e.textContent.trim() === 'Make Admin')`);
+  await until(`${rowWith(cy)}.querySelector('.pana-badge')?.textContent === 'Admin'`);
+  assert.match(evalJs(`${rowWith(ana)}.textContent`), /Design/, 'Ana\'s row shows her Group');
+  ab('press', 'Escape');
+  const groups = (await as('admin', 'query', 'list_groups')).groups;
+  const design = groups.find((g) => g.name === 'Design'); // beside the Group install.sh starts with
+  assert.deepEqual(design.people.map((p) => p.display_name).sort(), [ana, ben].sort());
+  assert.equal((await as(CY, 'query', 'list_boards')).is_admin, true, 'Cy is an Admin');
+  console.log('ok 1: the Host makes a Group in People -> Groups, adds Ana and Ben, and marks Cy as Admin');
+
+  // 2. Ana creates a board with "No group", then puts it in Design.
+  openAs(ANA);
   await until(`${listReady} && ${newButton}`);
-  assert.equal(evalJs(`!!${peopleButton}`), false, 'a Group member has no People');
+  assert.equal(evalJs(`!!${menuItem('People')}`), false, 'a Collaborator has no People');
   click('.list-actions .pana-button--primary');
-  await until(q('dialog[open] .panel-form input'));
-  assert.equal(evalJs(`!!${q('dialog[open] .newboard-group')}`), false, 'one Group: no picker');
+  await until(q('dialog[open] .newboard-group [role=combobox]'));
+  assert.equal(evalJs(`${q('dialog[open] .newboard-group [role=combobox]')}.textContent.trim()`), 'No group', '"No group" first');
   fill('dialog[open] .panel-form input', "Ana's plan");
   submit('dialog[open] form');
   await until(`${boardReady} && ${q('.board-name')}.textContent === "Ana's plan"`);
-  console.log('ok 1: a Group member creates a board with no Group picker, and has no People');
-
-  // 2. Mia, a manager of Design and a member of Ops.
-  ab('open', `${base}?as=mia@example.com`);
-  await until(`${listReady} && ${card("Ana's plan")}`);
-  assert.equal(evalJs(titles), "Ana's plan", 'not Kickoff: Mia is only a member of Ops');
-  assert.equal(evalJs(`${card("Ana's plan")}.querySelector('.pana-badge').textContent`), 'Can manage');
-  assert.equal(evalJs(headings), '', 'one Group among Mia\'s boards: no heading');
-  assert.equal(evalJs(`!!${peopleButton}`), true, 'a Group manager has People');
-  click('.list-actions .pana-button--primary');
-  await until(q('dialog[open] .newboard-group [role=combobox]'));
-  assert.equal(evalJs(`${q('dialog[open] .newboard-group [role=combobox]')}.textContent.trim()`), 'Design', 'the first Group by name');
-  await until(`(() => { const c = ${q('dialog[open] .newboard-group [role=combobox]')};
-    if (c.textContent.trim() === 'Ops') return true;
-    const o = ${byText('[role=option]', 'Ops')};
-    if (o) o.click(); else c.click();
-    return false; })()`);
-  fill('dialog[open] .panel-form input', 'Ops sync');
-  submit('dialog[open] form');
-  await until(`${boardReady} && ${q('.board-name')}.textContent === 'Ops sync'`);
-  ab('open', `${base}?as=mia@example.com`);
-  await until(`${listReady} && ${headings} === 'Design,Ops'`);
-  assert.equal(evalJs(`${card('Ops sync')}.closest('.list-group').querySelector('.list-group__title').firstChild.textContent`), 'Ops');
-  assert.equal(evalJs(`${card('Ops sync')}.querySelector('.pana-badge').textContent`), 'Owner');
-  console.log('ok 2: a Group manager sees the Group\'s boards as "Can manage", picks the Group in New board, and gets a heading per Group');
-
-  // 3. The members panel of Ana's board, as Mia.
-  evalJs(`${card("Ana's plan")}.querySelector('.pana-card__target').click(), true`);
-  await until(boardReady);
-  click('.board-top__end button');
-  await until(q('dialog[open] .members-list'));
-  const me = `${mia} (you)`;
-  await until(rowWith(me));
-  assert.match(evalJs(`${rowWith(me)}.textContent`), /Can manage \(Design\)/);
-  assert.equal(evalJs(`!!${rowWith(me)}.querySelector('[role=combobox], button[aria-label^="Remove"], button[aria-label^="More for"]')`), false,
-    'a fixed row: no role Selector, no remove, no menu on one\'s own row');
-  assert.equal(evalJs(`[...document.querySelectorAll('dialog[open] .members-row .pana-list__title')].map(e => e.textContent).join('|')`),
-    ['Juan', me, ana].join('|'), 'the admin, the Group manager, then the owner');
-  assert.equal(evalJs(`!!${q('dialog[open] .members-add')}`), true, 'a Group manager has the controls');
-  fill('dialog[open] .members-pick input', ben);
-  await until(`(() => { const c = ${q('dialog[open] .members-add .members-role [role=combobox]')};
-    if (c.textContent.trim() === 'Viewer') return true;
-    const o = ${byText('dialog[open] [role=option]', 'Viewer')};
-    if (o) o.click(); else c.click();
-    return false; })()`);
-  submit('dialog[open] .members-add');
-  await until(rowWith(ben));
-  evalJs(`${rowWith(ben)}.querySelector('button[aria-label^="More for"]').click(), true`);
-  await until(byText('[role=menuitem]', 'Make owner'));
+  const boardId = (await boardOf(ANA, "Ana's plan")).id;
+  assert.equal((await boardOf(ANA, "Ana's plan")).group_id, null, 'a new board has no Group');
+  assert.equal(await boardOf(BEN, "Ana's plan"), undefined, 'Ben does not see it yet');
+  clickJs(membersButton());
+  await until(q('dialog[open] .members-group__pickers [role=combobox]'));
+  assert.equal(evalJs(`${q('dialog[open] .members-group__pickers [role=combobox]')}.textContent.trim()`), 'No group');
+  await pick(q('dialog[open] .members-group__pickers [role=combobox]'), 'Design');
+  // The Group's Role appears beside it, "can view" by default, and the Group's people under it.
+  await until(`document.querySelectorAll('dialog[open] .members-group__pickers [role=combobox]').length === 2`);
+  assert.equal(evalJs(`document.querySelectorAll('dialog[open] .members-group__pickers [role=combobox]')[1].textContent.trim()`), 'can view');
+  await until(`[...document.querySelectorAll('dialog[open] .members-group__people .pana-list__title')].map(e => e.textContent).join('|') === ${JSON.stringify(ben)}`);
   ab('press', 'Escape');
-  console.log('ok 3: the members panel shows the Group manager as a fixed "Can manage (Design)" row; handover is offered on any member');
+  const shared = await boardOf(ANA, "Ana's plan");
+  assert.deepEqual([shared.group_name, shared.group_role], ['Design', 'viewer']);
+  console.log('ok 2: a Collaborator creates a board with "No group", then puts it in Design ("can view") in "Who has access"');
 
-  // 4. Ben, in no Group.
-  ab('open', `${base}?as=ben@example.com`);
+  // 3. Ben, in Design with no row: a viewer, in three languages.
+  const viaBen = await boardOf(BEN, "Ana's plan");
+  assert.deepEqual([viaBen.role, viaBen.via], ['viewer', 'group']);
+  for (const lang of LANGS) {
+    await as(BEN, 'event', 'set_language', { lang });
+    openAs(BEN);
+    await until(`${listReady} && ${card("Ana's plan")} && document.documentElement.lang === ${JSON.stringify(lang)}`);
+    await pick(filterCombo, T(lang, 'list.shared'));
+    await until(card("Ana's plan"));
+    assert.equal(evalJs(titles), "Ana's plan", `${lang}: "Shared with me" keeps the Group's board`);
+    assert.equal(evalJs(badgeOf("Ana's plan")), T(lang, 'role.viewer'), `${lang}: the Viewer Badge`);
+    assert.equal(evalJs(`!!${card("Ana's plan")}.querySelector('.list-more')`), false, `${lang}: a viewer has no card menu`);
+    assert.equal(evalJs(`!!${menuItem(T(lang, 'list.people'))}`), false, `${lang}: no People for a Collaborator`);
+    evalJs(`${card("Ana's plan")}.querySelector('.pana-card__target').click(), true`);
+    await until(boardReady);
+    await until(byText('.board-notices *', T(lang, 'board.viewOnly')));
+    assert.equal(evalJs(undoHidden), true, `${lang}: no undo for a viewer`);
+    clickJs(membersButton(lang));
+    await until(q('dialog[open] .members-group__line'));
+    assert.equal(evalJs(`${q('dialog[open] h2')}.textContent`), T(lang, 'members.title'));
+    assert.equal(evalJs(`${q('dialog[open] .members-group__line')}.textContent`),
+      T(lang, 'members.groupLine', { group: 'Design', role: T(lang, 'members.groupView') }), `${lang}: the Group line`);
+    assert.equal(evalJs(`!!${q('dialog[open] .members-add')} || !!${q('dialog[open] [role=combobox]')}`), false, `${lang}: read-only`);
+    ab('press', 'Escape');
+  }
+  await as(BEN, 'event', 'set_language', { lang: '' });
+  console.log('ok 3: a Group member with no row sees the board under "Shared with me" as a Viewer, read-only (en, es, pt)');
+
+  // 4. Ana gives Ben a row of his own, "Editor": his row beats the Group's Role.
+  openAs(ANA, `&board=${boardId}`);
+  await until(`${boardReady} && ${membersButton()}`);
+  clickJs(membersButton());
+  await until(q('dialog[open] .members-add'));
+  fill('dialog[open] .members-pick input', ben);
+  assert.equal(evalJs(`${q('dialog[open] .members-add .members-role [role=combobox]')}.textContent.trim()`), 'Editor', 'Editor by default');
+  submit('dialog[open] .members-add');
+  // Ben's row among the own rows (with a Role Selector), no longer among the Group's people.
+  await until(`${rowWith(ben)}?.querySelector('[role=combobox]')`);
+  assert.equal(evalJs(`${rowWith(ben)}.querySelector('[role=combobox]').textContent.trim()`), 'Editor');
+  assert.equal(evalJs(`[...document.querySelectorAll('dialog[open] .members-group__people .pana-list__title')].length`), 0,
+    'Ben left the Group\'s read-only people: his own row decides');
+  ab('press', 'Escape');
+  const ownRow = await boardOf(BEN, "Ana's plan");
+  assert.deepEqual([ownRow.role, ownRow.via], ['editor', 'row']);
+  openAs(BEN, `&board=${boardId}`);
+  await until(`${boardReady} && ${membersButton()}`);
+  await sleep(500);
+  assert.equal(evalJs(`!!${byText('.board-notices *', T('en', 'board.viewOnly'))}`), false, 'no view-only banner');
+  assert.equal(evalJs(undoHidden), false, 'an editor has undo');
+  console.log('ok 4: the Owner gives a Group member an own row "can edit", and he can now edit');
+
+  // 5. Cy, an Admin: the board without being added, and the controls.
+  const viaCy = await boardOf(CY, "Ana's plan");
+  assert.deepEqual([viaCy.role, viaCy.via], ['admin', 'all']);
+  for (const lang of LANGS) {
+    await as(CY, 'event', 'set_language', { lang });
+    openAs(CY);
+    await until(`${listReady} && ${card("Ana's plan")} && document.documentElement.lang === ${JSON.stringify(lang)}`);
+    assert.deepEqual(evalJs(moreItems), [T(lang, 'list.trash')], `${lang}: an Admin's More menu has Trash, not People`);
+    assert.equal(evalJs(badgeOf("Ana's plan")), '', `${lang}: no Badge on a board an Admin reaches by the mark`);
+    assert.equal(evalJs(`!!${card("Ana's plan")}.querySelector('.list-more')`), true, `${lang}: an Admin has the card menu`);
+  }
+  await as(CY, 'event', 'set_language', { lang: '' });
+  openAs(CY);
   await until(`${listReady} && ${card("Ana's plan")}`);
-  assert.equal(evalJs(`!!${newButton}`), false, 'no New board in no Group');
-  assert.equal(evalJs(`!!${peopleButton}`), false, 'no People in no Group');
-  assert.equal(evalJs(`!!${card("Ana's plan")}.querySelector('.list-more')`), false, 'a viewer has no card menu');
-  assert.equal(evalJs(`${card("Ana's plan")}.querySelector('.pana-badge').textContent`), 'Viewer');
-  console.log('ok 4: a person in no Group sees the board they were added to, and no New board or People');
+  await pick(filterCombo, 'Shared with me');
+  await until(`!${card("Ana's plan")} && ${q('.list-filter-empty')}`);
+  await pick(filterCombo, 'Design');
+  await until(card("Ana's plan"));
+  evalJs(`${card("Ana's plan")}.querySelector('.pana-card__target').click(), true`);
+  await until(`${boardReady} && ${membersButton()}`);
+  assert.equal(evalJs(undoHidden), false, 'an Admin edits');
+  clickJs(membersButton());
+  await until(q('dialog[open] .members-add'));
+  assert.equal(evalJs(`${q('dialog[open] .members-group__pickers [role=combobox]')}.textContent.trim()`), 'Design', 'an Admin can change the Group');
+  assert.equal(evalJs(`!!${rowWith(`${cy} (you)`)}`), false, 'Cy is not added to the board');
+  assert.equal(evalJs(`${rowWith(ben)}.querySelector('[role=combobox]')?.textContent.trim()`), 'Editor', 'an Admin can change rows');
+  ab('press', 'Escape');
+  console.log('ok 5: an Admin sees the board without being added, gets an editable "Who has access", and has no People');
 
-  // 5. The admin.
-  ab('open', `${base}?as=admin`);
-  await until(`${listReady} && ${headings} === 'Design,Ops'`);
-  assert.equal(evalJs(titles), "Ana's plan,Kickoff,Ops sync");
-  console.log('ok 5: the admin sees every Group\'s boards under their headings');
+  // 6. Dana, with no access: nothing.
+  openAs(DANA);
+  await until(`${listReady} && ${q('.pana-empty-state')}`);
+  assert.equal(evalJs(`!!${card("Ana's plan")}`), false, 'Dana does not see the board');
+  assert.equal((await as(DANA, 'query', 'list_boards')).boards.length, 0);
+  assert.equal((await as(DANA, 'query', 'get_board', { board_id: boardId }, { ok: false })).error, 'not_member');
+  console.log('ok 6: a Collaborator with no access does not see the board');
 
-  // 6. Mia on a phone: the headings stay, nothing that changes boards.
+  // 7. Ben on a phone: read-only, in Portuguese.
   ab('set', 'viewport', '390', '844');
-  ab('open', `${base}?as=mia@example.com&phone=1`);
-  await until(`${listReady} && ${headings} === 'Design,Ops'`);
-  assert.equal(evalJs(`!!${newButton} || !!${peopleButton} || !!${q('.list-more')}`), false, 'the phone view is read-only');
+  await as(BEN, 'event', 'set_language', { lang: 'pt' });
+  openAs(BEN, '&phone=1');
+  await until(`${listReady} && ${card("Ana's plan")} && document.documentElement.lang === 'pt'`);
+  assert.equal(evalJs(`!!${newButton} || !!${q('.list-actions .list-more')} || !!${card("Ana's plan")}.querySelector('.list-more')`), false,
+    'the phone list is read-only');
+  assert.equal(evalJs(badgeOf("Ana's plan")), T('pt', 'role.editor'), 'his own Role, even on a phone');
+  evalJs(`${card("Ana's plan")}.querySelector('.pana-card__target').click(), true`);
+  await until(`${q('.board-loading')}.hidden && ${q('.board-name--phone')}`);
+  assert.equal(evalJs(`${q('.board-title .pana-badge')}.textContent`), T('pt', 'phone.viewOnly'));
+  assert.equal(evalJs(`!!${q('.board-tools')} || !!${q('.board-top__end button.pana-button')}`), false, 'no tools and no Members on a phone');
+  assert.equal(evalJs(`!!${q('.board-phone-hint')}`), true);
+  await as(BEN, 'event', 'set_language', { lang: '' });
   ab('set', 'viewport', '1280', '800');
-  console.log('ok 6: on a phone the list keeps its headings and offers no changes');
+  console.log('ok 7: on a phone a Group member sees the board read-only, with nothing that changes boards');
   console.log('groups: all passed');
 } finally {
   try { ab('close'); } catch { /* already closed */ }

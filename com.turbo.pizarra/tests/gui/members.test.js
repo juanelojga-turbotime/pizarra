@@ -72,3 +72,127 @@ test('a typed name picks the only match, or the one whose whole name it is', () 
   assert.equal(find('dana velez'), 'Dana Vélez');
   assert.equal(find(''), null);
 });
+
+// ---- "Who has access" (step 17), from fake list_members replies ----
+
+import { makeT } from '../../gui/i18n.js';
+import { makeApi } from '../../gui/api.js';
+import {
+  accessRows, addHint, canChangeAccess, groupLine, groupOptions, groupPeopleShown, groupRoleOptions,
+} from '../../gui/ui/members.js';
+
+const en = makeT('en');
+const es = makeT('es');
+const pt = makeT('pt');
+const OLGA = 'OlgaAAAAAAAAAAAA';
+const ED = 'EdAAAAAAAAAAAAAA';
+const VI = 'ViAAAAAAAAAAAAAA';
+const GUS = 'GusAAAAAAAAAAAAA';
+
+// list_members as the back end answers it: the Host row, the Owner, own rows,
+// then the board's Group with its people.
+const reply = (me) => ({
+  me,
+  members: [
+    { host: true, owner: false, id: null, display_name: 'Juan', role: 'host', joined: true, color: 'indigo' },
+    { host: false, owner: true, id: OLGA, display_name: 'Olga', role: 'owner', joined: true, color: 'red' },
+    { host: false, owner: false, id: ED, display_name: 'Ed', role: 'editor', joined: true, color: 'green' },
+    { host: false, owner: false, id: VI, display_name: 'Vi', role: 'viewer', joined: false, color: 'teal' },
+  ],
+  group: { id: 'g1', name: 'Design', role: 'viewer', people: [
+    { id: OLGA, display_name: 'Olga', joined: true, own_row: false, color: 'red' },
+    { id: ED, display_name: 'Ed', joined: true, own_row: true, color: 'green' },
+    { id: GUS, display_name: 'Gus', joined: false, own_row: false, color: 'olive' },
+  ] },
+});
+
+test('who may change access: the Owner, the Host and Admins, never on a phone', () => {
+  for (const role of ['owner', 'host', 'admin']) {
+    assert.equal(canChangeAccess(role), true, role);
+    assert.equal(canChangeAccess(role, { phone: true }), false, `${role} on a phone`);
+  }
+  for (const role of ['editor', 'viewer', 'group_manager', undefined]) assert.equal(canChangeAccess(role), false, role);
+});
+
+test('for the Owner: the Host row, the Owner row, then own rows with a Selector and remove', () => {
+  const rows = accessRows(reply(OLGA), { canChange: canChangeAccess('owner') });
+  assert.deepEqual(rows.map((r) => r.kind), ['host', 'owner', 'row', 'row']);
+  assert.deepEqual(rows.map((r) => [r.selector, r.remove]), [[false, false], [false, false], [true, true], [true, true]]);
+  assert.equal(rows[1].you, true, 'the Owner is "you"');
+});
+
+test('for an Editor: the same rows, read-only, and never a remove button on their own row', () => {
+  const rows = accessRows(reply(ED), { canChange: canChangeAccess('editor') });
+  assert.deepEqual(rows.map((r) => r.kind), ['host', 'owner', 'row', 'row']);
+  assert.ok(rows.every((r) => !r.selector && !r.remove));
+  assert.equal(rows[2].you, true);
+  // Even someone who can change it never removes themself.
+  const own = accessRows({ ...reply(ED) }, { canChange: true })[2];
+  assert.deepEqual([own.selector, own.remove], [true, false]);
+});
+
+test('the Host is "you" when list_members says me: "admin"; a Host-owned board has no second row', () => {
+  const data = reply('admin');
+  data.members = [{ ...data.members[0], owner: true }, ...data.members.slice(2)];
+  const rows = accessRows(data, { canChange: true });
+  assert.deepEqual(rows.map((r) => r.kind), ['host', 'row', 'row']);
+  assert.equal(rows[0].you, true);
+});
+
+test('the Group\'s people shown read-only leave out own rows, the Owner and the Host', () => {
+  assert.deepEqual(groupPeopleShown(reply(OLGA)).map((p) => p.display_name), ['Gus']);
+  assert.deepEqual(groupPeopleShown({ ...reply(OLGA), group: null }), []);
+});
+
+test('the Group picker: "No group" first, then every Group; the Role: can view or can edit', () => {
+  const opts = groupOptions(en, [{ id: 'g2', name: 'ops' }, { id: 'g1', name: 'Design' }]);
+  assert.deepEqual(opts.map((o) => o.label), ['No group', 'Design', 'ops']);
+  assert.equal(opts[0].value, '');
+  // list_groups failed: the board's own Group is still there.
+  assert.deepEqual(groupOptions(en, [], { id: 'g1', name: 'Design' }).map((o) => o.value), ['', 'g1']);
+  assert.deepEqual(groupRoleOptions(en).map((o) => [o.value, o.label]), [['viewer', 'can view'], ['editor', 'can edit']]);
+  assert.deepEqual(groupRoleOptions(es).map((o) => o.label), ['puede ver', 'puede editar']);
+  assert.deepEqual(groupRoleOptions(pt).map((o) => o.label), ['pode ver', 'pode editar']);
+});
+
+test('read-only, the top says the Group and its Role in plain text', () => {
+  assert.equal(groupLine(en, { id: 'g1', name: 'Design', role: 'viewer' }), 'Group: Design · can view');
+  assert.equal(groupLine(es, { id: 'g1', name: 'Design', role: 'editor' }), 'Grupo: Design · puede editar');
+  assert.equal(groupLine(pt, null), 'Sem grupo');
+  assert.equal(groupLine(en, null), 'No group');
+});
+
+test('the hint names the Host for everyone but the Host', () => {
+  assert.equal(addHint(en, { isHost: false, hostName: 'Juan' }),
+    'Not here? Ask Juan to connect with them in Pana and share Whiteboard with them.');
+  assert.match(addHint(en, { isHost: false, hostName: '' }), /^Not here\? Ask the Host/);
+  assert.match(addHint(en, { isHost: true, hostName: 'Juan' }), /share button of this frame/);
+  assert.match(addHint(es, { isHost: false, hostName: 'Juan' }), /^¿No está\? Pide a Juan/);
+  assert.match(addHint(pt, { isHost: false, hostName: 'Juan' }), /^Não está aqui\? Peça a Juan/);
+});
+
+test('the panel is "Who has access" in three languages, with no "Make owner"', () => {
+  assert.equal(en('members.title'), 'Who has access');
+  assert.equal(es('members.title'), 'Quién tiene acceso');
+  assert.equal(pt('members.title'), 'Quem tem acesso');
+  for (const tr of [en, es, pt]) assert.equal(tr('members.makeOwner'), 'members.makeOwner');
+});
+
+test('the picker leaves out the Host, the Owner and own rows, but offers a Group person without one', () => {
+  const people = [{ id: OLGA, display_name: 'Olga' }, { id: ED, display_name: 'Ed' }, { id: GUS, display_name: 'Gus' },
+    { id: 'NoaAAAAAAAAAAAAA', display_name: 'Noa' }];
+  assert.deepEqual(candidates(people, reply(OLGA).members, '').map((p) => p.display_name), ['Gus', 'Noa']);
+});
+
+test('set_board_group sends the board, the Group ("" for No group) and the Group\'s Role', async () => {
+  const sent = [];
+  const trick = { query: async () => ({ ok: true }), sendEvent: async (name, input) => { sent.push([name, input]); return { ok: true, board: {} }; } };
+  const api = makeApi(trick, { log: {} });
+  await api.setBoardGroup('B'.repeat(16), 'g1', 'editor');
+  await api.setBoardGroup('B'.repeat(16), '', 'viewer');
+  assert.deepEqual(sent, [
+    ['set_board_group', { board_id: 'B'.repeat(16), group_id: 'g1', group_role: 'editor' }],
+    ['set_board_group', { board_id: 'B'.repeat(16), group_id: '', group_role: 'viewer' }],
+  ]);
+  assert.equal(typeof api.setOwner, 'undefined', 'no handover since 0.16.0');
+});

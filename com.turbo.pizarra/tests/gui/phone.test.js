@@ -48,13 +48,13 @@ test('a big board opens at its top-left, taking in a box the view would cut', ()
 });
 
 test('the board list on a phone offers no changes', () => {
-  const data = { is_admin: true, groups: [], in_trash: 3 };
+  const data = { is_host: true, is_admin: true, groups: [], in_trash: 3 };
   assert.deepEqual(listActions(data), { create: true, trash: true, people: true });
   assert.deepEqual(listActions(data, { phone: true }), { create: false, trash: false, people: false });
-  assert.deepEqual(listActions({ is_admin: false, groups: [], in_trash: 0 }), { create: false, trash: false, people: false });
+  assert.deepEqual(listActions({ is_host: false, is_admin: false, groups: [], in_trash: 0 }), { create: true, trash: true, people: false });
   const t = makeT('en');
-  assert.equal(cardMenuItems(t, { role: 'owner' }, { isAdmin: true, groups: [] }).length > 0, true);
-  assert.deepEqual(cardMenuItems(t, { role: 'owner' }, { isAdmin: true, groups: [], phone: true }), []);
+  assert.equal(cardMenuItems(t, { role: 'owner' }).length > 0, true);
+  assert.deepEqual(cardMenuItems(t, { role: 'owner' }, { phone: true }), []);
 });
 
 test('the phone list has its empty text in both languages', () => {
