@@ -229,7 +229,7 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, onTimeU
 
   // The Vote button next to the toolbar: opens the dialog, or brings me back
   // to a running round. A viewer gets it only while a round runs.
-  const button = h('button', { type: 'button', className: 'pana-button pana-button--secondary board-vote-button' });
+  const button = h('button', { type: 'button', className: 'pana-button pana-button--secondary pana-button--sm board-vote-button' });
   button.addEventListener('click', () => {
     if (running()) enter(); else if (canEdit()) start();
   });

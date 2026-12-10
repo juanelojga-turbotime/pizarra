@@ -63,6 +63,12 @@
 //      once, then never after a reload; a new board shows the empty-board hint,
 //      which goes with its first sticky and comes back when it is deleted; the
 //      hidden list names the sticky, and focusing its item selects it.
+//  24. looks (spec #178, part C): every control on the board is the small size
+//      and side by side at one height, and only the active tool has the accent
+//      fill; while typing in a text box the formatting bar changes its size
+//      (the whole box, one undo step), a sticky's bar has no size; the options
+//      bar's text size and arrow style are pressed icon buttons, worked with
+//      the keyboard.
 //   node tests/e2e/flows.mjs
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -601,8 +607,8 @@ try {
   // Elbow: every segment is level or upright, and the ends stay on.
   evalJs(`(() => { const r = whiteboardDebug.route((${theArrow}).id); const m = [(r[0][0] + r[1][0]) / 2, (r[0][1] + r[1][1]) / 2];
     return ${pressAt('m[0]', 'm[1]')}; })()`);
-  await until(`whiteboardDebug.selection()[0] === (${theArrow}).id && ${byText('.board-options .pana-segmented__item', 'Elbow')}`);
-  evalJs(`${byText('.board-options .pana-segmented__item', 'Elbow')}.click(), true`);
+  await until(`whiteboardDebug.selection()[0] === (${theArrow}).id && ${q('.board-options button[aria-label="Elbow"]')}`);
+  evalJs(`${q('.board-options button[aria-label="Elbow"]')}.click(), true`);
   const square = `(() => { const r = whiteboardDebug.route((${theArrow}).id); return r.length > 2 && r.slice(1).every((p, i) => p[0] === r[i][0] || p[1] === r[i][1]); })()`;
   await until(`${theArrow}.style === 'elbow' && ${square} && ${endsOn} && !whiteboardDebug.busy()`);
   await untilIn(ab2, `${theArrow}.style === 'elbow' && ${square} && ${endsOn}`, 5000);
@@ -1122,6 +1128,85 @@ try {
   ab('press', 's');
   assert.equal(pressedTool(), 'sticky', 'S after "Got it"');
   console.log('ok flow 23: keys reach the board after a click on a tool, Zoom out, a swatch and a tip\'s buttons; a dialog keeps its keys');
+
+  // 24. Looks (spec #178, part C).
+  ab('press', 'Escape');
+  evalJs(`whiteboardDebug.zoomTo(1), whiteboardDebug.lookAt(7000, 7000), true`);
+  // Every control on the board: the design system's small size, one height.
+  const smallH = evalJs(`parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--pana-control-height-sm'))`);
+  assert.equal(smallH, 32);
+  const controls = '.board-toolbar button, .board-undo button, .board-zoom button, .board-vote-button, .board-top button';
+  const heights = JSON.parse(evalJs(`JSON.stringify([...document.querySelectorAll(${JSON.stringify(controls)})].filter(b => b.offsetParent).map(b => [b.getAttribute('aria-label') || b.textContent.trim(), b.getBoundingClientRect().height]))`));
+  assert.ok(heights.length >= 10, 'the board\'s controls are there');
+  for (const [name, hgt] of heights) assert.equal(hgt, smallH, `${name} is the small size`);
+  // A text box: type, then change its size from the formatting bar.
+  evalJs(`${q('button[aria-label="Text"]')}.click(), true`);
+  evalJs(pressAt(6900, 6900));
+  await until(`${q('.board-editor')} && ${q('.board-format [data-choice="size"]')}`);
+  typeIn('Size me');
+  const fmtChoice = '.board-format [data-choice="size"]';
+  assert.equal(evalJs(`${q(fmtChoice + ' [aria-pressed="true"]')}.getAttribute('aria-label')`), 'Medium');
+  assert.equal(evalJs(`${q(fmtChoice)}.previousElementSibling.matches('hr.pana-hr--vertical')`), true, 'a divider before the size');
+  // The format bar's buttons are the small size too.
+  assert.equal(evalJs(`[...document.querySelectorAll('.board-format button')].filter(b => b.offsetParent).every(b => b.getBoundingClientRect().height === ${smallH})`), true);
+  const sizeBox = `whiteboardDebug.elements().find(e => e.type === 'text' && e.text.s === 'Size me')`;
+  noToasts();
+  ab('click', `${fmtChoice} button[aria-label="Large"]`);
+  await until(`${sizeBox}?.size === 'large' && !whiteboardDebug.busy()`);
+  assert.equal(evalJs(`!!${q('.board-editor')} && document.activeElement === ${q('.board-editor')}`), true, 'still typing');
+  assert.equal(evalJs(`${q(fmtChoice + ' [aria-pressed="true"]')}.getAttribute('aria-label')`), 'Large');
+  // The pointer leaves the button, so its Tooltip (which takes the first Escape) hides.
+  ab('hover', '.board-name');
+  await until(`![...document.querySelectorAll('.pana-tooltip')].some(p => p.matches(':popover-open'))`, 5000);
+  await closeEditor();
+  await until(`${sizeBox}?.size === 'large' && !whiteboardDebug.busy()`);
+  // The size is one undo step, apart from the typing: the text stays.
+  evalJs(`${q('.board-area')}.focus(), true`);
+  ab('press', 'Control+z');
+  await until(`whiteboardDebug.elements().find(e => e.type === 'text' && e.text.s === 'Size me')?.size === 'medium'`);
+  ab('press', 'Control+Shift+z');
+  await until(`whiteboardDebug.elements().find(e => e.type === 'text' && e.text.s === 'Size me')?.size === 'large' && !whiteboardDebug.busy()`);
+  // A sticky's formatting bar has no size.
+  evalJs(key('s'));
+  evalJs(pressAt(7300, 6900));
+  await until(`${q('.board-editor')} && ${q('.board-format')}`);
+  assert.equal(evalJs(`!!${q('.board-format [data-choice]')}`), false, 'no size for a sticky');
+  typeIn('No size');
+  await closeEditor();
+  // The options bar: text size as pressed icon buttons, worked with the keyboard.
+  const sized = `whiteboardDebug.elements().find(e => e.type === 'text' && e.text.s === 'Size me')`;
+  evalJs(pressOn(sized));
+  await until(`${q('.board-options [data-choice="size"]')} && !${q('.board-options')}.hidden`);
+  assert.equal(evalJs(`${q('.board-options .pana-segmented')}`), null, 'no SegmentedControl on the board');
+  assert.equal(evalJs(`${q('.board-options [data-choice="size"]')}.getAttribute('role')`), 'group');
+  assert.equal(evalJs(`${q('.board-options [data-choice="size"] [aria-pressed="true"]')}.getAttribute('aria-label')`), 'Large');
+  // Only the active tool has the accent fill: a pressed choice is quieter.
+  const bg = (sel) => `getComputedStyle(${q(sel)}).backgroundColor`;
+  assert.notEqual(evalJs(bg('.board-options [data-choice="size"] [aria-pressed="true"]')), evalJs(bg('.board-toolbar [aria-pressed="true"]')));
+  evalJs(`${q('.board-options [data-choice="size"] [aria-pressed="true"]')}.focus(), true`);
+  ab('press', 'ArrowLeft');
+  assert.equal(evalJs('document.activeElement.getAttribute("aria-label")'), 'Medium', 'the arrow keys move along the group');
+  ab('press', 'Enter');
+  await until(`${sized}.size === 'medium' && !whiteboardDebug.busy()`);
+  assert.equal(evalJs(`${q('.board-options [data-choice="size"] [aria-pressed="true"]')}.getAttribute('aria-label')`), 'Medium');
+  // The Tooltip names the choice.
+  ab('hover', '.board-options [data-choice="size"] button[aria-label="Small"]');
+  await until(`[...document.querySelectorAll('.pana-tooltip')].some(p => p.matches(':popover-open') && p.textContent.trim() === 'Small')`, 5000);
+  ab('press', 'Escape');
+  evalJs(key('Escape'));
+  // An arrow's style: Straight pressed, then Elbow with the keyboard.
+  evalJs(`${q('button[aria-label="Arrow"]')}.click(), true`);
+  evalJs(drag(6900, 7300, 7300, 7400));
+  await until(`whiteboardDebug.elements().find(e => e.type === 'arrow' && e.id === whiteboardDebug.selection()[0]) && ${q('.board-options [data-choice="style"]')} && !${q('.board-options')}.hidden`);
+  const newArrow = `whiteboardDebug.elements().find(e => e.id === ${JSON.stringify(evalJs('whiteboardDebug.selection()[0]'))})`;
+  assert.equal(evalJs(`${q('.board-options [data-choice="style"] [aria-pressed="true"]')}.getAttribute('aria-label')`), 'Straight');
+  evalJs(`${q('.board-options [data-choice="style"] [aria-pressed="true"]')}.focus(), true`);
+  ab('press', 'ArrowRight');
+  ab('press', 'Space');
+  await until(`${newArrow}.style === 'elbow' && !whiteboardDebug.busy()`);
+  assert.equal(evalJs(`${q('.board-options [data-choice="style"] [aria-pressed="true"]')}.getAttribute('aria-label')`), 'Elbow');
+  evalJs(key('Escape'));
+  console.log('ok flow 24: small controls at one height, text size from the formatting bar in one undo step, pressed icon buttons for size and arrow style with the keyboard');
   console.log('flows: all passed');
 } finally {
   try { ab('close'); } catch { /* already closed */ }

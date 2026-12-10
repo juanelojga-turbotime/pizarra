@@ -2,7 +2,8 @@
 // Sticky note since step 3; Text and the three shapes since step 4, Arrow since
 // step 5, Section since step 6, Table since step 7 (a button only, no key), in
 // the mockup's order; each later step adds its tool here. The toolbar shows
-// only what the caller's role allows; a viewer gets the hand tool too.
+// only what the caller's role allows; a viewer gets the hand tool too. Small
+// ghost toggle buttons; only the active tool has the accent fill (spec #178, part C).
 import { h } from './dom.js';
 import { icon } from '../icons.js';
 import { keyOfTool } from './help.js';
@@ -29,7 +30,7 @@ export function makeToolbar({ t, role, onTool, decorate = () => {} }) {
   const allowed = TOOLS.filter((tool) => (RANK[role] || 0) >= RANK[tool.role]);
   const buttons = allowed.map((tool) => {
     const name = t(tool.label);
-    const b = h('button', { type: 'button', className: 'pana-button pana-toggle-button pana-icon-button',
+    const b = h('button', { type: 'button', className: 'pana-button pana-toggle-button pana-icon-button pana-button--sm',
       'aria-pressed': 'false', value: tool.id, 'aria-label': name, ...(tool.key ? { 'aria-keyshortcuts': tool.key } : {}) },
     icon(tool.icon, 'pana-icon'));
     window.PanaTooltip?.attach(b, tool.key ? t('tool.withKey', { name, key: tool.key }) : name);

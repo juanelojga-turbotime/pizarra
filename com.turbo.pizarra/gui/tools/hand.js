@@ -81,6 +81,9 @@ export function attachHand(view, keyTarget, { tool }) {
     view.setCamera(wheel(view.camera, e, e.clientX - rect.left, e.clientY - rect.top), true);
   }
   function keydown(e) {
+    // Space on a button in the board's DOM layer (the options bar, the
+    // formatting bar) presses that button, not the hand (spec #178, part C).
+    if (e.target !== keyTarget && e.target.tagName === 'BUTTON') return;
     if (e.code === 'Space' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
       space = true;

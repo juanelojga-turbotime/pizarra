@@ -676,6 +676,12 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
         area.focus({ preventScroll: true });
       },
       onQuickAdd: el.type === 'sticky' ? () => { const cur = store.get(id); if (cur) quickAdd(cur, 'right'); } : null,
+      // Text size in the formatting bar, for a text box only (spec #178, part C):
+      // the whole box, one change and one undo step, as from the options bar.
+      onSize: el.type === 'text' ? (size) => {
+        const cur = store.get(id);
+        if (cur && !cur.locked && cur.size !== size) apply([{ op: 'set', id, fields: { size, ...fitFields({ ...cur, size }) } }]);
+      } : null,
       // One Escape in a sticky ends the typing and leaves the sticky tool too
       // (issue #45): the sticky stays selected.
       onEscape: () => {
@@ -1389,7 +1395,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   const undoGroup = h('div', { className: 'pana-button-group pana-button-group--elevated board-undo', role: 'group',
     'aria-label': t('undo.label') }, undoButton, redoButton);
   function undoIconButton(name, label, keys, onClick) {
-    const b = h('button', { type: 'button', className: 'pana-button pana-button--secondary pana-icon-button',
+    const b = h('button', { type: 'button', className: 'pana-button pana-button--secondary pana-icon-button pana-button--sm',
       'aria-label': label, 'aria-keyshortcuts': keys.replace('Ctrl', 'Control'), onClick }, icon(name, 'pana-icon pana-icon--sm'));
     window.PanaTooltip?.attach(b, t('tool.withKey', { name: label, key: keys }));
     return b;
@@ -1620,7 +1626,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     }
     title.replaceChildren(makeBoardMenu({ t, name: board.name, role, onList: () => leave(), onRename: rename, onMembers: members,
       onExport: canEdit() ? exportBoard : null }));
-    const membersButton = h('button', { type: 'button', className: 'pana-button pana-button--secondary', onClick: members },
+    // Small, like every control on the board (spec #178, part C).
+    const membersButton = h('button', { type: 'button', className: 'pana-button pana-button--secondary pana-button--sm', onClick: members },
       icon('user-group', 'pana-icon pana-icon--sm'), t('board.members'));
     topEnd.replaceChildren(who.el, membersButton);
     renderNotices();

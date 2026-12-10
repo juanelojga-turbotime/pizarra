@@ -25,7 +25,7 @@ let lastMenu = null;
 
 // makeBoardMenu({t, name, role, onList, onRename, onExport, onMembers}) -> the trigger button.
 export function makeBoardMenu({ t, name, role, onList, onRename, onExport, onMembers }) {
-  const trigger = h('button', { type: 'button', className: 'pana-button pana-button--ghost board-menu',
+  const trigger = h('button', { type: 'button', className: 'pana-button pana-button--ghost pana-button--sm board-menu',
     'aria-label': t('menu.boardMenu', { name }) },
   h('span', { className: 'board-name' }, name), icon('arrow-down-01', 'pana-icon pana-icon--sm'));
   const actions = { list: onList, rename: onRename, export: onExport, members: onMembers };
