@@ -388,9 +388,9 @@ The parts are sub-issues of #109. Each waits for the one before it, except part 
 | 1 | #115 | none | The Member row on the board card: `list_boards`' `members`, the AvatarGroup, the "shared with" label. | Merged (PR #123) |
 | 2 | #116 | none | Draw a board into a small fitted picture, always in the light theme (`renderThumbnail`, `encodeThumbnail`, `readLightTokens`). | Merged (PR #121); token test follow-up PR #126 |
 | 3 | #117 | 2 | Thumbnails on the card, through "Refresh thumbnail": migration 008, `save_thumbnail`, `get_thumbnails`, `thumb_version`, `thumbs.js`. | Merged (PR #125) |
-| 4 | #118 | 3 | Redraw the thumbnail by itself when an Editor who changed the board leaves it or is idle for 2 minutes. | Open |
-| 5 | #119 | 3 | The thumbnail through Trash, the final delete and Duplicate (the copy starts with the original's picture). | Open |
-| 6 | #120 | 4 and 5 | The mockups and the host check. | Open |
+| 4 | #118 | 3 | Redraw the thumbnail by itself when an Editor who changed the board leaves it or is idle for 2 minutes. | Merged (PR #129) |
+| 5 | #119 | 3 | The thumbnail through Trash, the final delete and Duplicate (the copy starts with the original's picture). | Merged (PR #127) |
+| 6 | #120 | 4 and 5 | The mockups and the host check. | Mockups done (canvas version `1796915750-661c`); host check open |
 
 - **Back end.** Migration `008_thumbnails.sql` (one picture per board, WebP or JPEG, at most 32 KB, with the Board version it shows; `ON DELETE CASCADE`). `save_thumbnail` (editor; an older Board version is ignored, an empty image clears the picture), `get_thumbnails` (up to 20 ids, filtered to what the caller sees), and `list_boards`' `thumb_version` and `members` (`whiteboard-backend.md`, sections 4, 5 and 10; `whiteboard-tech.md`, sections 4 and 7).
 - **Front end.** `png.js` shares its scene drawing with `renderThumbnail`; `canvas/tokens.js` gains `readLightTokens`; `thumbs.js` loads pictures in batches of 20, caches them by board id and `thumb_version`, and runs "Refresh thumbnail"; `ui/list.js` draws the tile and the Member row (`whiteboard-frontend.md`, sections 3, 15 and 17).
@@ -401,7 +401,7 @@ The parts are sub-issues of #109. Each waits for the one before it, except part 
   - *Part 5.* Trash keeps the picture, the final delete removes it, and Duplicate copies it.
   - *Part 6.* The "Whiteboard mockups" canvas shows the new cards, copied into `docs/mockups/`; a `.beta` check on the host with a real guest before Juan merges.
 - **Rollback.** Migration 008 only adds a table. 0.14.x ignores it; the final delete still removes a board's picture through the cascade.
-- **Merged:** parts 1 to 3.
+- **Merged:** parts 1 to 5. Part 6: the mockups are on the canvas and in `docs/mockups/` (10 Dec 2026, `Main.dc.html` and the new `PhoneList.dc.html`); the `.beta` check on the host with a real guest is still to run.
 
 ### Retro follow-ups: voting, people colours, language (#135, 0.15.5)
 
