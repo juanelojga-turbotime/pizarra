@@ -31,6 +31,12 @@ def name_of(conn, caller):
     return person["display_name"] or person["email"].split("@")[0]
 
 
+def email_of(conn, caller):
+    """What the caller's colour hashes (presence.color_key): their email, or
+    None for the Host owner, whose caller id is "admin"."""
+    return None if is_host_owner(caller) else me(conn, caller, touch=False)["email"]
+
+
 def board_versions(conn, board_id):
     return conn.execute("SELECT version, floor_version FROM boards WHERE id = ?",
                         (board_id,)).fetchone()
@@ -60,6 +66,7 @@ def answer(role, version, changed, reload_, files, caller, vote=None):
     return {"version": version, "role": role, "changes": changed,
             "presence": presence.out(files, caller["id"]),
             "me": caller["id"], "holding": presence.own(files, caller["id"]),
+            "my_color": presence.color_for(files, caller["id"]),
             "pana_names": presence.pana_names(files),
             "vote": vote, "reload": reload_}
 
@@ -71,7 +78,8 @@ def pull(caller):
     with db.Opened() as conn:
         role = board_role(conn, caller, board_id, touch=False)
         presence.write(board_id, caller["id"], name_of(conn, caller), given,
-                       can_hold=role != "viewer", pana_name=pananame.own(caller))
+                       can_hold=role != "viewer", pana_name=pananame.own(caller),
+                       email=email_of(conn, caller))
         # One read transaction, so the version and the changes agree.
         conn.execute("BEGIN")
         try:
@@ -107,7 +115,8 @@ def sync(caller):
         need(role, "editor")
         name = name_of(conn, caller)
         # The caller's file first: their own hold must count in the lock.
-        mine = presence.write(board_id, caller["id"], name, given, pana_name=pananame.own(caller))
+        mine = presence.write(board_id, caller["id"], name, given, pana_name=pananame.own(caller),
+                              email=email_of(conn, caller))
         holders = presence.holders(presence.read_all(board_id))
         refused = []
         with db.Write(conn):
@@ -149,7 +158,7 @@ def sync(caller):
             # A Pana holds what it changed for HOLD_SECONDS, so others see it working.
             presence.write(board_id, caller["id"], name, given,
                            holding_override=list(dict.fromkeys(board.changed)),
-                           pana_name=pananame.own(caller))
+                           pana_name=pananame.own(caller), email=email_of(conn, caller))
     out = answer(role, version, changed, reload_, presence.read_all(board_id), caller, vote)
     written = set(board.created)
     out.update({"refused": refused,

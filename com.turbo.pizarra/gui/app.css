@@ -232,8 +232,9 @@ body.screen-board #view { max-width: none; padding: 0; height: 100dvh; }
 .board-who__avatar--blue { --_tint: #1565C0; --_ink: #FFFFFF; --_solid: #1565C0; }
 .board-who__avatar--olive { --_tint: #5B6E00; --_ink: #FFFFFF; --_solid: #5B6E00; }
 .board-who__avatar--cyan { --_tint: #00838F; --_ink: #FFFFFF; --_solid: #00838F; }
-.board-who__avatar--pana { background: color-mix(in srgb, var(--_solid) 22%, #FFFFFF); color: color-mix(in srgb, var(--_solid) 60%, #000000); border: 1.5px dashed var(--_solid); }
 .board-who__avatar { background: var(--_tint); color: var(--_ink); }
+/* A Pana: after the plain rule, so its light fill wins. */
+.board-who__avatar--pana { background: color-mix(in srgb, var(--_solid) 22%, #FFFFFF); color: color-mix(in srgb, var(--_solid) 60%, #000000); border: 1.5px dashed var(--_solid); }
 /* Step 6: a section's name field, over the name above its frame. */
 .board-section-name {
   position: absolute; left: 0; top: 0; width: 240px; pointer-events: auto; z-index: 2;

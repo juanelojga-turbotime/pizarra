@@ -20,7 +20,7 @@ from core.inputs import is_element_id
 
 VOTABLE = frozenset(("sticky", "rect", "ellipse", "diamond", "text"))
 
-ROUND = ("SELECT id, prompt, votes_each, started_by, ended_at, cleared, ends_at FROM vote_rounds "
+ROUND = ("SELECT id, prompt, votes_each, started_by, ended_at, cleared, ends_at, all_voted_at FROM vote_rounds "
          "WHERE board_id = ? ORDER BY started_at DESC, id DESC LIMIT 1")
 # Votes of a round on live elements only.
 LIVE = ("FROM votes v JOIN elements e ON e.board_id = ? AND e.id = v.element_id AND e.deleted = 0 "
@@ -32,6 +32,10 @@ def _round(conn, board_id):
     if row is None:
         return None
     ends_at = row[6]
+    if row[7] is not None:
+        # Everyone here has used all their votes: the round ends a little later.
+        grace_end = row[7] + limits.VOTE_GRACE_SECONDS
+        ends_at = grace_end if ends_at is None else min(ends_at, grace_end)
     timed_out = ends_at is not None and clock.now() >= ends_at
     return {"id": row[0], "prompt": row[1], "votes_each": row[2], "started_by": row[3],
             "ended": row[4] is not None or timed_out, "cleared": bool(row[5]), "ends_at": ends_at}
@@ -81,18 +85,20 @@ def state(conn, board_id, caller, role):
             "ends_in": None if r["ends_at"] is None else max(0, int(r["ends_at"] - clock.now()))}
 
 
-def end_if_all_voted(conn, board_id, present):
-    """Ends the running round once every person present (caller ids) has used
-    all their votes. Answers True if it ended it."""
+def note_all_voted(conn, board_id, present):
+    """Marks the running round when every person present (caller ids) has used
+    all their votes: it then ends VOTE_GRACE_SECONDS later, so a last vote can
+    still be moved. When someone has votes left again, the mark is cleared."""
     r = _round(conn, board_id)
     if r is None or r["ended"] or not present:
-        return False
+        return
     used = {v: n for v, n in conn.execute(
         "SELECT v.voter, SUM(v.count) " + LIVE + " GROUP BY v.voter", (board_id, r["id"]))}
     if all(used.get(p, 0) >= r["votes_each"] for p in present):
-        conn.execute("UPDATE vote_rounds SET ended_at = ? WHERE id = ?", (int(clock.now()), r["id"]))
-        return True
-    return False
+        conn.execute("UPDATE vote_rounds SET all_voted_at = ? WHERE id = ? AND all_voted_at IS NULL",
+                     (int(clock.now()), r["id"]))
+    else:
+        conn.execute("UPDATE vote_rounds SET all_voted_at = NULL WHERE id = ?", (r["id"],))
 
 
 def forget(conn, board_id, element_ids):

@@ -1760,7 +1760,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
 
   function startSync(since) {
     sync = makeSync({
-      api, store, boardId, since,
+      api, store, boardId, since, phone,
       holding,
       hidden: () => document.hidden,
       onReply, beforeMerge: rememberDeleted,

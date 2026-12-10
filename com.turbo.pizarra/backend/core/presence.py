@@ -62,26 +62,28 @@ def color_of(key):
     return PALETTE[_fnv(key) % len(PALETTE)]
 
 
+def free_color(key, used):
+    """The key's own colour, or the next one not in used. Past ten people,
+    colours repeat."""
+    i = PALETTE.index(color_of(key))
+    if len(set(used) & set(PALETTE)) < len(PALETTE):
+        while PALETTE[i] in used:
+            i = (i + 1) % len(PALETTE)
+    return PALETTE[i]
+
+
 def assign_colors(files):
-    """Gives each file on a board its colour. In join order (then caller id),
-    a person whose colour is taken shifts to the next free one, so everyone
-    viewing the board agrees. Past ten people, colours repeat."""
-    used = set()
-    by_key = {}
-    ordered = sorted(files, key=lambda d: (d.get("via") == "pana", d.get("joined", d.get("seen", 0)), d.get("caller", "")))
+    """Gives each file on a board its colour. A file keeps the colour write()
+    gave it when the person joined, so nobody changes colour while they stay.
+    A file without one (an older release's) gets one in join order (then
+    caller id): a person whose colour is taken shifts to the next free one."""
+    used = {d["color"] for d in files if d.get("sticky") and d.get("color") in PALETTE}
+    ordered = sorted(files, key=lambda d: (d.get("joined", d.get("seen", 0)), d.get("caller", "")))
     for data in ordered:
-        k = data.get("key") or data.get("caller", "")
-        if data.get("via") == "pana" and k in by_key:
-            # A Pana wears its person's colour (drawn lighter and dashed).
-            data["color"] = by_key[k]
+        if data.get("sticky") and data.get("color") in PALETTE:
             continue
-        i = PALETTE.index(color_of(data.get("key") or data.get("caller", "")))
-        if len(used) < len(PALETTE):
-            while PALETTE[i] in used:
-                i = (i + 1) % len(PALETTE)
-        used.add(PALETTE[i])
-        data["color"] = PALETTE[i]
-        by_key.setdefault(k, PALETTE[i])
+        data["color"] = free_color(data.get("key") or data.get("caller", ""), used)
+        used.add(data["color"])
     return files
 
 
@@ -113,8 +115,11 @@ def parse(raw):
     if not isinstance(name, str):
         raise Fail("bad_input", "presence.name must be a string.")
     name = " ".join(name.split())[:MAX_PANA_NAME] if via == "pana" else ""
+    phone = raw.get("phone", False)
+    if not isinstance(phone, bool):
+        raise Fail("bad_input", "presence.phone must be true or false.")
     return {"holding": holding, "via": via, "note": note.strip()[:limits.MAX_NOTE],
-            "name": name}
+            "name": name, "phone": phone}
 
 
 def _read_file(path):
@@ -169,12 +174,19 @@ def write(board_id, caller_id, name, given, can_hold=True, holding_override=None
     elif not pname:
         pname = pana_name or ""
     joined = old.get("joined")
-    if not isinstance(seen, (int, float)) or now - seen >= limits.PRESENCE_SECONDS \
-            or not isinstance(joined, (int, float)):
-        joined = now
     key = color_key(caller_id, email)
-    data = {"caller": caller_id, "name": name or "", "pana_name": pname, "color": color_of(key),
-            "key": key, "joined": joined,
+    color = old.get("color")
+    if not isinstance(seen, (int, float)) or now - seen >= limits.PRESENCE_SECONDS \
+            or not isinstance(joined, (int, float)) or old.get("key") != key \
+            or not old.get("sticky") or color not in PALETTE:
+        # A new visit: the person's own colour, or the next one nobody here has.
+        # It stays theirs until they leave, whoever comes or goes meanwhile.
+        joined = now
+        color = free_color(key, {d.get("color") for d in read_all(board_id)
+                                 if d.get("caller") != caller_id})
+    phone = bool(old.get("phone")) if given is None else given.get("phone", False)
+    data = {"caller": caller_id, "name": name or "", "pana_name": pname, "color": color,
+            "sticky": True, "key": key, "joined": joined, "phone": phone,
             "holding": holding, "via": via, "note": note, "note_at": note_at, "seen": now}
     os.makedirs(folder, exist_ok=True)
     tmp = "%s.%d.tmp" % (path, os.getpid())
@@ -250,6 +262,14 @@ def pana_names(files):
     the caller included: a Pana's changes carry its person's caller id."""
     return {d.get("caller", ""): d["pana_name"] for d in files
             if isinstance(d.get("pana_name"), str) and d["pana_name"]}
+
+
+def color_for(files, caller_id):
+    """The caller's own colour on this board, or None when they have no file."""
+    for data in files:
+        if data.get("caller") == caller_id:
+            return data.get("color")
+    return None
 
 
 def own(files, caller_id):

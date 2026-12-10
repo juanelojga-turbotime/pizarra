@@ -336,12 +336,50 @@ class DeleteTest(VoteCase):
 
 
 class AutoEndTest(VoteCase):
-    def test_the_round_ends_when_everyone_here_used_their_votes(self):
+    """Everyone here used all their votes: the round ends VOTE_GRACE_SECONDS later."""
+
+    def grace_passes(self):
+        with self.db() as conn:
+            conn.execute("UPDATE vote_rounds SET all_voted_at = all_voted_at - 1000 "
+                         "WHERE all_voted_at IS NOT NULL")
+
+    def test_the_round_ends_a_little_after_everyone_here_used_their_votes(self):
         self.ok(self.start(ANA, each=1))
         self.ok(self.sync([], who=ANA))
         self.ok(self.sync([], who=MIA))
         self.ok(self.vote(self.a["id"], MIA))
+        self.grace_passes()
         self.assertFalse(self.state(MIA).get("ended", False))
         v = self.ok(self.vote(self.b["id"], ANA))["vote"]
+        self.assertFalse(v.get("ended", False), "the last vote can still be moved")
+        self.assertLessEqual(v["ends_in"], 10)
+        self.grace_passes()
+        v = self.state(ANA)
         self.assertTrue(v["ended"])
         self.assertEqual(v["totals"], {self.a["id"]: 1, self.b["id"]: 1})
+
+    def test_taking_a_vote_back_keeps_the_round_open(self):
+        self.ok(self.start(ANA, each=1))
+        self.ok(self.sync([], who=MIA))
+        self.ok(self.vote(self.a["id"], MIA))
+        self.ok(self.vote(self.a["id"], ANA))
+        self.ok(self.vote(self.a["id"], ANA, delta=-1))
+        self.grace_passes()
+        self.assertFalse(self.state(MIA).get("ended", False))
+        self.ok(self.vote(self.b["id"], ANA))
+        self.grace_passes()
+        self.assertTrue(self.state(MIA)["ended"])
+
+    def test_a_person_whose_pana_wrote_last_still_counts(self):
+        self.ok(self.start(ANA, each=1))
+        self.ok(self.sync([], who=MIA, presence={"holding": [], "via": "pana"}))
+        self.ok(self.vote(self.a["id"], ANA))
+        self.grace_passes()
+        self.assertFalse(self.state(ANA).get("ended", False))
+
+    def test_a_phone_viewer_does_not_hold_the_round_open(self):
+        self.ok(self.start(ANA, each=1))
+        self.ok(self.pull(0, who=MIA, presence={"holding": [], "phone": True}))
+        self.ok(self.vote(self.a["id"], ANA))
+        self.grace_passes()
+        self.assertTrue(self.state(ANA)["ended"])

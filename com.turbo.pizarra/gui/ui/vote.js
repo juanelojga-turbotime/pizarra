@@ -74,6 +74,7 @@ export function openVoteDialog({ t, api, boardId, onStarted }) {
 export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, onTimeUp = () => {}, textOf = () => '', readOnly = false }) {
   let vote = null;        // the last vote object, with my calls applied
   let me = '';
+  let myColor = '';       // my colour on this board, as the host gives it (pull's my_color)
   let mode = false;
   let left = null;        // the round id I left with "Leave vote", so a pull does not bring me back
   let pending = 0;        // vote calls not answered yet: pulls do not overwrite their effect
@@ -132,6 +133,7 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, onTimeU
 
   function fromReply(reply) {
     if (reply.me) me = reply.me;
+    if (reply.my_color) myColor = reply.my_color;
     if (pending) return; // my own vote calls answer with a fresher object
     const next = reply.vote || null;
     if (settled(next) === settled(vote)) {
@@ -302,7 +304,7 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, onTimeU
     // What the overlay draws: my dots while a round runs, totals after.
     draw: () => {
       if (!vote) return null;
-      if (running()) return { mine: vote.mine || {}, tint: tintOf(me), totals: null, top };
+      if (running()) return { mine: vote.mine || {}, tint: myColor || tintOf(me), totals: null, top };
       return { mine: null, tint: null, totals: vote.totals || {}, top, winners };
     },
   };

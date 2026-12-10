@@ -24,8 +24,9 @@ import { MAX_DISPLAY_NAME } from '../limits.js';
 import { openGroupsView, visibleGroups } from './groups.js';
 import { baseColor } from '../colors.js';
 
-function avatar(name, key) {
-  const tint = key ? ` board-who__avatar board-who__avatar--${baseColor(key)}` : '';
+function avatar(name, key, color) {
+  const c = color || (key ? baseColor(key) : '');
+  const tint = c ? ` board-who__avatar board-who__avatar--${c}` : '';
   return h('span', { className: `pana-avatar pana-avatar--sm${tint}`, 'aria-hidden': 'true' },
     h('span', { className: 'pana-avatar__initials' }, initials(name)));
 }
@@ -278,7 +279,7 @@ export function openPeople({ t, api, lang = 'en', adminName, onChanged, isAdmin 
     const more = moreButton(t('members.moreFor', { name: who }), personMenuItems(t, p),
       (value) => actions[value]?.());
     return h('li', { className: `pana-list__item members-row${p.joined ? '' : ' pana-list__item--wrap'}` },
-      h('span', { className: 'pana-list__start' }, avatar(who, p.email || p.id)),
+      h('span', { className: 'pana-list__start' }, avatar(who, null, p.color)),
       h('span', { className: 'pana-list__content' },
         h('span', { className: 'pana-list__title' }, who),
         h('span', { className: 'pana-list__description' },

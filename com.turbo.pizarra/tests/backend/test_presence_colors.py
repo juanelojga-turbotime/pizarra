@@ -20,3 +20,11 @@ class PresenceColors(unittest.TestCase):
         presence.assign_colors(files)
         self.assertEqual(files[1]["color"], presence.color_of("ana0@x.io"))
         self.assertNotEqual(files[0]["color"], files[1]["color"])
+
+    def test_a_stored_colour_is_kept(self):
+        files = [{"caller": "y", "key": "ana0@x.io", "joined": 9, "sticky": True,
+                  "color": presence.color_of("ana2@x.io")},
+                 {"caller": "z", "key": "ana2@x.io", "joined": 5}]
+        presence.assign_colors(files)
+        self.assertEqual(files[0]["color"], presence.color_of("ana2@x.io"))
+        self.assertNotEqual(files[1]["color"], files[0]["color"])

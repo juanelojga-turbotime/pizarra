@@ -20,14 +20,20 @@ test('several elements of one holder get one name, above the box round them all'
   ]);
   assert.equal(groups.length, 2, 'a person and their Pana are two editors');
   assert.deepEqual(groups[0].box, { x: 10, y: 20, w: 120, h: 50 });
+  assert.deepEqual(groups[0].anchor, { x: 100, y: 20, w: 30, h: 10 }, 'the name sits on the topmost element');
+  const far = groupByPerson([
+    { person: ana, box: { x: 0, y: 0, w: 10, h: 10 } },
+    { person: ana, box: { x: 3000, y: 2000, w: 10, h: 10 } },
+  ], (b) => b.x > 1000);
+  assert.deepEqual(far[0].anchor, { x: 3000, y: 2000, w: 10, h: 10 }, 'an element on screen wins');
   assert.equal(groups[0].alpha, 1);
   assert.equal(groupByPerson([]).length, 0);
 });
 
 test('the overlay draws names from the groups, not per element', () => {
   const o = src('canvas/overlay.js');
-  assert.match(o, /groupByPerson\(heldTags\)/);
-  assert.match(o, /groupByPerson\(glowTags\)/);
+  assert.match(o, /groupByPerson\(heldTags\b/);
+  assert.match(o, /groupByPerson\(glowTags\b/);
 });
 
 test('the winners are the highest total, ties included', () => {

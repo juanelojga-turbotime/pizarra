@@ -4,6 +4,7 @@
 // Nobody else's votes exist in the browser: the server never sends them.
 import { VOTE_DOT_R, VOTE_DOT_GAP, VOTE_DOT_HIT, VOTE_TOP } from '../../limits.js';
 import { TINTS } from '../tokens.js';
+import { PEOPLE } from '../../colors.js';
 
 // What can get votes: stickies, shapes and text boxes (not arrows, sections or tables).
 export const VOTABLE = new Set(['sticky', 'rect', 'ellipse', 'diamond', 'text']);
@@ -94,7 +95,7 @@ export function drawVotes(ctx, tokens, v, boxOf) {
   if (v.mine) {
     // The strong tone of my tint (the one on name tags), with a ring of the
     // surface so a dot stands out on a sticky of the same colour.
-    const color = tokens.onTints[v.tint] || tokens.accent;
+    const color = PEOPLE[v.tint] || tokens.onTints[v.tint] || tokens.accent;
     const ring = tokens.surface;
     for (const [id, n] of Object.entries(v.mine)) {
       const box = boxOf(id);

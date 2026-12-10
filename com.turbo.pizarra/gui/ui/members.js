@@ -268,7 +268,7 @@ export function openMembers({ t, api, board, role, onLeave, onRoleChanged }) {
       end.append(more);
     }
     return h('li', { className: 'pana-list__item members-row' },
-      h('span', { className: 'pana-list__start' }, avatar(name, m.id, m.color)),
+      h('span', { className: 'pana-list__start' }, avatar(name, null, m.color)),
       h('span', { className: 'pana-list__content' },
         h('span', { className: 'pana-list__title' }, you ? t('members.you', { name }) : name),
         desc ? h('span', { className: 'pana-list__description' }, desc) : null),

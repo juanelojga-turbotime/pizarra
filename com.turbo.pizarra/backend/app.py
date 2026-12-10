@@ -324,19 +324,27 @@ def read_board_text(caller):
 # `manager`, kept one Release for a GUI still open on 0.13.x: manages any Group.
 MANAGES = "EXISTS (SELECT 1 FROM group_people gp WHERE gp.person_id = p.id AND gp.manager = 1)"
 
-MEMBERS = ("SELECT p.id, p.display_name, m.role, " + MANAGES + ", p.caller_id IS NOT NULL "
+MEMBERS = ("SELECT p.id, p.display_name, m.role, " + MANAGES + ", p.caller_id IS NOT NULL, p.email "
            "FROM members m JOIN people p ON p.id = m.person_id WHERE m.board_id = ?")
 
 
-def member_out(person_id, name, role, manager, joined, owner_id):
-    """One member row. No email: the screen names people, it never shows an email."""
+def person_color(person_id, email):
+    """A person's own colour, the one presence gives them (before a board's
+    collision shift): from their email, so it is the same on every screen."""
+    return presence.color_of(presence.color_key(person_id, email))
+
+
+def member_out(person_id, name, role, manager, joined, owner_id, email=None):
+    """One member row. No email: the screen names people, it never shows an
+    email; `color` comes from it."""
     owner = person_id == owner_id
     return {"admin": False, "owner": owner, "id": person_id, "display_name": name,
-            "role": "owner" if owner else role, "manager": bool(manager), "joined": bool(joined)}
+            "role": "owner" if owner else role, "manager": bool(manager), "joined": bool(joined),
+            "color": person_color(person_id, email)}
 
 
 # The managers of a board's Group: fixed rows in the members panel (issue #78).
-GROUP_MANAGERS = ("SELECT p.id, p.display_name, p.caller_id IS NOT NULL, g.name FROM boards b "
+GROUP_MANAGERS = ("SELECT p.id, p.display_name, p.caller_id IS NOT NULL, g.name, p.email FROM boards b "
                   "JOIN groups g ON g.id = b.group_id "
                   "JOIN group_people gp ON gp.group_id = b.group_id AND gp.manager = 1 "
                   "JOIN people p ON p.id = gp.person_id WHERE b.id = ?")
@@ -363,14 +371,15 @@ def list_members(caller):
     fixed = sorted(({"admin": False, "owner": False, "group_manager": True, "id": pid,
                      "display_name": name, "group_name": group, "role": "group_manager",
                      "manager": True, "joined": bool(joined), "member": pid in on_board,
-                     "member_role": on_board.get(pid)}
-                    for pid, name, joined, group in managers if pid != owner_id), key=by_name)
+                     "member_role": on_board.get(pid), "color": person_color(pid, email)}
+                    for pid, name, joined, group, email in managers if pid != owner_id), key=by_name)
     shown = {m["id"] for m in fixed}
-    others = [member_out(*r, owner_id) for r in rows if r[0] not in shown]
+    others = [member_out(*r[:5], owner_id, email=r[5]) for r in rows if r[0] not in shown]
     owner = [m for m in others if m["owner"]]
     rest = sorted((m for m in others if not m["owner"]), key=by_name)
     admin_row = {"admin": True, "owner": owner_id is None, "id": None,
-                 "display_name": name_of_admin, "role": "admin", "manager": True, "joined": True}
+                 "display_name": name_of_admin, "role": "admin", "manager": True, "joined": True,
+                 "color": presence.color_of(ADMIN_ID)}
     return {"members": [admin_row] + fixed + owner + rest, "me": "admin" if mine is None else mine}
 
 
@@ -767,7 +776,7 @@ def put_member(conn, board_id, person_id, role):
     else:
         conn.execute("UPDATE members SET role = ? WHERE board_id = ? AND person_id = ?",
                      (role, board_id, person_id))
-    return {"member": member_out(person_id, name, role, manager, joined, None)}
+    return {"member": member_out(person_id, name, role, manager, joined, None, email=email)}
 
 
 def caller_id_of(conn, person_id):
@@ -825,7 +834,8 @@ def person_out(row, full, requests=False):
     The admin and Group managers (requests) also get an open access request
     (issue #81; null and '' when there is none)."""
     person_id, email, name, joined, source, seen, requested, note, manager, in_groups, admin = row
-    p = {"id": person_id, "display_name": name, "joined": bool(joined)}
+    p = {"id": person_id, "display_name": name, "joined": bool(joined),
+         "color": person_color(person_id, email)}
     if full:
         p.update({"email": email, "source": source, "seen_at": seen, "admin": bool(admin),
                   "groups": [{"id": g, "manager": bool(m)} for g, m in json.loads(in_groups or "[]")],
@@ -1356,11 +1366,13 @@ def vote(caller):
 
     def act(conn, b, role):
         votes.cast(conn, b, caller, element_id, delta, via)
-        # Everyone here has used all their votes: the round closes by itself.
-        present = {d.get("caller", "") for d in presence.read_all(b) if d.get("via") != "pana"}
+        # Everyone here who can vote has used all their votes: the round ends
+        # a little later by itself. One file per caller, whoever wrote it last
+        # (the person or their Pana); the read-only phone view cannot vote.
+        present = {d.get("caller", "") for d in presence.read_all(b) if not d.get("phone")}
         present.discard("")
         present.add(caller["id"])
-        votes.end_if_all_voted(conn, b, present)
+        votes.note_all_voted(conn, b, present)
     return vote_call(caller, act)
 
 

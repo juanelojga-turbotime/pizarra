@@ -317,8 +317,9 @@ export function drawOverlay(ctx, cam, width, height, tokens, s) {
     ctx.restore();
     heldTags.push({ person, box: { x: b.x - g, y: b.y - g - 1, w: b.w + 2 * g, h: b.h + 2 * g } });
   }
-  for (const { person, box } of groupByPerson(heldTags)) {
-    tag(ctx, s.nameTag(person), box.x, box.y, personColor(person.color, person.via), tokens);
+  const onScreen = (b) => b.x + b.w > 0 && b.y + b.h > 0 && b.x < width && b.y < height;
+  for (const { person, anchor } of groupByPerson(heldTags, onScreen)) {
+    tag(ctx, s.nameTag(person), anchor.x, anchor.y, personColor(person.color, person.via), tokens);
   }
 
   // Who is working on what: a soft drop shadow in the editor's colour under
@@ -365,10 +366,10 @@ export function drawOverlay(ctx, cam, width, height, tokens, s) {
     ctx.restore();
     glowTags.push({ person: g.person, box: b, alpha });
   }
-  for (const { person, box, alpha } of groupByPerson(glowTags)) {
+  for (const { person, anchor, alpha } of groupByPerson(glowTags, onScreen)) {
     ctx.save();
     ctx.globalAlpha = alpha;
-    pill(ctx, s.nameTag(person), box.x, box.y - 6, personColor(person.color, person.via), tokens);
+    pill(ctx, s.nameTag(person), anchor.x, anchor.y - 6, personColor(person.color, person.via), tokens);
     ctx.restore();
   }
 
