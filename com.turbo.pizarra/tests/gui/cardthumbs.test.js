@@ -1,10 +1,11 @@
 // Board cards 3/6 (issue #117): the thumbnail tile's state, the batches the
 // list fetches, the cache by board id and thumb_version, "Refresh thumbnail"
-// in the card menu, and the capped "+N" tooltip from the #123 review. No DOM.
+// in the card menu. No DOM. (The capped "+N" tooltip of the #123 review gave
+// way to one tooltip on the row, issue #172: cardmembers.test.js.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeT } from '../../gui/i18n.js';
-import { cardMenuItems, memberRow, TIP_NAMES } from '../../gui/ui/list.js';
+import { cardMenuItems } from '../../gui/ui/list.js';
 import { loadThumbs, makeThumbCache, thumbBatches, tileState } from '../../gui/thumbs.js';
 import { THUMB_BATCH } from '../../gui/limits.js';
 
@@ -91,16 +92,4 @@ test('load: a failed batch shows placeholders; a list that is gone stops', async
   await loadThumbs({ api: { getThumbnails: async () => { n += 1; return { thumbnails: [] }; } },
     boards: many, cache: makeThumbCache(), show: () => {}, stillWanted: () => false });
   assert.equal(n, 1, 'no second batch once the list is gone');
-});
-
-test('member row: the "+N" tooltip names at most TIP_NAMES, then "and N more"', () => {
-  assert.equal(TIP_NAMES, 10);
-  const people = (n) => Array.from({ length: n }, (_, i) => ({ name: `P${i}`, color: 'blue' }));
-  const exact = memberRow(en, people(3 + TIP_NAMES)).more;
-  assert.equal(exact.text, `+${TIP_NAMES}`);
-  assert.equal(exact.names, people(3 + TIP_NAMES).slice(3).map((p) => p.name).join(', '));
-  const many = memberRow(en, people(100)).more;
-  assert.equal(many.text, '+97');
-  assert.equal(many.names, `${people(13).slice(3).map((p) => p.name).join(', ')} and 87 more`);
-  assert.match(memberRow(es, people(20)).more.names, / y 7 más$/);
 });

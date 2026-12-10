@@ -12,6 +12,10 @@
 //      leave the board and nothing is drawn; an Editor adds a sticky, goes back
 //      with "All boards", and the card shows the picture; the browser's back
 //      button after another change redraws it again.
+//   6. Card details (issue #172): one "Shared with …" tooltip on the avatar
+//      row, in English, Spanish and Portuguese; the avatars in the person's
+//      colour; the More button as tall as "New board"; no shadow at rest,
+//      light and dark.
 //   node tests/e2e/cards.mjs
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -229,6 +233,29 @@ try {
   assert.ok((await thumbOf()) > first, 'the back button redrew it');
   await until(`${img('Retro')} && ${img('Retro')}.naturalWidth === 192`);
   console.log("ok 5c: the browser's back button redraws the picture too");
+
+  // 6. Card details (issue #172).
+  const rowTip = (name) => `(() => { const g = ${card(name)}.querySelector('.list-card__members');
+    return document.getElementById(g.getAttribute('aria-describedby').split(' ').pop()).textContent; })()`;
+  const names = [...editors, viewers[0]].join(', ');
+  for (const [lang, theme, words, more] of [['en', 'light', 'Shared with', 'and 1 more'], ['es', 'dark', 'Compartido con', 'y 1 más'],
+    ['pt', 'light', 'Compartilhado com', 'e mais 1']]) {
+    await as('admin', 'event', 'set_language', { lang });
+    evalJs(`localStorage.removeItem('whiteboard.lang.v1'), true`); // the cached language would win until the next open
+    ab('open', `${base}?as=admin&theme=${theme}`);
+    await until(`${listReady} && ${card('Retro')} && document.documentElement.lang === ${JSON.stringify(lang)}`);
+    assert.equal(evalJs(rowTip('Retro')), `${words} ${names} ${more}`, `${lang}: the row's tooltip`);
+    assert.equal(evalJs(`${card('Retro')}.querySelectorAll('.list-card__members [aria-describedby]').length`), 0, 'no tooltip per avatar');
+    assert.equal(evalJs(`getComputedStyle(${card('Retro')}.querySelector('.list-card__members .pana-avatar')).backgroundImage.includes('rgb(')`), true,
+      `${theme}: the person's colour, not the neutral grey`);
+    assert.equal(evalJs(`getComputedStyle(${card('Retro')}.querySelector('.list-card__members .pana-avatar')).color`), 'rgb(255, 255, 255)');
+    assert.equal(evalJs(`getComputedStyle(${card('Retro')}).boxShadow`), 'none', `${theme}: no shadow at rest`);
+    assert.equal(evalJs(`${q('.list-actions .list-more')}.getBoundingClientRect().height === ${newButton}.getBoundingClientRect().height`), true,
+      'More is as tall as New board');
+  }
+  await as('admin', 'event', 'set_language', { lang: '' });
+  evalJs(`localStorage.removeItem('whiteboard.lang.v1'), true`);
+  console.log('ok 6: one "Shared with" tooltip on the row, people colours, equal button heights, no shadow at rest');
   console.log('cards: all passed');
 } finally {
   try { ab('close'); } catch { /* already closed */ }

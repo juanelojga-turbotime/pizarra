@@ -129,6 +129,7 @@ export default {
   'list.sharedWith': "{name}, shared with {names}",
   'list.namesLast': "{names} and {last}",
   'list.namesMore': "{names} and {n} more",
+  'list.sharedWithNames': "Shared with {names}",
   'list.moreFor': "More for {name}",
   'list.notAvailable': "This board is not available to you.",
   'list.offline': "Can't reach the host. Try again in a moment.",

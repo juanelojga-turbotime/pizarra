@@ -124,20 +124,27 @@ export function groupBoards(boards) {
 
 // The card's Member row (issue #115): the board's other Members from
 // list_boards (Owner first, then Editors, then Viewers), three avatars, then
-// "+N" with the remaining names: at most TIP_NAMES of them, then "and N more",
-// so a board with 100 Members gets a short tooltip. Each avatar is the
-// person's initial in their presence colour, as in "Who is here". Null when
-// the board is shared with nobody else. No DOM: tests import it.
+// "+N". Each avatar is the person's initial in their people colour, as in
+// "Who is here". One tooltip on the whole row (issue #172): "Shared with Ana,
+// Dana and Ben", "and N more" past three names. Null when the board is shared
+// with nobody else. No DOM: tests import it.
 export const MEMBERS_SHOWN = 3;
-export const TIP_NAMES = 10;
 export function memberRow(t, members = []) {
-  if (!members.length) return null;
+  if (!members?.length) return null;
   const named = members.map((m) => ({ name: m.name || t('who.someone'), color: m.color }));
   const avatars = named.slice(0, MEMBERS_SHOWN).map((m) => ({ ...m, initial: ([...m.name.trim()][0] || '?').toUpperCase() }));
-  const rest = named.slice(MEMBERS_SHOWN).map((m) => m.name);
-  const tipped = rest.slice(0, TIP_NAMES).join(', ');
-  const names = rest.length > TIP_NAMES ? t('list.namesMore', { names: tipped, n: rest.length - TIP_NAMES }) : tipped;
-  return { avatars, more: rest.length ? { text: `+${rest.length}`, names } : null };
+  const rest = named.length - avatars.length;
+  return { avatars, more: rest ? { text: `+${rest}` } : null,
+    tip: t('list.sharedWithNames', { names: namesList(t, named.map((m) => m.name)) }) };
+}
+
+// "Ana", "Ana and Ben", "Ana, Dana and Ben", "Ana, Dana, Ben and 4 more".
+export function namesList(t, names) {
+  const first = names.slice(0, MEMBERS_SHOWN);
+  const rest = names.length - first.length;
+  if (rest > 0) return t('list.namesMore', { names: first.join(', '), n: rest });
+  if (first.length === 1) return first[0];
+  return t('list.namesLast', { names: first.slice(0, -1).join(', '), last: first[first.length - 1] });
 }
 
 // The card's tile (issue #117), 96x54 at the start of the row: the picture,
@@ -172,12 +179,7 @@ export function tileOf(view, id) {
 export function cardLabel(t, board) {
   const names = (board.members || []).map((m) => m.name || t('who.someone'));
   if (!names.length) return board.name;
-  const first = names.slice(0, MEMBERS_SHOWN);
-  const rest = names.length - first.length;
-  const list = rest > 0 ? t('list.namesMore', { names: first.join(', '), n: rest })
-    : first.length === 1 ? first[0]
-      : t('list.namesLast', { names: first.slice(0, -1).join(', '), last: first[first.length - 1] });
-  return t('list.sharedWith', { name: board.name, names: list });
+  return t('list.sharedWith', { name: board.name, names: namesList(t, names) });
 }
 
 // The card menus of the last render: the design system adds their popups to
@@ -259,7 +261,7 @@ export function renderList({ view, t, lang, data, phone = false, thumbs, onOpen,
       const menu = window.PanaMenu?.attach(more, items, (value) => actions[value]?.(board), { align: 'end' });
       if (menu?.el) cardMenus.push(menu.el);
     }
-    return h('div', { className: 'pana-card pana-card--clickable pana-card--low list-card' },
+    return h('div', { className: 'pana-card pana-card--clickable list-card' },
       target,
       thumbs ? thumbTile(board, thumbs) : null,
       h('div', { className: 'list-card__main' },
@@ -272,25 +274,17 @@ export function renderList({ view, t, lang, data, phone = false, thumbs, onOpen,
   const avatarRow = (board) => {
     const row = memberRow(t, board.members);
     if (!row) return null;
-    const tip = (el, text) => {
-      const api = window.PanaTooltip?.attach(el, text);
-      if (api?.el) cardMenus.push(api.el);
-      el.removeAttribute('tabindex');
-      el.removeAttribute('data-pana-tooltip-focus');
-    };
-    const items = row.avatars.map((m) => {
-      const a = h('span', { className: `pana-avatar board-who__avatar board-who__avatar--${m.color}` },
-        h('span', { className: 'pana-avatar__initials' }, m.initial));
-      tip(a, m.name);
-      return a;
-    });
-    if (row.more) {
-      const more = h('span', { className: 'pana-avatar-group__more' }, row.more.text);
-      tip(more, row.more.names);
-      items.push(more);
-    }
-    return h('div', { className: 'pana-avatar-group pana-avatar-group--sm list-card__members', 'aria-hidden': 'true',
-      onClick: () => onOpen(board) }, items);
+    const items = row.avatars.map((m) => h('span', { className: `pana-avatar board-who__avatar board-who__avatar--${m.color}` },
+      h('span', { className: 'pana-avatar__initials' }, m.initial)));
+    if (row.more) items.push(h('span', { className: 'pana-avatar-group__more' }, row.more.text));
+    let api = null;
+    const group = h('div', { className: 'pana-avatar-group pana-avatar-group--sm list-card__members', 'aria-hidden': 'true',
+      onClick: () => { api?.hide?.(); onOpen(board); } }, items);
+    api = window.PanaTooltip?.attach(group, row.tip);
+    if (api?.el) cardMenus.push(api.el);
+    group.removeAttribute('tabindex');
+    group.removeAttribute('data-pana-tooltip-focus');
+    return group;
   };
   const cardList = headed
     ? h('div', { className: 'list-groups' }, sections.map((g) => {

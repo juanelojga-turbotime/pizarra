@@ -114,6 +114,7 @@ export default {
   'list.sharedWith': "{name}, compartilhado com {names}",
   'list.namesLast': "{names} e {last}",
   'list.namesMore': "{names} e mais {n}",
+  'list.sharedWithNames': "Compartilhado com {names}",
   'list.moreFor': "Mais opções de {name}",
   'list.notAvailable': "Este quadro não está disponível para você.",
   'list.offline': "Não foi possível conectar ao anfitrião. Tente de novo em um momento.",

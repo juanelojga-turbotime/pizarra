@@ -129,6 +129,7 @@ export default {
   'list.sharedWith': "{name}, compartido con {names}",
   'list.namesLast': "{names} y {last}",
   'list.namesMore': "{names} y {n} más",
+  'list.sharedWithNames': "Compartido con {names}",
   'list.moreFor': "Más opciones de {name}",
   'list.notAvailable': "Este tablero no está disponible para ti.",
   'list.offline': "No se puede conectar con el anfitrión. Inténtalo de nuevo en un momento.",

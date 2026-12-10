@@ -70,8 +70,16 @@ body {
 .access-sent { display: inline-flex; align-items: center; gap: var(--pana-space-2); color: var(--pana-color-text-primary); }
 .access-ready { width: 100%; text-align: start; }
 .access-ready__actions { display: flex; justify-content: flex-end; margin-top: var(--pana-space-2); }
-/* The Member row (issue #115): a click opens the board, like the rest of the card. */
+/* The Member row (issue #115): a click opens the board, like the rest of the card.
+   It sits close to the Role Badge (issue #172). */
 .list-card__members, .list-card__members .board-who__avatar { cursor: pointer; }
+.list-card__members + .pana-badge { margin-inline-start: calc(var(--pana-space-1) - var(--pana-space-2)); }
+/* The card's surface (issue #172): only the subtle border at rest; on hover,
+   pointer devices only, the extra-small shadow over the clickable card's tint. */
+.list-card { box-shadow: none; transition: background-color var(--pana-motion-duration-fast), box-shadow var(--pana-motion-duration-fast); }
+@media (any-hover: hover) and (any-pointer: fine) {
+  .list-card:hover:where(html:not([data-pana-input="touch"]) *) { box-shadow: var(--pana-shadow-xs); }
+}
 
 /* ---- Panels ---- */
 .panel-form > * + * { margin-top: var(--pana-space-4); }
@@ -92,6 +100,8 @@ body {
 .list-actions { display: flex; gap: var(--pana-space-2); flex-wrap: wrap; }
 /* The More menu (People, Trash) beside New board; a dot when someone asks for access. */
 .list-more { position: relative; }
+/* An icon button next to a text button takes its height (issue #172). */
+.list-actions .pana-icon-button { --pana-icon-button-size: var(--pana-control-height-md); }
 .list-more__dot { position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: var(--pana-radius-full);
   background: var(--pana-color-warning, #B45309); box-shadow: 0 0 0 2px var(--pana-color-background-surface); }
 
@@ -233,8 +243,14 @@ body.screen-board #view { max-width: none; padding: 0; height: 100dvh; }
 .board-who__avatar--olive { --_tint: #5B6E00; --_ink: #FFFFFF; --_solid: #5B6E00; }
 .board-who__avatar--cyan { --_tint: #00838F; --_ink: #FFFFFF; --_solid: #00838F; }
 .board-who__avatar { background: var(--_tint); color: var(--_ink); }
+/* In an AvatarGroup the design system paints every avatar neutral over the
+   surface ring; the person's colour wins here (issue #172), with the white
+   initial centred optically (the caps sit high in a line-height 1 box). */
+.pana-avatar-group > .board-who__avatar { background-color: var(--pana-color-background-surface); background-image: linear-gradient(var(--_tint), var(--_tint)); }
+.board-who__avatar .pana-avatar__initials { display: block; line-height: 1; transform: translateY(0.1em); }
 /* A Pana: after the plain rule, so its light fill wins. */
 .board-who__avatar--pana { background: color-mix(in srgb, var(--_solid) 22%, #FFFFFF); color: color-mix(in srgb, var(--_solid) 60%, #000000); border: 1.5px dashed var(--_solid); }
+.pana-avatar-group > .board-who__avatar--pana { background-image: none; }
 /* Step 6: a section's name field, over the name above its frame. */
 .board-section-name {
   position: absolute; left: 0; top: 0; width: 240px; pointer-events: auto; z-index: 2;
