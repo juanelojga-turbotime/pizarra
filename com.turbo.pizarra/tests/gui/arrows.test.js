@@ -192,3 +192,35 @@ test('a level arrow is hit just above its line, though its box is no taller than
   assert.equal(hitTest(store, grid, 100, 90, 0, near, 6), null);
   assert.equal(hitTest(store, grid, 100, 100, 0), null, 'without near, arrows are never hit');
 });
+
+// --- Spec #178, part E: a branch back below a row (whiteboard-frontend.md, section 9).
+// A Pana's flow puts its steps in one row; the "No" branch goes from the
+// bottom of a later step back to the bottom of an earlier one, as SKILL.md's
+// flow example sends it.
+{
+  const row = {
+    first: { x: 0, y: 0, w: 200, h: 200 },     // a rectangle
+    middle: { x: 280, y: 0, w: 200, h: 200 },  // a diamond (its drawn box)
+    last: { x: 560, y: 0, w: 200, h: 120 },    // shorter than the others
+  };
+  const rowOf = (id) => row[id] || null;
+  const rowBottom = Math.max(...Object.values(row).map((b) => b.y + b.h));
+  const back = (fields) => arrow({ from_id: 'last', to_id: 'first', style: 'elbow', label: { s: 'No', marks: [] }, ...fields });
+
+  test('a branch back with bottom anchors runs below the row, crossing no step, its label below the row', () => {
+    const pts = routeOf(back({ from_anchor: 'bottom', to_anchor: 'bottom' }), rowOf);
+    assert.ok(rightAngles(pts), JSON.stringify(pts));
+    for (const [name, box] of Object.entries(row)) assert.equal(enters(pts, box), false, `${name}: ${JSON.stringify(pts)}`);
+    assert.deepEqual(pts[0], [660, 120]);
+    assert.deepEqual(pts[pts.length - 1], [100, 200]);
+    const [, labelY] = midPoint(pts);
+    assert.ok(labelY > rowBottom, `label at y ${labelY}, row bottom ${rowBottom}`);
+  });
+
+  test('the same branch without anchors runs through the middle step', () => {
+    for (const style of ['elbow', 'straight']) {
+      const pts = routeOf(back({ style }), rowOf);
+      assert.equal(enters(pts, row.middle), true, `${style}: ${JSON.stringify(pts)}`);
+    }
+  });
+}

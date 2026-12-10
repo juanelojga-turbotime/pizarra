@@ -303,7 +303,7 @@ Added on 7 Dec 2026, after the FigJam design review moved voting into the MVP (`
 
 #### Refused changes and branches back (spec #183, 10 Dec 2026)
 
-Found in the live check of #178 on the host (10 Dec 2026, 0.15.8): a Pana asked to draw a flowchart said "Done" while every step box had been refused, and its "No" arrow ran straight back through a step. Documented in the spec and in these docs; not built yet. One pull request into `release/next`, a patch version from CI.
+Found in the live check of #178 on the host (10 Dec 2026, 0.15.8): a Pana asked to draw a flowchart said "Done" while every step box had been refused, and its "No" arrow ran straight back through a step. Documented in the spec and in these docs; built on 10 Dec 2026 (part E of #178). One pull request into `release/next`, a patch version from CI.
 
 - **Back end.** Filling in a create refuses an unknown `type` first, with the list of types, so it never gets the size check's detail (`whiteboard-backend.md`, section 7). No change to `sync` or the change format: `refused` already lists each refused change with its `code`, `detail` and `ref`.
 - **Skill doc.** `SKILL.md` changes three places:
