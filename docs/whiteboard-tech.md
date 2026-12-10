@@ -312,7 +312,7 @@ The full rights table is in `whiteboard-product.md`, section 3. Roles rank viewe
 | `get_language` (query) | none | lang, or null when none is saved (0.15.5, #135) |
 | `housekeeping` | none | what it removed; admin only, called by a weekly routine |
 
-- Every call except `pull` and the read-only queries is an event; `list_boards`, `get_board`, `read_board_text`, `list_members`, `list_people`, `read_circle`, `list_trash` and `overview` are queries, and so are `list_groups` and `get_thumbnails`. `list_boards` also writes a little: it adds a guest to `people` on their first visit.
+- Every call except `pull` and the read-only queries is an event; `list_boards`, `get_board`, `read_board_text`, `list_members`, `list_people`, `read_circle`, `list_trash` and `overview` are queries, and so are `list_groups`, `get_thumbnails` and `get_language`. `list_boards` also writes a little: it adds a guest to `people` on their first visit.
 - `read_circle` calls the Circle trick's `get_circle` query on the host, over HTTP on the same machine (`pana-platform.md`, section 3). It is not documented for tricks, so a failure answers `circle_unavailable` and the People list still fills on first visits.
 - Lists and objects as inputs (`changes`, `presence`) are one `string` field holding JSON. Query inputs are strings; numbers are parsed in the handler. See section 5, "Field types".
 - There are no template calls in the MVP. Pana makes a retro or a brainstorm with ordinary changes through `sync`, from the two recipes in the skill doc.
