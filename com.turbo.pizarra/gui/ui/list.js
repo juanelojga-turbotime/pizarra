@@ -171,10 +171,19 @@ export function thumbTile(board, cache, t) {
   const empty = t ? placeholderText(t, board) : null;
   if (empty) tile.dataset.emptyText = empty;
   const state = tileState(board, cache);
-  if (state === 'image') showTile(tile, cache.get(board));
-  else if (state === 'loading') tile.append(h('div', { className: 'pana-skeleton list-card__thumb-skeleton' }));
-  else showTile(tile, null);
+  showTileState(tile, state, state === 'image' ? cache.get(board) : null);
   return tile;
+}
+
+// Paints a tile in a state of tileState (thumbs.js): a Skeleton while the
+// picture loads or the list redraws it ('loading', 'healing', issue #175),
+// the picture ('image', with its url), else the placeholder.
+export function showTileState(tile, state, url = null) {
+  if (state === 'loading' || state === 'healing') {
+    tile.replaceChildren(h('div', { className: 'pana-skeleton list-card__thumb-skeleton' }));
+  } else {
+    showTile(tile, state === 'image' ? url : null);
+  }
 }
 
 // Puts the picture in a tile, or the placeholder when url is null: the board

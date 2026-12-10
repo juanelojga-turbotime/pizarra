@@ -1,6 +1,7 @@
 """Board thumbnails (issue #117, whiteboard-backend.md, section 10, "Thumbnails"):
 save_thumbnail's rights, refusals, older saves and clearing saves; get_thumbnails
-leaves out what the caller may not see; list_boards gives thumb_version."""
+leaves out what the caller may not see; list_boards gives thumb_version, and
+list_boards, duplicate_board and restore_board give board_version (issue #175)."""
 import base64
 import os
 
@@ -138,6 +139,41 @@ class GetThumbnailsTest(ThumbnailCase):
             conn.execute("DELETE FROM boards WHERE id = ?", (self.board,))
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM thumbnails WHERE board_id = ?",
                                           (self.board,)).fetchone()[0], 0)
+
+
+class BoardVersionTest(ThumbnailCase):
+    """Issue #175: every board row carries the board's own Board version next to
+    thumb_version, so the list can tell an out-of-date picture."""
+
+    def row(self, who=None, board=None):
+        boards = self.ok(self.call("list_boards", **(who or {})))["boards"]
+        return {b["id"]: b for b in boards}[board or self.board]
+
+    def test_list_boards_gives_board_version(self):
+        self.ok(self.save(b64(WEBP), version=4))
+        for who in (ANA, BEN, MIA, {}):
+            r = self.row(who)
+            self.assertEqual((r["board_version"], r["thumb_version"]), (5, 4), who)
+        fresh = self.ok(self.call("create_board", "event", payload={"name": "New"}, **MIA))["board"]
+        self.assertEqual(fresh["board_version"], 0)
+        self.assertEqual(self.row(MIA, fresh["id"])["board_version"], 0)
+
+    def test_duplicate_board_gives_the_copys_board_version(self):
+        empty = self.ok(self.ev("duplicate_board", {"board_id": self.board, "name": "Copy"}, MIA))["board"]
+        self.assertEqual((empty["board_version"], empty["thumb_version"]), (0, None), "nothing on it")
+        with self.db() as conn:
+            conn.execute("INSERT INTO elements (board_id, id, type, data, z, version, updated_by, via, "
+                         "updated_at, deleted) VALUES (?, ?, 'sticky', '{}', 'a0', 5, 'mia', 'gui', 1, 0)",
+                         (self.board, "st" + "0" * 18))
+        copy = self.ok(self.ev("duplicate_board", {"board_id": self.board, "name": "Copy"}, MIA))["board"]
+        self.assertEqual(copy["board_version"], 1)
+        self.assertEqual(self.row(MIA, copy["id"])["board_version"], 1)
+
+    def test_restore_board_gives_board_version(self):
+        self.ok(self.save(b64(WEBP), version=5))
+        self.ok(self.ev("delete_board", {"board_id": self.board}, MIA))
+        r = self.ok(self.ev("restore_board", {"board_id": self.board}, MIA))["board"]
+        self.assertEqual((r["board_version"], r["thumb_version"]), (5, 5))
 
 
 class CardMembersScopeTest(BoardCase):

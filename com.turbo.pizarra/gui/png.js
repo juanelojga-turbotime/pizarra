@@ -92,11 +92,12 @@ export function renderPng(els, opts) {
 }
 
 // Draws the board card thumbnail: every element of `els` fitted into 16:9 at
-// THUMB_W x THUMB_H. opts as renderPng, without scale and votes; opts.tokens
-// should be the light theme's (readLightTokens). Returns {canvas, width,
-// height}, or null for an empty board: no picture, not an empty one.
-export function renderThumbnail(els, opts) {
-  const fit = thumbFit(exportBounds(els, boxOfFor(opts)));
+// width x height (THUMB_W x THUMB_H unless given). opts as renderPng, without
+// scale and votes; opts.tokens should be the light theme's (readLightTokens).
+// Returns {canvas, width, height}, or null for an empty board: no picture,
+// not an empty one.
+export function renderThumbnail(els, opts, width = THUMB_W, height = THUMB_H) {
+  const fit = thumbFit(exportBounds(els, boxOfFor(opts)), width, height);
   if (!fit) return null;
   const canvas = drawScene(els, fit, fit, { ...opts, votes: null });
   return { canvas, width: fit.width, height: fit.height };
