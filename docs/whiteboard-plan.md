@@ -1,6 +1,6 @@
 # Whiteboard: implementation plan for the MVP
 
-Status: agreed with Juan, 7 Dec 2026, in a grill-me session. Updated the same day after Backstage got one repo per trick and Pana's empty shell (0.1.0) was merged as PR #7, and again after the FigJam design review and the move to Pana users (the People list and managers). Step 1 (0.1.1), step 2 (0.2.0) and step 3 (3A 0.2.1, 3B 0.3.0, and the fixes up to 0.3.3) are merged; step 4 (0.4.0) is in review. Step 15 (Groups, 0.14.0) was added on 9 Dec 2026; whether it comes before or after the pilot (step 13) is Juan's call.
+Status: agreed with Juan, 7 Dec 2026, in a grill-me session. Updated the same day after Backstage got one repo per trick and Pana's empty shell (0.1.0) was merged as PR #7, and again after the FigJam design review and the move to Pana users (the People list and managers). Step 1 (0.1.1), step 2 (0.2.0) and step 3 (3A 0.2.1, 3B 0.3.0, and the fixes up to 0.3.3) are merged; step 4 (0.4.0) is in review. Step 15 (Groups, 0.14.0) was added on 9 Dec 2026; whether it comes before or after the pilot (step 13) is Juan's call. Step 17 (People page and a simpler role model, issue #163) was added on 10 Dec 2026.
 
 This file says in what order the MVP is built, and how each step gets from a branch to Juan's Pana. What the MVP does is in `whiteboard-product.md`. How it is built is in `whiteboard-tech.md`, `whiteboard-backend.md` and `whiteboard-frontend.md`. If this plan and those documents disagree about behaviour, they win and this plan is fixed.
 
@@ -403,6 +403,24 @@ The parts are sub-issues of #109. Each waits for the one before it, except part 
 - **Rollback.** Migration 008 only adds a table. 0.14.x ignores it; the final delete still removes a board's picture through the cascade.
 - **Merged:** parts 1 to 5. Part 6: the mockups are on the canvas and in `docs/mockups/` (10 Dec 2026, `Main.dc.html` and the new `PhoneList.dc.html`); the `.beta` check on the host with a real guest is still to run.
 
+#### Board list grid: big Thumbnails that stay fresh (spec #171, 10 Dec 2026)
+
+From Camila's design review (FigJam Take 2) and Juan's grill on #160, 10 Dec 2026. The board list becomes a grid of Board cards with big Thumbnails that stay fresh. The five parts are sub-issues of #171 and land in one pull request into `release/next`; CI raises the patch number as usual.
+
+| Part | Issue | Waits for | What | State |
+|---|---|---|---|---|
+| 1 | #172 | none | Card details follow the design system: avatars in each person's colour with a centred white initial (also in "Who is here"), one "Shared with …" tooltip on the avatar row, the More button as tall as "New board", no shadow at rest. | Built (branch `claude/board-list-grid-cards-530be9`) |
+| 2 | #173 | none | Sharper Thumbnails: 480×270, quality steps, a 320×180 fallback for busy boards; `board_version` from `list_boards`, `duplicate_board` and `restore_board`. | Built on its own branch |
+| 3 | #174 | 1 | The grid of Board cards: about 260 px per card (3, 2, 1 a row), the list about 960 px, the Thumbnail on top, the name with "…" and ⋯, "Edited …", the placeholder and "Empty board", no "Hosted by". | Built (branch `claude/board-list-grid-cards-530be9`) |
+| 4 | #175 | 2 | Thumbnails that stay fresh: drawn after 15 s idle; the list heals up to 3 out-of-date ones, latest first, with a Skeleton. | Built on its own branch |
+| 5 | #176 | 3 | The mockups (canvas version `1796924574-afec`), the product doc and the glossary (**Board card**, **Thumbnail**). | Built (branch `claude/board-list-grid-cards-530be9`) |
+
+- **Product features.** Board cards (6.7), as revised by spec #171.
+- **Done when.**
+  - *Parts 1 and 3.* The card's avatars show each person's colour with a white initial, light and dark; one tooltip on the row says "Shared with …" in English, Spanish and Portuguese; the More button and "New board" are the same height; cards have no shadow at rest. The list is a grid at 3, 2 and 1 cards a row as the width shrinks; a long name ends in "…" and shows in full on hover; an empty board's card says "Empty board"; no card says "Hosted by"; the empty state and the access message stay narrow. The e2e card run checks all of it in three languages, light and dark, on a computer and a phone.
+  - *Parts 2 and 4.* Thumbnails are 480×270 (320×180 for a busy board); a changed board is drawn after 15 s idle; an Editor's list on a computer heals up to 3 out-of-date Thumbnails with a Skeleton, never a Viewer's or a phone's; a board built by Pana from chat gets its Thumbnail the next time an Editor opens the list.
+  - *Part 5.* The canvas shows the grid (computer and phone, light and dark), copied into `docs/mockups/`; the product, frontend and backend docs and this plan agree.
+
 ### Retro follow-ups: voting, people colours, language (#135, 0.15.5)
 
 Merged on 9 Dec 2026 as one pull request marked WIP, so parts may still change. Ported from changes made by hand on the installed 0.13.10 copy, and from Mau's retro notes. Not a numbered step: it changes features of steps 3, 10, 12 and 14.
@@ -415,6 +433,33 @@ Merged on 9 Dec 2026 as one pull request marked WIP, so parts may still change. 
 - **Done when.** Back-end tests (`tests/backend/test_votes.py`, `test_language.py`, `test_presence_colors.py`, `test_migrations.py` for 009) and front-end tests (`tests/gui/closing.test.js`, `votefixes.test.js`, `strings.test.js` for Portuguese, `presence.test.js`) pass; the docs say what was built (10 Dec 2026). Still to do: a `.beta` check on the host with at least three people (colours, closing when everyone has voted) and a Pana that sets the language; PNG export does not draw the green winner marks yet.
 - **Left out on purpose.** A lock on editing while a vote runs, and a Pana voting as its own participant.
 - **Rollback.** Migration 009 only adds a table and a column. 0.15.4 and earlier ignore both: screens follow the browser again, and rounds no longer close when everyone has voted.
+
+### Step 17. People page and a simpler role model (0.16.0, M)
+
+Added on 10 Dec 2026 (issue #163, decided by Juan in a grilling session the same day, after Camila's review). It changes step 15's Groups: Group managers go, every Group member sees the Group's boards, boards can be private, People becomes a page of its own, and "Add from Circle" lives only in the members panel. Design first: the mockups and the docs come before the code. It opens 0.16.0 and comes after step 16 part 6, which changes the same board list. Renames (#140) and the board list grid (#160) are separate.
+
+Proposed parts, to become sub-issues of #163. Each waits for the one before it, except where the table says otherwise.
+
+| Part | Waits for | What |
+|---|---|---|
+| 1 | none | Mockups on the "Whiteboard mockups" canvas (the People page with its People and Groups parts, the members panel with the Group line and the waiting notice, the New board description, a private card), copied to `docs/mockups/`. The docs (this step, product 3 and 6.7, tech 4, 6 and 7, `GLOSSARY.md`) and the backend and frontend docs were changed on 10 Dec 2026. |
+| 2 | 1 | Back end: migration `010_private_boards.sql` (`boards.private`, no default, 1 on every board that exists, null read as private, and its `install.sh` repair step), the `group_viewer` role, `set_private`, `list_boards` and `list_members` with `private` and `waiting`, admin-only Group calls, `set_group_manager` a no-op, no more `group_manager`. |
+| 3 | 2 | Members panel: one title "Add member" with an InfoTip, the Group line with its Switch, the "hasn't opened Whiteboard yet" notice (with Pana's share for the Host owner, #130), no Group manager rows, "frame" gone from the share tip, in EN, ES and PT. |
+| 4 | 2 | The People page: a page beside the board list, admins only, with a back arrow and one title, the explanation at the top, a SegmentedControl for People and Groups, access requests first, no "Add from Circle", read-only on a phone. The More menu loses "People"; an admin gets a "People" button. |
+| 5 | 2 | Board list and New board: the Group's boards for every Group member with "Can view", the lock icon on a private card, the Group description at the top of New board, the access message without Group managers. |
+
+- **Back end.** Migration 010; `core/caller.py` gives `group_viewer` instead of `group_manager`; `vote` refuses `group_viewer`; `set_private` (owner); `add_group_person`, `remove_group_person`, `dismiss_access_request` admin only; `list_people` for the admin and the owner of a live board; `list_groups` names only for non-admins; `add_circle_member`, `set_member` and `list_members` say `waiting` (`whiteboard-tech.md`, sections 4, 6 and 7).
+- **Front end.** `ui/people.js` and `ui/groups.js` become the People page; `ui/members.js` (the Group line, the Switch, the notice, the simpler header); `ui/list.js` (Group boards, "Can view", the lock icon, the People button); `ui/newboard.js` (the description); the strings in three languages.
+- **Product features.** Roles and Groups (3); board list, members panel, People list, Groups, asking for access (6.7).
+- **Done when.**
+  - *Part 1.* Juan agrees the mockups; they are on the canvas and in `docs/mockups/`; the backend and frontend docs agree with the tech doc.
+  - *Part 2.* Every row of the rights table in `whiteboard-product.md`, section 3, is a back-end test, for the admin, the owner, an editor, a viewer, a Group member who is not a member (on an open and a private board) and a person outside the Group. Migration 010 runs on a copy of a 0.15.x database: every board is private, no member or owner changes, a board created by 0.15.x after a rollback is private again after the repair step, a copy of a private board is private, and the former Group managers see only the boards they are members of. A Group member cannot vote, change content or add members on a board they only view, and does not stop a round from closing when everyone else has voted. A former Group manager's calls to Group calls are refused (`admin_only`).
+  - *Part 3.* The owner turns the Group's view off and on; a Group member who is not a member loses and gets back the board within one `pull`. Adding someone who has never opened Whiteboard, from the Circle or from the People list, shows the notice; the Host owner's notice offers the share. Front-end tests cover the Switch, the notice and the three languages.
+  - *Part 4.* Only an admin sees "People" and can open the page; the page has no "Add from Circle"; access requests show first; on a phone nothing can be changed. Front-end tests cover both parts of the page.
+  - *Part 5.* A Group member sees an open board of their Group with "Can view" and opens it read-only; a private board shows a lock icon to those who see it and does not show to the rest of the Group.
+  - A `.beta` check on the host with a real guest in a Group and a former Group manager, before Juan merges part 5.
+- **Rollback.** Migration 010 only adds a column and leaves `group_people.manager` as it was. 0.15.x ignores `private` and finds its Group managers again; Group members then see only the boards they are members of. Boards 0.15.x creates meanwhile get `private` null (the column has no default); on the next roll-forward a repair step in `install.sh` makes them private, so nobody sees a board they could not see before (`whiteboard-tech.md`, section 4).
+- **Merged:** not yet.
 
 ### Step 13. Pilot and first Production release (1.0.0)
 
@@ -440,13 +485,14 @@ From `whiteboard-product.md`, section 6. A feature added there needs a row here.
 | 6.6 | Section; section colour; lock and unlock | 6 |
 | 6.7 | Live changes; who is here; selection lock; autosave | 3 |
 | 6.7 | People colours (ten colours from the email, one per person on a board; a Pana's light shade) | #135 (0.15.5) |
-| 6.7 | Board list; members panel | 2, roles and the People picker brought in line in 3, Groups added in 15 |
-| 6.7 | People list (managers, Add from Circle) | 3; the manager switch gives way to Groups in 15 |
+| 6.7 | Board list; members panel | 2, roles and the People picker brought in line in 3, Groups added in 15; the Group line, private boards and the waiting notice in 17 |
+| 6.7 | People list (managers, Add from Circle) | 3; the manager switch gives way to Groups in 15; a page of its own, admins only, without "Add from Circle", in 17 |
 | 3, 6.7 | Several admins (the Host owner and the admins they mark; Make admin and Remove admin in People) | 15, part 7 |
 | 6.7 | Ask to make boards (the board list's hint; requests in People) | issue #66, after 14; replaced by asking for access in 15 |
-| 3, 6.7 | Groups (Group members create boards, Group managers see every board in their Group; board list by Group, New board Group picker, members panel rows, Groups view in People) | 15 |
-| 3, 6.7 | Asking for access (the message to a person in no Group, the note, the ready message, requests in People) | 15 |
-| 6.7 | Board cards (thumbnail, Member row, Refresh thumbnail) | 16 |
+| 3, 6.7 | Groups (Group members create boards; board list by Group, New board Group picker, Groups view in People) | 15; Group managers removed and every Group member sees the Group's boards in 17 |
+| 3, 6.7 | Private boards (the members panel's Switch, the lock icon on the card) | 17 |
+| 3, 6.7 | Asking for access (the message to a person in no Group, the note, the ready message, requests in People) | 15; admins only answer in 17 |
+| 6.7 | Board cards (thumbnail, Member row, Refresh thumbnail; the grid, big Thumbnails that stay fresh, spec #171) | 16 |
 | 6.7 | Trash | 9 |
 | 6.8 | PNG export | 12 |
 | 6.9 | Pana from chat | 11 |

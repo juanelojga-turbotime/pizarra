@@ -1,17 +1,19 @@
 // The board list, Whiteboard's home screen (whiteboard-frontend.md, section 15;
-// mockup Main.dc.html). One 624 px column, a Card per board under a heading per
-// Group (issue #78), an EmptyState when there are none, a Skeleton while loading.
-// "New board" for the admin and anyone in a Group; a "More" menu beside it
-// holds "People" (the admin and Group managers) and "Trash" (them and owners
-// with a board in Trash). Each
-// card's Dropdown has rename, duplicate and delete for the owner, the board's
-// Group managers and the admin; duplicate also needs a Group for the copy,
-// because it creates a board. A person in no Group reads the access message
-// (ui/access.js, issue #81) and can ask from here; the admin and the Group
-// managers see the request in People. Each card shows the board's
-// other Members as a small AvatarGroup (issue #115), and starts with a 96x54
-// tile: the board's thumbnail, a Skeleton while it loads, or a placeholder
-// (issue #117; the pictures load after the list, in thumbs.js).
+// mockup Main.dc.html). A grid of Board cards about 960 px wide (issue #174):
+// as many cards per row as fit at about 260 px each, under a heading per Group
+// (issue #78); an EmptyState when there are none, Skeletons in the card's
+// shape while loading. "New board" for the admin and anyone in a Group; a
+// "More" menu beside it holds "People" (the admin and Group managers) and
+// "Trash" (them and owners with a board in Trash). Each card's Dropdown has
+// rename, duplicate and delete for the owner, the board's Group managers and
+// the admin; duplicate also needs a Group for the copy, because it creates a
+// board. A person in no Group reads the access message (ui/access.js, issue
+// #81) and can ask from here; the admin and the Group managers see the request
+// in People. Each card, top to bottom: the Thumbnail, full width and 16:9 (a
+// Skeleton while it loads, or a placeholder; issue #117, the pictures load
+// after the list, in thumbs.js); the name on one line with the menu; "Edited
+// …"; the board's other Members as a small AvatarGroup (issue #115) and the
+// Role Badge.
 import { h } from './dom.js';
 import { loadFailure } from './notices.js';
 import { accessBanner, accessEmpty, accessState } from './access.js';
@@ -25,8 +27,15 @@ export function renderListLoading(view, t) {
   view.replaceChildren(
     h('header', { className: 'list-header' }, h('h1', { className: 'list-title' }, t('list.title'))),
     h('div', { className: 'list-cards', 'aria-busy': 'true', 'aria-label': t('common.loading') },
-      [0, 1, 2].map((i) => h('div', { className: 'pana-skeleton list-skeleton', 'aria-hidden': 'true',
-        style: { '--pana-skeleton-index': String(i) } }))));
+      [0, 1, 2].map((i) => skeletonCard(i))));
+}
+
+// A loading card in the card's shape (issue #174): the picture and two lines.
+function skeletonCard(i) {
+  const bone = (cls) => h('div', { className: `pana-skeleton ${cls}`, style: { '--pana-skeleton-index': String(i) } });
+  return h('div', { className: 'pana-card list-card list-card--loading', 'aria-hidden': 'true' },
+    bone('list-card__thumb list-skeleton__thumb'),
+    h('div', { className: 'list-card__body' }, bone('list-skeleton__line'), bone('list-skeleton__line list-skeleton__line--short')));
 }
 
 // The list could not load: say why, with a Retry when it can help, instead of an empty list.
@@ -34,7 +43,7 @@ export function renderListFailure(view, t, err, onRetry) {
   const { key, retry } = loadFailure(err, 'list.offline');
   view.replaceChildren(
     h('header', { className: 'list-header' }, h('h1', { className: 'list-title' }, t('list.title'))),
-    h('div', { className: 'pana-empty-state' },
+    h('div', { className: 'pana-empty-state list-narrow' },
       h('div', { className: 'pana-empty-state__text' },
         h('p', { className: 'pana-empty-state__description' }, t(key))),
       retry ? h('div', { className: 'pana-empty-state__actions' },
@@ -124,40 +133,69 @@ export function groupBoards(boards) {
 
 // The card's Member row (issue #115): the board's other Members from
 // list_boards (Owner first, then Editors, then Viewers), three avatars, then
-// "+N" with the remaining names: at most TIP_NAMES of them, then "and N more",
-// so a board with 100 Members gets a short tooltip. Each avatar is the
-// person's initial in their presence colour, as in "Who is here". Null when
-// the board is shared with nobody else. No DOM: tests import it.
+// "+N". Each avatar is the person's initial in their people colour, as in
+// "Who is here". One tooltip on the whole row (issue #172): "Shared with Ana,
+// Dana and Ben", "and N more" past three names. Null when the board is shared
+// with nobody else. No DOM: tests import it.
 export const MEMBERS_SHOWN = 3;
-export const TIP_NAMES = 10;
 export function memberRow(t, members = []) {
-  if (!members.length) return null;
+  if (!members?.length) return null;
   const named = members.map((m) => ({ name: m.name || t('who.someone'), color: m.color }));
   const avatars = named.slice(0, MEMBERS_SHOWN).map((m) => ({ ...m, initial: ([...m.name.trim()][0] || '?').toUpperCase() }));
-  const rest = named.slice(MEMBERS_SHOWN).map((m) => m.name);
-  const tipped = rest.slice(0, TIP_NAMES).join(', ');
-  const names = rest.length > TIP_NAMES ? t('list.namesMore', { names: tipped, n: rest.length - TIP_NAMES }) : tipped;
-  return { avatars, more: rest.length ? { text: `+${rest.length}`, names } : null };
+  const rest = named.length - avatars.length;
+  return { avatars, more: rest ? { text: `+${rest}` } : null,
+    tip: t('list.sharedWithNames', { names: namesList(t, named.map((m) => m.name)) }) };
 }
 
-// The card's tile (issue #117), 96x54 at the start of the row: the picture,
-// a Skeleton while it loads, or the placeholder with the board icon. Hidden
-// from screen readers: the card link names the board.
-export function thumbTile(board, cache) {
+// "Ana", "Ana and Ben", "Ana, Dana and Ben", "Ana, Dana, Ben and 4 more".
+export function namesList(t, names) {
+  const first = names.slice(0, MEMBERS_SHOWN);
+  const rest = names.length - first.length;
+  if (rest > 0) return t('list.namesMore', { names: first.join(', '), n: rest });
+  if (first.length === 1) return first[0];
+  return t('list.namesLast', { names: first.slice(0, -1).join(', '), last: first[first.length - 1] });
+}
+
+// The placeholder's words (issue #174): "Empty board" when the board has no
+// Elements, else none (the board icon alone, for a board with Elements but no
+// Thumbnail yet). No DOM: tests import it.
+export function placeholderText(t, board) {
+  return board.element_count === 0 ? t('list.emptyBoard') : null;
+}
+
+// The card's Thumbnail (issue #117), full width and 16:9 at the top of the card
+// (issue #174): the picture, a Skeleton while it loads, or the placeholder.
+// Hidden from screen readers: the card link names the board.
+export function thumbTile(board, cache, t) {
   const tile = h('div', { className: 'list-card__thumb', 'aria-hidden': 'true', 'data-board': board.id });
+  const empty = t ? placeholderText(t, board) : null;
+  if (empty) tile.dataset.emptyText = empty;
   const state = tileState(board, cache);
-  if (state === 'image') showTile(tile, cache.get(board));
-  else if (state === 'loading') tile.append(h('div', { className: 'pana-skeleton list-card__thumb-skeleton' }));
-  else showTile(tile, null);
+  showTileState(tile, state, state === 'image' ? cache.get(board) : null);
   return tile;
 }
 
-// Puts the picture in a tile, or the placeholder when url is null.
+// Paints a tile in a state of tileState (thumbs.js): a Skeleton while the
+// picture loads or the list redraws it ('loading', 'healing', issue #175),
+// the picture ('image', with its url), else the placeholder.
+export function showTileState(tile, state, url = null) {
+  if (state === 'loading' || state === 'healing') {
+    tile.replaceChildren(h('div', { className: 'pana-skeleton list-card__thumb-skeleton' }));
+  } else {
+    showTile(tile, state === 'image' ? url : null);
+  }
+}
+
+// Puts the picture in a tile, or the placeholder when url is null: the board
+// icon on a light surface, with "Empty board" under it for a board with no
+// Elements.
 export function showTile(tile, url) {
   if (url) {
     tile.replaceChildren(h('img', { className: 'list-card__thumb-img', src: url, alt: '', draggable: 'false' }));
   } else {
-    tile.replaceChildren(icon('grid-view', 'pana-icon pana-icon--lg pana-icon--secondary'));
+    tile.replaceChildren(h('div', { className: 'list-card__placeholder' },
+      icon('grid-view', 'pana-icon pana-icon--secondary list-card__placeholder-icon'),
+      tile.dataset.emptyText ? h('span', { className: 'list-card__placeholder-text' }, tile.dataset.emptyText) : null));
   }
 }
 
@@ -172,12 +210,7 @@ export function tileOf(view, id) {
 export function cardLabel(t, board) {
   const names = (board.members || []).map((m) => m.name || t('who.someone'));
   if (!names.length) return board.name;
-  const first = names.slice(0, MEMBERS_SHOWN);
-  const rest = names.length - first.length;
-  const list = rest > 0 ? t('list.namesMore', { names: first.join(', '), n: rest })
-    : first.length === 1 ? first[0]
-      : t('list.namesLast', { names: first.slice(0, -1).join(', '), last: first[first.length - 1] });
-  return t('list.sharedWith', { name: board.name, names: list });
+  return t('list.sharedWith', { name: board.name, names: namesList(t, names) });
 }
 
 // The card menus of the last render: the design system adds their popups to
@@ -188,7 +221,7 @@ export function renderList({ view, t, lang, data, phone = false, thumbs, onOpen,
   onRefreshThumb, onTrash, onPeople, onAsk }) {
   for (const el of cardMenus) el.remove();
   cardMenus = [];
-  const { boards, is_admin: isAdmin, admin_name: adminName } = data;
+  const { boards, is_admin: isAdmin } = data;
   const groups = groupsOf(data);
   const offer = listActions(data, { phone });
   const canCreate = offer.create;
@@ -228,7 +261,7 @@ export function renderList({ view, t, lang, data, phone = false, thumbs, onOpen,
     return;
   }
   if (!boards.length) {
-    view.replaceChildren(header, h('div', { className: 'pana-empty-state' },
+    view.replaceChildren(header, h('div', { className: 'pana-empty-state list-narrow' },
       h('div', { className: 'pana-empty-state__icon', 'aria-hidden': 'true' }, icon('grid-view', 'pana-icon pana-icon--lg pana-icon--secondary')),
       h('div', { className: 'pana-empty-state__text' },
         h('h2', { className: 'pana-empty-state__title' }, t(manages ? 'list.emptyManagerTitle' : 'list.emptyGuestTitle')),
@@ -239,8 +272,6 @@ export function renderList({ view, t, lang, data, phone = false, thumbs, onOpen,
     return;
   }
 
-  // "Hosted by you" only for the Host owner, not for another admin (issue #122).
-  const who = (data.is_host_owner ?? isAdmin) ? t('list.hostedByYou') : adminName ? t('list.hostedBy', { name: adminName }) : t('list.hostedByAdmin');
   const sections = groupBoards(boards);
   const headed = sections.length > 1; // one Group among the boards: no heading
   const card = (board) => {
@@ -259,38 +290,35 @@ export function renderList({ view, t, lang, data, phone = false, thumbs, onOpen,
       const menu = window.PanaMenu?.attach(more, items, (value) => actions[value]?.(board), { align: 'end' });
       if (menu?.el) cardMenus.push(menu.el);
     }
-    return h('div', { className: 'pana-card pana-card--clickable pana-card--low list-card' },
+    const members = avatarRow(board);
+    return h('div', { className: 'pana-card pana-card--clickable list-card' },
       target,
-      thumbs ? thumbTile(board, thumbs) : null,
-      h('div', { className: 'list-card__main' },
-        h(headed ? 'h3' : 'h2', { className: 'pana-card__title list-card__title' }, board.name),
-        h('p', { className: 'list-card__meta' }, `${who} · ${t('list.edited', { when: ago(board.updated_at, lang) })}`)),
-      h('div', { className: 'list-card__end' }, avatarRow(board), roleBadge, more));
+      thumbs ? thumbTile(board, thumbs, t) : null,
+      h('div', { className: 'list-card__body' },
+        h('div', { className: 'list-card__top' },
+          // Above the card link, so its hover title shows the full name; a click opens the board.
+          h(headed ? 'h3' : 'h2', { className: 'pana-card__title list-card__title', title: board.name,
+            onClick: () => onOpen(board) }, board.name),
+          more),
+        h('p', { className: 'list-card__meta' }, t('list.edited', { when: ago(board.updated_at, lang) })),
+        members || roleBadge ? h('div', { className: 'list-card__foot' }, members, roleBadge) : null));
   };
   // The Member row: not focusable and hidden from screen readers (the card
   // link's label says the same); a click opens the board, like the card.
   const avatarRow = (board) => {
     const row = memberRow(t, board.members);
     if (!row) return null;
-    const tip = (el, text) => {
-      const api = window.PanaTooltip?.attach(el, text);
-      if (api?.el) cardMenus.push(api.el);
-      el.removeAttribute('tabindex');
-      el.removeAttribute('data-pana-tooltip-focus');
-    };
-    const items = row.avatars.map((m) => {
-      const a = h('span', { className: `pana-avatar board-who__avatar board-who__avatar--${m.color}` },
-        h('span', { className: 'pana-avatar__initials' }, m.initial));
-      tip(a, m.name);
-      return a;
-    });
-    if (row.more) {
-      const more = h('span', { className: 'pana-avatar-group__more' }, row.more.text);
-      tip(more, row.more.names);
-      items.push(more);
-    }
-    return h('div', { className: 'pana-avatar-group pana-avatar-group--sm list-card__members', 'aria-hidden': 'true',
-      onClick: () => onOpen(board) }, items);
+    const items = row.avatars.map((m) => h('span', { className: `pana-avatar board-who__avatar board-who__avatar--${m.color}` },
+      h('span', { className: 'pana-avatar__initials' }, m.initial)));
+    if (row.more) items.push(h('span', { className: 'pana-avatar-group__more' }, row.more.text));
+    let api = null;
+    const group = h('div', { className: 'pana-avatar-group pana-avatar-group--sm list-card__members', 'aria-hidden': 'true',
+      onClick: () => { api?.hide?.(); onOpen(board); } }, items);
+    api = window.PanaTooltip?.attach(group, row.tip);
+    if (api?.el) cardMenus.push(api.el);
+    group.removeAttribute('tabindex');
+    group.removeAttribute('data-pana-tooltip-focus');
+    return group;
   };
   const cardList = headed
     ? h('div', { className: 'list-groups' }, sections.map((g) => {
@@ -306,5 +334,7 @@ export function renderList({ view, t, lang, data, phone = false, thumbs, onOpen,
     view.replaceChildren(header, cardList, footer);
     return;
   }
-  view.replaceChildren(header, accessBanner({ t, data, phone, onAsk }), cardList, footer);
+  const note = accessBanner({ t, data, phone, onAsk });
+  note.classList.add('list-narrow');
+  view.replaceChildren(header, note, cardList, footer);
 }

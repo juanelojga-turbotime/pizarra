@@ -5,8 +5,10 @@ import { makeApi } from './api.js';
 import { pickLanguage, makeT } from './i18n.js';
 import { startProbe } from './probe.js';
 import { boardSearch, pickStart } from './nav.js';
-import { copyGroup, copyName, renderList, renderListFailure, renderListLoading, showTile, tileOf } from './ui/list.js';
-import { loadThumbs, makeThumbCache, refreshThumbnail } from './thumbs.js';
+import {
+  copyGroup, copyName, renderList, renderListFailure, renderListLoading, showTile, showTileState, tileOf,
+} from './ui/list.js';
+import { healThumbs, loadThumbs, makeThumbCache, refreshThumbnail } from './thumbs.js';
 import { askForAccess } from './ui/access.js';
 import { openNewBoard, openRename } from './ui/newboard.js';
 import { openBoard } from './ui/board.js';
@@ -113,11 +115,12 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
   }
   // A board screen saved a picture: keep it, and show it at once if the list
   // is on screen already (the save may answer after list_boards).
-  function onThumb(id, version, url) {
+  function onThumb(id, version, url, width = null) {
     thumbVersions.set(id, version);
+    thumbs.markDrawn(id); // the list does not draw it again for a minute (issue #175)
     if (version == null) savedHere.delete(id);
     else savedHere.set(id, version);
-    if (version != null && url) thumbs.put(id, version, url);
+    if (version != null && url) thumbs.put(id, version, url, width);
     if (screen || !lastList) return;
     const b = (lastList.boards || []).find((x) => x.id === id);
     if (!b) return;
@@ -184,10 +187,25 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
     });
     view.focus({ preventScroll: true });
     askNameOnce(data);
-    // The pictures after the list, so it appears as fast as before.
-    loadThumbs({ api, boards: data.boards || [], cache: thumbs,
-      stillWanted: () => token === listToken && !screen,
-      show: (id, url) => { const tile = tileOf(view, id); if (tile) showTile(tile, url); } });
+    // The pictures after the list, so it appears as fast as before. Then the
+    // list heals up to three out-of-date pictures (issue #175); opening a
+    // board or another list stops it.
+    const stillWanted = () => token === listToken && !screen;
+    loadThumbs({ api, boards: data.boards || [], cache: thumbs, stillWanted,
+      show: (id, url) => { const tile = tileOf(view, id); if (tile) showTile(tile, url); } })
+      .then(() => {
+        if (!stillWanted()) return null;
+        return healThumbs({ api, boards: data.boards || [], cache: thumbs, phone, t, stillWanted,
+          // The tile of the list on screen now, maybe a newer one: a redraw
+          // that ends after another list was drawn still clears its Skeleton.
+          show: (id, state, url) => {
+            const tile = !screen && tileOf(view, id);
+            if (tile) showTileState(tile, state, url);
+            const b = (data.boards || []).find((x) => x.id === id);
+            if (b && state !== 'healing') thumbVersions.set(id, b.thumb_version ?? null);
+          } });
+      })
+      .catch(() => {});
   }
 
   // "Refresh thumbnail" from the card menu (issue #117): never on a phone (the
@@ -195,7 +213,9 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
   async function refreshThumb(board) {
     if (phone) return;
     try {
-      await refreshThumbnail({ api, boardId: board.id, t });
+      const reply = await refreshThumbnail({ api, boardId: board.id, t });
+      thumbs.markDrawn(board.id);
+      if (reply && reply.saved && reply.thumb_version != null) thumbs.put(board.id, reply.thumb_version, reply.url, reply.width);
       toast(t('list.thumbRefreshed'));
     } catch (err) {
       if (err && err.code) toastError(t, err);
@@ -263,6 +283,7 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
       phone,
       thumbVersion: thumbVersions.get(id) ?? null,
       onThumb,
+      onDrawn: (boardId) => thumbs.markDrawn(boardId),
       onCamera: (cam) => cameras.set(id, cam),
       onLeave: (err) => leaveBoard(err),
     });

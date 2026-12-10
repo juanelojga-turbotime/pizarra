@@ -8,17 +8,31 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { exportBounds, thumbFit, renderThumbnail, encodeThumbnail } from '../../gui/png.js';
 import { lightRootVars, lightVarsFound } from '../../gui/canvas/tokens.js';
-import { EXPORT_MARGIN, THUMB_W, THUMB_H, THUMB_QUALITY } from '../../gui/limits.js';
+import {
+  EXPORT_MARGIN, THUMB_W, THUMB_H, THUMB_QUALITY, THUMB_QUALITIES, THUMB_SMALL_W, THUMB_SMALL_H, MAX_THUMB_BYTES,
+} from '../../gui/limits.js';
 
 const close = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg}: ${a} != ${b}`);
 
 // ---- the 16:9 fit ----
 
-test('the thumbnail is 192 by 108, 16:9, twice the 96 by 54 tile', () => {
-  assert.equal(THUMB_W, 192);
-  assert.equal(THUMB_H, 108);
+test('the thumbnail is 480 by 270, 16:9; the fallback 320 by 180; 32 KB at most', () => {
+  assert.equal(THUMB_W, 480);
+  assert.equal(THUMB_H, 270);
   assert.equal(THUMB_W * 9, THUMB_H * 16);
+  assert.equal(THUMB_SMALL_W, 320);
+  assert.equal(THUMB_SMALL_H, 180);
+  assert.equal(THUMB_SMALL_W * 9, THUMB_SMALL_H * 16);
+  assert.equal(MAX_THUMB_BYTES, 32768);
   assert.equal(THUMB_QUALITY, 0.7);
+  assert.deepEqual(THUMB_QUALITIES, [0.7, 0.55, 0.4, 0.25]);
+});
+
+test('the fit takes another size when asked', () => {
+  const f = thumbFit({ x: 0, y: 0, w: 1600, h: 900 }, THUMB_SMALL_W, THUMB_SMALL_H);
+  assert.equal(f.width, 320);
+  assert.equal(f.height, 180);
+  close(f.scale, 320 / 1600, 'scale');
 });
 
 test('a wide board fills the width and is centred from top to bottom', () => {

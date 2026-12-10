@@ -12,6 +12,17 @@
 //      leave the board and nothing is drawn; an Editor adds a sticky, goes back
 //      with "All boards", and the card shows the picture; the browser's back
 //      button after another change redraws it again.
+//   6. Card details (issue #172): one "Shared with …" tooltip on the avatar
+//      row, in English, Spanish and Portuguese; the avatars in the person's
+//      colour; the More button as tall as "New board"; no shadow at rest,
+//      light and dark.
+//   7. The grid (issue #174): 3, 2 and 1 cards per row as the width shrinks;
+//      a long name ends in "…" with its full text as the hover title; an
+//      empty board says "Empty board"; no card says "Hosted by"; in English,
+//      Spanish and Portuguese, light and dark, on a computer and a phone.
+//   8. The list heals itself (issue #175): a board Pana built from chat
+//      (server-side placement) has no picture; an Editor opens the list, the
+//      card shows a Skeleton, then the new 480 px picture, and the host has it.
 //   node tests/e2e/cards.mjs
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -133,22 +144,30 @@ try {
   const placeholder = (name) => `${tile(name)}.querySelector('svg')`;
   // Every card's menu sits in <body>: take the item of the one that is open.
   const refreshItem = `[...document.querySelectorAll('[role=menuitem]')].find(e => e.textContent.trim() === 'Refresh thumbnail' && e.getClientRects().length)`;
-  ab('open', `${base}?as=admin`);
-  await until(`${listReady} && ${card('Retro')}`);
+  // A Viewer's list never draws (issue #175): Retro keeps the placeholder.
+  ab('open', `${base}?as=ben@example.com`);
+  await until(`${listReady} && ${card('Retro')} && ${placeholder('Retro')}`);
+  await sleep(1000);
   assert.equal(evalJs(`!!${img('Retro')}`), false, 'no picture yet');
-  assert.equal(evalJs(`!!${placeholder('Retro')}`), true, 'the placeholder');
+  assert.equal((await as('admin', 'query', 'list_boards')).boards.find((b) => b.name === 'Retro').thumb_version, null,
+    "a Viewer's list draws nothing");
+  // The admin's list heals it, and Refresh thumbnail still draws it by hand.
+  ab('open', `${base}?as=admin`);
+  await until(`${listReady} && ${card('Retro')} && ${img('Retro')} && ${img('Retro')}.complete && ${img('Retro')}.naturalWidth === 480`);
+  evalJs(`(window.cardBefore = ${card('Retro')}, true)`);
   evalJs(`${card('Retro')}.querySelector('.list-more').click(), true`);
   await until(refreshItem);
   evalJs(`${refreshItem}.click(), true`);
-  await until(`${img('Retro')} && ${img('Retro')}.complete && ${img('Retro')}.naturalWidth === 192`);
+  await until(`${card('Retro')} && ${card('Retro')} !== window.cardBefore`); // the list again, after the save
+  await until(`${listReady} && ${img('Retro')} && ${img('Retro')}.complete && ${img('Retro')}.naturalWidth === 480`);
   const src = evalJs(`${img('Retro')}.getAttribute('src')`);
   assert.match(src, /^data:image\/(webp|jpeg);base64,/);
   const listed = await as('admin', 'query', 'list_boards');
   assert.ok(listed.boards.find((b) => b.name === 'Retro').thumb_version > 0, 'thumb_version on the list');
-  console.log('ok 4a: Refresh thumbnail draws the board and the card shows it');
+  console.log('ok 4a: a Viewer draws nothing; the admin\'s list and Refresh thumbnail draw the board at 480 px');
 
   ab('open', `${base}?as=ben@example.com`);
-  await until(`${listReady} && ${card('Retro')} && ${img('Retro')} && ${img('Retro')}.naturalWidth === 192`);
+  await until(`${listReady} && ${card('Retro')} && ${img('Retro')} && ${img('Retro')}.naturalWidth === 480`);
   assert.equal(evalJs(`${img('Retro')}.getAttribute('src')`), src, 'the Viewer sees the same picture');
   assert.equal(evalJs(`!!${card('Retro')}.querySelector('.list-more')`), false, 'a Viewer has no Refresh');
   console.log('ok 4b: a second person sees the picture on their list');
@@ -214,7 +233,7 @@ try {
   await addSticky(0, 'Mia idea');
   assert.equal(evalJs('whiteboardDebug.thumb().changed && whiteboardDebug.thumb().idle'), true, 'changed, idle timer running');
   await allBoards();
-  await until(`${img('Retro')} && ${img('Retro')}.complete && ${img('Retro')}.naturalWidth === 192`);
+  await until(`${img('Retro')} && ${img('Retro')}.complete && ${img('Retro')}.naturalWidth === 480`);
   assert.match(evalJs(`${img('Retro')}.getAttribute('src')`), /^data:image\/(webp|jpeg);base64,/);
   const first = await thumbOf();
   assert.ok(first > 0, 'the host has the picture');
@@ -227,8 +246,92 @@ try {
   const end = Date.now() + 10000;
   while ((await thumbOf()) <= first && Date.now() < end) await sleep(250);
   assert.ok((await thumbOf()) > first, 'the back button redrew it');
-  await until(`${img('Retro')} && ${img('Retro')}.naturalWidth === 192`);
+  await until(`${img('Retro')} && ${img('Retro')}.naturalWidth === 480`);
   console.log("ok 5c: the browser's back button redraws the picture too");
+
+  // 6. Card details (issue #172).
+  const rowTip = (name) => `(() => { const g = ${card(name)}.querySelector('.list-card__members');
+    return document.getElementById(g.getAttribute('aria-describedby').split(' ').pop()).textContent; })()`;
+  const names = [...editors, viewers[0]].join(', ');
+  for (const [lang, theme, words, more] of [['en', 'light', 'Shared with', 'and 1 more'], ['es', 'dark', 'Compartido con', 'y 1 más'],
+    ['pt', 'light', 'Compartilhado com', 'e mais 1']]) {
+    await as('admin', 'event', 'set_language', { lang });
+    evalJs(`localStorage.removeItem('whiteboard.lang.v1'), true`); // the cached language would win until the next open
+    ab('open', `${base}?as=admin&theme=${theme}`);
+    await until(`${listReady} && ${card('Retro')} && document.documentElement.lang === ${JSON.stringify(lang)}`);
+    assert.equal(evalJs(rowTip('Retro')), `${words} ${names} ${more}`, `${lang}: the row's tooltip`);
+    assert.equal(evalJs(`${card('Retro')}.querySelectorAll('.list-card__members [aria-describedby]').length`), 0, 'no tooltip per avatar');
+    assert.equal(evalJs(`getComputedStyle(${card('Retro')}.querySelector('.list-card__members .pana-avatar')).backgroundImage.includes('rgb(')`), true,
+      `${theme}: the person's colour, not the neutral grey`);
+    assert.equal(evalJs(`getComputedStyle(${card('Retro')}.querySelector('.list-card__members .pana-avatar')).color`), 'rgb(255, 255, 255)');
+    assert.equal(evalJs(`getComputedStyle(${card('Retro')}).boxShadow`), 'none', `${theme}: no shadow at rest`);
+    assert.equal(evalJs(`${q('.list-actions .list-more')}.getBoundingClientRect().height === ${newButton}.getBoundingClientRect().height`), true,
+      'More is as tall as New board');
+  }
+  await as('admin', 'event', 'set_language', { lang: '' });
+  evalJs(`localStorage.removeItem('whiteboard.lang.v1'), true`);
+  console.log('ok 6: one "Shared with" tooltip on the row, people colours, equal button heights, no shadow at rest');
+
+  // 7. The grid (issue #174).
+  const long = 'A very long board name that never fits on one line of a Board card in the grid';
+  await as('admin', 'event', 'create_board', { name: long, group_id: team });
+  const perRow = `getComputedStyle(${q('.list-cards')}).gridTemplateColumns.split(' ').length`;
+  const cut = (name) => `(() => { const e = ${card(name)}.querySelector('.list-card__title');
+    return e.scrollWidth > e.clientWidth && getComputedStyle(e).textOverflow === 'ellipsis' && e.title === ${JSON.stringify(name)}; })()`;
+  const placeholderWords = (name) => `${card(name)}.querySelector('.list-card__placeholder-text')?.textContent || ''`;
+  const hosted = `/Hosted by|Alojado por|Hospedado por|hosted by/.test(document.body.innerText)`;
+  for (const [lang, theme, empty, edited] of [['en', 'dark', 'Empty board', 'Edited'], ['es', 'light', 'Tablero vacío', 'Editado'],
+    ['pt', 'dark', 'Quadro vazio', 'Editado']]) {
+    await as('admin', 'event', 'set_language', { lang });
+    evalJs(`localStorage.removeItem('whiteboard.lang.v1'), true`);
+    for (const [width, height, phone, cols] of [[1280, 800, false, 3], [800, 900, false, 2], [390, 844, true, 1]]) {
+      ab('set', 'viewport', String(width), String(height));
+      ab('open', `${base}?as=admin&theme=${theme}${phone ? '&phone=1' : ''}`);
+      await until(`${listReady} && ${card('Alone')} && document.documentElement.lang === ${JSON.stringify(lang)}`);
+      const where = `${lang} ${theme} ${width}px`;
+      assert.equal(evalJs(perRow), cols, `${where}: ${cols} per row`);
+      assert.equal(evalJs(cut(long)), true, `${where}: the long name ends in "…", full text on hover`);
+      assert.equal(evalJs(`${card(long)}.querySelector('.pana-card__target').getAttribute('aria-label')`), long, 'the label keeps the full name');
+      assert.equal(evalJs(placeholderWords('Alone')), empty, `${where}: an empty board says so`);
+      assert.equal(evalJs(placeholderWords(long)), empty);
+      assert.equal(evalJs(placeholderWords('Retro')), '', 'a board with Elements: no "Empty board"');
+      assert.equal(evalJs(`${card('Alone')}.querySelector('.list-card__meta').textContent.startsWith(${JSON.stringify(edited)})`), true);
+      assert.equal(evalJs(hosted), false, `${where}: no "Hosted by"`);
+      assert.equal(evalJs(`!!${card('Alone')}.querySelector('.list-more')`), !phone, phone ? 'no menu on a phone' : 'the menu on the name line');
+      if (!phone) {
+        assert.equal(evalJs(`${card('Alone')}.querySelector('.list-card__top .list-more') !== null`), true);
+      }
+    }
+  }
+  ab('set', 'viewport', '1280', '800');
+  await as('admin', 'event', 'set_language', { lang: '' });
+  evalJs(`localStorage.removeItem('whiteboard.lang.v1'), true`);
+  console.log('ok 7: the grid at 3, 2 and 1 per row; "…" on a long name; "Empty board"; no "Hosted by"; three languages, light and dark, computer and phone');
+  // 8. A board Pana built from chat gets its picture when an Editor opens the list (issue #175).
+  const built = (await as('admin', 'event', 'create_board', { name: 'From Pana', group_id: team })).board.id;
+  await as('admin', 'event', 'set_member', { board_id: built, person_id: id('mia@example.com'), role: 'editor' });
+  await as('admin', 'event', 'sync', { board_id: built, since_version: 0, presence: '',
+    changes: JSON.stringify([{ op: 'create', via: 'pana', el: { type: 'sticky', text: { s: 'Goal' } } },
+      { op: 'create', via: 'pana', el: { type: 'rect', text: { s: 'Step' } } }]) });
+  const fromPana = async () => (await as('admin', 'query', 'list_boards')).boards.find((b) => b.name === 'From Pana');
+  assert.equal((await fromPana()).thumb_version, null, 'Pana never draws a picture');
+  // Mia opens Retro by its link (no list first). Going back shows the list in
+  // the same page (popstate, as the back button inside the app does), so a
+  // watcher set now sees the Skeleton on the healing card.
+  ab('open', `${base}?as=mia@example.com&board=${board}`);
+  await until(ready);
+  assert.equal((await fromPana()).thumb_version, null, 'no list yet, so no picture yet');
+  evalJs(`(() => { window.sawHeal = false; new MutationObserver(() => {
+    const c = ${card('From Pana')};
+    if (c && c.querySelector('.list-card__thumb .list-card__thumb-skeleton')) window.sawHeal = true;
+  }).observe(document.body, { childList: true, subtree: true }); return true; })()`);
+  evalJs(`(history.pushState({}, '', '?as=mia@example.com'), dispatchEvent(new PopStateEvent('popstate', { state: {} })), true)`);
+  await until(`${listReady} && ${card('From Pana')}`);
+  await until(`${img('From Pana')} && ${img('From Pana')}.complete && ${img('From Pana')}.naturalWidth === 480`);
+  assert.equal(evalJs('window.sawHeal'), true, 'a Skeleton while it redrew');
+  const healed = await fromPana();
+  assert.equal(healed.thumb_version, healed.board_version, 'the host has the picture of the latest Board version');
+  console.log('ok 8: a board Pana built from chat gets its picture when an Editor opens the list');
   console.log('cards: all passed');
 } finally {
   try { ab('close'); } catch { /* already closed */ }

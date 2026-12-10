@@ -261,7 +261,7 @@ try {
   // 5. Each person sees the board with their role.
   ab('open', `${base}?as=ana@example.com&theme=light`);
   assert.equal(await until(cardRole), 'Retro|Editor');
-  assert.match(evalJs(`${q('.list-card__meta')}.textContent`), /^Hosted by Juan · edited /);
+  assert.match(evalJs(`${q('.list-card__meta')}.textContent`), /^Edited /); // no "Hosted by" since issue #174
   click('.pana-card__target');
   await until(`${q('.board-menu')} && ${q('.board-loading')}.hidden`);
   assert.equal(evalJs('document.documentElement.dataset.theme'), 'light');
