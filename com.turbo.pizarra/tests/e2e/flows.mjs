@@ -1039,7 +1039,7 @@ try {
   evalJs(`${byText('.board-tip button', 'Next')}.click(), true`);
   await until(`${q('.board-tip')}?.dataset.tip === 'move'`);
   evalJs(`${byText('.board-tip button', 'Got it')}.click(), true`);
-  await until(`!${q('.board-tip')} && localStorage.getItem('whiteboard.tips.v1') === 'done'`);
+  await until(`!${q('.board-tip')} && localStorage.getItem('whiteboard.tips.v1') === '["sticky","move","pana"]'`);
   ab('open', `${base}?as=ana@example.com&board=${boardId}`);
   await until(boardReady);
   await sleep(500);

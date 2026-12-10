@@ -498,9 +498,9 @@ export default {
   'tips.stickyTitle': "Add a sticky",
   'tips.stickyText': "Click the sticky tool, or press {key}, then click the board and type.",
   'tips.moveTitle': "Move around",
-  'tips.moveText': "Hold Space and drag, or use the hand tool. Pinch or Ctrl plus the wheel to zoom.",
+  'tips.moveText': "Hold Space and drag to move. Pinch or {mod} + scroll to zoom.",
   'tips.panaTitle': "Ask your Pana",
-  'tips.panaText': "Tell your Pana what you need, by this board's name: \"add our retro columns to Sprint 14\".",
+  'tips.panaText': "Ask your Pana in chat to change this board. Name it, for example: \"Add retro columns to {board}.\"",
   // The hint on an empty board
   'empty.title': "This board is empty",
   'empty.press': "Press",

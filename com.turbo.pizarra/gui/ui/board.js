@@ -1562,7 +1562,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   function startTips() {
     if (phone || tips) return;
     tips = showTips({
-      t, role: role || 'viewer',
+      t, role: role || 'viewer', board: board.name,
       anchor: (id) => (id === 'sticky' ? toolbar.el.querySelector('[value="sticky"]')
         : id === 'move' ? toolbar.el.querySelector('[value="hand"]')
           : id === 'pana' ? title.firstElementChild : null),
