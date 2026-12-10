@@ -32,6 +32,14 @@ _Avoid_: Freeze, pin, protect
 A short hold on an **Element** while one person has it selected. Others see a border in that person's colour with their name, and cannot select, move, change or delete the Element meanwhile. Selecting anything inside a table holds the whole table. It is never set by hand and is never called just "lock".
 _Avoid_: Lock (alone), text lock (the earlier, text-only idea it replaced on 7 Dec 2026), editing lock, claim
 
+**Board card**:
+One **Board**'s entry in the board list: its **Thumbnail**, its name, when it last changed, its other **Members** and your **Role**.
+_Avoid_: Tile, row, item
+
+**Thumbnail**:
+The stored drawing of a whole **Board**, always in the light theme, shown on its **Board card**. It belongs to one **Board version**; once the Board changes after it, the Thumbnail is out of date until it is drawn again.
+_Avoid_: Picture, tile, preview, cover, image
+
 ### People
 
 **Host**:

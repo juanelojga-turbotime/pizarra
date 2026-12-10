@@ -62,7 +62,7 @@ The full file list and the rules for each module are in `whiteboard-frontend.md`
 - `phone.js`: the read-only phone view.
 - `png.js`: PNG export, and the board card thumbnail drawn with the same scene code.
 - `thumbs.js`: the board card thumbnails in the list: the cache by board id and `thumb_version`, loading in batches of 20, and "Refresh thumbnail" (issue #117).
-- `thumbdraw.js`: draws and encodes a thumbnail at once. A browser that changed a board sends one when the person leaves it or after 2 minutes idle, if the Board version moved past the stored picture's; never a Viewer, a phone, or for Pana's changes from chat (issue #118).
+- `thumbdraw.js`: draws and encodes a thumbnail at once. A browser that changed a board sends one when the person leaves it or after 15 seconds idle (2 minutes before spec #171), if the Board version moved past the stored picture's; never a Viewer, a phone, or for Pana's changes from chat (issue #118). Since spec #171 the board list also heals up to 3 out-of-date Thumbnails when someone who can edit opens it on a computer, drawn at 480×270, or 320×180 for a busy board (issues #173 and #175).
 - `colors.js`: the ten people colours (section 5), the same list as the back end's.
 - `strings/en.js`, `strings/es.js`, `strings/pt.js`.
 
@@ -271,7 +271,7 @@ The full rights table is in `whiteboard-product.md`, section 3. Roles rank viewe
 |---|---|---|
 | `pull` (query) | board_id, since_version, presence | changes, version, role, presence, me, holding, my_color, pana_names, vote, reload |
 | `sync` (event) | board_id, since_version, changes, presence | as `pull`, plus refused and ids |
-| `list_boards` | none | boards the caller belongs to or manages through a Group, with role, the board's Group (id and name), its Members for the card (issue #115) and `thumb_version`, the Board version of its thumbnail or null (issue #117); how many of the caller's boards are in Trash; whether the caller is an admin, and whether they are the Host owner; the caller's Groups (id, name, whether they manage it); the Host owner's name (a person in no Group is told to ask the admin by that name, issue #81); whether the caller has asked for access, and for the admin and Group managers how many people are asking |
+| `list_boards` | none | boards the caller belongs to or manages through a Group, with role, the board's Group (id and name), its Members for the card (issue #115), `element_count`, `thumb_version`, the Board version of its thumbnail or null (issue #117), and `board_version`, the board's own (spec #171, so the list can tell an out-of-date Thumbnail); how many of the caller's boards are in Trash; whether the caller is an admin, and whether they are the Host owner; the caller's Groups (id, name, whether they manage it); the Host owner's name (a person in no Group is told to ask the admin by that name, issue #81); whether the caller has asked for access, and for the admin and Group managers how many people are asking |
 | `get_board` | board_id, cursor | a page of elements, plus the caller's role; repeated until done so each reply stays under about 1.5 MB |
 | `create_board` | name, group_id | board, with its Group (id and name); the caller owns it; in that Group. the GUI always sends the Group picked in New board (issue #78); an empty `group_id`, from Pana or an old tab, is the caller's first Group by name (their one Group, mostly; the admin: the first of all Groups), a Group the caller is not in is `not_in_group` |
 | `rename_board` | board_id, name | ok |

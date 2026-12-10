@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Whiteboard on a phone: board list (light)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1B2330;text-decoration:none}a:hover{color:#2E5C8A}
+button,input,select{font:inherit;color:inherit}
+.ib{width:44px;height:44px;flex:none;display:inline-flex;align-items:center;justify-content:center;border:0;background:none;border-radius:999px;color:#1B2330;cursor:pointer;padding:0}
+.ib:hover{background:rgba(243,234,223,.1)}
+.btn{height:44px;padding:0 18px;border-radius:999px;border:1px solid rgba(243,234,223,.22);background:#322F2C;color:#F3EADF;font-size:14px;font-weight:500;display:inline-flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap}
+.btn.pri{background:#9EC0E0;color:#262422;border-color:#9EC0E0}
+.av{width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:#262422;border:2px solid #262422;margin-left:-8px;flex:none}
+.badge{font-family:'JetBrains Mono',monospace;font-size:11px;padding:3px 9px;border-radius:999px;background:#45403A;color:#F3EADF;white-space:nowrap}
+.st{position:absolute;box-sizing:border-box;color:#262422;border-radius:4px;box-shadow:0 2px 6px rgba(0,0,0,.35);display:flex;flex-direction:column;justify-content:space-between;line-height:1.3;font-weight:500}
+.au{font-weight:400;opacity:.75}
+.sec{position:absolute;box-sizing:border-box;border-radius:10px}
+.sec b{position:absolute;left:2px;bottom:100%;margin-bottom:6px;font-weight:600;white-space:nowrap}
+.cur{position:absolute;display:flex;align-items:flex-start;font-size:11px;font-weight:600;color:#262422}
+.cur span{margin:12px 0 0 -2px;padding:2px 7px;border-radius:999px}
+.tile{width:96px;height:54px;flex:none;border-radius:8px;overflow:hidden;position:relative;box-shadow:inset 0 0 0 1px rgba(243,234,223,.18)}
+.tile span{position:absolute;border-radius:2px}
+.mi{height:40px;border:0;background:none;text-align:left;padding:0 12px;border-radius:8px;cursor:pointer}
+.mi:hover{background:rgba(27,35,48,.06)}
+.thumb{display:block;height:104px;position:relative;background-color:#2B2826;background-image:radial-gradient(rgba(243,234,223,.14) 1px,transparent 1px);background-size:12px 12px}
+.thumb span{position:absolute;border-radius:3px}
+.inp{height:44px;box-sizing:border-box;border-radius:12px;border:1px solid rgba(243,234,223,.22);background:#262422;color:#F3EADF;padding:0 12px;font-size:14px;width:100%;min-width:0}
+.lab{display:flex;flex-direction:column;gap:6px;font-size:12px;color:#BFB6AB;min-width:0}
+.side{width:48px;height:48px;border-radius:14px;border:1px solid rgba(243,234,223,.12);background:#2B2826;color:#F3EADF;display:flex;align-items:center;justify-content:center}
+.bub{max-width:78%;padding:10px 14px;border-radius:16px;background:#322F2C;font-size:14px;line-height:1.45}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; padding: 12px; display: flex; flex-direction: column; gap: 10px; background: #EFECE7; color: #1B2330; font-family: Inter, system-ui, sans-serif; overflow: hidden">
+<div style="height: 46px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 4px; border: 1px solid rgba(27,35,48,.14); border-radius: 999px; background: #FEFEFC; color: #1B2330">
+<div style="display: flex"><span style="width:44px"></span><button class="ib" aria-label="Refresh trick" style=""><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 10-2.3 5.7M20 4v7h-7"/></svg></button></div>
+<div style="font-family: Zodiak, Newsreader, Georgia, serif; font-weight: 500; font-size: 18px">Whiteboard</div>
+<div style="display: flex"><button class="ib" aria-label="Expand trick" style=""><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><button class="ib" aria-label="Close trick" style=""><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+</div>
+<div style="flex: 1; min-height: 0; overflow: hidden; border-radius: 16px; border: 1px solid rgba(27,35,48,.07); background: #F9F8F6; box-sizing: border-box; padding: 16px; display: flex; flex-direction: column; gap: 16px">
+<div role="status" style="display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px; border-radius: 14px; background: #E8EEF5; border: 1px solid rgba(46,92,138,.35); font-size: 13.5px; line-height: 1.4"><span style="color:#2E5C8A;display:flex;flex:none;margin-top:1px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v11H3zM8 20h8M12 16v4"/></svg></span><span><b>Best on a computer.</b> On a phone you can look at boards, not change them.</span></div>
+<header><div><h1 style="margin: 0; font-family: Zodiak, Newsreader, Georgia, serif; font-weight: 500; font-size: 26px; line-height: 1.2">Boards</h1><p style="margin: 2px 0 0; font-size: 13px; color: #5B6470">6 boards</p></div></header>
+<section aria-label="Team" style="display: flex; flex-direction: column; gap: 12px"><h2 style="margin: 0; display: flex; align-items: baseline; gap: 8px; font-size: 18px; font-weight: 600">Team <span style="font-size: 13px; font-weight: 400; color: #5B6470">3 boards</span></h2><div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 16px"><article style="display: flex; flex-direction: column; min-width: 0; background: #FEFEFC; border: 1px solid rgba(27,35,48,.07); border-radius: 16px"><div aria-hidden="true" class="tile" style="position: relative; aspect-ratio: 16 / 9; border-radius: 15px 15px 0 0; overflow: hidden;  background: #F7F5F2"><span style="left:5%;top:12%;width:28%;height:76%;background:rgba(36,187,94,.18)"></span><span style="left:36%;top:12%;width:28%;height:76%;background:rgba(227,25,59,.16)"></span><span style="left:67%;top:12%;width:28%;height:76%;background:rgba(121,82,255,.18)"></span><span style="left:8%;top:22%;width:10%;height:22%;background:#F2D479"></span><span style="left:20%;top:22%;width:10%;height:22%;background:#F2D479"></span><span style="left:8%;top:50%;width:10%;height:22%;background:#F2D479"></span><span style="left:39%;top:22%;width:10%;height:22%;background:#FEADE3"></span><span style="left:51%;top:22%;width:10%;height:22%;background:#FEADE3"></span><span style="left:70%;top:22%;width:10%;height:22%;background:#A1EEF9"></span><span style="left:82%;top:22%;width:10%;height:22%;background:#A1EEF9"></span></div><div style="display: flex; flex-direction: column; gap: 4px; padding: 10px 8px 12px 14px"><div style="position: relative; display: flex; align-items: center; gap: 6px; min-height: 36px"><h3 style="flex: 1; min-width: 0; margin: 0; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><a href="Board.dc.html" aria-label="Sprint 14 retro, shared with Camila, Marta, Andrés and 3 more" title="Sprint 14 retro">Sprint 14 retro</a></h3></div><p style="margin: 0; font-size: 12.5px; color: #5B6470">Edited 5 min ago</p><div style="display: flex; align-items: center; gap: 4px; min-height: 28px; margin-top: 4px"><div aria-hidden="true" title="Shared with Camila, Marta, Andrés and 3 more" style="position: relative; display: flex; padding-left: 6px"><span class="av" style="background: #B45309; border-color: #FEFEFC">C</span><span class="av" style="background: #2E7D32; border-color: #FEFEFC">M</span><span class="av" style="background: #3949AB; border-color: #FEFEFC">A</span><span class="av" style="background: #E9E6E1; color: #1B2330; border-color: #FEFEFC; width: auto; min-width: 28px; padding: 0 5px; box-sizing: border-box; font-weight: 500">+3</span></div><span class="badge" style="background: rgba(46,92,138,.13); color: #2E5C8A">Editor</span></div></div></article><article style="display: flex; flex-direction: column; min-width: 0; background: #FEFEFC; border: 1px solid rgba(27,35,48,.07); border-radius: 16px"><div aria-hidden="true" class="tile" style="position: relative; aspect-ratio: 16 / 9; border-radius: 15px 15px 0 0; overflow: hidden;  background: #F7F5F2"><span style="left:6%;top:10%;width:88%;height:16%;background:rgba(46,92,138,.22)"></span><span style="left:8%;top:36%;width:20%;height:36%;background:#B3B0FE"></span><span style="left:40%;top:36%;width:20%;height:36%;background:#FFFFFF;box-shadow:inset 0 0 0 1px #9AA4B0"></span><span style="left:72%;top:36%;width:20%;height:36%;background:#B3B0FE"></span><span style="left:29%;top:52%;width:10%;height:3%;background:#5B6470"></span><span style="left:61%;top:52%;width:10%;height:3%;background:#5B6470"></span></div><div style="display: flex; flex-direction: column; gap: 4px; padding: 10px 8px 12px 14px"><div style="position: relative; display: flex; align-items: center; gap: 6px; min-height: 36px"><h3 style="flex: 1; min-width: 0; margin: 0; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><a href="Board.dc.html" aria-label="Kickoff workshop, shared with Camila, Rafa, Lucía and 9 more" title="Kickoff workshop">Kickoff workshop</a></h3></div><p style="margin: 0; font-size: 12.5px; color: #5B6470">Edited yesterday</p><div style="display: flex; align-items: center; gap: 4px; min-height: 28px; margin-top: 4px"><div aria-hidden="true" title="Shared with Camila, Rafa, Lucía and 9 more" style="position: relative; display: flex; padding-left: 6px"><span class="av" style="background: #B45309; border-color: #FEFEFC">C</span><span class="av" style="background: #00796B; border-color: #FEFEFC">R</span><span class="av" style="background: #AD1457; border-color: #FEFEFC">L</span><span class="av" style="background: #E9E6E1; color: #1B2330; border-color: #FEFEFC; width: auto; min-width: 28px; padding: 0 5px; box-sizing: border-box; font-weight: 500">+9</span></div><span class="badge" style="background: rgba(38,167,86,.14); color: #1D7A3F">Owner</span></div></div></article><article style="display: flex; flex-direction: column; min-width: 0; background: #FEFEFC; border: 1px solid rgba(27,35,48,.07); border-radius: 16px"><div aria-hidden="true" style="position: relative; aspect-ratio: 16 / 9; border-radius: 15px 15px 0 0; overflow: hidden;  background: #F2F0EC; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: #5B6470"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><span style="font-size: 12.5px">Empty board</span></div><div style="display: flex; flex-direction: column; gap: 4px; padding: 10px 8px 12px 14px"><div style="position: relative; display: flex; align-items: center; gap: 6px; min-height: 36px"><h3 style="flex: 1; min-width: 0; margin: 0; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><a href="Board.dc.html" aria-label="Weekly team agenda" title="Weekly team agenda">Weekly team agenda</a></h3></div><p style="margin: 0; font-size: 12.5px; color: #5B6470">Edited just now</p><div style="display: flex; align-items: center; gap: 4px; min-height: 28px; margin-top: 4px"><span class="badge" style="background: rgba(38,167,86,.14); color: #1D7A3F">Owner</span></div></div></article></div></section>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

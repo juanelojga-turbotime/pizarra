@@ -403,6 +403,24 @@ The parts are sub-issues of #109. Each waits for the one before it, except part 
 - **Rollback.** Migration 008 only adds a table. 0.14.x ignores it; the final delete still removes a board's picture through the cascade.
 - **Merged:** parts 1 to 5. Part 6: the mockups are on the canvas and in `docs/mockups/` (10 Dec 2026, `Main.dc.html` and the new `PhoneList.dc.html`); the `.beta` check on the host with a real guest is still to run.
 
+#### Board list grid: big Thumbnails that stay fresh (spec #171, 10 Dec 2026)
+
+From Camila's design review (FigJam Take 2) and Juan's grill on #160, 10 Dec 2026. The board list becomes a grid of Board cards with big Thumbnails that stay fresh. The five parts are sub-issues of #171 and land in one pull request into `release/next`; CI raises the patch number as usual.
+
+| Part | Issue | Waits for | What | State |
+|---|---|---|---|---|
+| 1 | #172 | none | Card details follow the design system: avatars in each person's colour with a centred white initial (also in "Who is here"), one "Shared with …" tooltip on the avatar row, the More button as tall as "New board", no shadow at rest. | Built (branch `claude/board-list-grid-cards-530be9`) |
+| 2 | #173 | none | Sharper Thumbnails: 480×270, quality steps, a 320×180 fallback for busy boards; `board_version` from `list_boards`, `duplicate_board` and `restore_board`. | Built on its own branch |
+| 3 | #174 | 1 | The grid of Board cards: about 260 px per card (3, 2, 1 a row), the list about 960 px, the Thumbnail on top, the name with "…" and ⋯, "Edited …", the placeholder and "Empty board", no "Hosted by". | Built (branch `claude/board-list-grid-cards-530be9`) |
+| 4 | #175 | 2 | Thumbnails that stay fresh: drawn after 15 s idle; the list heals up to 3 out-of-date ones, latest first, with a Skeleton. | Built on its own branch |
+| 5 | #176 | 3 | The mockups (canvas version `1796924574-afec`), the product doc and the glossary (**Board card**, **Thumbnail**). | Built (branch `claude/board-list-grid-cards-530be9`) |
+
+- **Product features.** Board cards (6.7), as revised by spec #171.
+- **Done when.**
+  - *Parts 1 and 3.* The card's avatars show each person's colour with a white initial, light and dark; one tooltip on the row says "Shared with …" in English, Spanish and Portuguese; the More button and "New board" are the same height; cards have no shadow at rest. The list is a grid at 3, 2 and 1 cards a row as the width shrinks; a long name ends in "…" and shows in full on hover; an empty board's card says "Empty board"; no card says "Hosted by"; the empty state and the access message stay narrow. The e2e card run checks all of it in three languages, light and dark, on a computer and a phone.
+  - *Parts 2 and 4.* Thumbnails are 480×270 (320×180 for a busy board); a changed board is drawn after 15 s idle; an Editor's list on a computer heals up to 3 out-of-date Thumbnails with a Skeleton, never a Viewer's or a phone's; a board built by Pana from chat gets its Thumbnail the next time an Editor opens the list.
+  - *Part 5.* The canvas shows the grid (computer and phone, light and dark), copied into `docs/mockups/`; the product, frontend and backend docs and this plan agree.
+
 ### Retro follow-ups: voting, people colours, language (#135, 0.15.5)
 
 Merged on 9 Dec 2026 as one pull request marked WIP, so parts may still change. Ported from changes made by hand on the installed 0.13.10 copy, and from Mau's retro notes. Not a numbered step: it changes features of steps 3, 10, 12 and 14.
@@ -446,7 +464,7 @@ From `whiteboard-product.md`, section 6. A feature added there needs a row here.
 | 6.7 | Ask to make boards (the board list's hint; requests in People) | issue #66, after 14; replaced by asking for access in 15 |
 | 3, 6.7 | Groups (Group members create boards, Group managers see every board in their Group; board list by Group, New board Group picker, members panel rows, Groups view in People) | 15 |
 | 3, 6.7 | Asking for access (the message to a person in no Group, the note, the ready message, requests in People) | 15 |
-| 6.7 | Board cards (thumbnail, Member row, Refresh thumbnail) | 16 |
+| 6.7 | Board cards (thumbnail, Member row, Refresh thumbnail; the grid, big Thumbnails that stay fresh, spec #171) | 16 |
 | 6.7 | Trash | 9 |
 | 6.8 | PNG export | 12 |
 | 6.9 | Pana from chat | 11 |
