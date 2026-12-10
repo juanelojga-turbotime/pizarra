@@ -82,21 +82,32 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, onTimeU
   let top = new Set();
   let winners = new Set();
   const deadline = makeDeadline();
+  const closingDeadline = makeDeadline(); // everyone here voted: when the round closes
   let tick = null;        // the one-second interval of a timed round's countdown
   let clockEl = null;     // the bar's clock, updated in place by the tick
+  let closingEl = null;   // the bar's "Closing in N s", updated in place by the tick
   let shownPhase = null;  // the countdown phase the bar was last built for
 
   const running = () => !!vote && !vote.ended;
   const timeLeft = () => (running() ? deadline.left() : null);
   const phaseNow = () => { const s = timeLeft(); return s === null ? null : phaseOf(s); };
+  const closingLeft = () => (running() ? closingDeadline.left() : null);
+  const closingText = () => t('vote.closing', { n: Math.ceil(closingLeft()) });
 
   // The countdown each second while a timed round runs. Only the clock's text
   // changes in place, so the bar's buttons keep focus and clicks; the bar is
   // built again only when the phase changes (warning colour, "Time is up").
+  // The closing countdown ticks the same way, and asks for a pull at 0.
   function syncTick() {
-    const want = running() && deadline.timed();
+    const want = running() && (deadline.timed() || closingDeadline.timed());
     if (want && tick === null) {
       tick = setInterval(() => {
+        const closing = closingLeft();
+        if (closing !== null) {
+          if (closing <= 0) onTimeUp();
+          if (closingEl && closingEl.isConnected) closingEl.textContent = closingText();
+        }
+        if (!deadline.timed()) return;
         const phase = phaseNow();
         if (phase === 'up') onTimeUp();
         if (phase !== shownPhase || !clockEl || !clockEl.isConnected) onChange();
@@ -108,8 +119,10 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, onTimeU
     }
   }
 
-  // The vote object without `ends_in`, which changes with every poll.
-  const settled = (v) => (v ? JSON.stringify({ ...v, ends_in: undefined }) : 'null');
+  // The vote object without `ends_in` and `closing_in`, which change with every
+  // poll; only whether the round is closing (a number or null) counts.
+  const settled = (v) => (v ? JSON.stringify({ ...v, ends_in: undefined,
+    closing_in: typeof v.closing_in === 'number' ? 0 : null }) : 'null');
 
   function setMode(on) {
     if (on === mode) return;
@@ -124,7 +137,13 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, onTimeU
     vote = next || null;
     top = vote && vote.ended ? topIds(vote.totals) : new Set();
     winners = vote && vote.ended ? winnerIds(vote.totals) : new Set();
-    if (running()) deadline.update(vote.id, vote.ends_in); else deadline.clear();
+    if (running()) {
+      deadline.update(vote.id, vote.ends_in);
+      closingDeadline.update(vote.id, vote.closing_in);
+    } else {
+      deadline.clear();
+      closingDeadline.clear();
+    }
     syncTick();
     if (!running()) setMode(false);
     else if (vote.id !== left && !readOnly) setMode(true);
@@ -138,7 +157,10 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, onTimeU
     const next = reply.vote || null;
     if (settled(next) === settled(vote)) {
       // Same round, same votes: only the deadline may need a nudge.
-      if (next && !next.ended) deadline.update(next.id, next.ends_in);
+      if (next && !next.ended) {
+        deadline.update(next.id, next.ends_in);
+        closingDeadline.update(next.id, next.closing_in);
+      }
       return;
     }
     set(next);
@@ -256,7 +278,10 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, onTimeU
     }
     const starter = running() && vote.started_by_name ? t('vote.startedBy', { name: vote.started_by_name }) : null;
     // Everyone here has used all their votes: the round closes in a few seconds.
-    const closing = running() && typeof vote.closing_in === 'number' ? t('vote.closing', { n: vote.closing_in }) : null;
+    // Its own span, so the tick changes the number in place.
+    const closing = running() && closingDeadline.timed()
+      ? h('span', { className: 'board-vote-bar__closing' }, closingText()) : null;
+    closingEl = closing;
     // A timed round: "2:41 left", then "Time is up" until the pull brings the results.
     const secs = timeLeft();
     const phase = secs === null ? null : phaseOf(secs);
@@ -267,7 +292,7 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, onTimeU
         phase === 'up' ? t('vote.timeUp') : t('vote.timeLeft', { time: clockText(secs) }));
     clockEl = clock;
     const won = !running() && winners.size ? winnerLine() : null;
-    const parts = [line, starter, closing, won].filter(Boolean).join(' · ');
+    const parts = [line, starter, won].filter(Boolean).join(' · ');
     // How to vote: one short line under the counter, only while I vote.
     const how = !readOnly && running() && mode
       ? h('div', { className: 'pana-banner__description board-vote-bar__how' }, t('vote.how')) : null;
@@ -277,7 +302,7 @@ export function makeVoting({ t, api, boardId, canEdit, onMode, onChange, onTimeU
         h('div', { className: 'pana-banner__icon-wrap' }, icon('checkmark-circle-02', 'pana-icon pana-banner__icon')),
         h('div', { className: 'pana-banner__content' },
           h('div', { className: 'pana-banner__title' }, vote.prompt),
-          h('div', { className: 'pana-banner__description' }, parts),
+          h('div', { className: 'pana-banner__description' }, closing ? [parts, ' · ', closing] : parts),
           how),
         clock,
         h('div', { className: 'pana-banner__end' }, actions)));

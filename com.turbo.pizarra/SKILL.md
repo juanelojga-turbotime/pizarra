@@ -172,7 +172,7 @@ When your person says "undo that", "take it back" or "deshaz eso", undo your las
 A board has at most one voting round. Everyone on the board, viewers included, gets `votes_each` votes and places them on stickies, shapes and text boxes. `vote` in `pull` and `sync` is:
 
 - null when there is no round, or its results were cleared;
-- while a round runs: `{"id", "prompt", "votes_each", "started_by_name", "can_end", "mine", "left", "ends_in"}`. `mine` and `left` are the caller's own; nobody sees other people's votes or totals; `ends_in` is the seconds left, or null when the round has no time limit;
+- while a round runs: `{"id", "prompt", "votes_each", "started_by_name", "can_end", "mine", "left", "ends_in", "closing_in"}`. `mine` and `left` are the caller's own; nobody sees other people's votes or totals; `ends_in` is the seconds left, or null when the round has no time limit; `closing_in` is the seconds until the round closes by itself because everyone on the board has used all their votes, or null. Once everyone here has voted, the round closes 10 seconds later, so a last vote can still be moved; taking a vote back cancels that;
 - after it ended: `{"id", "prompt", "ended": true, "totals": {"<element id>": n}}`, over live elements only.
 
 No answer ever says who voted for what. Start a round only when your person asks (`start_vote`), end it only when they ask (`end_vote`), and read the results with `read_board_text` once it has ended. Starting a new round removes the old results. Never call `vote`.

@@ -88,7 +88,7 @@ def pull(caller):
             vote = votes.state(conn, board_id, caller, role)
         finally:
             conn.execute("COMMIT")
-    return answer(role, version, changed, reload_, presence.read_all(board_id), caller, vote)
+    return answer(role, version, changed, reload_, presence.read_mine(board_id, caller["id"]), caller, vote)
 
 
 def parse_changes(raw):
@@ -159,7 +159,7 @@ def sync(caller):
             presence.write(board_id, caller["id"], name, given,
                            holding_override=list(dict.fromkeys(board.changed)),
                            pana_name=pananame.own(caller), email=email_of(conn, caller))
-    out = answer(role, version, changed, reload_, presence.read_all(board_id), caller, vote)
+    out = answer(role, version, changed, reload_, presence.read_mine(board_id, caller["id"]), caller, vote)
     written = set(board.created)
     out.update({"refused": refused,
                 "ids": {ref: eid for ref, eid in ready.refs.items() if eid in written},

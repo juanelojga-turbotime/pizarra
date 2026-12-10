@@ -37,3 +37,23 @@ class PresenceColors(unittest.TestCase):
         self.assertEqual(files[2]["color"], "teal")
         self.assertEqual(files[1]["color"], "red", "the same join time: the lower caller id keeps it")
         self.assertNotIn(files[0]["color"], ("red", "teal"))
+
+    def test_a_shifted_colour_is_stored_by_its_owner(self):
+        import json
+        import os
+        import tempfile
+        from unittest import mock
+        from core import clock
+        folder = tempfile.mkdtemp()
+        with mock.patch.object(presence, "board_folder", lambda b: folder), \
+                mock.patch.object(clock, "now", lambda: 1000.0):
+            for caller in ("a", "b"):
+                with open(os.path.join(folder, presence.file_name(caller)), "w") as f:
+                    json.dump({"caller": caller, "key": caller + "@x.io", "joined": 5, "seen": 1000,
+                               "sticky": True, "color": "red", "holding": {}}, f)
+            files = presence.read_mine("B", "b")
+            shown = {d["caller"]: d["color"] for d in files}
+            self.assertEqual(shown["a"], "red")
+            with open(os.path.join(folder, presence.file_name("b"))) as f:
+                self.assertEqual(json.load(f)["color"], shown["b"])
+            self.assertNotEqual(shown["b"], "red")

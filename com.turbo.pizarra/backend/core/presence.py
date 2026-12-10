@@ -89,8 +89,29 @@ def assign_colors(files):
             shift.append(data)
     for data in shift:
         data["color"] = free_color(data.get("key") or data.get("caller", ""), used)
+        data["shifted"] = True
         used.add(data["color"])
     return files
+
+
+def keep_shifted_color(board_id, caller_id, files):
+    """After read_all: when the caller's colour was shifted (they kept the same
+    colour as someone who joined at once), store the new one in the caller's
+    own file, so it stays theirs when the other person leaves. Only the
+    caller's file is written, by the caller's own call."""
+    for data in files:
+        if data.get("caller") != caller_id or not data.get("shifted"):
+            continue
+        path = os.path.join(board_folder(board_id), file_name(caller_id))
+        old = _read_file(path)
+        if not old:
+            return
+        old.update({"color": data["color"], "sticky": True})
+        tmp = "%s.%d.tmp" % (path, os.getpid())
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(old, f, ensure_ascii=False, separators=(",", ":"))
+        os.replace(tmp, path)
+        return
 
 
 def parse(raw):
@@ -223,6 +244,13 @@ def read_all(board_id):
             data["holding"] = {}
         out.append(data)
     return assign_colors(out)
+
+
+def read_mine(board_id, caller_id):
+    """read_all for a reply to the caller: also keeps a shifted colour of theirs."""
+    files = read_all(board_id)
+    keep_shifted_color(board_id, caller_id, files)
+    return files
 
 
 def holders(files):
