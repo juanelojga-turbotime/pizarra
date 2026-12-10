@@ -47,55 +47,39 @@ _Avoid_: Picture, tile, preview, cover, image
 ### People
 
 **Host**:
-The Pana that holds the **Boards** and serves Whiteboard to everyone on them. For a team it is one company Pana, not an employee's. A person working alone is their own Host.
-_Avoid_: Owner, server
-
-**Host owner**:
-The person who runs the **Host**'s Pana. The Host owner is always an **Admin**, is not on the **People** list, and can never be unmarked or removed. Only the Host owner shares Whiteboard with a person's Pana, because Pana does that, not Whiteboard. A **Board** whose **Owner** leaves goes to the Host owner. Added 9 Dec 2026 (issue #122).
-_Avoid_: Owner (alone, which is a **Role**), host (for the person), root
+The person who hosts Whiteboard: it is installed on the Host's Pana, every **Board** lives there, and everyone else reaches it through a share the Host makes in Pana. There is exactly one Host, and nobody can remove them. Only the Host shares Whiteboard with a person's Pana, because Pana does that, not Whiteboard. The Host sees and manages every Board and also holds every power of an **Admin**. The machine is "the Host's Pana", never the Host. The person was called Host owner until 10 Dec 2026.
+_Avoid_: Host owner (the old name), owner (alone, which is about a Board), server, root
 
 **Admin**:
-The **Host owner**, or a person on the **People** list whom an Admin marked as Admin. There can be several Admins. An Admin is above everyone: on every **Board** without being added, and can see and manage every Board in every **Group**. An Admin keeps the People list, adds people from the Host's Circle, creates the Groups, puts people in them and takes them out, and marks and unmarks other Admins. Any Admin can unmark or remove another Admin, but never the Host owner. Admin is not a **Role**: it comes with the Host, not with a Board. Several Admins since 9 Dec 2026 (issue #122).
-_Avoid_: Host (for the person), superuser, root
+A person whom the **Host** marked as Admin. Only the Host marks and unmarks Admins. An Admin sees and manages every **Board** without being added: opens it, changes who has access to it, renames, duplicates, deletes and restores it. That is all an Admin has beyond everyone else. Admin comes with the Host's Whiteboard, not with a Board. Narrowed 10 Dec 2026.
+_Avoid_: Host (for an Admin), superuser, root
 
-**Guest**:
-A person other than the **Host owner** who reaches the **Host**'s Whiteboard from their own Pana, because the Host owner shared Whiteboard with them. A Guest may also be an **Admin**. A Guest may be a **Member** of no Board yet.
-_Avoid_: Visitor, collaborator, external user
+**Collaborator**:
+A person other than the **Host** who reaches the Host's Whiteboard from their own Pana, because the Host shared Whiteboard with them in Pana. A Collaborator may also be an **Admin**. A Collaborator may have access to no **Board** yet. Called Guest until 10 Dec 2026.
+_Avoid_: Guest (the old name), visitor, external user
 
 **People**:
-The list, kept by the **Admins** on the **Host**, of the people whose Pana can use the Host's Whiteboard. A person joins it on their first visit, or earlier when an **Owner** or an Admin adds them to a Board from the Host's Circle; they still cannot open Whiteboard until the **Host owner** shares it with them in Pana. Each person is known by their Pana user, never by a typed email. Nobody types their own name: a person gets their Circle name, or a name made from their email. The email is only a hidden key that matches a person added from the Circle on their first visit; after that Whiteboard knows them by their Pana user and a Whiteboard person id. The interface shows names; only an Admin's People list shows an email, as a second line. **Owners** pick **Members** from this list by name.
+The people Whiteboard knows on the **Host**'s Pana: every **Collaborator** who has opened it, plus anyone from the Host's Circle whom someone picked for a **Board** or a **Group** before their first visit. That person gets access on their first visit, once the Host has shared Whiteboard with them in Pana. Only the Host removes a person from People. They lose access to every **Board**, and the Host becomes **Owner** of the Boards they owned. Each person is known by their Pana user, never by a typed email. Nobody types their own name: a person gets their Circle name, or a name made from their email. The email is only a hidden key that matches a person added from the Circle on their first visit; after that Whiteboard knows them by their Pana user and a Whiteboard person id. The interface shows names; only the Host's People dialog shows an email, as a second line. **Owners** pick people from this list by name. Redefined 10 Dec 2026.
 _Avoid_: Users, contacts, directory, team
 
 **Group**:
-A named set of people from the **People** list on the **Host**, for example "Design" or "Client X workshop". Every **Board** belongs to exactly one Group: the one it was created in. Only an **Admin** creates, renames and deletes Groups. A person can be in several Groups, or in none. Every Group lives on the one Host; Groups keep client boards apart inside it. A person in a Group is a **Group member**. A Group has no roles of its own. Added 9 Dec 2026 (issue #73); Group managers removed 10 Dec 2026 (issue #163).
-_Avoid_: Team, space, workspace, folder, Section, and "group" for elements that move together (FigJam's "Group and ungroup", Phase 2: say "grouping elements")
-
-**Group member**:
-A person who is in a **Group**. A Group member may create **Boards** in that Group and becomes their **Owner**. A Group member sees every Board in the Group that is not a **Private board**, and may view it as a **Viewer** would without being a **Member** of it; to change it they must be added as a Member. A person in no Group cannot create Boards, but can still be added to Boards as a Member.
-_Avoid_: Member (alone, which means a person with a **Role** on a Board), participant, Group manager and Manager (a role inside a Group, from 9 to 10 Dec 2026; removed by issue #163)
-
-**Private board**:
-A **Board** that its **Owner** has hidden from the rest of its **Group**: only its **Members** and the **Admins** see it. A new Board is not private until its Owner makes it so.
-_Avoid_: Hidden, secret, locked (see **Lock**), personal board
-
-**Access request**:
-A person on the **People** list who is in no **Group** asking to be added to one ("Ask for access"), with an optional short note. It waits in People, where every **Admin** sees it, until an Admin adds the person to a Group or dismisses it. It replaced the Manager request of issue #66 on 9 Dec 2026 (issue #81); only Admins answer it since 10 Dec 2026 (issue #163).
-_Avoid_: Manager request (the old name), upgrade, permission request, invitation
+A named set of people from **People** on the **Host**'s Pana, for example "Design" or "Client X workshop". Only the Host creates, renames and deletes Groups and decides who is in them. A person can be in several Groups, or in none. A **Board** belongs to one Group at most. Everyone in that Group has access to the Board while they stay in it, with the **Role** the Board gives the Group ("can view" unless changed). A Group has no powers of its own and no managers. Redefined 10 Dec 2026: Group managers and Access requests are gone.
+_Avoid_: Team, space, workspace, folder, list, Section, and "group" for elements that move together (FigJam's "Group and ungroup", Phase 2: say "grouping elements")
 
 **Member**:
-A person from the **People** list who has a **Role** on one given **Board**.
-_Avoid_: Participant, collaborator, user
+A person from **People** who has access to one given **Board**, with a **Role**: the Owner, a person the Board gives a row of their own, or someone in the Board's **Group**. When a person has both their own row and the Group's access, their own row decides their Role. Being a Member is shown under "Who has access".
+_Avoid_: Participant, collaborator (which means a person the Host shared Whiteboard with), user
 
 **Role**:
-What a **Member** may do on one **Board**: **Owner**, **Editor** or **Viewer**. The same person can hold different Roles on different Boards.
+What a **Member** may do on one **Board**: **Owner**, **Editor** ("can edit") or **Viewer** ("can view"). The Owner can always edit. A Board also gives its **Group** one Role, Viewer unless the Owner changes it. The same person can hold different Roles on different Boards.
 _Avoid_: Permission, access level
 
 **Owner**:
-The one **Member** who runs a **Board**: the **Group member** who created it, or any Member to whom it was handed, who need not be in the Board's **Group**. When an Owner who is in the Board's Group is taken out of it, or any Owner is removed from the **People** list, the Board goes to the **Host owner** and stays in its Group. The Owner changes the content, adds and removes Members, changes their Roles, makes the Board a **Private board** or not, and renames, duplicates, deletes and restores the Board. Each Board has exactly one Owner.
+The one **Member** who runs a **Board**: the person who created it. Each Board has exactly one Owner, and ownership is never handed over. The only exception: when the **Host** removes the Owner from Whiteboard, the Host becomes the Owner. The Owner changes the content, decides who has access and with which **Role**, and renames, duplicates, deletes and restores the Board. The Host and **Admins** can do all of this on every Board without being its Owner. Simplified 10 Dec 2026.
 _Avoid_: Creator, host, admin
 
 **Editor**:
-A **Member** who may change the content of a **Board**, but not its Members, its name or whether it exists. A Board can have any number of Editors.
+A **Member** who may change the content of a **Board**, but not who has access to it, its name or whether it exists. A Board can have any number of Editors.
 _Avoid_: Admin, owner, facilitator, collaborator
 
 **Viewer**:
@@ -117,5 +101,5 @@ A number that goes up by one each time a batch of changes is saved to a **Board*
 _Avoid_: Version (alone), revision, sequence
 
 **Release**:
-One published version of Whiteboard's own code, which every **Guest** uses through the **Host**'s copy.
+One published version of Whiteboard's own code, which every **Collaborator** uses through the **Host**'s copy.
 _Avoid_: Version (alone), build, deploy

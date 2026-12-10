@@ -1,6 +1,6 @@
 # Whiteboard: what the trick will do
 
-Status: draft for Juan, 4 Dec 2026. Collaboration, hosting, roles, voting and templates updated on 7 Dec 2026, after the FigJam design review with Camila. Access by Pana user, the People list and managers added the same day. Groups (issue #73) replaced the host-wide manager mark on 9 Dec 2026. Several admins (issue #122) and board cards (spec #109) added the same day. Updated 10 Dec 2026 for 0.15.5 (#135): people colours, each person's language and Portuguese, the More menu in the board list, and voting winners and rounds that close by themselves. The same day, issue #163 removed Group managers, let every Group member see the Group's boards, added private boards, moved "Add from Circle" to the members panel and gave People its own page.
+Status: draft for Juan, 4 Dec 2026. Collaboration, hosting, roles, voting and templates updated on 7 Dec 2026, after the FigJam design review with Camila. Access by Pana user, the People list and managers added the same day. Groups (issue #73) replaced the host-wide manager mark on 9 Dec 2026. Several admins (issue #122) and board cards (spec #109) added the same day. Updated 10 Dec 2026 for 0.15.5 (#135): people colours, each person's language and Portuguese, the More menu in the board list, and voting winners and rounds that close by themselves. People, access and roles redesigned the same day, after the second FigJam design review, replacing the issue #163 design written in earlier that day and never built: Host, Admins and Collaborators; Groups give access to the boards that pick them; no Group managers, no access requests, no handover.
 
 This is the source of truth for what Whiteboard will do. It was first agreed with Juan in a question-by-question session on 4 Dec 2026. The same evening the MVP was cut down and the scope settled again, after the planning meeting with Ramírez's side at 2:30pm and a second question-by-question session. It replaces the old spec, the old build prompts and the old features overview, which were removed from this repo on 4 Dec 2026 so they cannot cause confusion. Section 12 says what they held and what still has to be written. How the MVP is built is in `whiteboard-tech.md`.
 
@@ -51,7 +51,7 @@ The aim is the full range of what FigJam does, reached in phases. The first phas
 - **What it is.** One or two sentences.
 - **How you use it.** The steps, in order.
 - **Rules.** Limits and edge cases.
-- **Who.** Which role can do it. "Editor" there means everyone who can change content: the admin, the board's owner and its editors. Rights only the owner and the admin have say "Owner".
+- **Who.** Which role can do it. "Editor" there means everyone who can change content: the Host, Admins, the board's Owner and its Editors. Rights only the Owner, the Host and Admins have say "Owner".
 - **Different from FigJam.** Only when it differs.
 - **Depends on.** Only when it relies on something not yet tested on Pana.
 
@@ -66,93 +66,86 @@ Phase 2 and Phase 3 features get a shorter block.
 
 ## 3. People, access and roles
 
-### The host and the admin
+The model below was redesigned from scratch on 10 Dec 2026, after the FigJam design review with Camila, Adolfo and Juan Ramírez. It replaces Group managers, Access requests and the admin who kept People and Groups (step 15 parts as built in 0.14.x and 0.15.x), and the design of issue #163 (Private boards, every Group member viewing the Group's boards, a People page), written in earlier the same day and never built. It has two levels, like the Linear trick: the whole trick (Host, Admins, Collaborators) and each board (Owner, Editor, Viewer).
 
-- **One company host.** A team runs Whiteboard on one company Pana, the host. It holds every shared board of the company. It belongs to the company, not to an employee, so the boards stay when a person leaves. Decided 7 Dec 2026.
-- **The Host owner** is the person who runs the host's Pana. Because the data sits on that Pana, the Host owner can always see every board. Whiteboard says this openly instead of pretending boards are private from them. The Host owner is always an admin and can never be unmarked or removed.
-- **Several admins.** The Host owner or any admin can mark a person on the People list as an admin, and unmark or remove any other admin, but never the Host owner. Every admin has the same powers inside Whiteboard. The one thing only the Host owner does is share Whiteboard with a person's Pana, because Pana does that, not Whiteboard. In this document, "the admin" means any admin, unless it says Host owner. Decided 9 Dec 2026 (issue #122).
-- **Working alone.** A person who is not part of a team installs Whiteboard on their own Pana. They are their own host and Host owner.
-- **The cost.** If the host's Pana is offline, everyone loses every board at once until it is back (see 4).
+### The Host, Admins and Collaborators
+
+- **One company host.** A team runs Whiteboard on one company Pana. Every shared board of the company lives there, so the boards stay when a person leaves. Decided 7 Dec 2026.
+- **The Host** is the person who hosts Whiteboard: it is installed on the Host's Pana. There is exactly one Host and nobody can remove them. Because the data sits on that Pana, the Host can always see every board. Whiteboard says this openly instead of pretending boards are private from them. The Host was called "Host owner" until 10 Dec 2026; the machine is "the Host's Pana".
+- **Only the Host** shares Whiteboard with a person's Pana (Pana does that, not Whiteboard), marks and unmarks Admins, creates and edits Groups, and removes a person from Whiteboard. Decided 10 Dec 2026.
+- **Admins.** The Host can mark any Collaborator as an Admin. An Admin sees and manages every board without being added: opens it, changes who has access to it, renames, duplicates, deletes and restores it. That is all an Admin has beyond everyone else: an Admin does not keep People or Groups, and does not mark other Admins. Decided 10 Dec 2026.
+- **Collaborators.** Everyone the Host shared Whiteboard with is a Collaborator. Every Collaborator can create boards. A Collaborator sees the boards they own, the boards that give them access of their own, and the boards of the Groups they are in. The word "guest" is retired.
+- **Working alone.** A person who is not part of a team installs Whiteboard on their own Pana and is its Host.
+- **The cost.** If the Host's Pana is offline, everyone loses every board at once until it is back (see 4).
 
 ### Who can join
 
 - Access goes from Pana to Pana. A person joins through their own Pana, never through a typed email or a link.
-- A guest is anyone other than the Host owner who reaches the host's Whiteboard from their own Pana. A guest does not install Whiteboard.
-- Two things must be true for a guest to open a board: the Host owner shared the host's Whiteboard with the person's Pana, and the board's owner added the person to the board from the members panel (the People list or the host's Circle).
+- A Collaborator does not install Whiteboard. They use the Host's live copy.
+- Two things must be true for a Collaborator to open a board: the Host shared Whiteboard with the person's Pana, and the board gives them access (a row of their own, or the board's Group).
 - A person without Pana cannot join. They watch someone's shared screen.
 - There are no public links, no anonymous visitors and no "anyone with the link" option. This holds in every phase.
 
-### The admin, Groups and the People list
+### People and Groups
 
-- **An admin is a superuser.** Every admin sees and manages every board, keeps the People list and the Groups, puts people in Groups and takes them out, answers access requests, and marks and unmarks other admins. Decided 7 Dec 2026; Groups added 9 Dec 2026; several admins 9 Dec 2026 (issue #122); admins alone run Groups since 10 Dec 2026 (issue #163).
-- **Three levels, one kind of role each.** (1) Whether a person can open Whiteboard at all: the Host owner decides, in Pana. (2) Whether a person is an admin: the admins decide, on the People page; everyone else carries no label there. (3) What a person may do on one board: Owner, Editor or Viewer, set by the board's owner or an admin in the members panel. A Group is not a level and holds no roles. Decided 10 Dec 2026 (issue #163).
-- **The People list** is the host's list of the people whose Pana can use its Whiteboard. Each person is known by their Pana user. A person joins the list on their first visit to the host's Whiteboard. An owner or an admin can also add someone earlier, from the host's Circle (the people the host's Pana is connected with), by adding them to a board in the members panel. That person is then linked to their Pana user on their first visit. Only admins see the list.
-- **Groups.** A Group is a named list of people from the People list, for example "Design" or "Client X workshop". Only an admin creates, renames and deletes Groups, and puts people in them and takes them out. A Group has no roles of its own: no managers. A person can be in several Groups, or in none. Every Group, internal or client, lives on the one company host: Groups keep client boards apart inside it, and the admin still sees everything. Decided 9 Dec 2026 (issue #73); Group managers removed 10 Dec 2026 (issue #163).
-- **Every board belongs to one Group**, the one it was created in. It stays there; handing it over does not move it.
-- **Everyone in a Group creates boards.** Every Group member can create a board in that Group and becomes its owner. A person in several Groups picks the Group in the New board dialog (issue #78). A duplicate goes to the board's own Group when the person is in it, else to the first of their Groups by name. A person in no Group cannot create boards, but can still be added to boards. Decided 9 Dec 2026.
-- **Everyone in a Group sees its boards.** A Group member sees every board in the Group that is not private, and may open it as a viewer without being a member of it. To change it, the owner or an admin adds them as an editor. Leaving the Group, or the board turning private, takes this view away. Decided 10 Dec 2026 (issue #163).
-- **Private boards.** The owner, or an admin, can make a board private: the rest of its Group no longer sees it, and only its members and the admins do. A new board is not private, but a copy of a private board is private too. The switch is in the members panel (see 6.7). Decided 10 Dec 2026 (issue #163).
-- **What each person sees.** The admin sees every board on the host. Everyone else sees the boards they are a member of, plus every board that is not private in the Groups they are in. Nobody sees the host's other boards.
-- **A trick cannot share itself.** Pana lets only the host share a trick, from the share panel or from chat. So the Host owner always shares Whiteboard in Pana, and Whiteboard cannot do it for them or for another admin.
-- **When Groups arrive.** Groups is step 15 (0.14.0), being built since 9 Dec 2026. On the day it ships, every existing board goes into one starting Group, "Pana team". The old managers become its managers and everyone else on the People list becomes a member. Nobody loses a board. Groups replace the host-wide "Manager" switch of 0.2.0 to 0.13.x.
-- **When Group managers go** (issue #163). Every Group manager becomes a plain member of the same Groups, and keeps the boards they own. Every board that exists on that day becomes private, so nobody suddenly sees boards they could not see before; owners open them to their Group when they want to.
+- **People** are the people Whiteboard knows on the Host's Pana: every Collaborator who has opened it, plus anyone from the Host's Circle whom someone picked for a board or a Group before their first visit. Each person is known by their Pana user. A person picked from the Circle is matched to their Pana user on their first visit, once the Host has shared Whiteboard with them in Pana. Everyone picks from People and the Host's Circle by name; only the Host's People dialog shows emails.
+- **Groups.** A Group is a named set of people from People, for example "Design" or "Client X workshop". Only the Host creates, renames and deletes Groups and decides who is in them. A person can be in several Groups, or in none. A Group has no managers and no powers of its own. Decided 10 Dec 2026.
+- **A board belongs to one Group at most.** When a board has a Group, everyone in that Group has access to it, for as long as they stay in the Group. The link is live: a person the Host adds to the Group gets access, a person taken out loses the access that came only through the Group. Decided 10 Dec 2026.
+- **The Group's Role.** A board gives its Group one Role, "can view" unless the Owner changes it to "can edit".
+- **People outside the Group.** The Owner can give any person on People, or in the Host's Circle, a row of their own on the board, with "can edit" or "can view". A person's own row decides their Role over their Group's, up or down.
+- **New boards are private.** The New board dialog has a Group picker set to "No group". A new board is seen only by its Owner, the Host and the Admins until someone shares it on purpose. Any Collaborator can pick any Group. The Owner, the Host and Admins can set, change or clear the board's Group later in "Who has access". Decided 10 Dec 2026, following the meeting: "the default is no one, so sharing is on purpose".
+- **Deleting a Group.** The Host can delete a Group at any time. Its boards become "No group": they keep their Owner and their own rows, and the Group's people lose the access that came only through it. The Host sees how many boards will lose the Group's access before confirming.
+- **A trick cannot share itself.** Pana lets only the Host share a trick, from the share panel or from chat. Whiteboard cannot do it for them.
+- **Moving over from 0.15.x.** On the day this ships, Groups keep their names and people, Admins stay Admins, Group managers become plain Group members, so they no longer see the Group's boards they were not on, and open access requests are dropped. Every board keeps its Owner and its Member rows and Roles, and starts with "No group", so nobody gains access they did not have. Decided 10 Dec 2026.
 
 ### How someone gets in, step by step
 
-1. The Host owner shares the host's Whiteboard with the person's Pana, once, in Pana's share panel. The person sees the host's Whiteboard in their sidebar with "Pending invitation" and accepts it once.
-2. The person opens the host's Whiteboard once. Whiteboard adds them to the People list, linked to their Pana user, and asks the name others will see. If an owner or an admin added them from the Circle before, they are already on the list with their Circle name.
-3. To let the person create boards and see their Group's boards, an admin puts them in a Group. Until then, the board list tells them they have no access yet and lets them ask for it (see "Asking for access" below).
-4. To bring the person onto a board, the board's owner opens the members panel, picks them by name and gives them a role. The panel offers the People list and the people in the host's Circle who are not on the list yet; picking one of those adds them to the People list too.
-5. The person opens the host's Whiteboard from their sidebar. They see their boards, with their role, and the boards of their Groups that are not private.
+1. The Host shares Whiteboard with the person's Pana, once, in Pana's share panel or in chat. The person sees the Host's Whiteboard in their sidebar with "Pending invitation" and accepts it once.
+2. The person opens the Host's Whiteboard. Whiteboard adds them to People, linked to their Pana user, with their Circle name or a name made from their email. Nobody types their own name.
+3. The person can create boards straight away. To bring them onto an existing board, the board's Owner (or the Host or an Admin) opens "Who has access" and picks them by name with a Role, or the Host puts them in the board's Group.
+4. The person opens the Host's Whiteboard from their sidebar and sees the boards they have access to.
 
-Someone added from the Circle can be put on boards before their first visit. They show as "Hasn't opened Whiteboard yet" until they accept the share and open Whiteboard. Adding them is not sharing Whiteboard with them, so the members panel says so at once: "<name> hasn't opened Whiteboard yet. If <Host owner's name> hasn't shared it with them in Pana, ask them to." When the Host owner is the one adding, the notice offers Pana's share (issue #130).
+Someone picked from the Circle before their first visit shows "Hasn't opened Whiteboard" until they accept the share and open Whiteboard. "Who has access" reminds an Owner that a person missing from the list needs the Host ("Ask <Host's name>").
 
-If the person also hosts boards of their own, their sidebar shows their own Whiteboard and one more entry for each host who shared with them. These are separate: in the MVP your own Whiteboard does not list boards that live on someone else's Pana. With one company host this is rare. One list of your own and shared boards is planned for Phase 2, after a test (see 7.1).
+If the person also hosts boards of their own, their sidebar shows their own Whiteboard and one more entry for each Host who shared with them. These are separate: in the MVP your own Whiteboard does not list boards that live on someone else's Pana. With one company host this is rare. One list of your own and shared boards is planned for Phase 2, after a test (see 7.1).
 
 ### Two ways to share Whiteboard
 
 Pana shares a trick in two ways. Whiteboard uses both, for different things.
 
-- **Collaborate** is how people join boards. The Host owner shares the host's Whiteboard with a person's Pana. That person then uses the host's live copy: they see their boards and work on them, but they cannot change Whiteboard's code, skills or routines. Steps 1 to 5 above are this.
-- **Publish** is how a person working alone, or another company, gets their own Whiteboard. They receive an empty copy: the code only, with no boards and no members. They install it and become its host and Host owner. Publish never carries a board's content. Moving a board from one host to another is "Copy between hosts", in Phase 2 (see 7.1).
+- **Collaborate** is how people join boards. The Host shares Whiteboard with a person's Pana. That person then uses the Host's live copy: they see their boards and work on them, but they cannot change Whiteboard's code, skills or routines. The steps above are this.
+- **Publish** is how a person working alone, or another company, gets their own Whiteboard. They receive an empty copy: the code only, with no boards and no members. They install it and become its Host. Publish never carries a board's content. Moving a board from one Host to another is "Copy between hosts", in Phase 2 (see 7.1).
 
 ### Roles
 
-Each board has one owner, any number of editors and any number of viewers. Roles are set per board: the same person can be the owner of one board, an editor on another and a viewer on a third. The admin is above the roles and is on every board. Being in a Group is not a role on a board either. A Group member may create boards in that Group, and sees its boards that are not private as a viewer would, without being a member.
+Each board has one Owner, any number of Editors and any number of Viewers. Roles are set per board: the same person can be the Owner of one board, an Editor on another and a Viewer on a third. The Host and Admins are above the roles: they manage every board without having a role on it.
 
-| What you can do | Admin | Owner | Editor | Viewer | Group member (not a member) |
+| What you can do | Host | Admin | Owner | Editor | Viewer |
 |---|---|---|---|---|---|
-| See the board live and who is here | yes | yes | yes | yes | yes, unless private |
-| Open links in text | yes | yes | yes | yes | yes, unless private |
-| Add, edit, move and delete content | yes | yes | yes | no | no |
-| Lock and unlock elements and sections | yes | yes | yes | no | no |
-| Export to PNG | yes | yes | yes | no | no |
-| Add and remove members, change roles | yes | yes | no | no | no |
-| Make the board private or not | yes | yes | no | no | no |
-| Hand the board to another member | yes | yes | no | no | no |
-| Rename and duplicate the board | yes | yes | no | no | no |
-| Delete the board (to Trash) and restore it | yes | yes | no | no | no |
-| Share Whiteboard with a person's Pana, in Pana | Host owner only | no | no | no | no |
-| Keep the People list, create Groups, put people in Groups | yes | no | no | no | no |
-| Answer access requests | yes | no | no | no | no |
-| Mark and unmark other admins | yes | no | no | no | no |
-| See and manage every board on the host | yes | no | no | no | no |
+| See the board live and who is here | yes | yes | yes | yes | yes |
+| Open links in text | yes | yes | yes | yes | yes |
+| Add, edit, move and delete content | yes | yes | yes | yes | no |
+| Lock and unlock elements and sections | yes | yes | yes | yes | no |
+| Export to PNG | yes | yes | yes | yes | no |
+| Change who has access: people, Roles, the board's Group | yes | yes | yes | no | no |
+| Rename and duplicate the board | yes | yes | yes | no | no |
+| Delete the board (to Trash) and restore it | yes | yes | yes | no | no |
+| See and manage every board | yes | yes | no | no | no |
+| Share Whiteboard with a person's Pana, in Pana | yes | no | no | no | no |
+| Mark and unmark Admins | yes | no | no | no | no |
+| Create, edit and delete Groups, decide who is in them | yes | no | no | no | no |
+| Remove a person from Whiteboard | yes | no | no | no | no |
 
-- The last column is a person in the board's Group who is not one of its members. A Group member who is also a member has only their role. Votes need a role on the board, so a Group member who only views does not vote.
-- **Every Group member and the admin create boards.** The person who creates a board becomes its owner, and the board belongs to the Group it was created in. If an admin creates one, they are its owner. Creating and duplicating boards comes from being in a Group, not from a role on a board, so it is not in the table above. Duplicating needs the right to duplicate that board (owner or admin) and a Group for the copy: the board's own Group if the person is in it, or else the first of their Groups by name (the copy asks nothing). A person in no Group cannot duplicate (the admin always can).
-- **One owner per board.** The owner runs the board. The owner cannot be removed from it; the role changes only through a handover.
-- **Handing a board over.** The owner or the admin can make any other member the owner, after a confirmation. No manager mark is needed. The old owner becomes an editor. The board stays in its Group.
-- **Asking for access.** A person on the People list who is in no Group, and has no boards yet, reads in the board list: "You don't have access to any boards yet. Ask <admin's name> to add you." A button "Ask for access" sends a request, with an optional short note. Under it, a ready message they can copy and send themselves in Pana's chat, Slack or email. Every admin sees the request on the People page, and answers it by adding the person to a Group, or dismisses it. This replaced "Ask to make boards" (issue #66) on 9 Dec 2026 (issue #81); only admins answer since 10 Dec 2026 (issue #163). Details are in 6.7, "Asking for access".
-- **An owner leaving a Group.** When an admin takes a person out of a Group, their boards in that Group go to the Host owner and stay in the Group. Any admin can hand them on. The person stays a member of boards they were added to. Decided 9 Dec 2026.
-- **Removing a person from the People list.** The admin removes them from every board and every Group. An admin can remove another admin, but nobody can remove the Host owner, who is not on the list. Their boards go to the Host owner and stay in their Groups; any admin can hand them on. Whiteboard cannot stop the Pana share; the Host owner also stops it in Pana's share panel. If the share is still there and the person opens Whiteboard again, they are back on the list, with no boards and in no Group (proposed).
-- **Deleting a Group.** Only the admin, and only when the Group has no boards left, Trash included. Boards do not move between Groups in this version (proposed).
-- **The Host owner** is shown in every members list as the admin, cannot be removed and cannot be given a role. Every admin can open any board, fix its members and restore anything from Trash. An admin other than the Host owner shows in a members list only when they are a member of that board.
-- **Everyone else sees only their boards.** The board list shows the boards you are a member of and the boards of your Groups that are not private, and Whiteboard refuses any call about another board.
-- **Every call is checked.** The platform tells the host's Whiteboard who is calling: the Host owner, or a guest with their Pana user id and email. A guest whom an admin marked as admin gets the admin's rights on every call; unmarking them takes effect on their next call. The server sets this, so it cannot be faked. Whiteboard finds the person in the People list by their Pana user, then checks the board's member list and role on every call. A person who is not a member but is in the board's Group can only view it, and only when it is not private. The interface also hides what your role cannot do.
-- **A Pana is not a member.** Your Pana acts as you, with your role on that board, and nothing more (see 6.9).
-- **A phone is always view-only**, whatever your role (see 6.11).
+- **Every Collaborator creates boards.** The person who creates a board becomes its Owner. Creating comes from being a Collaborator, not from a role on a board, so it is not in the table.
+- **One Owner per board, for good.** The Owner is the person who created the board. Ownership is never handed over: there is no "Make owner". The Owner always has edit and cannot be removed from the board. Decided 10 Dec 2026.
+- **Duplicating.** The Owner, the Host and Admins duplicate a board. The copy has the content, not the people: the person who duplicates is its Owner and it has "No group" (proposed).
+- **Removing a person from Whiteboard.** Only the Host, from the People dialog. The person loses access to every board and leaves every Group, and the Host becomes the Owner of the boards they owned: the one time a board changes Owner. Whiteboard cannot stop the Pana share; the Host also stops it in Pana's share panel. If the share is still there and the person opens Whiteboard again, they are back in People with no access (proposed). Decided 10 Dec 2026.
+- **Unmarking an Admin.** The Host unmarks them in the People dialog. They keep their own boards and rows and lose the rest at their next call.
+- **Every call is checked.** The platform tells the Host's Whiteboard who is calling: the Host, or a Collaborator with their Pana user id and email. The server sets this, so it cannot be faked. Whiteboard finds the person in People by their Pana user and works out their Role on the board: Host, Admin, Owner, their own row, then the board's Group. The interface also hides what your Role cannot do.
+- **A Pana is not a member.** Your Pana acts as you, with your Role on that board, and nothing more (see 6.9).
+- **A phone is always view-only**, whatever your Role (see 6.11).
 
-**Different from FigJam.** FigJam has an owner and "can edit" and "can view", like Whiteboard, and an organisation admin above them. Voting is in the MVP (see 6.14), with a time limit on each round. FigJam's other facilitator tools (the shared timer, hide) are in Phase 2.
+**Different from FigJam.** FigJam has an owner and "can edit" and "can view", like Whiteboard, and an organisation admin above them. FigJam's teams own files; Whiteboard's Groups only give access to the boards that pick them. Voting is in the MVP (see 6.14), with a time limit on each round. FigJam's other facilitator tools (the shared timer, hide) are in Phase 2.
 
 ## 4. How it works on Pana
 
@@ -164,9 +157,9 @@ This section explains the limits that shape the features. The detail is in `pana
 - **A selection lock.** While someone has an element selected, others see a border in that person's colour with their name, and cannot select, move, change or delete it. Selecting anything in a table holds the whole table. This is what makes the collaboration visible, and it avoids almost every conflict (see 6.7).
 - **Last write wins, per property of an element, as a backstop.** Two people can only change the same element in the rare case where both select it in the same second. Then the later change stays, one property at a time. Two people changing different elements never conflict.
 - **Everything saves by itself.** There is no save button.
-- **Pana shares the whole trick, Whiteboard limits each board.** A share in Pana gives access to the trick, always with "edit" rights. Which boards a guest sees, and whether they may edit, is Whiteboard's own check.
+- **Pana shares the whole trick, Whiteboard limits each board.** A share in Pana gives access to the trick, always with "edit" rights. Which boards a Collaborator sees, and whether they may edit, is Whiteboard's own check.
 - **Development and releases go through Backstage and GitHub.** Claude Code writes the trick in this repo, `juanelojga-turbotime/pizarra`, and opens a pull request for each finished step. Juan merges it there, and Backstage installs it. The Development channel follows the `release/next` branch and the Production channel follows `main`. Going back means pinning an earlier release in Backstage. The full loop is in `whiteboard-tech.md`, section 12.
-- **Guests always see the host's release.** They use the host's live copy, so there is nothing for them to install or update. The company host installs Whiteboard from the repo through Backstage. A person working alone, or another company, gets an empty copy through Publish (see 3).
+- **Collaborators always see the Host's release.** They use the host's live copy, so there is nothing for them to install or update. The company host installs Whiteboard from the repo through Backstage. A person working alone, or another company, gets an empty copy through Publish (see 3).
 - **Code and data are separate.** Backstage versions the code only. Board data stays in the trick's data folder on the host's Pana across releases and must be backed up separately.
 - **Size limits.** One call carries about 100 KB of changes and must finish in 30 seconds. Big batches are sent in several calls, and very large boards are loaded in parts.
 
@@ -203,16 +196,16 @@ The meeting of 4 Dec asked for a board that people who care about design enjoy l
 | Name of each toolbar icon | Tooltip |
 | Options of the selected element (colour, width, straight or elbow) | Popover, with SegmentedControl for either-or choices and Switch for on-off choices |
 | Right-click menu on an element or on the canvas | ContextMenu, always with a matching Dropdown ("More" button) so touch users reach the same actions |
-| Board list (home screen) | Card per board (with a lock icon on a private board), EmptyState when there are none |
+| Board list (home screen) | Card per board in a grid, EmptyState when there are none |
 | Board actions: rename, duplicate, delete | Dropdown on the card |
 | Confirm deleting a board | AlertDialog |
 | Trash | Dialog or BottomSheet with a List of deleted boards, each with "Restore" |
 | New table: rows and columns | Popover with NumberInput |
-| Members panel | Dialog or BottomSheet titled "Add member" with an InfoTip, a searchable Selector to pick a person from the People list or the host's Circle, Selector for the role, List for the members, Avatar and Badge for name and role, a Switch for the Group's view (private or not), and a notice for someone still waiting for access in Pana |
-| People page (admins only) | A page like the board list, not a Dialog: a back arrow and one title, a short explanation at the top, a SegmentedControl for "People" and "Groups". People: List of people (the Host owner's row first, with a Badge "Host owner · you" or "Host owner"), Badges for each person's Groups and for "Admin", Badge for "Hasn't opened Whiteboard", Dropdown for the row's actions |
-| Groups (on the People page) | List of Groups, Button "New Group", TextInput for the name, List of a Group's people with Dropdown for "Remove from Group", checkboxes for "Add people" |
-| New board: pick the Group | Selector inside the New board Dialog, shown only when the person is in more than one Group. What a Group means ("Everyone in the Group can see this board unless you make it private") is a description at the top of the Dialog, not a hint under the field (issue #163) |
-| Access message | Card in the board list with a TextInput for the note, Button "Ask for access", and the ready message with a "Copy" Button |
+| Who has access (the Members button) | Dialog or BottomSheet, with a Selector for the board's Group and its Role, AvatarGroup for the Group's people, a searchable Selector to pick a person from People or the Host's Circle, Selector for the Role, List for the rows, Avatar and Badge for name and Role |
+| People (the Host only) | Dialog or BottomSheet, with List of people (the Host's row first, with a Badge "Host · you"), Badges for each person's Groups and for "Admin", Badge for "Hasn't opened Whiteboard", Dropdown for rename, Make Admin or Remove Admin, and Remove from Whiteboard, and for "Groups" a second step in the same Dialog: a back Button, AvatarGroup per Group, and checkboxes to add people |
+| Groups view (in the People dialog) | List of Groups, Button "New Group", TextInput for the name in the same Dialog step, AvatarGroup per Group, List of a Group's people with a "Remove from Group" button, checkboxes for "Add people" |
+| New board: pick the Group | Selector inside the New board Dialog, set to "No group", listing every Group |
+| Board list filter | Selector or SegmentedControl at the top of the board list: All, Mine, Shared with me, one Group |
 | "Who is here" | AvatarGroup, with "+N" when there are many |
 | "Copied", "Board duplicated", "Undo" after delete | Toast |
 | "Host is offline", "View only", "Best on a computer" | Banner |
@@ -353,7 +346,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 - **What it is.** The name of the person who made the sticky, shown small in its bottom corner.
 - **How you use it.** It appears by itself. A switch in the options hides or shows it, for one sticky or for a whole selection.
-- **Rules.** The name is the person's name in the People list, because Pana gives Whiteboard the caller's email and id but not a name. A sticky made by a Pana shows "<person>'s Pana". Hiding the name does not remove who wrote it from the data; an editor can show it again.
+- **Rules.** The name is the person's name in People, because Pana gives Whiteboard the caller's email and id but not a name. A sticky made by a Pana shows "<person>'s Pana". Hiding the name does not remove who wrote it from the data; an editor can show it again.
 - **Who.** Editor can toggle it.
 
 #### Quick-add a neighbour sticky
@@ -490,32 +483,32 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 #### Board list
 
-- **What it is.** The home screen of Whiteboard: the boards on this Whiteboard that you are a member of.
-- **How you use it.** Open Whiteboard. Click a board to open it. The boards are grouped by Group, under each Group's name; with only one Group, the heading is left out. "New board" creates an empty board; every Group member and the admin see it. A person in more than one Group picks the Group in the New board dialog; with one Group it is chosen for them. Each board's menu has rename, duplicate and delete. For a ready layout, ask your Pana (see 6.9). From an open board, "All boards" at the top of the board's name menu comes back here; so does the back button of Pana's frame.
-- **Rules.** The list shows the boards you are a member of. You also see every board of your Groups that is not private, and the admin sees every board on the host. A board you see only through your Group has no role Badge, but "Can view" instead. A private board's card shows a lock icon. An Admin's cards have no Badge: an Admin is on every board, so it would say the same on every card. Creating a board makes you its owner, and the board belongs to the Group you picked. Duplicate copies the content, not the members, and the person who duplicates becomes the owner of the copy. A copy of a private board is private too, so its content never reaches the rest of the Group. Boards hosted by other people are in their shared Whiteboard in your sidebar, not in this list.
-- **Who.** Everyone sees their boards. Every Group member and the admin create boards. The owner and the admin rename and delete; duplicating also needs a Group for the copy, because it creates a board. A person in no Group with no boards sees the access message instead of the empty-board hint (see "Asking for access" below). "New board" is the main button at the top. An admin also sees a "People" button beside it, which opens the People page and shows how many people are asking for access (issue #163). "Trash" is in a "More" menu (9 Dec 2026, #135).
+- **What it is.** The home screen of Whiteboard: the boards on this Whiteboard that you have access to.
+- **How you use it.** Open Whiteboard. Click a board to open it. One list, latest edited first. A filter at the top narrows it to "All", "Mine", "Shared with me" or one Group. "New board" creates an empty board; its dialog has a Group picker set to "No group". Each board's menu has rename, duplicate and delete. For a ready layout, ask your Pana (see 6.9). From an open board, "All boards" at the top of the board's name menu comes back here; so does the back button of Pana's frame.
+- **Rules.** A Collaborator sees the boards they own, the boards that give them a row of their own, and the boards of the Groups they are in. The Host and Admins see every board. Each card shows your Role as a Badge; the Host's and an Admin's cards show "Owner" on boards they created and no Badge on the others. Creating a board makes you its Owner. Duplicate copies the content, not the people, and the copy has "No group" (proposed). Boards hosted by other people are in their shared Whiteboard in your sidebar, not in this list. Redesigned 10 Dec 2026.
+- **Who.** Everyone sees their boards and creates boards. The Owner, the Host and Admins rename, duplicate and delete. A person with no boards sees the empty-board hint. "New board" is the one button at the top; "Trash" is in a "More" menu beside it, and so is "People" for the Host only (9 Dec 2026, #135; People Host-only since 10 Dec 2026).
 
 #### Board cards
 
 - **What it is.** Each board in the board list is a Board card that helps you find it without opening it: a big picture of the board (its Thumbnail), its name, when it last changed, who it is shared with, and your role. Added 9 Dec 2026 from the Whiteboard retro (issues #100 and #105, spec #109, plan step 16). Since 10 Dec 2026 (spec #171, from Camila's design review) the list is a grid of Board cards with big Thumbnails that stay fresh, like FigJam's file browser.
 - **How you use it.** Look at the list. The cards fill the width: three per row on a computer (the list is about 960 px wide), two in a narrower frame, one on a phone. Each card at least about 260 px wide; the grid has no fixed breakpoints. The Thumbnail shows the whole board, fitted, always in the light theme. Hover the avatars to see who has the board. To fix a Thumbnail by hand, choose "Refresh thumbnail" in the card's menu.
 - **Rules.**
-  - **The grid.** The header ("Boards", the count, "New board" and More) and the Group headings are as wide as the grid. Boards stay under each Group's heading, latest edited first. The empty-board hint and the access message stay narrow and centred, as before.
+  - **The grid.** The header ("Boards", the count, the filter, "New board" and More) is as wide as the grid. Boards are latest edited first. The empty-board hint stays narrow and centred, as before.
   - **The card.** Top to bottom: the Thumbnail, full width, 16:9; the board's name on one line, cut with "…" when long (hover shows it in full, and a screen reader hears it all), with the card's menu (⋯) on the same line; "Edited 2 hours ago"; the avatars and your role Badge. No card says who hosts it: "Hosted by …" is gone (10 Dec 2026). At rest a card has only a thin border, no shadow; with a mouse, a card lifts slightly (the smallest shadow) and tints on hover. While the list loads, Skeletons have the card's shape: a block where the Thumbnail goes and two lines.
   - **The Thumbnail.** The drawing of the whole board (the default Page, once Pages exist), made by a browser and kept on the host. It belongs to one Board version: once the board changes after it, it is out of date until it is drawn again. A board with no Thumbnail shows the board icon on a light surface; a board with no Elements also says "Empty board". While a Thumbnail loads, or is drawn again, a Skeleton. In the dark theme the Thumbnail has a thin border, because it is always light. The list shows first, as fast as before; the Thumbnails come after it. Voting results are never drawn on it.
-  - **When it is drawn.** By itself, when an Editor who changed the board leaves it, closes the tab, or stays idle on it for 15 seconds; nothing is drawn when the board has not changed since the stored Thumbnail, and looking only, a Viewer, a phone or Pana from chat never draw one. And with "Refresh thumbnail", for the Owner and the admin, never on a phone. An empty board clears the Thumbnail. Duplicate copies the Thumbnail, Trash keeps it, and the final delete removes it.
-  - **The list heals itself.** When someone who can edit (an Editor, the Owner or an admin) opens the list on a computer, it draws again up to 3 out-of-date Thumbnails, latest boards first, one after another, with a Skeleton on each card while it is drawn. A Thumbnail is out of date when the board has Elements and it has none, it belongs to an older Board version, or it is smaller than the current size. A board drawn in this tab in the last minute is skipped, and an empty board needs none. So a board built by Pana from chat, or left by an Editor who closed the tab, gets its Thumbnail the next time someone who can edit opens the list. Opening a board or leaving the list stops it; the rest waits for the next visit. A failed drawing puts back the old Thumbnail or the placeholder and is tried again on the next visit. A Viewer's list and a phone never draw.
-  - **Who it is shared with.** Up to three avatars of the board's other Members, then "+N": the Owner first, then Editors, then Viewers. You are left out, and so are the admin and Group members who are not Members. Each avatar is the person's initial, white, in their own colour (see "Who is here"). One hover on the avatars says "Shared with Ana, Dana and Ben", and after three names "and 4 more". A board shared with nobody else shows no avatars. A screen reader hears the same names in the card's label.
+  - **When it is drawn.** By itself, when an Editor who changed the board leaves it, closes the tab, or stays idle on it for 15 seconds; nothing is drawn when the board has not changed since the stored Thumbnail, and looking only, a Viewer, a phone or Pana from chat never draw one. And with "Refresh thumbnail", for the Owner, the Host and Admins, never on a phone. An empty board clears the Thumbnail. Duplicate copies the Thumbnail, Trash keeps it, and the final delete removes it.
+  - **The list heals itself.** When someone who can edit (an Editor, the Owner, an Admin or the Host) opens the list on a computer, it draws again up to 3 out-of-date Thumbnails, latest boards first, one after another, with a Skeleton on each card while it is drawn. A Thumbnail is out of date when the board has Elements and it has none, it belongs to an older Board version, or it is smaller than the current size. A board drawn in this tab in the last minute is skipped, and an empty board needs none. So a board built by Pana from chat, or left by an Editor who closed the tab, gets its Thumbnail the next time someone who can edit opens the list. Opening a board or leaving the list stops it; the rest waits for the next visit. A failed drawing puts back the old Thumbnail or the placeholder and is tried again on the next visit. A Viewer's list and a phone never draw.
+  - **Who it is shared with.** Up to three avatars of the board's other Members, then "+N": the Owner first, then Editors, then Viewers. You are left out, and so are the Host and Admins who have no row. Someone with access only through the board's Group counts as a Member here. Each avatar is the person's initial, white, in their own colour (see "Who is here"). One hover on the avatars says "Shared with Ana, Dana and Ben", and after three names "and 4 more". A board shared with nobody else shows no avatars. A screen reader hears the same names in the card's label.
   - **Phones.** One card per row, with the Thumbnail and the avatars, and no menu. A phone never draws a Thumbnail.
-- **Who.** Everyone sees the cards. The Owner and the admin refresh the Thumbnail by hand; anyone who can edit a board heals it by opening the list on a computer.
+- **Who.** Everyone sees the cards. The Owner, the Host and Admins refresh the Thumbnail by hand; anyone who can edit a board heals it by opening the list on a computer.
 - **Different from FigJam.** In FigJam you can pick a frame as a file's thumbnail; in Whiteboard the picture is always the whole board.
 
 #### Trash
 
 - **What it is.** Where deleted boards wait for 15 days before they are gone for good.
 - **How you use it.** Delete a board from its menu and confirm. Right after, a message offers "Undo". To bring it back later, open "Trash" in the board list and click "Restore". Trash shows how many days each board has left. Once they are over, the board can no longer be restored.
-- **Rules.** The owner of a board or the admin can delete it and restore it. Trash shows each person the boards they can restore: their own, and every board for the admin. A board in Trash cannot be opened. After 15 days it is deleted for good, with no way back.
-- **Who.** Owner, admin.
+- **Rules.** The Owner of a board, the Host or an Admin can delete it and restore it. Trash shows each person the boards they can restore: their own, and every board for the Host and Admins. A board in Trash cannot be opened. After 15 days it is deleted for good, with no way back.
+- **Who.** Owner, Host, Admin.
 - **Different from FigJam.** FigJam keeps deleted files for 30 days. Whiteboard keeps them for 15.
 
 #### Autosave
@@ -523,41 +516,29 @@ The board looks clean and flat. It does not imitate hand drawing.
 - **What it is.** Every change is stored as you make it.
 - **Rules.** If a change cannot be saved, it stays on your screen with a small "Not saved, retrying" mark, and Whiteboard keeps trying. Nothing disappears without a message. If the host's Pana cannot be reached, a banner says so and your changes wait in your browser until it is back (proposed).
 
-#### Members panel
+#### Who has access
 
-- **What it is.** The list of people on one board, with their roles, and who else in the board's Group can see it.
-- **How you use it.** Click "Members" on the board. The panel has one title, "Add member", with an InfoTip that explains who can be added; there is no second header and no "Person" label (issue #163). Pick a person by name, choose Editor or Viewer, click Add. The list holds the People list first, then the people in the host's Circle who are not on it yet, marked "From your Circle" (for an owner who is not the Host owner, "From the Host owner's Circle"). This is the only place to add someone from the Circle: adding one of them also puts them on the People list (decided by Juan, 7 Dec 2026; the People page's "Add from Circle" went on 10 Dec 2026, issue #163). Change a role with the selector next to a name. Remove a person with the button on their row. To hand the board over, choose "Make owner" on any member's row and confirm. The admin shows as the first row. Under it, one line for the board's Group: "Everyone in <Group name> can view", with a Switch. Turning it off makes the board private, and the line reads "Private: only the members below and the admins see this board." Then the owner, then the other members.
-- **Someone who cannot open Whiteboard yet.** A person added from the Circle, or from the People list, whom the Host owner has not yet shared Whiteboard with, is still added. Their row shows "Hasn't opened Whiteboard yet", and right after adding the panel says: "<name> hasn't opened Whiteboard yet. If <Host owner's name> hasn't shared it with them in Pana, ask them to." When the Host owner adds them, the notice offers Pana's share instead (issue #130). Whiteboard knows a person has access once they have opened it.
-- **Rules.** You pick people by name; you never type an email, and the panel shows names, not emails. Everyone shows the name Whiteboard gave them when they joined: their Circle name, or else a name made from their email ("camila.rojas@…" is "Camila Rojas"). The admin can rename anyone in the People list. A role change applies at once, without the person reloading. Removing someone closes the board for them, unless they still see it through its Group. The admin cannot be removed. The owner cannot be removed; after a handover the old owner becomes an editor. Any member can be made owner. People from outside the board's Group can be members: a board can include anyone on the People list. A Group member who views the board without being a member is not listed one by one; the Group line covers them. The panel shows only board words (Owner, Editor, Viewer); the admin row is the one exception. The name search ignores case and accents, so "Ramirez" finds "Ramírez". Only the Circle's live connections with an email are offered. If the Circle cannot be read, the panel shows the People list and says so. A hint above the field explains who is missing: someone who is not in the list yet must first be connected with the Host owner in their Circle in Pana; it tells an owner, or an admin who is not the Host owner, to ask the Host owner, by name, for that. Sharing Whiteboard with the person can come after adding them (see the notice above). Its InfoTip says only the Host owner can share Whiteboard with someone new, with Pana's share button for Whiteboard or in Pana's chat (issue #24, 8 Dec 2026; "frame" no longer used, issue #163).
-- **Who.** Everyone on the board can open the list. The owner and the admin change it, and turn the Group's view on or off.
+- **What it is.** The list of people who can open one board, with their Roles, and the board's Group. It opens from the "Members" button on the board; its title is "Who has access". There is no other members page. Redesigned 10 Dec 2026.
+- **How you use it.** Click "Members" on the board. At the top, the board's Group picker ("No group" or one Group, with its avatar group, "Juan +5") and the Group's Role, "can view" or "can edit". Below, the rows: the Host first, then the Owner, then each person with a row of their own and their Role. To add someone, pick a person by name, choose "can edit" (the default) or "can view", click Add. The picker holds People first, then the people in the Host's Circle who are not in People yet, marked "From the Host's Circle". Change a Role with the selector next to a name. Remove a person with the button on their row.
+- **Rules.** You pick people by name; you never type an email, and the list shows names, not emails. Everyone shows the name Whiteboard gave them when they joined: their Circle name, or else a name made from their email ("camila.rojas@…" is "Camila Rojas"). The Host can rename anyone in People. The Host's row and the Owner's row cannot be removed or given a Role; the Owner always has edit. Admins do not show unless they have a row. A person's own row decides their Role over the Group's. Picking a Group lists its people under the Group picker, read-only, so the Owner sees who gets access. A Role change applies at once, without the person reloading. Removing someone, or clearing the Group, closes the board for anyone who has no other access. A person picked from the Circle who has not opened Whiteboard yet shows "Hasn't opened Whiteboard". The name search ignores case and accents, so "Ramirez" finds "Ramírez". Only the Circle's live connections with an email are offered. If the Circle cannot be read, the picker shows People and says so. A hint above the field tells the Owner or an Admin to ask the Host, by name, to connect with a missing person in Pana and share Whiteboard with them; it tells the Host to connect with them in their Circle and share Whiteboard with the frame's share button, and then pick them.
+- **Who.** Everyone on the board can open the list. The Owner, the Host and Admins change it.
 
-#### People list
+#### People
 
-- **What it is.** The admins' page of the people whose Pana can use this host's Whiteboard, with the Groups they are in and who is an admin. It is a page of its own beside the board list, not a Dialog. Decided 10 Dec 2026 (issue #163); before, it was a Dialog with nested steps (issue #24).
-- **How you use it.** An admin clicks "People" in the board list. The page has a back arrow to the board list and one title; no step repeats the title. At the top, a short explanation in plain words: the three levels (who can open Whiteboard, who is an admin, and the roles on each board), and how someone new gets in: "The Host owner shares Whiteboard with them in Pana. They appear here when they open it." An admin who is not the Host owner reads "Ask <Host owner's name> to share Whiteboard with them in Pana." A SegmentedControl switches between **People** and **Groups**. In People, access requests come first, then the Host owner's row: their name, a Badge "Host owner · you" for the Host owner ("Host owner" for the other admins), the line "Others see this name on boards.", and only Rename in the row's menu. With no name yet, the row says "Add your name" and opens the same Rename dialog. Whiteboard asks for this name because a trick cannot learn the host's name. An admin who is not the Host owner sees the Host owner's row but cannot rename it. Each other row shows a name, the email under it in small text, and the Groups the person is in, as Badges. This is the only place Whiteboard shows an email: it tells two people with the same name apart. A person who has not opened Whiteboard yet has a Badge "Hasn't opened Whiteboard", and their second line adds "Share Whiteboard with them in Pana if you haven't yet." An admin's row has a Badge "Admin"; nobody else has a label. The row's menu has rename, "Make admin" or "Remove admin", and remove (issue #122, 9 Dec 2026). There is no "Add from Circle" here: people come in when they open Whiteboard, or when an owner adds them to a board from the Circle (issue #163).
-- **Rules.** A person joins the list on their first visit, linked to their Pana user; or an owner or an admin adds them earlier to a board from the Circle with their Circle name, and they are linked on their first visit. Nobody is asked for a name. A person who joins on their first visit gets their name from the host's Circle, found by their email; if the Circle has no name for them or cannot be read, the name is made from the part of the email before the "@" ("camila.rojas@…" is "Camila Rojas"). A name the person already has is never replaced. The admin can rename anyone (issue #65, 9 Dec 2026). Each person is known by their Pana user. The email is only a hidden key for the first visit: a Circle entry has no Pana user, only a name and an email, so Whiteboard matches a person added from the Circle by email once, then knows them by their Pana user. If that email's person is already linked to another Pana user, the visit is refused with "Ask your admin". A person whose Pana email changes later stays the same person. Decided by Juan, 7 Dec 2026 (issue #14). Putting a person in a Group lets them create and own boards in it and see its boards that are not private. Removing a person takes them off every board and every Group, and the Host owner owns their boards. Any admin can mark a person as admin, and unmark or remove another admin; the Host owner is not a row of the list, so nobody can unmark or remove them. An admin who unmarks themself loses the admin's rights at once. Adding someone to the list does not share Whiteboard with them in Pana. Decided 7 Dec 2026.
-- **Groups.** The "Groups" part of the page lists the Groups, each with its name, how many people are in it and how many boards it has. Opening a Group shows its people and an "Add people" step with checkboxes from the People list. See "Groups" below.
-- **Access requests.** People who asked for access show first, in a section "<n> asking", oldest request first: their name, their note and when they asked. Adding the person to a Group answers the request and clears it; "Dismiss request" on the row says no, and the person can ask again later. See "Asking for access" below.
-- **Phones.** On a phone the page is read-only, like the board list (see 6.11).
-- **Who.** Only admins open the page, and every admin sees and changes all of it. Everyone else sees people only as the picker in the members panel, where owners also see the host's Circle by name (never the email).
+- **What it is.** The Host's own dialog for the trick: the people Whiteboard knows, who is an Admin, and the Groups. Only the Host sees it. Redesigned 10 Dec 2026.
+- **How you use it.** The Host opens "People" from the More menu in the board list. At the top, three short steps say how someone new gets in: "1. Connect with them in your Circle in Pana. 2. Share Whiteboard with them: use the share button of this frame, or ask Pana in chat. 3. They appear here when they open Whiteboard, or when someone picks them for a board or a Group." The first row is the Host: their name, a Badge "Host · you", the line "Others see this name on boards.", and only Rename in the row's menu. With no name yet, the row says "Add your name". Each other row shows a name, the email under it in small text, the Groups the person is in as Badges, and a Badge "Admin" for an Admin. A person who has not opened Whiteboard yet has a Badge "Hasn't opened Whiteboard". The row's menu has rename, "Make Admin" or "Remove Admin", and "Remove from Whiteboard". A "Groups" button changes the same dialog to the Groups view, with a back button ("People"); there is never a dialog on top of the People dialog.
+- **Rules.** A person joins People on their first visit, linked to their Pana user, or earlier when someone picks them from the Circle; they are linked on their first visit. Nobody is asked for a name. A person who joins on their first visit gets their name from the Host's Circle, found by their email; if the Circle has no name for them or cannot be read, the name is made from the part of the email before the "@". A name the person already has is never replaced. Each person is known by their Pana user. The email is only a hidden key for the first visit. If that email's person is already linked to another Pana user, the visit is refused with "Ask the Host". "Remove from Whiteboard" asks first, then takes the person off every board and out of every Group, and makes the Host the Owner of their boards. Adding someone to People does not share Whiteboard with them in Pana.
+- **Who.** The Host only. Everyone else sees people only in the picker in "Who has access".
 - **Different from FigJam.** FigJam invites by email and has an organisation admin with seats. Whiteboard uses Pana users: no emails are typed and there are no seats.
-- **Depends on.** Reading the host's Circle (section 11, item 14). If it fails, people join the list only on their first visit.
+- **Depends on.** Reading the Host's Circle (section 11, item 14). If it fails, people join People only on their first visit.
 
 #### Groups
 
-- **What it is.** Named lists of people on the host. Each board belongs to one Group. Every Group member can create boards in it and sees its boards that are not private. A Group has no roles of its own. Decided 9 Dec 2026 (issue #73); built in step 15 (0.14.0). Group managers removed 10 Dec 2026 (issue #163).
-- **How you use it.** An admin opens the People page, then "Groups". "New Group" asks for a name. Opening a Group shows its people. "Add people" picks people from the People list with checkboxes; each row's menu has "Remove from Group". The Group's menu has rename and delete.
-- **Rules.** A Group name is 1 to 60 characters and unique on the host, ignoring case (proposed). A person can be in many Groups. Only people on the People list can be in a Group. Taking a person out of a Group gives their boards in it to the Host owner. A Group can be deleted only when it has no boards left, Trash included (proposed). Limits (proposed): 50 Groups per host, 200 people per Group. Adding a whole Group to a board in one step is not in this version (issue #80): owners add people one by one.
-- **Who.** Admins only: they create, rename and delete Groups and put people in them and take them out.
-- **Different from FigJam.** FigJam has teams inside an organisation, each with its own files and members, and paid seats. Whiteboard's Groups live on the one host, with no seats and no team files: a board belongs to one Group, the Group sees it unless it is private, and its owner still picks its members.
-
-#### Asking for access
-
-- **What it is.** A person who joins without access to anything is told how to get it, and can ask in one click. Decided 9 Dec 2026 (issue #81). It replaced the request to become a manager (issue #66).
-- **How you use it.** A person on the People list who is in no Group and has no boards opens Whiteboard. The board list says "You don't have access to any boards yet. Ask <admin's name> to add you." There is an optional note field ("Which team or client is this for?", up to 200 characters) and a button "Ask for access". Under it, a ready message with a "Copy" button: "Hi <admin's name>, I've opened Whiteboard. Can you add me to a Group so I can see and create boards?" After asking, the list says "Request sent to the admins." and the button cannot be pressed again until the request is answered or dismissed.
-- **Rules.** "your admin" stands in for the admin's name when the admin has no name yet. Whiteboard cannot message another person, so the ready message is copied, never sent. A person in a Group with no boards sees the normal empty-board hint instead. A person in no Group who already has boards (because an owner added them) sees their boards and a short line with the same "Ask for access" button above them. The request waits on the People page, where every admin sees it. Adding the person to any Group answers it. "Dismiss request" clears it, and the person may ask again. The request does not wake the host's Pana in this version (open question in section 11).
-- **Who.** A person in no Group asks. Admins answer.
-- **Different from FigJam.** FigJam's "Request access" asks a file's owner for one file. Whiteboard asks for a place in a Group, which then lets the person create boards.
+- **What it is.** Named sets of people on the Host's Pana. A board can belong to one Group; everyone in that Group then has access to it. A Group has no managers and no powers of its own. Redesigned 10 Dec 2026.
+- **How you use it.** The Host opens People, then "Groups". The view lists the Groups, each with its name and its avatar group ("Juan +5"). "New Group" asks for a name. Opening a Group shows its people. "Add people" picks people from People and the Host's Circle with checkboxes; each row has "Remove from Group". The Group's menu has rename and delete.
+- **Rules.** A Group name is 1 to 60 characters and unique on the Host's Pana, ignoring case (proposed). A person can be in many Groups. Adding a person to a Group gives them access to every board of the Group at once, with the Role each board gives the Group; taking them out removes the access that came only through the Group. Deleting a Group asks first and says how many boards will lose its access; its boards become "No group". Limits (proposed): 50 Groups per Host, 200 people per Group.
+- **Who.** The Host only. Any Collaborator can put their own board in any Group from "Who has access" or the New board dialog.
+- **Different from FigJam.** FigJam has teams inside an organisation, each with its own files and members, and paid seats. Whiteboard's Groups live on the one Host, with no seats and no team files: a Group only gives access to the boards that pick it.
 
 ### 6.8 Output
 
@@ -584,7 +565,7 @@ The MVP has no templates. Built-in templates, your own templates and inserting a
   - "Draw the onboarding flow." Pana draws shapes and arrows from a description.
   - "Start a vote on which ideas go first, 3 votes each." Pana starts a round (see 6.14). Later: "Which three won? Put them in a 'Next' section."
 - **Rules.**
-  - **Pana acts as you.** It has your role on that board and nothing more. If you are a viewer, it can only read and summarise. It creates boards only in a Group you are in, and adds only people from the People list. Through your Group it can read the Group's boards that are not private, as you can. It is not a member of the board.
+  - **Pana acts as you.** It has your role on that board and nothing more. If you are a viewer, it can only read and summarise. It creates boards as you, with "No group" unless you name one, and adds only people from People. As the Host or an Admin, it can read and change every board as you can. It is not a member of the board.
   - **Pana asks before deleting.** It tells you in chat what it would delete and waits for your yes.
   - **Pana does not need to place things itself.** It can say which section new items go in, or leave it out; Whiteboard lays them out in a neat grid inside that section, below what is already there, growing it if needed, or beside the board's content. It can move existing items into a section the same way, which is how it groups stickies.
   - **Changes land all at once.** What Pana adds appears in one step. Everyone sees it about one second later, with a soft glow on the new items that fades after about 2 seconds. To take it back, ask your Pana to undo its last change: it remembers what it added and removes it in one step, without asking again.
@@ -614,7 +595,7 @@ The meeting of 4 Dec made this a requirement: Whiteboard must feel smooth, not l
 - **How you use it.** Open Whiteboard on your phone. Whiteboard shows the phone view by itself when it detects a touch screen without a mouse. A banner says "Best on a computer".
 - **What you can do.** Open the board list and a board, pan with one or two fingers, pinch to zoom, use "Fit", and open links.
 - **Opening a board.** A board opens where its text can be read: never below 50%. If the whole board fits at 50% or closer, it opens fitted, as on a computer. If not, it opens at 50% on the top-left part of the board, and you pinch out or press "Fit" to see the rest.
-- **What you cannot do.** Anything that changes the board. The board list offers no changes either: no "New board", no Trash, and no rename, duplicate or delete on a card. An admin can open the People page, read-only. An admin or a Group member with no boards is told to open Whiteboard on a computer to make one. A person in no Group sees the access message, but asks from a computer. The full phone view comes in Phase 2.
+- **What you cannot do.** Anything that changes the board. The board list offers no changes either: no "New board", no Trash, no People, and no rename, duplicate or delete on a card. A person with no boards is told to open Whiteboard on a computer to make one. The full phone view comes in Phase 2.
 - **Rules.** A tablet with a mouse or trackpad gets the full editor.
 
 ### 6.12 Languages, themes and access for everyone
@@ -662,11 +643,11 @@ Moved from Phase 2 into the MVP on 7 Dec 2026. In the FigJam design review Camil
   - **One round at a time per board.** While a round runs, the "Vote" button shows a small dot and its tooltip says "A vote is running". Its label stays "Vote", so the toolbar does not move. Other boards are not affected.
   - **Votes per person.** 3 unless the starter changes it, from 1 to 20.
   - **Time limit.** 3 minutes unless the starter changes it, from 1 to 60 minutes, or "No time limit". Everyone sees the time left in the voting bar, for example "2:41 left", in a big clock of its own. In the last 10 seconds the bar turns to the warning colour and the clock to red. At zero the bar says "Time is up", the round ends by itself and the results show for everyone within a few seconds. There is no sound, because a trick cannot play one yet (see 11, fact 4). Added on 8 Dec 2026 (step 14). The time cannot be paused or extended during a round; that comes with the shared timer in Phase 2.
-  - **Ending when everyone has voted** (9 Dec 2026, #135). When everyone on the board has used all their votes, the bar says "Everyone has voted. Closing in 10 s" and counts down, and then the round ends by itself, timed or not. The 10 seconds let a last vote still be moved; taking a vote back stops the countdown. Someone on the phone view does not count, because they cannot vote, and neither does a Group member who only views the board (issue #163). Someone who opens the board during those 10 seconds does not stop it.
-  - **Who ends it.** The person who started the round, the board's owner or the admin can end it before the time is up. A round with no time limit stays open until one of them ends it, or until everyone has voted.
-  - **Who votes.** Every member of the board, viewers included. A Group member who only views the board through its Group does not vote. Panas do not vote.
+  - **Ending when everyone has voted** (9 Dec 2026, #135). When everyone on the board has used all their votes, the bar says "Everyone has voted. Closing in 10 s" and counts down, and then the round ends by itself, timed or not. The 10 seconds let a last vote still be moved; taking a vote back stops the countdown. Someone on the phone view does not count, because they cannot vote. Someone who opens the board during those 10 seconds does not stop it.
+  - **Who ends it.** The person who started the round, the board's Owner, the Host or an Admin can end it before the time is up. A round with no time limit stays open until one of them ends it, or until everyone has voted.
+  - **Who votes.** Everyone on the board, viewers included. Panas do not vote.
   - **Phones.** View-only, as everywhere in the MVP. Voting on a phone comes in Phase 2.
-- **Who.** Editor starts a round. The starter, the owner or the admin ends it. Every member votes; a Group member who only views does not.
+- **Who.** Editor starts a round. The starter, the Owner, the Host or an Admin ends it. Everyone votes.
 - **Different from FigJam.** Same idea as FigJam's voting session, with a time limit too, but without voting with stamps.
 
 #### Voting mode
@@ -688,7 +669,7 @@ Moved from Phase 2 into the MVP on 7 Dec 2026. In the FigJam design review Camil
 - **How you use it.** When the round ends, each element shows its total. The winner, the element with the most votes, gets a green wash, a thick solid green frame and a star next to its total; when several tie for the most votes, they all win. Every other element keeps a plain total. The bar names the winner, for example "Winner: Ship the mobile view", with up to three ideas when they tie. Click "Clear results" to remove the results. Changed 9 Dec 2026 (#135): before, the three highest totals got a dashed green frame.
 - **Rules.**
   - **Hidden while the round runs.** Nobody sees other people's votes or any running totals, so nobody follows the crowd.
-  - **Names are never shown.** Nobody, not even the owner or the admin, sees in Whiteboard who voted for what. Whiteboard stores each vote with its voter, to count votes left and to stop double counting. As with everything on the board, the admin could read that from the host's data (see 3).
+  - **Names are never shown.** Nobody, not even the Owner, the Host or an Admin, sees in Whiteboard who voted for what. Whiteboard stores each vote with its voter, to count votes left and to stop double counting. As with everything on the board, the Host could read that from the Host's Pana (see 3).
   - **Results stay on the board** until someone who can edit clears them, or a new round starts. Undo does not touch votes.
   - **A PNG export** taken after the round shows the totals, without the green winner marks (0.15.5).
   - **Pana** can read the results once the round has ended, for example to put the winners in a section (see 6.9).
@@ -837,7 +818,7 @@ Whiteboard does not connect to the Figma API, does not read FigJam's own `.jam` 
 | Reading FigJam's `.jam` files ("Save local copy") or FigJam data copied to the clipboard | Figma says the format is private and may change, and its terms forbid reverse engineering it. Open-source readers do not handle stickies, arrows or tables. Decided on 4 Dec 2026. |
 | Any Figma API connection, and a FigJam plugin that exports boards | Decided on 4 Dec 2026. Import goes through Pana from PDF and CSV instead. |
 | Copying FigJam's look or design tokens | Whiteboard uses the Pana design system only. Decided on 4 Dec 2026. |
-| Public links, open sessions, anonymous visitors, password links | Pana has no public route. Guests need their own Pana. This is an ask to the platform team, not something the trick can do. |
+| Public links, open sessions, anonymous visitors, password links | Pana has no public route. Collaborators need their own Pana. This is an ask to the platform team, not something the trick can do. |
 | Audio chat and live captions | Needs a live connection that Pana does not offer to tricks. People are in a call anyway. |
 | Timer music and volume control | Decoration. Sound from a trick is also untested. |
 | Video and GIF files on the board | Heavy files, little use in our workshops. |
@@ -1093,12 +1074,12 @@ This is the full inventory from the six tutorial videos and from Figma's help pa
 
 | FigJam feature | Phase |
 |---|---|
-| Invite by email | MVP, by Pana user: the admin shares Whiteboard in Pana, owners pick people from the People list |
-| View and edit permissions | MVP (owner, editor and viewer, plus the admin) |
+| Invite by email | MVP, by Pana user: the Host shares Whiteboard in Pana, Owners pick people from People and the Host's Circle |
+| View and edit permissions | MVP (Owner, Editor and Viewer, plus the Host and Admins; a board's Group gets one Role) |
 | Transfer ownership of a board | MVP (owner or admin) |
 | Trash for deleted boards | MVP (15 days) |
 | File list, rename, new board | MVP |
-| Ask to edit | 2 † (asking for access to Whiteboard itself is in step 15) |
+| Ask to edit | 2 † |
 | Folders | 2 |
 | Teams | Groups, step 15 (0.14.0); before or after the pilot, Juan decides |
 | Starred boards, board search | 2 † |
@@ -1106,7 +1087,7 @@ This is the full inventory from the six tutorial videos and from Figma's help pa
 | Anyone with the link, passwords | No |
 | Embed a board elsewhere | No |
 | Seats, plans | No |
-| Admin controls | MVP (People list); Groups and several admins in step 15; the People page, private boards and no Group managers with issue #163 |
+| Admin controls | MVP: the Host's People dialog, Admins and Groups (redesigned 10 Dec 2026) |
 
 ### AI
 
@@ -1148,18 +1129,18 @@ This is the full inventory from the six tutorial videos and from Figma's help pa
 | 2 | Which keyboard keys reach the trick | Tool shortcuts, Space-drag, undo and redo keys | Use other keys, or buttons only. |
 | 3 | A trick can read the clipboard on paste | Paste from other apps; Phase 3 "import a list as stickies" | Paste only works inside Whiteboard; lists go through Pana in chat. |
 | 4 | A trick can play a sound | Timer sound at zero (Phase 2) | The timer flashes only. |
-| 5 | The caller's identity holds in real use | Every role check, the member list, "who is here" | Pana confirmed from its server code that the host's Whiteboard gets the caller's Pana user id and email, set by the server. Still to see live: a guest who also has their own Whiteboard, and the values staying the same over several days. First build step. |
+| 5 | The caller's identity holds in real use | Every role check, the member list, "who is here" | Pana confirmed from its server code that the host's Whiteboard gets the caller's Pana user id and email, set by the server. Still to see live: a Collaborator who also has their own Whiteboard, and the values staying the same over several days. First build step. |
 | 6 | Asking for news once a second holds with about 20 people on the host's Pana | Live changes, who is here, selection lock | Updates slow down for everyone. Project gate. |
 | 7 | A trick can store and serve image files, and how large | Images, image as section background | Images stay out. |
 | 8 | A trick's back end can fetch outside web pages | Link preview cards | A pasted address stays a plain link. |
 | 9 | How a trick can notify a person | Mentions, comment notifications | People only see mentions when they open the board. |
 | 10 | How much storage a trick may use | Version history, images, Trash | Fewer snapshots, smaller limits, shorter Trash. |
 | 11 | Pana rebuilds a FigJam board well from its PDF and CSV | Phase 3 import | Pana imports stickies and tables from CSV only; layout is rebuilt by hand. |
-| 12 | Whether a guest's change also wakes the host's Pana, which would cost the host tokens | Cost of busy boards | Ask the platform team. |
+| 12 | Whether a Collaborator's change also wakes the host's Pana, which would cost the host tokens | Cost of busy boards | Ask the platform team. |
 | 13 | A trick's back end can list the shares its person accepted and call a shared Whiteboard through Pana's local share route | One list of own and shared boards (Phase 2) | Shared boards stay in their own sidebar entries. Ask the platform team for a documented call. |
-| 14 | The host's Whiteboard can read the host's Circle with `get_circle` on the Circle trick | The Circle people offered in the members panel | People join the list only on their first visit, and the members panel offers only the People list. Pana confirmed the call from code on 7 Dec 2026; it is local only and not documented for tricks, so it can change. |
+| 14 | The host's Whiteboard can read the host's Circle with `get_circle` on the Circle trick | The Circle people offered in "Who has access" and in Groups | People join People only on their first visit, and the pickers offer only People. Pana confirmed the call from code on 7 Dec 2026; it is local only and not documented for tricks, so it can change. |
 
-The caller's name is settled: Pana gives a trick the caller's id and email, not a name or an avatar. Names come from the People list: the Circle name, or a name made from the email when the Circle has none (issue #65).
+The caller's name is settled: Pana gives a trick the caller's id and email, not a name or an avatar. Names come from People: the Circle name, or a name made from the email when the Circle has none (issue #65).
 
 ### Details the writer filled in (marked "proposed")
 
@@ -1172,10 +1153,10 @@ Juan did not decide these in the session. Each is a default that can be changed.
 - The table tool has a button but no key.
 - Duplicating a board does not copy its members.
 - Changes made while the host is offline wait in the browser and are sent later.
-- The admin types their own display name once, in the People list. Everyone else's name is their Circle name, or a name made from their email; the admin can rename them.
-- A Group name is 1 to 60 characters, unique ignoring case; at most 50 Groups per host and 200 people per Group.
-- A Group can be deleted only when it has no boards; boards do not move between Groups.
-- Removing a person from the People list gives their boards to the Host owner. If their Pana share is still there and they open Whiteboard again, they are back on the list with no boards and in no Group.
+- The Host types their own display name once, in the People dialog. Everyone else's name is their Circle name, or a name made from their email; the Host can rename them.
+- A Group name is 1 to 60 characters, unique ignoring case; at most 50 Groups per Host and 200 people per Group.
+- A duplicate has "No group".
+- If a removed person's Pana share is still there and they open Whiteboard again, they are back in People with no access.
 - "Ask your Pana to undo its last change" removes what it added without asking again, because you asked for it.
 - "Import a CSV or a list as stickies" lays the stickies out in a grid.
 - In a table cell, Tab moves to the next cell; list lines there are indented with the formatting bar.
@@ -1188,8 +1169,7 @@ Juan did not decide these in the session. Each is a default that can be changed.
 - The exact fonts. Earlier notes name Zodiak, Inter and JetBrains Mono; the design system's Type tokens are the source and have not been read in detail.
 - Whether Ramírez's side agrees with importing through Pana from PDF and CSV, instead of the Figma API import they proposed and offered to own.
 - Who builds what, if the build is shared with Ramírez's side.
-- Whether Groups (step 15) ships before the pilot or after it. Juan decides.
-- Whether an access request should also wake the host's Pana (`/_api/notify`) so the admin hears about it in chat. It costs the host tokens (section 11, item 12). Off in the first version.
+- Whether the new people and Groups model (step 17) ships before the pilot or after it. The design review of 10 Dec 2026 aimed to invite the whole team on 11 Dec. Juan decides.
 - Which Pana is the company host: a new company Pana, or Adolfo's for now (FigJam design review, 7 Dec 2026).
 - The name Whiteboard must be checked for trademarks before it is shared outside the team.
 
@@ -1228,4 +1208,5 @@ This document says what Whiteboard does for the person using it. The removed fil
 - The planning meeting with Ramírez's side on 4 Dec 2026, 2:30pm (Granola notes, "Whiteboard project planning").
 - Juan's decisions in the two sessions of 4 Dec 2026.
 - The FigJam design review with Camila, Adolfo and Ramírez on 7 Dec 2026, 2:45pm (Granola notes, "UnSaaScribe design review: FigJam"), and Juan's decisions on it in a question-by-question session the same day: the selection lock, one company host, the admin and owner roles, Publish and Collaborate, voting in the MVP, and templates out of the MVP.
+- The second FigJam design review with Camila, Adolfo and Ramírez on 10 Dec 2026, 1:30pm (Granola notes, "(Hold) UnSaaScribe design review 2: FigJam"), and Juan's decisions on it in a question-by-question session the same day: the new people, access and roles model in section 3.
 - Ramírez's FigJam board "Figjam on Pana", read on 4 Dec 2026, and Juan's decisions on what it showed: nested lists, copy between boards, the three helps in 6.13 and Shift plus 1 moved into the MVP; pen and `.jam` reading unchanged.
