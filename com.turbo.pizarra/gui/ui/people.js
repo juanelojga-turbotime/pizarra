@@ -1,21 +1,23 @@
 // People, the Host's own screen (whiteboard-frontend.md, section 15; step 17).
 // Dialog or BottomSheet from the More menu of the board list, the Host only.
-// Each later step swaps the body and the footer, never a Dialog on top:
+// Each later step swaps the body and the footer, never a Dialog on top
+// (issue #184): the header names the step, with a back arrow after the list.
 // - the list: the three sharing steps, then "People (n)": the Host's row first
 //   ("Host · you", Rename only), then one row per person: name, the email as a
 //   second line (the one place the email shows, to tell two people apart), the
 //   person's Groups as small Badges, an "Admin" Badge, "Hasn't opened
-//   Whiteboard" with a share hint, and a Dropdown with Rename, Make Admin or
-//   Remove Admin, and Remove from Whiteboard (asks first).
+//   Whiteboard" with a share hint, and a Dropdown with Rename (a name field in
+//   the row), Make Admin or Remove Admin, and Remove from Whiteboard (asks
+//   first, as a step of the same Dialog).
 // - "Groups": the body is swapped for the Groups view (ui/groups.js).
 // There is no "Add from Circle" step: people join on their first visit, or when
 // someone picks them from the Circle for a board or a Group.
 // Calls name people by their person id. Nobody types an email.
 import { h, spinner } from './dom.js';
 import { icon } from '../icons.js';
-import { initials } from '../format.js';
-import { askName, openPanel } from './panel.js';
-import { confirmAction } from './confirm.js';
+import { initial } from '../format.js';
+import { openPanel } from './panel.js';
+import { confirmStep, nameForm } from './steps.js';
 import { toast, toastError } from './notices.js';
 import { MAX_DISPLAY_NAME } from '../limits.js';
 import { openGroupsView } from './groups.js';
@@ -25,7 +27,7 @@ function avatar(name, key, color) {
   const c = color || (key ? baseColor(key) : '');
   const tint = c ? ` board-who__avatar board-who__avatar--${c}` : '';
   return h('span', { className: `pana-avatar pana-avatar--sm${tint}`, 'aria-hidden': 'true' },
-    h('span', { className: 'pana-avatar__initials' }, initials(name)));
+    h('span', { className: 'pana-avatar__initials' }, initial(name)));
 }
 
 // Whether the People dialog is offered: the Host only, never on a phone.
@@ -85,13 +87,15 @@ export function openPeople({ t, api, hostName = '', onChanged }) {
   const body = h('div', { className: 'people' });
   const groupsBtn = h('button', { type: 'button', className: 'pana-button pana-button--secondary people-groups' },
     icon('user-group', 'pana-icon pana-icon--sm'), t('people.groups'));
-  const panel = openPanel({ title: t('people.title'), body, footer: [groupsBtn], t, form: false, width: 560 });
+  const panel = openPanel({ title: t('people.title'), body, footer: [groupsBtn], t, form: false, width: 560,
+    height: 'fixed' });
   const footer = groupsBtn.parentElement;
   let people = [];
   let groupsOf = {};
   let layers = [];
   let name = hostName || '';
-  let step = 'list';
+  let step = 'list'; // 'list', 'confirm' (a question in the list's place) or 'groups'
+  let editing = null; // the row whose name field is open: 'host' or a person id
   let groupsView = null;
 
   // host_only: no longer the Host (an old tab): People closes, the list reloads.
@@ -111,34 +115,44 @@ export function openPeople({ t, api, hostName = '', onChanged }) {
         api.listGroups().catch(() => ({ groups: [] }))]); // the badges are a help, not a must
       people = list.people || [];
       groupsOf = groupsByPerson(people, reply.groups || []);
-      if (step === 'list') render();
+      if (step === 'list' && editing === null) render(); // never under an open name field
     } catch (err) {
       failed(err);
     }
   }
 
+  // Back to the list after a step in its place (a question, a name field).
+  function backToList(focusSel) {
+    step = 'list';
+    editing = null;
+    panel.setTitle(t('people.title'));
+    panel.setBack(null);
+    footer.replaceChildren(groupsBtn);
+    render();
+    if (focusSel) body.querySelector(focusSel)?.focus();
+  }
+
+  // Rename: a name field in the row itself, never a Dialog on top (issue #184).
   function renameHost() {
-    askName({ t, title: t('people.adminNameTitle'), label: t('people.name'), value: name,
-      submitLabel: t('common.save'), maxLength: MAX_DISPLAY_NAME, helper: t('people.adminHelp'),
-      async onSubmit(value) {
-        await api.setAdminName(value);
-        name = value;
-        toast(t('members.nameSaved'));
-        onChanged?.();
-        if (step === 'list') render();
-      },
-      onError: (err) => failed(err) });
+    editing = 'host';
+    render();
   }
 
   function rename(p) {
-    askName({ t, title: t('people.renameTitle'), label: t('people.name'), value: p.display_name,
-      submitLabel: t('common.save'), maxLength: MAX_DISPLAY_NAME,
-      async onSubmit(value) {
-        await api.setPerson(p.id, value);
-        await load();
-        onChanged?.();
-      },
-      onError: (err) => failed(err) });
+    editing = p.id;
+    render();
+  }
+
+  function renameForm(row, { value, label, helper, save, after }) {
+    return h('li', { className: 'pana-list__item steps-name-row', 'data-row': row },
+      nameForm({ t, panel, label, value, maxLength: MAX_DISPLAY_NAME, submitLabel: t('common.save'),
+        helper, save, failed,
+        onDone: (saved) => {
+          editing = null;
+          if (saved) after?.();
+          render();
+          body.querySelector(`[data-row="${row}"] .people-more`)?.focus();
+        } }));
   }
 
   async function setAdmin(p, on) {
@@ -151,11 +165,14 @@ export function openPeople({ t, api, hostName = '', onChanged }) {
     await load();
   }
 
+  // "Remove from Whiteboard" asks first, as a step in the list's place.
   async function remove(p) {
     const who = nameOf(p);
-    const yes = await confirmAction({ t, title: t('people.removeTitle', { name: who }), text: t('people.removeConfirm'),
-      confirmLabel: t('people.removeFromWb'), destructive: true });
-    if (!yes) return;
+    step = 'confirm';
+    clearLayers();
+    const yes = await confirmStep({ t, panel, body, footer, title: t('people.removeTitle', { name: who }),
+      text: t('people.removeConfirm'), confirmLabel: t('people.removeFromWb') });
+    if (!yes) { backToList(`[data-row="${p.id}"] .people-more`); return; }
     try {
       await api.removePerson(p.id);
       toast(t('people.removed', { name: who }));
@@ -163,11 +180,14 @@ export function openPeople({ t, api, hostName = '', onChanged }) {
     } catch (err) {
       failed(err);
     }
+    if (step !== 'confirm') return; // closed meanwhile (host_only)
+    backToList();
+    groupsBtn.focus();
     await load();
   }
 
   function moreButton(label, items, onPick) {
-    const more = h('button', { type: 'button', className: 'pana-button pana-button--ghost pana-icon-button',
+    const more = h('button', { type: 'button', className: 'pana-button pana-button--ghost pana-icon-button people-more',
       'aria-label': label }, icon('more-horizontal', 'pana-icon pana-icon--sm'));
     const menu = window.PanaMenu?.attach(more, items, onPick, { align: 'end' });
     if (menu?.el) { panel.el.append(menu.el); layers.push(menu.el); }
@@ -176,12 +196,21 @@ export function openPeople({ t, api, hostName = '', onChanged }) {
 
   // The Host's row: always first, "Host · you", Rename only.
   function hostRow() {
+    if (editing === 'host') {
+      return renameForm('host', { value: name, label: t('people.name'), helper: t('people.adminHelp'),
+        async save(value) {
+          await api.setAdminName(value);
+          name = value;
+          toast(t('members.nameSaved'));
+          onChanged?.();
+        } });
+    }
     const title = name
       ? h('span', { className: 'pana-list__title' }, name)
       : h('span', { className: 'pana-list__title' },
         h('button', { type: 'button', className: 'pana-link people-admin__add' }, t('people.addYourName')));
     title.querySelector('button')?.addEventListener('click', renameHost);
-    return h('li', { className: 'pana-list__item people-admin' },
+    return h('li', { className: 'pana-list__item people-admin', 'data-row': 'host' },
       h('span', { className: 'pana-list__start' }, avatar(name || t('members.adminNoName'), 'admin')),
       h('span', { className: 'pana-list__content' }, title,
         h('span', { className: 'pana-list__description' }, t('people.adminHelp'))),
@@ -190,29 +219,37 @@ export function openPeople({ t, api, hostName = '', onChanged }) {
         moreButton(t('members.moreFor', { name: name || t('people.you') }), hostMenuItems(t), renameHost)));
   }
 
-  // The person's Groups as small Badges.
-  function groupBadges(names) {
-    if (!names?.length) return null;
-    return h('span', { className: 'people-group-badges' },
-      names.map((n) => h('span', { className: 'pana-badge pana-badge--sm' }, n)));
+  // A line of small Badges under the email: "Hasn't opened Whiteboard" first,
+  // then the person's Groups. Not in the row's end, where it squeezed the
+  // email onto three lines in a narrow panel (issue #184, item 20).
+  function badgeLine(p, names) {
+    const badges = [];
+    if (!p.joined) badges.push(h('span', { className: 'pana-badge pana-badge--sm people-not-joined' }, t('people.notJoined')));
+    for (const n of names || []) badges.push(h('span', { className: 'pana-badge pana-badge--sm' }, n));
+    return badges.length ? h('span', { className: 'people-group-badges' }, badges) : null;
   }
 
   function row(p) {
     const who = nameOf(p);
+    if (editing === p.id) {
+      return renameForm(p.id, { value: p.display_name || '', label: t('people.renameLabel', { name: who }),
+        save: (value) => api.setPerson(p.id, value),
+        after: () => { load(); onChanged?.(); } });
+    }
     const actions = { rename: () => rename(p), remove: () => remove(p),
       admin: () => setAdmin(p, true), unadmin: () => setAdmin(p, false) };
     const more = moreButton(t('members.moreFor', { name: who }), personMenuItems(t, p),
       (value) => actions[value]?.());
     const line = personLine(t, p);
-    return h('li', { className: `pana-list__item members-row${p.joined ? '' : ' pana-list__item--wrap'}` },
+    return h('li', { className: `pana-list__item members-row${p.joined ? '' : ' pana-list__item--wrap'}`,
+      'data-row': p.id },
       h('span', { className: 'pana-list__start' }, avatar(who, null, p.color)),
       h('span', { className: 'pana-list__content' },
         h('span', { className: 'pana-list__title' }, who),
         line ? h('span', { className: 'pana-list__description' }, line) : null,
-        groupBadges(groupsOf[p.id])),
+        badgeLine(p, groupsOf[p.id])),
       h('span', { className: 'pana-list__end members-row__end' },
         p.admin ? h('span', { className: 'pana-badge pana-badge--purple pana-badge--sm' }, t('people.adminBadge')) : null,
-        p.joined ? null : h('span', { className: 'pana-badge pana-badge--sm' }, t('people.notJoined')),
         more));
   }
 
@@ -232,10 +269,8 @@ export function openPeople({ t, api, hostName = '', onChanged }) {
   function showList() {
     groupsView?.leave();
     groupsView = null;
-    step = 'list';
     delete panel.el.dataset.purpose;
-    footer.replaceChildren(groupsBtn);
-    render();
+    backToList();
     groupsBtn.focus();
     load();
   }

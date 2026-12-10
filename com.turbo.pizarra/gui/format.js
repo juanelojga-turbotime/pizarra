@@ -17,11 +17,8 @@ export function percent(zoom, lang) {
   return new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 0 }).format(zoom);
 }
 
-// One or two letters for an Avatar.
-export function initials(name) {
-  const words = String(name || '').trim().split(/[\s@._-]+/).filter(Boolean);
-  if (!words.length) return '?';
-  const first = [...words[0]][0] || '';
-  const second = words.length > 1 ? [...words[1]][0] || '' : '';
-  return (first + second).toUpperCase();
+// The person's initial for an Avatar: one letter, the same in every place
+// (People rows, Who has access, Groups, board cards, Who is here; issue #184).
+export function initial(name) {
+  return ([...String(name || '').trim()][0] || '?').toUpperCase();
 }

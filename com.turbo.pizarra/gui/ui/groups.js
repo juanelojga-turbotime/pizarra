@@ -1,21 +1,22 @@
 // The Groups view inside People, the Host's only (whiteboard-frontend.md,
 // section 15; step 17). It swaps the People Dialog's body and footer, never a
-// Dialog on top (issue #24):
-// - Groups: a back Button ("People"), "Groups" and a List of the Groups by
-//   name: name, a small AvatarGroup of its people ("Juan +5") and "{n} people".
-//   "New Group" in the footer; a Dropdown per Group with Rename and Delete,
-//   which says first how many boards lose the Group's access. A Group can
-//   always be deleted.
-// - One Group: a back Button ("Groups"), its name, its people by name, each
-//   with "Remove from Group" (asks first), and "Add people" in the footer.
+// Dialog on top (issues #24 and #184). The Dialog's one header row names the
+// step, with a back arrow to the step before:
+// - Groups (back to People): a List of the Groups by name: name, a small
+//   AvatarGroup of its people ("Juan +5") and "{n} people". "New Group" in the
+//   footer turns into a name field there; a Dropdown per Group with Rename (a
+//   name field in the row) and Delete, which asks first, as a step, how many
+//   boards lose the Group's access. A Group can always be deleted.
+// - One Group (back to Groups; the title is its name): its people by name,
+//   each with "Remove from Group" (asks first, as a step), and "Add people" in
+//   the footer.
 // - Add people: People minus those already in the Group, then the Host's
 //   Circle people not yet in People, a search field, a checkbox per person and
 //   one "Add" (one add_group_person with person ids and Circle keys).
 import { h, newId, spinner } from './dom.js';
 import { icon } from '../icons.js';
-import { initials } from '../format.js';
-import { textField } from './panel.js';
-import { confirmAction } from './confirm.js';
+import { initial } from '../format.js';
+import { confirmStep, nameForm } from './steps.js';
 import { errorText, toast, toastError } from './notices.js';
 import { MAX_GROUP_NAME } from '../limits.js';
 import { memberRow as avatarsOf } from './list.js';
@@ -83,7 +84,7 @@ export function splitPicked(ids) {
 function avatar(name, color) {
   const tint = color ? ` board-who__avatar board-who__avatar--${color}` : '';
   return h('span', { className: `pana-avatar pana-avatar--sm${tint}`, 'aria-hidden': 'true' },
-    h('span', { className: 'pana-avatar__initials' }, initials(name)));
+    h('span', { className: 'pana-avatar__initials' }, initial(name)));
 }
 
 // openGroupsView({t, api, panel, body, footer, onBack, onChanged}) -> {leave()}.
@@ -95,8 +96,9 @@ export function openGroupsView({ t, api, panel, body, footer, onBack = null, onC
   const nameOf = (p) => p.display_name || t('members.noName');
   let groups = [];
   let layers = [];
-  let step = 'groups';
+  let step = 'groups'; // 'groups', 'group', 'add' or 'confirm' (a question in the view's place)
   let openId = null; // the Group whose step is open
+  let renaming = null; // the Group whose row holds a name field
   let left = false;
 
   function clearLayers() {
@@ -112,11 +114,10 @@ export function openGroupsView({ t, api, panel, body, footer, onBack = null, onC
     return more;
   }
 
-  function backButton(label, onClick) {
-    const back = h('button', { type: 'button', className: 'pana-button pana-button--ghost people-back' },
-      icon('arrow-left-01', 'pana-icon pana-icon--sm'), label);
-    back.addEventListener('click', onClick);
-    return back;
+  // The header row: the step's title and a back arrow to the step before.
+  function setHead(title, back, backTo) {
+    panel.setTitle(title);
+    panel.setBack(back, t('common.backTo', { name: backTo }));
   }
 
   const current = () => groups.find((g) => g.id === openId) || null;
@@ -128,14 +129,14 @@ export function openGroupsView({ t, api, panel, body, footer, onBack = null, onC
       if (left) return;
       // Only the Groups step is drawn from this list. On a Group or on "Add
       // people" the person stays where they are, and the error shows in a Toast.
-      if (step === 'groups') body.replaceChildren(...head(), errorBanner(err));
+      if (step === 'groups') body.replaceChildren(errorBanner(err));
       else failed(err);
       return;
     }
     if (left) return;
     // Deleted meanwhile: back to the Groups, with their footer.
     if (step === 'group' && !current()) { showGroups(); return; }
-    if (step === 'groups') renderGroups();
+    if (step === 'groups' && renaming === null) renderGroups(); // never under an open name field
     else if (step === 'group') renderGroup();
   }
 
@@ -146,22 +147,31 @@ export function openGroupsView({ t, api, panel, body, footer, onBack = null, onC
           h('div', { className: 'pana-banner__description' }, errorText(t, err)))));
   }
 
-  function head() {
-    return [onBack ? backButton(t('people.title'), onBack) : null,
-      h('h3', { className: 'members-heading' }, t('groups.title'))].filter(Boolean);
+  function groupsHead() {
+    setHead(t('groups.title'), onBack, t('people.title'));
   }
 
   // ---- Groups ---------------------------------------------------------------
 
+  // "New Group": the footer turns into a name field with Create and Cancel.
   function newGroupButton() {
     const btn = h('button', { type: 'button', className: 'pana-button pana-button--primary groups-new' },
       icon('add-01', 'pana-icon pana-icon--sm'), t('groups.new'));
-    btn.addEventListener('click', () => nameForm({ value: '', submitLabel: t('groups.create'),
-      async save(name) {
-        const { group } = await api.createGroup(name);
-        toast(t('groups.created', { name: group.name }));
-        openId = null;
-      } }));
+    btn.addEventListener('click', () => {
+      footer.replaceChildren(nameForm({ t, panel, label: t('groups.name'), maxLength: MAX_GROUP_NAME,
+        submitLabel: t('groups.create'), failed,
+        async save(name) {
+          const { group } = await api.createGroup(name);
+          toast(t('groups.created', { name: group.name }));
+        },
+        onDone: (saved) => {
+          if (left || step !== 'groups') return; // a slow save must not undo a Group's footer
+          groupsFooter();
+          if (saved) { onChanged?.(); load(); }
+          footer.querySelector('.groups-new')?.focus();
+        } }));
+      footer.hidden = false;
+    });
     return btn;
   }
 
@@ -170,76 +180,26 @@ export function openGroupsView({ t, api, panel, body, footer, onBack = null, onC
     footer.hidden = false;
   }
 
-  // The footer turns into a name field with "Create"/"Save" and "Cancel".
-  // name_taken shows under the field; other errors in a Toast.
-  function nameForm({ value, submitLabel, save }) {
-    const { field, input } = textField({ label: t('groups.name'), value, maxLength: MAX_GROUP_NAME, autofocus: true });
-    const status = h('p', { className: 'pana-field__status pana-field__status--error', hidden: true, id: newId('status') });
-    field.append(status);
-    const box = input.parentElement;
-    const submit = h('button', { type: 'submit', className: 'pana-button pana-button--primary' }, submitLabel);
-    const cancel = h('button', { type: 'button', className: 'pana-button pana-button--secondary' }, t('common.cancel'));
-    const form = h('form', { className: 'groups-name-form', novalidate: true, id: newId('form') }, field,
-      h('div', { className: 'groups-name-form__buttons' }, cancel, submit));
-    footer.replaceChildren(form);
-    footer.hidden = false;
-    panel.el.dataset.purpose = 'form'; // a click on the scrim must not lose the name
-    // Only while still on the Groups: a slow save must not undo a Group's footer.
-    const done = () => {
-      if (left || step !== 'groups') return;
-      delete panel.el.dataset.purpose;
-      groupsFooter();
-    };
-    cancel.addEventListener('click', done);
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(); }
-    });
-    input.addEventListener('input', () => {
-      status.hidden = true;
-      box.classList.remove('pana-text-input--error');
-      input.removeAttribute('aria-invalid');
-    });
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const name = input.value.trim();
-      if (!name) { input.focus(); return; }
-      if (submit.getAttribute('aria-busy')) return;
-      submit.setAttribute('aria-busy', 'true');
-      try {
-        await save(name);
-      } catch (err) {
-        submit.removeAttribute('aria-busy');
-        if (err?.code === 'name_taken') {
-          status.textContent = errorText(t, err);
-          status.hidden = false;
-          box.classList.add('pana-text-input--error');
-          input.setAttribute('aria-invalid', 'true');
-          input.setAttribute('aria-describedby', status.id);
-          input.focus();
-        } else {
-          failed(err);
-        }
-        return;
-      }
-      done();
-      onChanged?.();
-      await load();
-    });
-    setTimeout(() => { input.focus(); input.select(); }, 50);
-  }
-
+  // Delete asks first, as a step in the Groups' place.
   async function removeGroup(g) {
-    const yes = await confirmAction({ t, title: t('groups.deleteTitle', { name: g.name }), text: deleteWarning(t, g),
-      confirmLabel: t('groups.delete'), destructive: true });
-    if (!yes) return;
-    try {
-      await api.deleteGroup(g.id);
-      toast(t('groups.deleted', { name: g.name }));
-      onChanged?.();
-    } catch (err) {
-      failed(err);
+    step = 'confirm';
+    clearLayers();
+    const yes = await confirmStep({ t, panel, body, footer, title: t('groups.deleteTitle', { name: g.name }),
+      text: deleteWarning(t, g), confirmLabel: t('groups.delete') });
+    if (left) return;
+    if (yes) {
+      try {
+        await api.deleteGroup(g.id);
+        toast(t('groups.deleted', { name: g.name }));
+        onChanged?.();
+      } catch (err) {
+        failed(err);
+      }
+      if (left) return;
     }
-    await load();
+    showGroups();
+    if (yes) await load();
+    else body.querySelector(`[data-group="${g.id}"] .groups-more`)?.focus();
   }
 
   // A small AvatarGroup of the Group's people ("Juan +5"), names in the Tooltip.
@@ -257,14 +217,27 @@ export function openGroupsView({ t, api, panel, body, footer, onBack = null, onC
   }
 
   function groupRow(g) {
+    if (renaming === g.id) {
+      // Rename: a name field in the Group's own row (issue #184, item 17).
+      return h('li', { className: 'pana-list__item steps-name-row', 'data-group': g.id },
+        nameForm({ t, panel, label: t('groups.renameLabel', { name: g.name }), value: g.name, maxLength: MAX_GROUP_NAME,
+          submitLabel: t('common.save'), failed,
+          save: (name) => api.renameGroup(g.id, name),
+          onDone: (saved) => {
+            renaming = null;
+            if (left || step !== 'groups') return;
+            renderGroups();
+            body.querySelector(`[data-group="${g.id}"] .groups-more`)?.focus();
+            if (saved) { onChanged?.(); load(); }
+          } }));
+    }
     const more = moreButton(t('groups.moreFor', { name: g.name }), groupMenuItems(t), (value) => {
-      if (value === 'rename') {
-        nameForm({ value: g.name, submitLabel: t('common.save'), async save(name) { await api.renameGroup(g.id, name); } });
-      } else if (value === 'delete') removeGroup(g);
+      if (value === 'rename') { renaming = g.id; renderGroups(); } else if (value === 'delete') removeGroup(g);
     });
+    more.classList.add('groups-more');
     const count = g.count ?? (g.people || []).length;
     const row = h('li', { className: 'pana-list__item pana-list__item--wrap groups-row', tabindex: '0',
-      'aria-label': t('groups.openLabel', { name: g.name }) },
+      'aria-label': t('groups.openLabel', { name: g.name }), 'data-group': g.id },
     h('span', { className: 'pana-list__start' }, icon('user-group', 'pana-icon')),
     h('span', { className: 'pana-list__content' },
       h('span', { className: 'pana-list__title' }, g.name),
@@ -285,7 +258,8 @@ export function openGroupsView({ t, api, panel, body, footer, onBack = null, onC
 
   function renderGroups() {
     clearLayers();
-    body.replaceChildren(...head(),
+    groupsHead();
+    body.replaceChildren(
       groups.length
         ? h('ul', { className: 'pana-list pana-list--divided members-list', role: 'list', 'aria-label': t('groups.title') },
           groups.map(groupRow))
@@ -295,26 +269,35 @@ export function openGroupsView({ t, api, panel, body, footer, onBack = null, onC
   function showGroups() {
     step = 'groups';
     openId = null;
+    renaming = null;
     delete panel.el.dataset.purpose;
     groupsFooter();
     renderGroups();
-    body.querySelector('button, [tabindex]')?.focus();
+    (body.querySelector('[tabindex]') || panel.backButton())?.focus();
   }
 
   // ---- One Group ------------------------------------------------------------
 
+  // "Remove from Group" asks first, as a step in the Group's place.
   async function removePerson(g, p) {
-    const yes = await confirmAction({ t, title: t('groups.removeTitle', { name: nameOf(p), group: g.name }),
-      text: t('groups.removeConfirm'), confirmLabel: t('groups.remove'), destructive: true });
-    if (!yes) return;
-    try {
-      await api.removeGroupPerson(g.id, p.id);
-      toast(t('groups.removed', { name: nameOf(p), group: g.name }));
-      onChanged?.();
-    } catch (err) {
-      failed(err);
+    step = 'confirm';
+    clearLayers();
+    const yes = await confirmStep({ t, panel, body, footer, title: t('groups.removeTitle', { name: nameOf(p), group: g.name }),
+      text: t('groups.removeConfirm'), confirmLabel: t('groups.remove') });
+    if (left) return;
+    if (yes) {
+      try {
+        await api.removeGroupPerson(g.id, p.id);
+        toast(t('groups.removed', { name: nameOf(p), group: g.name }));
+        onChanged?.();
+      } catch (err) {
+        failed(err);
+      }
+      if (left) return;
     }
-    await load();
+    showGroup(g.id);
+    if (yes) await load();
+    else body.querySelector(`[data-person="${p.id}"] .groups-remove`)?.focus();
   }
 
   function personRow(g, p) {
@@ -322,7 +305,7 @@ export function openGroupsView({ t, api, panel, body, footer, onBack = null, onC
     const remove = h('button', { type: 'button', className: 'pana-button pana-button--secondary pana-button--sm groups-remove',
       'aria-label': `${t('groups.remove')}: ${who}` }, t('groups.remove'));
     remove.addEventListener('click', () => removePerson(g, p));
-    return h('li', { className: 'pana-list__item members-row' },
+    return h('li', { className: 'pana-list__item members-row', 'data-person': p.id },
       h('span', { className: 'pana-list__start' }, avatar(who, p.color)),
       h('span', { className: 'pana-list__content' },
         h('span', { className: 'pana-list__title' }, who),
@@ -334,9 +317,9 @@ export function openGroupsView({ t, api, panel, body, footer, onBack = null, onC
     const g = current();
     clearLayers();
     const people = [...(g.people || [])].sort(byName);
-    body.replaceChildren(backButton(t('groups.title'), showGroups),
+    setHead(g.name, showGroups, t('groups.title'));
+    body.replaceChildren(
       h('div', {},
-        h('h3', { className: 'members-heading' }, g.name),
         h('p', { className: 'members-hint members-hint--top' }, peopleCount(t, g.count ?? people.length)),
         people.length
           ? h('ul', { className: 'pana-list pana-list--divided members-list', role: 'list', 'aria-label': g.name },
@@ -354,7 +337,7 @@ export function openGroupsView({ t, api, panel, body, footer, onBack = null, onC
     footer.replaceChildren(add);
     footer.hidden = false;
     renderGroup();
-    body.querySelector('.people-back')?.focus();
+    panel.backButton()?.focus();
   }
 
   // ---- Add people -----------------------------------------------------------
@@ -376,9 +359,8 @@ export function openGroupsView({ t, api, panel, body, footer, onBack = null, onC
     const content = h('div', { className: 'people-circle' }, h('div', { className: 'members-loading' }, spinner(t('common.loading'))));
     const addBtn = h('button', { type: 'button', className: 'pana-button pana-button--primary groups-add-picked',
       'aria-disabled': 'true' }, t('people.addPicked'));
-    body.replaceChildren(backButton(g.name, () => showGroup(g.id)),
-      h('div', { className: 'groups-add-step' },
-        h('h3', { className: 'members-heading' }, t('groups.addTo', { group: g.name })), searchBox, content));
+    setHead(t('groups.addTo', { group: g.name }), () => showGroup(g.id), g.name);
+    body.replaceChildren(h('div', { className: 'groups-add-step' }, searchBox, content));
     footer.replaceChildren(addBtn);
     footer.hidden = false;
     search.focus();
@@ -453,8 +435,9 @@ export function openGroupsView({ t, api, panel, body, footer, onBack = null, onC
   // ---- Start ----------------------------------------------------------------
 
   groupsFooter();
-  body.replaceChildren(...head(), h('div', { className: 'members-loading' }, spinner(t('common.loading'))));
-  body.querySelector('button')?.focus();
+  groupsHead();
+  body.replaceChildren(h('div', { className: 'members-loading' }, spinner(t('common.loading'))));
+  panel.backButton()?.focus();
   load();
 
   return {
