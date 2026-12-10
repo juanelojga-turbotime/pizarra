@@ -29,6 +29,14 @@ test('language: the saved one wins over the browser, then browser, then English'
   assert.equal(pickLanguage([], null), 'en');
 });
 
+test('board list grid (issues #172, #174): new keys, and "Hosted by" is gone', () => {
+  for (const strings of [en, es, pt]) {
+    for (const key of ['list.emptyBoard', 'list.sharedWithNames', 'list.edited']) assert.ok(strings[key], key);
+    for (const key of ['list.hostedByYou', 'list.hostedBy', 'list.hostedByAdmin']) assert.equal(strings[key], undefined, key);
+    assert.match(strings['list.edited'], /^\p{Lu}/u, 'list.edited starts with a capital');
+  }
+});
+
 test('no string is empty', () => {
   for (const [key, value] of [...Object.entries(en), ...Object.entries(es)]) assert.ok(value.trim(), key);
 });

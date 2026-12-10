@@ -16,6 +16,10 @@
 //      row, in English, Spanish and Portuguese; the avatars in the person's
 //      colour; the More button as tall as "New board"; no shadow at rest,
 //      light and dark.
+//   7. The grid (issue #174): 3, 2 and 1 cards per row as the width shrinks;
+//      a long name ends in "…" with its full text as the hover title; an
+//      empty board says "Empty board"; no card says "Hosted by"; in English,
+//      Spanish and Portuguese, light and dark, on a computer and a phone.
 //   node tests/e2e/cards.mjs
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -256,6 +260,42 @@ try {
   await as('admin', 'event', 'set_language', { lang: '' });
   evalJs(`localStorage.removeItem('whiteboard.lang.v1'), true`);
   console.log('ok 6: one "Shared with" tooltip on the row, people colours, equal button heights, no shadow at rest');
+
+  // 7. The grid (issue #174).
+  const long = 'A very long board name that never fits on one line of a Board card in the grid';
+  await as('admin', 'event', 'create_board', { name: long, group_id: team });
+  const perRow = `getComputedStyle(${q('.list-cards')}).gridTemplateColumns.split(' ').length`;
+  const cut = (name) => `(() => { const e = ${card(name)}.querySelector('.list-card__title');
+    return e.scrollWidth > e.clientWidth && getComputedStyle(e).textOverflow === 'ellipsis' && e.title === ${JSON.stringify(name)}; })()`;
+  const placeholderWords = (name) => `${card(name)}.querySelector('.list-card__placeholder-text')?.textContent || ''`;
+  const hosted = `/Hosted by|Alojado por|Hospedado por|hosted by/.test(document.body.innerText)`;
+  for (const [lang, theme, empty, edited] of [['en', 'dark', 'Empty board', 'Edited'], ['es', 'light', 'Tablero vacío', 'Editado'],
+    ['pt', 'dark', 'Quadro vazio', 'Editado']]) {
+    await as('admin', 'event', 'set_language', { lang });
+    evalJs(`localStorage.removeItem('whiteboard.lang.v1'), true`);
+    for (const [width, height, phone, cols] of [[1280, 800, false, 3], [800, 900, false, 2], [390, 844, true, 1]]) {
+      ab('set', 'viewport', String(width), String(height));
+      ab('open', `${base}?as=admin&theme=${theme}${phone ? '&phone=1' : ''}`);
+      await until(`${listReady} && ${card('Alone')} && document.documentElement.lang === ${JSON.stringify(lang)}`);
+      const where = `${lang} ${theme} ${width}px`;
+      assert.equal(evalJs(perRow), cols, `${where}: ${cols} per row`);
+      assert.equal(evalJs(cut(long)), true, `${where}: the long name ends in "…", full text on hover`);
+      assert.equal(evalJs(`${card(long)}.querySelector('.pana-card__target').getAttribute('aria-label')`), long, 'the label keeps the full name');
+      assert.equal(evalJs(placeholderWords('Alone')), empty, `${where}: an empty board says so`);
+      assert.equal(evalJs(placeholderWords(long)), empty);
+      assert.equal(evalJs(placeholderWords('Retro')), '', 'a board with Elements: no "Empty board"');
+      assert.equal(evalJs(`${card('Alone')}.querySelector('.list-card__meta').textContent.startsWith(${JSON.stringify(edited)})`), true);
+      assert.equal(evalJs(hosted), false, `${where}: no "Hosted by"`);
+      assert.equal(evalJs(`!!${card('Alone')}.querySelector('.list-more')`), !phone, phone ? 'no menu on a phone' : 'the menu on the name line');
+      if (!phone) {
+        assert.equal(evalJs(`${card('Alone')}.querySelector('.list-card__top .list-more') !== null`), true);
+      }
+    }
+  }
+  ab('set', 'viewport', '1280', '800');
+  await as('admin', 'event', 'set_language', { lang: '' });
+  evalJs(`localStorage.removeItem('whiteboard.lang.v1'), true`);
+  console.log('ok 7: the grid at 3, 2 and 1 per row; "…" on a long name; "Empty board"; no "Hosted by"; three languages, light and dark, computer and phone');
   console.log('cards: all passed');
 } finally {
   try { ab('close'); } catch { /* already closed */ }

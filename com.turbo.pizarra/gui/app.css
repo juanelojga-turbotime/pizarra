@@ -33,13 +33,21 @@ body {
 .probe-label { display: inline-flex; align-items: center; gap: var(--pana-space-2); }
 
 /* ---- Board list (mockup Main.dc.html) ---- */
+/* The list screen is wider than the other screens (issue #174): its header,
+   Group headings and grid use about 960 px; the empty state, the failure note
+   and the access message stay at the old column's narrow width, centred. */
+#view:has(> .list-header) { max-width: 960px; }
+.list-narrow { box-sizing: border-box; width: 100%; max-width: 560px; margin-inline: auto; }
 .list-header { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--pana-space-3); flex-wrap: wrap; }
 .list-heading { min-width: 0; }
 .list-title { margin: 0; }
 .list-count { margin: var(--pana-space-1) 0 0; color: var(--pana-color-text-secondary); }
 .list-version { margin: var(--pana-space-6) 0 0; text-align: center; color: var(--pana-color-text-secondary); font-size: var(--pana-font-size-xs, 12px); }
 .list-version--mismatch { color: var(--pana-color-text-primary); }
-.list-cards { display: flex; flex-direction: column; gap: var(--pana-space-3); }
+/* The grid (issue #174): as many cards per row as fit at about 260 px each,
+   filling the row: 3 at 960 px, 2 in a narrower frame, 1 on a phone. No
+   breakpoints; auto-fill keeps a lone card at a column's width. */
+.list-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: var(--pana-space-4); }
 /* Boards by Group (issue #78): a heading per Group, its cards under it. */
 .list-groups { display: flex; flex-direction: column; gap: var(--pana-space-6); }
 .list-group { display: flex; flex-direction: column; gap: var(--pana-space-3); }
@@ -47,20 +55,35 @@ body {
   line-height: var(--pana-font-line-height-large); font-weight: var(--pana-font-weight-semibold); overflow-wrap: anywhere; }
 .list-group__count { color: var(--pana-color-text-secondary); font-size: var(--pana-font-size-secondary); font-weight: var(--pana-font-weight-regular); white-space: nowrap; }
 .newboard-group { margin-top: var(--pana-space-4); }
-.list-skeleton { --pana-skeleton-height: 76px; }
-.list-card { display: flex; align-items: center; gap: var(--pana-space-3); }
-.list-card__main { flex: 1; min-width: 0; }
-.list-card__title { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.list-card__meta { margin: var(--pana-space-1) 0 0; color: var(--pana-color-text-secondary); font-size: var(--pana-font-size-secondary); }
-.list-card__end { display: flex; align-items: center; gap: var(--pana-space-2); position: relative; z-index: 1; }
-/* The board's thumbnail tile (issue #117): 96x54, rounded, surface colour. The
-   picture is always drawn in the light theme, so the dark theme gives the tile
-   a thin border instead of letting the light picture glare. */
-.list-card__thumb { flex: none; width: 96px; height: 54px; border-radius: var(--pana-radius-8); overflow: hidden;
-  background: var(--pana-color-background-surface); display: flex; align-items: center; justify-content: center; }
-:root[data-theme="dark"] .list-card__thumb { box-shadow: inset 0 0 0 1px var(--pana-color-border); }
+/* The Board card (issue #174), top to bottom: the Thumbnail, the name with
+   the menu, "Edited …", the avatars and the Role Badge. */
+/* No card padding: the Thumbnail reaches the edges; the card clips its corners. */
+.list-card { display: flex; flex-direction: column; padding: 0; overflow: clip; }
+.list-card__body { display: flex; flex-direction: column; gap: var(--pana-space-1); padding: var(--pana-space-3) var(--pana-space-3) var(--pana-space-3) var(--pana-space-4); min-width: 0; }
+.list-card__top { display: flex; align-items: center; gap: var(--pana-space-2); min-height: 32px; }
+.list-card__title { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  position: relative; z-index: 1; cursor: pointer; }
+.list-card__top .list-more { flex: none; position: relative; z-index: 1; margin-inline-end: calc(-1 * var(--pana-space-1)); }
+.list-card__meta { margin: 0; color: var(--pana-color-text-secondary); font-size: var(--pana-font-size-secondary); }
+.list-card__foot { display: flex; align-items: center; gap: var(--pana-space-2); min-height: 28px; margin-top: var(--pana-space-1); }
+.list-card__foot .list-card__members { position: relative; z-index: 1; }
+/* The Thumbnail (issue #117): full card width, 16:9, on the surface colour.
+   The picture is always drawn in the light theme, so in the dark theme a thin
+   line under it keeps the light picture from glaring into the card. */
+.list-card__thumb { flex: none; width: 100%; aspect-ratio: 16 / 9; overflow: hidden;
+  background: var(--pana-color-background-card-muted); display: flex; align-items: center; justify-content: center; }
+:root[data-theme="dark"] .list-card__thumb { box-shadow: inset 0 -1px 0 var(--pana-color-border); }
 .list-card__thumb-img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.list-card__thumb-skeleton { --pana-skeleton-width: 96px; --pana-skeleton-height: 54px; border-radius: 0; }
+.list-card__thumb-skeleton { --pana-skeleton-width: 100%; --pana-skeleton-height: 100%; width: 100%; height: 100%; border-radius: 0; }
+/* The placeholder (issue #174): the board icon, about 32 px, and "Empty board"
+   for a board with no Elements. */
+.list-card__placeholder { display: flex; flex-direction: column; align-items: center; gap: var(--pana-space-2); color: var(--pana-color-text-secondary); }
+.list-card__placeholder-icon { width: 32px; height: 32px; }
+.list-card__placeholder-text { font-size: var(--pana-font-size-secondary); }
+/* Loading cards in the card's shape. */
+.list-skeleton__thumb { --pana-skeleton-height: auto; height: auto; border-radius: 0; background: var(--pana-color-skeleton); }
+.list-skeleton__line { --pana-skeleton-width: 70%; --pana-skeleton-height: 16px; }
+.list-skeleton__line--short { --pana-skeleton-width: 40%; --pana-skeleton-height: 12px; margin-top: var(--pana-space-1); }
 /* The access message for a person in no Group (issue #81). */
 .access { max-width: 480px; margin-inline: auto; }
 .access-actions { width: 100%; }
