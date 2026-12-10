@@ -344,6 +344,22 @@ Found in the live check of #178 on the host (10 Dec 2026, 0.15.8): a Pana asked 
 - **Issue #45** (8 Dec 2026), six usability ideas from the UAT on the host; Juan accepted all six. One Escape in a sticky's editor also leaves the sticky tool. Duplicate and Copy are in the element's right-click and "More" menus, with their keys; a right-click on empty board offers Paste. "All boards" in the board menu goes back to the list (no back button: product section 5 stays). Dragging a locked element says "Locked. Unlock it to move it." Key caps are bigger and bold, so the hint's capital S no longer reads as "s", and the first tip shows S in a key cap too. A table's first row is drawn as a header (drawing only; the off switch goes to Phase 2). Product 6.1, 6.2, 6.5, 6.6, 6.7, 6.13, 7.8 and `whiteboard-frontend.md`, sections 9, 10, 15 and 19, say so. Tests in `tests/gui/usability.test.js`.
 - **Merged:** not yet.
 
+#### Canvas behaviour (spec #178, part B, 10 Dec 2026)
+
+From Camila's FigJam review and Milton's beta test (#148, #149, #158, #159). One branch merged into PR #182 with parts A, C, D and E; a patch version from CI.
+
+- **Front end.**
+  - Nearest plus: the overlay draws only the Quick-add plus of the side nearest the pointer, and only that plus takes a press (`nearestSide` and `plusHit` in `canvas/overlay.js`, used by `tools/select.js`). Same reach as before, in screen pixels; none on an element someone else holds. Table pluses unchanged.
+  - Preview: `tools/quickadd.js` (`quickAddParts`) gives the click and its see-through preview the same new element and arrow; the preview draws the arrow with `drawArrow`, and the plus gives way to the preview. The arrow was not missing before: the old preview drew its own short line exactly under the plus button, which hid it at 50% and showed only its ends at 100% (`whiteboard-frontend.md`, section 9, "Arrows").
+  - Alt-drag: Alt is read at the start of the drag; the originals stay, a see-through copy (the items Duplicate will create) follows the pointer on the overlay, nothing is sent; release creates it through Duplicate; Escape cancels. The element drawing keeps the caller's alpha, so the copy stays see-through.
+  - Alt + resize: `resizeBox` takes `fromCentre`; shapes and sections only; with Shift too; Alt read on every move; one `set` on release. A row in the shortcuts panel (`resizeCentre`, "Option" on a Mac), in English, Spanish and Portuguese.
+- **Back end.** No change.
+- **Product features.** Quick-add (6.2, now also on shapes, joined by an arrow: moved from Phase 2 into the MVP as built), Resize (6.1), Copy, paste and duplicate (6.1), shortcuts panel (6.13).
+- **Done when.**
+  - `tests/gui/canvasbehaviour.test.js`: the nearest side and the plus a press takes, at 50%, 100% and 200%; Quick-add makes the same kind joined by a bound arrow, and the preview's arrow always has a route; Alt keeps the centre on every handle, with and without Shift, and keeps the minimum size; without Alt the opposite edge stays; the shortcuts row in three languages, "Option" on a Mac; a see-through shape stays see-through.
+  - `tests/e2e/canvas.mjs` (its own file: `flows.mjs` stops at its flow 2 since step 15): only the nearest plus shows and takes a click at 50%, 100% and 200%, on a sticky and a rectangle; the preview shows the arrow; a shape's plus adds the same shape joined by an arrow; Alt-drag keeps the original, creates one copy on release, which a second session sees only then, Undo removes it in one step, Escape cancels, and an arrow between two copied elements is copied; Alt + resize keeps a rectangle's and a section's centre, with and without Shift, and letting go of Alt returns to the opposite edge.
+- **Merged:** not yet.
+
 ### Step 14. Voting timer (0.13.0, S)
 
 Added on 8 Dec 2026: Juan asked for a time limit on voting rounds, 3 minutes by default and changeable, as in FigJam. Only the round's time limit moves into the MVP; the shared board timer stays in Phase 2 (`whiteboard-product.md`, 7.6). It comes before step 13, so the pilot uses it. It opens a new minor version, so its pull request sets `version` to 0.13.0 by hand.
@@ -494,10 +510,10 @@ From `whiteboard-product.md`, section 6. A feature added there needs a row here.
 | Product section | Feature | Step |
 |---|---|---|
 | 6.1 | Infinite canvas; pan; zoom and zoom to fit; back to content | 2 |
-| 6.1 | Select; move and nudge; resize; delete; layer order | 3 |
-| 6.1 | Copy, paste and duplicate; undo and redo | 8 |
+| 6.1 | Select; move and nudge; resize; delete; layer order | 3; Alt + resize from the centre, spec #178 part B |
+| 6.1 | Copy, paste and duplicate; undo and redo | 8; Alt-drag keeps the original and shows its copy, spec #178 part B |
 | 6.1 | Toolbar and shortcuts | 2 (shell), each step adds its tool, 12 (shortcuts panel) |
-| 6.2 | Sticky note; colours; two widths and growing height; author name; quick-add | 3 |
+| 6.2 | Sticky note; colours; two widths and growing height; author name; Quick-add | 3; joined by an arrow and on shapes too (as built since 0.13.x), the nearest plus only and its preview, spec #178 part B |
 | 6.3 | Shapes; text inside a shape; fill; text box; bold, lists and links | 4; text size in the formatting bar too, spec #178 part C |
 | 6.4 | Arrow tool; straight or elbow; label | 5 |
 | 6.5 | Basic table | 7 |

@@ -21,7 +21,7 @@ An **Element** that is a line from one end to another. Each end is either attach
 _Avoid_: Connector, line, link
 
 **Quick-add**:
-Adding a new, empty **Element** of the same kind beside a sticky or shape, from the plus on one of its sides, joined to it by an **Arrow**. Dragging from the plus onto another Element draws only the Arrow.
+Adding a new, empty **Element** of the same kind beside a sticky or shape, from the plus on one of its sides, joined to it by an **Arrow**. Dragging from the plus onto another Element draws only the Arrow. Only the plus on the side nearest the pointer shows.
 _Avoid_: Neighbour sticky (it is not only stickies, and it has an Arrow), clone
 
 **Section**:
