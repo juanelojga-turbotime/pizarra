@@ -62,6 +62,7 @@ The full file list and the rules for each module are in `whiteboard-frontend.md`
 - `phone.js`: the read-only phone view.
 - `png.js`: PNG export, and the board card thumbnail drawn with the same scene code.
 - `thumbs.js`: the board card thumbnails in the list: the cache by board id and `thumb_version`, loading in batches of 20, and "Refresh thumbnail" (issue #117).
+- `thumbdraw.js`: draws and encodes a thumbnail at once. A browser that changed a board sends one when the person leaves it or after 2 minutes idle, if the Board version moved past the stored picture's; never a Viewer, a phone, or for Pana's changes from chat (issue #118).
 - `colors.js`: the ten people colours (section 5), the same list as the back end's.
 - `strings/en.js`, `strings/es.js`, `strings/pt.js`.
 
