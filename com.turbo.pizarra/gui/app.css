@@ -215,6 +215,21 @@ body.screen-board #view { max-width: none; padding: 0; height: 100dvh; }
 }
 .board-format__tools { display: flex; gap: 2px; }
 .board-format__tools .pana-button[aria-pressed="true"] { background: var(--pana-color-state-selected); }
+/* Spec #178, part C: the choice controls (ui/choice.js, text size and arrow
+   style). The pressed choice takes the selected state, not the accent fill:
+   only the active tool uses the accent. The divider sets text size apart from
+   bold, lists and links in the formatting bar. */
+.board-choice > .pana-toggle-button[aria-pressed="true"] {
+  --_bg: var(--pana-color-state-selected);
+  --_fg: var(--pana-color-text-primary);
+  --_hover: var(--pana-color-state-hover);
+}
+/* Text size shows one "T" at the design system's three icon sizes; a Button
+   sets its icon to 16px, so the choice keeps the icon's own size. */
+.board-choice > .pana-button > svg.pana-icon { width: 20px; height: 20px; }
+.board-choice > .pana-button > svg.pana-icon--sm { width: 16px; height: 16px; }
+.board-choice > .pana-button > svg.pana-icon--xsm { width: 12px; height: 12px; }
+.board-format__tools > .pana-hr--vertical { margin: var(--pana-space-1) var(--pana-space-1); }
 .board-format__link { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pana-space-1); }
 .board-format__link[hidden] { display: none; }
 .board-format__field { width: 220px; }

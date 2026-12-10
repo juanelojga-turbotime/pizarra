@@ -201,7 +201,8 @@ The meeting of 4 Dec asked for a board that people who care about design enjoy l
 |---|---|
 | Bottom toolbar | ToggleButtonGroup of ToggleButtons, one per tool; IconButton for one-shot actions such as undo |
 | Name of each toolbar icon | Tooltip |
-| Options of the selected element (colour, width, straight or elbow) | Popover, with SegmentedControl for either-or choices and Switch for on-off choices |
+| Options of the selected element (colour, text size, straight or elbow) | A floating bar, with a ToggleButtonGroup of small icon buttons (each with a Tooltip, the current one pressed) for either-or choices and Switch for on-off choices (spec #178). Dialogs keep the SegmentedControl |
+| Controls on the board (toolbar, zoom, board menu, Members, More, vote bar, options bar) | The design system's small size, so controls side by side have one height, in the quieter ghost or secondary variants; only the active tool has the accent fill (spec #178). Dialogs, the board list and panels keep their sizes |
 | Right-click menu on an element or on the canvas | ContextMenu, always with a matching Dropdown ("More" button) so touch users reach the same actions |
 | Board list (home screen) | Card per board (with a lock icon on a private board), EmptyState when there are none |
 | Board actions: rename, duplicate, delete | Dropdown on the card |
@@ -407,7 +408,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 #### Arrow tool
 
-- **What it is.** A line with an arrowhead that connects two elements and stays connected.
+- **What it is.** A line with an arrowhead that connects two elements and stays connected. The head is open: two short lines at the end, as wide as the line (spec #178). The board, PNG export and the Quick-add preview draw the same head.
 - **How you use it.** Press A. Drag from one element to another. While you drag over an element, dots show where the arrow can attach. Drop on a dot and the end is attached to that side. Drop anywhere else on the element and the end is attached too, on whichever side faces the other end, so it turns as the elements move (built in step 5). To change an end later, select the arrow and drag the handle on that end.
 - **Rules.** An arrow can attach to shapes, stickies, text boxes, tables and sections, not to another arrow, and not with both ends on the same element. Moving or resizing an attached element moves the arrow with it. An end dropped on empty board stays free and does not follow anything. Dragging a selected arrow moves its free ends only. Deleting an element leaves its arrows with a free end where they were. A new end cannot go on a locked element. A new arrow is straight, or takes the style last picked for an arrow.
 - **Who.** Editor.

@@ -512,10 +512,10 @@ From `whiteboard-product.md`, section 6. A feature added there needs a row here.
 | 6.1 | Infinite canvas; pan; zoom and zoom to fit; back to content | 2 |
 | 6.1 | Select; move and nudge; resize; delete; layer order | 3; Alt + resize from the centre, spec #178 part B |
 | 6.1 | Copy, paste and duplicate; undo and redo | 8; Alt-drag keeps the original and shows its copy, spec #178 part B |
-| 6.1 | Toolbar and shortcuts | 2 (shell), each step adds its tool, 12 (shortcuts panel) |
+| 6.1 | Toolbar and shortcuts | 2 (shell), each step adds its tool, 12 (shortcuts panel); small, quiet controls, spec #178 part C |
 | 6.2 | Sticky note; colours; two widths and growing height; author name; Quick-add | 3; joined by an arrow and on shapes too (as built since 0.13.x), the nearest plus only and its preview, spec #178 part B |
 | 6.3 | Shapes; text inside a shape; fill; text box; bold, lists and links | 4; text size in the formatting bar too, spec #178 part C |
-| 6.4 | Arrow tool; straight or elbow; label | 5 |
+| 6.4 | Arrow tool; straight or elbow; label | 5; open head and style as icon buttons, spec #178 part C |
 | 6.5 | Basic table | 7 |
 | 6.6 | Section; section colour; lock and unlock | 6 |
 | 6.7 | Live changes; who is here; selection lock; autosave | 3 |
