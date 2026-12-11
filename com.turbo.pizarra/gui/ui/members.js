@@ -15,7 +15,7 @@
 // Rows show names, never an email, and calls name people by their person id.
 import { h, newId, spinner } from './dom.js';
 import { icon } from '../icons.js';
-import { initials } from '../format.js';
+import { initial } from '../format.js';
 import { openPanel } from './panel.js';
 import { toast, toastError } from './notices.js';
 import { baseColor } from '../colors.js';
@@ -36,7 +36,7 @@ function keep(el, home, layers) {
 // A small Selector: `options` [{value, label}], or the two Roles by default.
 function roleSelector(t, value, label, onChange, home, layers, options = null) {
   const id = newId('role');
-  const opts = options || ['editor', 'viewer'].map((r) => ({ value: r, label: t(`role.${r}`) }));
+  const opts = options || groupRoleOptions(t).reverse();
   const roles = opts.map((o) => o.value);
   const labelOf = (v) => opts.find((o) => o.value === v)?.label || '';
   if (!window.PanaSelector?.attach) {
@@ -62,7 +62,7 @@ function avatar(name, key, color) {
   const c = color || (key ? baseColor(key) : '');
   const tint = c ? ` board-who__avatar board-who__avatar--${c}` : '';
   return h('span', { className: `pana-avatar pana-avatar--sm${tint}`, 'aria-hidden': 'true' },
-    h('span', { className: 'pana-avatar__initials' }, initials(name)));
+    h('span', { className: 'pana-avatar__initials' }, initial(name)));
 }
 
 // Lower case, without accents: "Ramirez" finds "Ramírez" (issue #18).
@@ -125,9 +125,29 @@ export function groupOptions(t, groups = [], current = null) {
   return [{ value: '', label: t('group.none') }, ...list.map((g) => ({ value: g.id, label: g.name }))];
 }
 
-// The Group Role's entries.
+// The Role entries, for the Group and for a person: "can view" and "can edit".
+// "Who has access" names a Role one way only (issue #184, item 11; glossary:
+// Editor is "can edit", Viewer is "can view").
 export function groupRoleOptions(t) {
   return [{ value: 'viewer', label: t('members.groupView') }, { value: 'editor', label: t('members.groupEdit') }];
+}
+
+// What a pick in the Group Selectors sends to set_board_group, or null when
+// nothing changed. `pick`: {group: id or ''} or {role: 'viewer'|'editor'}.
+// Another Group always starts at "can view", whatever the last one had: its
+// people must not get "can edit" by surprise (issue #184, bug 3). Only the Role
+// Selector gives "can edit". `toast`: the key of the Toast that says what
+// changed (issue #184, item 21). No DOM: tests import it.
+export function groupChange(group, pick) {
+  const currentId = group?.id || '';
+  const currentRole = group?.role === 'editor' ? 'editor' : 'viewer';
+  if (pick && 'group' in pick) {
+    const id = pick.group || '';
+    if (id === currentId) return null;
+    return { groupId: id, groupRole: 'viewer', toast: 'members.groupSaved' };
+  }
+  if (!group || !pick || pick.role === currentRole) return null;
+  return { groupId: currentId, groupRole: pick.role === 'editor' ? 'editor' : 'viewer', toast: 'members.groupRoleSaved' };
 }
 
 // The top line for someone who cannot change it: "Group: Design · can view",
@@ -228,7 +248,9 @@ export function openMembers({ t, api, board, role, phone = false, onLeave, onRol
 
   function badge(roleName) {
     const cls = { owner: ' pana-badge--green', editor: ' pana-badge--blue', host: ' pana-badge--purple' }[roleName] || '';
-    return h('span', { className: `pana-badge${cls}` }, t(roleName === 'host' ? 'members.host' : `role.${roleName}`));
+    const key = { host: 'members.host', owner: 'role.owner', editor: 'members.groupEdit', viewer: 'members.groupView' }[roleName]
+      || `role.${roleName}`;
+    return h('span', { className: `pana-badge${cls}` }, t(key));
   }
 
   // Takes `m`'s own row off the board; Group access, if any, stays.
@@ -298,10 +320,11 @@ export function openMembers({ t, api, board, role, phone = false, onLeave, onRol
     return el;
   }
 
-  async function saveGroup(groupId, groupRole) {
+  async function saveGroup(change) {
+    if (!change) return;
     try {
-      await api.setBoardGroup(board.id, groupId, groupRole);
-      toast(t('members.groupSaved'));
+      await api.setBoardGroup(board.id, change.groupId, change.groupRole);
+      toast(t(change.toast));
     } catch (err) {
       fail(err);
     }
@@ -316,13 +339,11 @@ export function openMembers({ t, api, board, role, phone = false, onLeave, onRol
     const parts = [];
     if (canManage) {
       const pickers = h('div', { className: 'members-group__pickers' },
-        roleSelector(t, group?.id || '', t('members.group'), (value) => {
-          if ((value || '') !== (group?.id || '')) saveGroup(value || '', role);
-        }, panel.el, layers, groupOptions(t, groups, group)));
+        roleSelector(t, group?.id || '', t('members.group'), (value) => saveGroup(groupChange(group, { group: value })),
+          panel.el, layers, groupOptions(t, groups, group)));
       if (group) {
-        pickers.append(roleSelector(t, role, t('members.groupRole'), (value) => {
-          if (value !== role) saveGroup(group.id, value);
-        }, panel.el, layers, groupRoleOptions(t)));
+        pickers.append(roleSelector(t, role, t('members.groupRole'), (value) => saveGroup(groupChange(group, { role: value })),
+          panel.el, layers, groupRoleOptions(t)));
         const avatars = groupAvatars(group);
         if (avatars) pickers.append(avatars);
       }
@@ -408,17 +429,15 @@ export function openMembers({ t, api, board, role, phone = false, onLeave, onRol
     parts.push(h('ul', { className: 'pana-list pana-list--divided members-list', role: 'list', 'aria-label': t('members.title') },
       accessRows(data, { canChange: canManage }).map(row)));
     if (canManage) {
-      const tip = h('button', { type: 'button', className: 'pana-infotip', 'aria-label': t('members.shareAbout'),
-        'data-pana-infotip': t('members.shareTip') }, icon('information-circle', ''));
       // The hint sits above the field, so the suggestions list never covers it.
+      // One hint only, written out: no info icon saying the same (issue #184, item 13).
       parts.push(h('div', { className: 'members-section' },
-        h('h3', { className: 'members-heading' }, t('members.addTitle'), tip),
+        h('h3', { className: 'members-heading' }, t('members.addTitle')),
         h('p', { className: 'members-hint members-hint--top' }, addHint(t, { isHost: isHost(), hostName: hostName() })),
         addForm(),
         circleOk ? null : h('p', { className: 'members-hint', role: 'status' }, t('members.circleDown'))));
     }
     body.replaceChildren(...parts);
-    window.PanaInfoTip?.init(body);
   }
 
   body.append(h('div', { className: 'members-loading' }, spinner(t('common.loading'))));

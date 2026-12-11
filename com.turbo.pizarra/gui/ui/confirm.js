@@ -1,5 +1,7 @@
 // AlertDialog from the design system: one question before an action that is
-// hard to undo (remove a person, hand a board over). Answers a Promise<boolean>.
+// hard to undo (delete a board from the list). Answers a Promise<boolean>.
+// Never inside People: there the question is a step of the same Dialog
+// (ui/steps.js, issue #184), so no Dialog opens on top of another.
 import { h, newId } from './dom.js';
 import { releaseNotices } from './notices.js';
 

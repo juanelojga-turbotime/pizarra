@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { boardSearch, pickStart } from '../../gui/nav.js';
-import { ago, initials, percent } from '../../gui/format.js';
+import { ago, initial, percent } from '../../gui/format.js';
 import { boxOf } from '../../gui/ui/board.js';
 
 const boards = [{ id: 'AAAAAAAAAAAAAAAA' }, { id: 'BBBBBBBBBBBBBBBB' }];
@@ -37,10 +37,15 @@ test('times, percentages and initials', () => {
   assert.equal(ago(now / 1000 - 86400, 'es', now), 'ayer');
   assert.match(ago(now / 1000 - 30 * 86400, 'en', now), /\d/);
   assert.equal(percent(0.75, 'en'), '75%');
-  assert.equal(initials('Ana Thomas'), 'AT');
-  assert.equal(initials('ana@example.com'), 'AE');
-  assert.equal(initials('  '), '?');
-  assert.equal(initials('Ñandú'), 'Ñ');
+  // One initial everywhere (issue #184, bug 5).
+  assert.equal(initial('Ana Thomas'), 'A');
+  assert.equal(initial('maría Castro'), 'M');
+  assert.equal(initial('ana@example.com'), 'A');
+  assert.equal(initial('  '), '?');
+  assert.equal(initial(''), '?');
+  assert.equal(initial('Ñandú'), 'Ñ');
+  assert.equal(initial('@camila'), 'C');
+  assert.equal(initial('(Juan)'), 'J');
 });
 
 test('element boxes', () => {
@@ -48,4 +53,12 @@ test('element boxes', () => {
   assert.equal(boxOf({ x: 1, y: 2 }), null);
   assert.equal(boxOf({ x: 1, y: 2, w: 0, h: 4 }), null);
   assert.equal(boxOf({ x: 'a', y: 2, w: 3, h: 4 }), null);
+});
+
+test('board cards use the same one initial as People rows (issue #184, bug 5)', async () => {
+  const { memberRow } = await import('../../gui/ui/list.js');
+  const t = (k) => k;
+  const row = memberRow(t, [{ name: 'María Castro', color: 'blue' }]);
+  assert.equal(row.avatars[0].initial, initial('María Castro'));
+  assert.equal(row.avatars[0].initial, 'M');
 });

@@ -19,8 +19,12 @@ export function loadFailure(err, offlineKey) {
   return { key: code === 'offline' ? offlineKey : 'error.internal', retry: true };
 }
 
+// While a Dialog or BottomSheet is open, the Toast would sit under its
+// backdrop, dimmed and out of reach (the design system's Toast region lives
+// outside the Dialog's top layer, issue #184): the notice shows as a Banner at
+// the top of that Dialog instead, as when the Toast is missing.
 export function toast(message, opts = {}) {
-  if (window.PanaToast?.show) return window.PanaToast.show({ message, ...opts });
+  if (window.PanaToast?.show && !openDialog()) return window.PanaToast.show({ message, ...opts });
   return noticeBanner(message, opts);
 }
 
@@ -33,7 +37,8 @@ export function toastError(t, err, vars) {
   return shown;
 }
 
-// The fallback when the design system's Toast is missing (issue #64): one
+// The fallback when the design system's Toast is missing (issue #64), and the
+// notice in an open Dialog (issue #184): one
 // Banner at a time, never a silent no-op. Inside the topmost open Dialog or
 // BottomSheet when there is one (a modal one makes the rest of the page
 // inert), else in a fixed region at the bottom of the screen. An error stays
@@ -50,9 +55,13 @@ function closeLabel() {
 
 // A Dialog that is closing keeps `open` through its leave animation: it is no
 // host any more (panel.js and confirm.js call releaseNotices when they close).
-function noticeHost() {
+function openDialog() {
   const open = [...document.querySelectorAll('dialog[open]:not([data-closing])')];
-  const top = open[open.length - 1];
+  return open[open.length - 1] || null;
+}
+
+function noticeHost() {
+  const top = openDialog();
   if (top) {
     return top.querySelector('.pana-dialog__content, .pana-bottom-sheet__body') || top;
   }

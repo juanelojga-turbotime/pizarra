@@ -78,7 +78,7 @@ test('a typed name picks the only match, or the one whose whole name it is', () 
 import { makeT } from '../../gui/i18n.js';
 import { makeApi } from '../../gui/api.js';
 import {
-  accessRows, addHint, canChangeAccess, groupLine, groupOptions, groupPeopleShown, groupRoleOptions,
+  accessRows, addHint, canChangeAccess, groupChange, groupLine, groupOptions, groupPeopleShown, groupRoleOptions,
 } from '../../gui/ui/members.js';
 
 const en = makeT('en');
@@ -195,4 +195,23 @@ test('set_board_group sends the board, the Group ("" for No group) and the Group
     ['set_board_group', { board_id: 'B'.repeat(16), group_id: '', group_role: 'viewer' }],
   ]);
   assert.equal(typeof api.setOwner, 'undefined', 'no handover since 0.16.0');
+});
+
+// Issue #184, bug 3: another Group always starts at "can view", even when the
+// last Group had "can edit"; only the Role Selector gives "can edit".
+test('groupChange: another Group starts at can view', () => {
+  const a = { id: 'GA', name: 'A', role: 'editor' };
+  assert.deepEqual(groupChange(a, { group: 'GB' }), { groupId: 'GB', groupRole: 'viewer', toast: 'members.groupSaved' });
+  assert.deepEqual(groupChange(null, { group: 'GB' }), { groupId: 'GB', groupRole: 'viewer', toast: 'members.groupSaved' });
+  assert.deepEqual(groupChange(a, { group: '' }), { groupId: '', groupRole: 'viewer', toast: 'members.groupSaved' });
+  assert.equal(groupChange(a, { group: 'GA' }), null);
+  assert.equal(groupChange(null, { group: '' }), null);
+});
+
+test('groupChange: the Role Selector changes only the Role, with its own Toast', () => {
+  const a = { id: 'GA', name: 'A', role: 'viewer' };
+  assert.deepEqual(groupChange(a, { role: 'editor' }), { groupId: 'GA', groupRole: 'editor', toast: 'members.groupRoleSaved' });
+  assert.equal(groupChange(a, { role: 'viewer' }), null);
+  assert.equal(groupChange(null, { role: 'editor' }), null);
+  for (const t of [en, es, pt]) assert.notEqual(t('members.groupRoleSaved'), t('members.groupSaved'));
 });

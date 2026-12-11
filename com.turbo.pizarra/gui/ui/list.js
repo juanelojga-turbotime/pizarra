@@ -16,7 +16,7 @@
 import { h } from './dom.js';
 import { loadFailure } from './notices.js';
 import { icon } from '../icons.js';
-import { ago } from '../format.js';
+import { ago, initial } from '../format.js';
 import { MAX_NAME } from '../limits.js';
 import { versionNote } from '../version.js';
 import { tileState } from '../thumbs.js';
@@ -85,6 +85,25 @@ export function filterOptions(t, data) {
     { value: 'shared', label: t('list.shared') },
     ...(data.groups || []).map((g) => ({ value: `group:${g.id}`, label: g.name })),
   ];
+}
+
+// The filter's Dropdown: All, Mine, Shared with me as one radio group, then a
+// divider and the Groups as a second one (issue #184, item 14). The picked
+// entry is checked. No DOM: tests import it.
+export function filterMenuItems(t, data, value) {
+  const radio = (o) => ({ label: o.label, value: o.value, checked: o.value === value });
+  const options = filterOptions(t, data);
+  const fixed = options.slice(0, 3).map(radio);
+  const groups = options.slice(3).map(radio);
+  return [{ type: 'radio-group', label: t('list.filter'), items: fixed },
+    ...(groups.length ? [{ type: 'divider' }, { type: 'radio-group', label: t('people.groups'), items: groups }] : [])];
+}
+
+// The count under "Boards": the boards the filter shows, "{n} of {total}
+// boards" when it hides some (issue #184, bug 6). No DOM: tests import it.
+export function boardCount(t, shown, total) {
+  if (shown === total) return t(total === 1 ? 'list.countOne' : 'list.count', { n: total });
+  return t(total === 1 ? 'list.countOfOne' : 'list.countOf', { n: shown, total });
 }
 
 // The boards a filter keeps, in the list's order. "Mine": the boards the caller
@@ -158,7 +177,7 @@ export const MEMBERS_SHOWN = 3;
 export function memberRow(t, members = []) {
   if (!members?.length) return null;
   const named = members.map((m) => ({ name: m.name || t('who.someone'), color: m.color }));
-  const avatars = named.slice(0, MEMBERS_SHOWN).map((m) => ({ ...m, initial: ([...m.name.trim()][0] || '?').toUpperCase() }));
+  const avatars = named.slice(0, MEMBERS_SHOWN).map((m) => ({ ...m, initial: initial(m.name) }));
   const rest = named.length - avatars.length;
   return { avatars, more: rest ? { text: `+${rest}` } : null,
     tip: t('list.sharedWithNames', { names: namesList(t, named.map((m) => m.name)) }) };
@@ -234,26 +253,42 @@ export function cardLabel(t, board) {
 // <body>, so each render drops the ones before it.
 let cardMenus = [];
 
-// The filter Selector above the grid (step 17): the design system's Selector,
-// or a plain select when it is missing. Its list opens in <body>; the render
-// drops it with the card menus.
-function filterSelector(t, data, value, onChange) {
+// The filter Dropdown above the grid (step 17; a Dropdown since issue #184,
+// item 14: it opens under its button, never over the "Boards" title, and a
+// divider sets the Groups apart). Its menu opens in <body>; the render drops
+// it with the card menus. A plain select when the design system is missing.
+function filterControl(t, data, value, onChange) {
   const id = 'list-filter';
-  const options = filterOptions(t, data);
   const label = h('label', { className: 'pana-selector-label', for: id }, t('list.filter'));
-  if (!window.PanaSelector?.attach) {
-    const select = h('select', { id }, options.map((o) => h('option', { value: o.value, selected: o.value === value }, o.label)));
+  const labelOf = (v) => filterOptions(t, data).find((o) => o.value === v)?.label || '';
+  if (!window.PanaMenu?.attach) {
+    const select = h('select', { id }, filterOptions(t, data).map((o) => h('option', { value: o.value, selected: o.value === value }, o.label)));
     select.addEventListener('change', () => onChange(select.value));
     return h('div', { className: 'list-filter' }, label, select);
   }
-  const button = h('button', { id, className: 'pana-selector__value', type: 'button', role: 'combobox' },
-    h('span', {}, options.find((o) => o.value === value)?.label || ''));
-  // The Selector reads its field from the button's parent, so build the field first.
-  const field = h('div', { className: 'pana-selector pana-selector--sm' }, button,
-    icon('arrow-down-01', 'pana-icon pana-icon--sm pana-icon--secondary'));
-  const control = window.PanaSelector.attach(button, options, value, onChange);
-  if (control?.el) cardMenus.push(control.el);
-  return h('div', { className: 'list-filter' }, label, field);
+  const text = h('span', {}, labelOf(value));
+  const button = h('button', { id, className: 'pana-button pana-button--secondary pana-button--sm list-filter__button',
+    type: 'button' }, text, icon('arrow-down-01', 'pana-icon pana-icon--sm'));
+  let current = value;
+  const menu = window.PanaMenu.attach(button, filterMenuItems(t, data, current), (picked) => {
+    if (!picked || picked === current) return;
+    current = picked;
+    text.textContent = labelOf(picked);
+    menu?.setItems?.(filterMenuItems(t, data, current));
+    menu?.close?.();
+    onChange(picked);
+  });
+  if (menu?.el) {
+    cardMenus.push(menu.el);
+    // The menu's radio rows send nothing for the entry already picked: that
+    // pick closes the menu all the same.
+    const onChecked = (e) => Boolean(e.target.closest?.('[role="menuitemradio"][aria-checked="true"]'));
+    menu.el.addEventListener('click', (e) => { if (onChecked(e)) menu.close?.(); });
+    menu.el.addEventListener('keydown', (e) => {
+      if ((e.key === 'Enter' || e.key === ' ') && onChecked(e)) { e.preventDefault(); menu.close?.(); }
+    });
+  }
+  return h('div', { className: 'list-filter' }, label, button);
 }
 
 export function renderList({ view, t, lang, data, phone = false, thumbs, onOpen, onNew, onRename, onDuplicate, onDelete,
@@ -280,7 +315,7 @@ export function renderList({ view, t, lang, data, phone = false, thumbs, onOpen,
   const header = h('header', { className: 'list-header' },
     h('div', { className: 'list-heading' },
       h('h1', { className: 'list-title' }, t('list.title')),
-      boards.length ? h('p', { className: 'list-count' }, t(boards.length === 1 ? 'list.countOne' : 'list.count', { n: boards.length })) : null),
+      boards.length ? h('p', { className: 'list-count' }, boardCount(t, boards.length, boards.length)) : null),
     h('div', { className: 'list-actions' },
       moreButton,
       canCreate ? h('button', { type: 'button', className: 'pana-button pana-button--primary', onClick: onNew },
@@ -351,13 +386,15 @@ export function renderList({ view, t, lang, data, phone = false, thumbs, onOpen,
   const drawCards = (value) => {
     for (const el of cardMenus.splice(mark)) el.remove();
     const shown = filterBoards(boards, value);
+    const count = header.querySelector('.list-count');
+    if (count) count.textContent = boardCount(t, shown.length, boards.length);
     grid.replaceChildren(...(shown.length ? shown.map(card)
       : [h('div', { className: 'pana-empty-state list-filter-empty' },
         h('div', { className: 'pana-empty-state__text' },
           h('p', { className: 'pana-empty-state__description' }, t('list.filterEmpty'))))]));
   };
   const filterRow = h('div', { className: 'list-filter-row' },
-    filterSelector(t, data, filter, (value) => { setFilter(value); drawCards(value); }));
+    filterControl(t, data, filter, (value) => { setFilter(value); drawCards(value); }));
   mark = cardMenus.length;
   drawCards(filter);
   view.replaceChildren(header, filterRow, grid, versionFooter(t, data.version));
