@@ -34,7 +34,9 @@ function keep(el, home, layers) {
 }
 
 // A small Selector: `options` [{value, label}], or the two Roles by default.
-function roleSelector(t, value, label, onChange, home, layers, options = null) {
+// `small`: the compact Selector of the rows; false gives the field height, to
+// line up with the Person field and the Add button.
+function roleSelector(t, value, label, onChange, home, layers, options = null, small = true) {
   const id = newId('role');
   const opts = options || groupRoleOptions(t).reverse();
   const roles = opts.map((o) => o.value);
@@ -51,7 +53,7 @@ function roleSelector(t, value, label, onChange, home, layers, options = null) {
     h('span', {}, labelOf(value)));
   const el = h('span', { className: 'members-role' },
     h('label', { className: 'pana-selector-label', for: id }, label),
-    h('div', { className: 'pana-selector pana-selector--sm' }, button,
+    h('div', { className: small ? 'pana-selector pana-selector--sm' : 'pana-selector' }, button,
       icon('arrow-down-01', 'pana-icon pana-icon--sm pana-icon--secondary')));
   const control = window.PanaSelector.attach(button, opts, value, onChange);
   keep(control?.el, home, layers);
@@ -383,7 +385,7 @@ export function openMembers({ t, api, board, role, phone = false, onLeave, onRol
           description: p.fromCircle ? fromCircle : (p.joined ? '' : t('members.notJoined')), value: p.id }));
     }, (item) => { picked = item.value; });
     input.addEventListener('input', () => { picked = null; });
-    const roleEl = roleSelector(t, role, t('members.role'), (value) => { role = value; }, panel.el, layers);
+    const roleEl = roleSelector(t, role, t('members.role'), (value) => { role = value; }, panel.el, layers, null, false);
     const add = h('button', { type: 'submit', className: 'pana-button pana-button--primary' },
       icon('user-add-01', 'pana-icon pana-icon--sm'), t('members.add'));
     const form = h('form', { className: 'members-add', novalidate: true },
