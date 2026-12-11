@@ -89,6 +89,21 @@ export function colorEntries(t, kind, current) {
   return values.map((v) => ({ label: `${v === current ? '✓ ' : ''}${t(`cell.${kind}.${v}`)}`, value: v }));
 }
 
+// Fill and Text colour pills for some cells, as the options bar and the cell
+// editor's formatting bar both show them (one bar at a time, never both).
+export function cellPicks({ t, popups, el, keys, onCellStyle, scope = { kind: 'cell', keys } }) {
+  const pick = (kind, current, label) => {
+    const b = h('button', { type: 'button', className: 'pana-button pana-button--ghost pana-button--sm board-options__pick',
+      'aria-label': label },
+    h('span', { className: `board-options__dot board-swatch--${current || 'none'} board-cell--${current || 'none'}` }), label);
+    popups.tip(b, label);
+    popups.menu(b, colorEntries(t, kind, current), (v) => onCellStyle(kind === 'fill' ? { fill: v } : { color: v === 'auto' ? null : v }, scope));
+    return b;
+  };
+  return [pick('fill', sharedStyle(el, keys, 'fill', 'none'), t('cell.fillLabel')),
+    pick('color', sharedStyle(el, keys, 'color', 'auto'), t('cell.colorLabel'))];
+}
+
 export function makeOptions({ t, view, onColor, onAuthor, onFill, onStyle, onSectionColor, onMenu, boxOf = (e) => e, nameBox = null,
   tablePart = () => null, tableCell = () => null, onTableSize = () => {}, onCellStyle = () => {} }) {
   const root = h('div', { className: 'board-options', role: 'toolbar', 'aria-label': t('options.label') });
@@ -159,17 +174,7 @@ export function makeOptions({ t, view, onColor, onAuthor, onFill, onStyle, onSec
     const own = scope.keys.some((k) => el.cell_styles?.[k]?.size);
     const size = tableWide ? (own ? null : el.font_size || TABLE_FONT) : sharedStyle(el, scope.keys, 'size', el.font_size || TABLE_FONT);
     const sizes = choice('tsize', size === null ? null : String(size), (v) => onTableSize(Number(v), scope));
-    const fill = sharedStyle(el, scope.keys, 'fill', 'none');
-    const ink = sharedStyle(el, scope.keys, 'color', 'auto');
-    const pick = (kind, current, label) => {
-      const b = h('button', { type: 'button', className: 'pana-button pana-button--ghost pana-button--sm board-options__pick',
-        'aria-label': label },
-      h('span', { className: `board-options__dot board-swatch--${current || 'none'} board-cell--${current || 'none'}` }), label);
-      popups.tip(b, label);
-      popups.menu(b, colorEntries(t, kind, current), (v) => onCellStyle(kind === 'fill' ? { fill: v } : { color: v === 'auto' ? null : v }, scope));
-      return b;
-    };
-    return [tag, sizes, pick('fill', fill, t('cell.fillLabel')), pick('color', ink, t('cell.colorLabel'))];
+    return [tag, sizes, ...cellPicks({ t, popups, el, keys: scope.keys, onCellStyle, scope })];
   }
 
   function place() {

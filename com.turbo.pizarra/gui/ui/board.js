@@ -15,7 +15,7 @@
 // panel (ui/help.js), first-use tips (ui/tips.js), the hint on an empty board,
 // the hidden list (ui/mirror.js), and the read-only phone view (`phone`:
 // no tools, no selection, no editor; pinch to zoom, a tap opens a link).
-import { h, spinner } from './dom.js';
+import { h, spinner, popupBag } from './dom.js';
 import { icon } from '../icons.js';
 import { makeView } from '../canvas/view.js';
 import { drawScene, drawnBox, byZ, drawOrder, drawElement } from '../canvas/scene.js';
@@ -66,7 +66,7 @@ import {
 } from '../limits.js';
 import { makeToolbar } from './toolbar.js';
 import { makeZoom, makeBackToContent } from './zoom.js';
-import { makeOptions, menuItems, emptyMenuItems } from './options.js';
+import { makeOptions, cellPicks, menuItems, emptyMenuItems } from './options.js';
 import { makeWho } from './who.js';
 import { openMembers } from './members.js';
 import { makeBoardMenu } from './menu.js';
@@ -353,8 +353,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     onStyle: (style) => { lastStyle = style; applySelected(() => ({ style }), 'arrow'); },
     onSectionColor: (c) => { lastSection = c; applySelected(() => ({ color: c }), 'section'); },
     tablePart: () => state.table.part,
-    // The cell being edited counts as the one the style controls act on, so
-    // Fill and Text colour show while typing in it; otherwise the selected cells.
+    // The cell being edited counts as the one the style controls act on;
+    // otherwise the selected cells. While a cell is edited this bar is hidden.
     tableCell: () => { if (cellEdit) return cellEdit; const r = cellRange(); return r ? rangeKeys(r.el, r.anchor, r.focus) : (state.table.cell || null); },
     onTableSize: (size, scope) => onTableSizeFor(size, scope),
     onCellStyle: (style, scope) => styleTable(scope, () => ({ cell_styles: Object.fromEntries(scope.keys.map((k) => [k, style])) })),
@@ -648,7 +648,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   }
 
   function refreshOptions() {
-    const show = canEdit() && (!editor || cellEdit) && !naming && !state.drag && !state.box && !state.resize && !state.arrow && selection.size > 0;
+    const show = canEdit() && !editor && !naming && !state.drag && !state.box && !state.resize && !state.arrow && selection.size > 0;
     options.show(show ? [...selection].map((id) => store.get(id)).filter(Boolean) : []);
   }
 
@@ -733,6 +733,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   // Opens the editor on one cell of a table. Tab goes to the next cell (past
   // the last one it adds a row), Shift plus Tab to the one before. Holding the
   // table is what the selection does; the editor covers only the cell.
+  const cellPops = popupBag();
+  cleanups.push(() => cellPops.clear());
   function editCell(id, key) {
     const el = store.get(id);
     if (!el || el.type !== 'table' || !canEdit() || held.has(id) || el.locked) return;
@@ -750,6 +752,9 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       // size lives in the formatting bar (the one size control, as for text).
       sizeKind: 'tsize', sizeOf: (e) => String(cellSize(store.get(id) || e, key)),
       onSize: (v) => { const cur = store.get(id); if (cur && !cur.locked) onTableSizeFor(Number(v), { kind: 'cell', keys: [key] }); },
+      // Fill and text colour too, so this is the one bar while a cell is edited.
+      tools: () => { cellPops.clear(); const cur = store.get(id) || el; return cur.locked ? [] : cellPicks({ t, popups: cellPops, el: cur, keys: [key],
+        onCellStyle: (style, scope) => styleTable(scope, () => ({ cell_styles: Object.fromEntries(scope.keys.map((k) => [k, style])) })) }); },
       boxFor: () => {
         // Above the table's column handles and their pluses, over the cell's column.
         const g = tableGeometry(live(store.get(id) || el), layout, tokens);
