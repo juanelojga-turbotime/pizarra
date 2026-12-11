@@ -144,7 +144,7 @@ export function cardMenuItems(t, board, { phone = false } = {}) {
     { label: t('board.rename'), value: 'rename' },
     { label: t('list.duplicate'), value: 'duplicate' },
     // Change who has access without opening the board (issue #185).
-    { label: t('members.title'), value: 'access' },
+    { label: t('members.menu'), value: 'access' },
     { label: t('list.refreshThumb'), value: 'refreshThumb' },
     { type: 'divider' },
     { label: t('list.delete'), value: 'delete', destructive: true },

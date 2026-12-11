@@ -158,6 +158,7 @@ export default {
   'zoom.fit': "Fit",
   'who.compact': "{name} +{n}",
   'members.title': "Who has access to this board",
+  'members.menu': "Who has access",
   'members.addTitle': "Add a person",
   'members.role': "Role",
   'members.add': "Add",

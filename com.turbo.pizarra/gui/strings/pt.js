@@ -143,6 +143,7 @@ export default {
   'zoom.fit': "Ajustar",
   'who.compact': "{name} +{n}",
   'members.title': "Quem tem acesso a este quadro",
+  'members.menu': "Quem tem acesso",
   'members.addTitle': "Adicionar uma pessoa",
   'members.role': "Papel",
   'members.add': "Adicionar",

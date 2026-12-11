@@ -49,7 +49,7 @@ function closePanels(except) {
     if (o !== except && o.matches(':popover-open')) o.hidePopover();
   }
 }
-if (typeof document !== 'undefined') {
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
   document.addEventListener('pointerdown', (e) => {
     const inside = [...openPanels].find((o) => o.contains(e.target));
     if (inside) return;
