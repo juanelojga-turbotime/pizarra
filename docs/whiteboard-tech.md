@@ -94,7 +94,7 @@ meta(key, value)
 host(display_name)                      -- the Host's display name
 boards(id, name, created_at, version, floor_version, element_count, deleted_at, owner_email, owner_id, group_id,
        group_role)
-    group_id: null for No group; group_role: viewer | editor (migration 010)
+    group_id: null for No group; group_role: always editor since migration 011 (column from migration 010)
 people(email, caller_id, display_name, manager, source, added_at, seen_at, id, manager_requested_at,
        access_requested_at, access_note, admin)
     source: visit | circle
@@ -248,7 +248,7 @@ Worked out on every call, first match wins:
 2. An Admin: `admin`.
 3. The person whose id is `boards.owner_id`: `owner` (null `owner_id` means the Host owns the board).
 4. A `members` row for the person: its `role`, `editor` or `viewer`. A person's own row decides over the board's Group, up or down.
-5. The person is in the board's Group (`group_people` for `boards.group_id`): `boards.group_role`, `viewer` unless the Owner changed it.
+5. The person is in the board's Group (`group_people` for `boards.group_id`): `boards.group_role`, which is always `editor` (11 Dec 2026, Juan decided).
 6. Otherwise no access: `not_member`, also when the board does not exist, so a Collaborator cannot learn which board ids exist. The Host and Admins get `not_found` for a missing board.
 
 Roles rank viewer < editor < owner < admin = host. An `owner` check passes for the Owner, Admins and the Host.
@@ -294,7 +294,7 @@ The full rights table is in `whiteboard-product.md`, section 3.
 | `set_member` | board_id, person_id, role | ok; adds or changes a person's own row, `editor` or `viewer`; the person must be in `people`; refuses the Owner and the Host |
 | `add_circle_member` | board_id, circle_key, role | ok; adds the Circle person to `people` if needed (`source: circle`), then gives them a row on the board |
 | `remove_member` | board_id, person_id | ok; removes the person's own row; refuses the Owner; Group access, if any, stays |
-| `set_board_group` | board_id, group_id, group_role | ok; sets the board's Group (empty for "No group") and the Group's Role, `viewer` or `editor`; any Group |
+| `set_board_group` | board_id, group_id, group_role | ok; sets the board's Group (empty for "No group"); any Group. The Group always gets `editor`: `group_role` empty or `editor`, `viewer` is `bad_input` |
 | `list_members` | board_id | the Host first, then the Owner, then each person with their own row (person id, name, role, joined; no email), then the board's Group (id, name, Role) with its people (person id, name), marked `own_row` when they also have a row |
 | `read_board_text` (query) | board_id | the board as plain text grouped by section, for Panas, with vote totals once a round has ended |
 | `start_vote` | board_id, prompt, votes_each | the round |

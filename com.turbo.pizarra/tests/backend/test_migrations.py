@@ -429,11 +429,12 @@ class Migration010Test(TrickCase):
     def test_every_board_keeps_its_people_and_starts_with_no_group(self):
         conn = self.old_database()
         before = self.snapshot(conn)
-        self.assertEqual(db.migrate(conn), 10)
+        self.assertEqual(db.migrate(conn), db.SCHEMA_VERSION)
         self.assertEqual(self.snapshot(conn), before, "Owners, rows, Groups, their people and Admin marks stay")
+        # 010 clears every Group; 011 then sets group_role to editor everywhere.
         self.assertEqual(conn.execute("SELECT id, group_id, group_role FROM boards ORDER BY id").fetchall(),
-                         [("B000000000000001", None, "viewer"), ("B000000000000002", None, "viewer"),
-                          ("B000000000000003", None, "viewer")])
+                         [("B000000000000001", None, "editor"), ("B000000000000002", None, "editor"),
+                          ("B000000000000003", None, "editor")])
         with self.assertRaises(sqlite3.IntegrityError):
             conn.execute("UPDATE boards SET group_role = 'owner'")
         self.assertEqual(conn.execute("PRAGMA foreign_key_check").fetchall(), [])
@@ -462,3 +463,31 @@ class Migration010Test(TrickCase):
         r = self.call("list_boards", role="guest", email="eve@example.com", caller_id="user_eve")
         self.assertEqual(r["boards"], [])
         self.assertNotIn("access_requested", r, "open access requests are dropped")
+
+
+class Migration011Test(TrickCase):
+    """A 0.16.x database (schema 10) with a board whose Group had "can view":
+    every board's Group now gets "can edit" (11 Dec 2026)."""
+    install = False
+
+    def setUp(self):
+        super().setUp()
+        os.environ["TRICK_APP_SUPPORT"] = self.data
+        self.addCleanup(os.environ.pop, "TRICK_APP_SUPPORT", None)
+
+    def test_every_groups_role_becomes_editor(self):
+        conn = db.open_db()
+        ten = db.migration_files()[:10]
+        with mock.patch.object(db, "migration_files", lambda: ten):
+            self.assertEqual(db.migrate(conn), 10)
+        conn.execute("INSERT INTO groups (id, name, created_at) VALUES ('GDESIGN000000000', 'Design', 1)")
+        conn.executemany("INSERT INTO boards (id, name, created_at, group_id, group_role) VALUES (?, ?, 1, ?, ?)",
+                         [("B000000000000001", "Viewers", "GDESIGN000000000", "viewer"),
+                          ("B000000000000002", "Editors", "GDESIGN000000000", "editor"),
+                          ("B000000000000003", "No group", None, "viewer")])
+        self.assertEqual(db.migrate(conn), 11)
+        self.assertEqual(conn.execute("SELECT id, group_id, group_role FROM boards ORDER BY id").fetchall(),
+                         [("B000000000000001", "GDESIGN000000000", "editor"),
+                          ("B000000000000002", "GDESIGN000000000", "editor"),
+                          ("B000000000000003", None, "editor")])
+        conn.close()

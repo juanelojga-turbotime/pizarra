@@ -4,12 +4,14 @@
 //   1. The Host: People in the More menu; Groups -> "New Group" Design, adds
 //      Ana and Ben from "Add people"; back in People, "Make Admin" on Cy.
 //   2. Ana, a Collaborator: New board with "No group" picked by default; then
-//      in "Who has access" she puts the board in Design ("can view").
+//      in "Who has access" she puts the board in Design, which always gets
+//      "can edit" (no Group's Role picker).
 //   3. Ben, in Design with no row of his own: the board under "Shared with me"
-//      with a Viewer Badge; on the board, the view-only banner and no undo; a
-//      read-only "Who has access" ("Group: Design · can view"). In English,
+//      with an Editor Badge; on the board, no view-only banner and undo; a
+//      read-only "Who has access" ("Group: Design · can edit"). In English,
 //      Spanish and Portuguese (set_language, as a Pana sets it).
-//   4. Ana gives Ben a row of his own, "Editor"; Ben now edits.
+//   4. Ana gives Ben a row of his own, "can view"; his row beats the Group's
+//      "can edit", and Ben now only views.
 //   5. Cy, an Admin: the board without being added, under "All" but not
 //      "Shared with me", no Badge, no People in the More menu (three
 //      languages), and an editable "Who has access".
@@ -168,18 +170,19 @@ try {
   await until(q('dialog[open] .members-group__pickers [role=combobox]'));
   assert.equal(evalJs(`${q('dialog[open] .members-group__pickers [role=combobox]')}.textContent.trim()`), 'No group');
   await pick(q('dialog[open] .members-group__pickers [role=combobox]'), 'Design');
-  // The Group's Role appears beside it, "can view" by default, and the Group's people under it.
-  await until(`document.querySelectorAll('dialog[open] .members-group__pickers [role=combobox]').length === 2`);
-  assert.equal(evalJs(`document.querySelectorAll('dialog[open] .members-group__pickers [role=combobox]')[1].textContent.trim()`), 'can view');
-  await until(`[...document.querySelectorAll('dialog[open] .members-group__people .pana-list__title')].map(e => e.textContent).join('|') === ${JSON.stringify(ben)}`);
+  // The Group's avatars appear beside it; no Group's Role picker and no list of its people.
+  await until(q('dialog[open] .members-group__avatars'));
+  assert.equal(evalJs(`document.querySelectorAll('dialog[open] .members-group__pickers [role=combobox]').length`), 1,
+    'no Group\'s Role picker: a Group always gets can edit');
+  assert.equal(evalJs(`!!${q('dialog[open] .members-group__people')}`), false, 'no list of the Group\'s people');
   ab('press', 'Escape');
   const shared = await boardOf(ANA, "Ana's plan");
-  assert.deepEqual([shared.group_name, shared.group_role], ['Design', 'viewer']);
-  console.log('ok 2: a Collaborator creates a board with "No group", then puts it in Design ("can view") in "Who has access"');
+  assert.deepEqual([shared.group_name, shared.group_role], ['Design', 'editor']);
+  console.log('ok 2: a Collaborator creates a board with "No group", then puts it in Design ("can edit") in "Who has access"');
 
-  // 3. Ben, in Design with no row: a viewer, in three languages.
+  // 3. Ben, in Design with no row: an editor, in three languages.
   const viaBen = await boardOf(BEN, "Ana's plan");
-  assert.deepEqual([viaBen.role, viaBen.via], ['viewer', 'group']);
+  assert.deepEqual([viaBen.role, viaBen.via], ['editor', 'group']);
   for (const lang of LANGS) {
     await as(BEN, 'event', 'set_language', { lang });
     openAs(BEN);
@@ -187,46 +190,46 @@ try {
     await pick(filterCombo, T(lang, 'list.shared'));
     await until(card("Ana's plan"));
     assert.equal(evalJs(titles), "Ana's plan", `${lang}: "Shared with me" keeps the Group's board`);
-    assert.equal(evalJs(badgeOf("Ana's plan")), T(lang, 'role.viewer'), `${lang}: the Viewer Badge`);
-    assert.equal(evalJs(`!!${card("Ana's plan")}.querySelector('.list-more')`), false, `${lang}: a viewer has no card menu`);
+    assert.equal(evalJs(badgeOf("Ana's plan")), T(lang, 'role.editor'), `${lang}: the Editor Badge`);
+    assert.equal(evalJs(`!!${card("Ana's plan")}.querySelector('.list-more')`), false, `${lang}: an editor has no card menu`);
     assert.equal(evalJs(`!!${menuItem(T(lang, 'list.people'))}`), false, `${lang}: no People for a Collaborator`);
     evalJs(`${card("Ana's plan")}.querySelector('.pana-card__target').click(), true`);
     await until(boardReady);
-    await until(byText('.board-notices *', T(lang, 'board.viewOnly')));
-    assert.equal(evalJs(undoHidden), true, `${lang}: no undo for a viewer`);
+    await sleep(500);
+    assert.equal(evalJs(`!!${byText('.board-notices *', T(lang, 'board.viewOnly'))}`), false, `${lang}: no view-only banner`);
+    assert.equal(evalJs(undoHidden), false, `${lang}: an editor has undo`);
     clickJs(membersButton(lang));
     await until(q('dialog[open] .members-group__line'));
     assert.equal(evalJs(`${q('dialog[open] h2')}.textContent`), T(lang, 'members.title'));
     assert.equal(evalJs(`${q('dialog[open] .members-group__line')}.textContent`),
-      T(lang, 'members.groupLine', { group: 'Design', role: T(lang, 'members.groupView') }), `${lang}: the Group line`);
+      T(lang, 'members.groupLine', { group: 'Design', role: T(lang, 'members.groupEdit') }), `${lang}: the Group line`);
     assert.equal(evalJs(`!!${q('dialog[open] .members-add')} || !!${q('dialog[open] [role=combobox]')}`), false, `${lang}: read-only`);
     ab('press', 'Escape');
   }
   await as(BEN, 'event', 'set_language', { lang: '' });
-  console.log('ok 3: a Group member with no row sees the board under "Shared with me" as a Viewer, read-only (en, es, pt)');
+  console.log('ok 3: a Group member with no row sees the board under "Shared with me" as an Editor and edits (en, es, pt)');
 
-  // 4. Ana gives Ben a row of his own, "Editor": his row beats the Group's Role.
+  // 4. Ana gives Ben a row of his own, "can view": his row beats the Group's "can edit".
   openAs(ANA, `&board=${boardId}`);
   await until(`${boardReady} && ${membersButton()}`);
   clickJs(membersButton());
   await until(q('dialog[open] .members-add'));
   fill('dialog[open] .members-pick input', ben);
-  assert.equal(evalJs(`${q('dialog[open] .members-add .members-role [role=combobox]')}.textContent.trim()`), 'Editor', 'Editor by default');
+  const addRole = q('dialog[open] .members-add .members-role [role=combobox]');
+  assert.equal(evalJs(`${addRole}.textContent.trim()`), T('en', 'members.groupEdit'), '"can edit" by default');
+  await pick(addRole, T('en', 'members.groupView'));
   submit('dialog[open] .members-add');
-  // Ben's row among the own rows (with a Role Selector), no longer among the Group's people.
+  // Ben's row among the own rows, with a Role Selector.
   await until(`${rowWith(ben)}?.querySelector('[role=combobox]')`);
-  assert.equal(evalJs(`${rowWith(ben)}.querySelector('[role=combobox]').textContent.trim()`), 'Editor');
-  assert.equal(evalJs(`[...document.querySelectorAll('dialog[open] .members-group__people .pana-list__title')].length`), 0,
-    'Ben left the Group\'s read-only people: his own row decides');
+  assert.equal(evalJs(`${rowWith(ben)}.querySelector('[role=combobox]').textContent.trim()`), T('en', 'members.groupView'));
   ab('press', 'Escape');
   const ownRow = await boardOf(BEN, "Ana's plan");
-  assert.deepEqual([ownRow.role, ownRow.via], ['editor', 'row']);
+  assert.deepEqual([ownRow.role, ownRow.via], ['viewer', 'row']);
   openAs(BEN, `&board=${boardId}`);
   await until(`${boardReady} && ${membersButton()}`);
-  await sleep(500);
-  assert.equal(evalJs(`!!${byText('.board-notices *', T('en', 'board.viewOnly'))}`), false, 'no view-only banner');
-  assert.equal(evalJs(undoHidden), false, 'an editor has undo');
-  console.log('ok 4: the Owner gives a Group member an own row "can edit", and he can now edit');
+  await until(byText('.board-notices *', T('en', 'board.viewOnly')));
+  assert.equal(evalJs(undoHidden), true, 'a viewer has no undo');
+  console.log('ok 4: the Owner gives a Group member an own row "can view", which beats the Group\'s "can edit"');
 
   // 5. Cy, an Admin: the board without being added, and the controls.
   const viaCy = await boardOf(CY, "Ana's plan");
@@ -253,7 +256,7 @@ try {
   await until(q('dialog[open] .members-add'));
   assert.equal(evalJs(`${q('dialog[open] .members-group__pickers [role=combobox]')}.textContent.trim()`), 'Design', 'an Admin can change the Group');
   assert.equal(evalJs(`!!${rowWith(`${cy} (you)`)}`), false, 'Cy is not added to the board');
-  assert.equal(evalJs(`${rowWith(ben)}.querySelector('[role=combobox]')?.textContent.trim()`), 'Editor', 'an Admin can change rows');
+  assert.equal(evalJs(`${rowWith(ben)}.querySelector('[role=combobox]')?.textContent.trim()`), T('en', 'members.groupView'), 'an Admin can change rows');
   ab('press', 'Escape');
   console.log('ok 5: an Admin sees the board without being added, gets an editable "Who has access", and has no People');
 
@@ -272,7 +275,7 @@ try {
   await until(`${listReady} && ${card("Ana's plan")} && document.documentElement.lang === 'pt'`);
   assert.equal(evalJs(`!!${newButton} || !!${q('.list-actions .list-more')} || !!${card("Ana's plan")}.querySelector('.list-more')`), false,
     'the phone list is read-only');
-  assert.equal(evalJs(badgeOf("Ana's plan")), T('pt', 'role.editor'), 'his own Role, even on a phone');
+  assert.equal(evalJs(badgeOf("Ana's plan")), T('pt', 'role.viewer'), 'his own Role, even on a phone');
   evalJs(`${card("Ana's plan")}.querySelector('.pana-card__target').click(), true`);
   await until(`${q('.board-loading')}.hidden && ${q('.board-name--phone')}`);
   assert.equal(evalJs(`${q('.board-title .pana-badge')}.textContent`), T('pt', 'phone.viewOnly'));

@@ -19,7 +19,7 @@ const OPS = 'O'.repeat(16);
 const NAMES = { [DESIGN]: 'Design', [OPS]: 'ops' };
 const board = (id, role, via, group = null, groupRole = null) => ({
   id: id.repeat(16), name: id, role, via, updated_at: 1, element_count: 0,
-  group_id: group, group_name: NAMES[group] || null, group_role: group ? groupRole || 'viewer' : null, members: [],
+  group_id: group, group_name: NAMES[group] || null, group_role: group ? groupRole || 'editor' : null, members: [],
 });
 const groups = [{ id: DESIGN, name: 'Design' }, { id: OPS, name: 'ops' }];
 

@@ -144,15 +144,14 @@ class DeleteGroupTest(GroupCase):
     def test_a_group_is_deleted_at_any_time_and_its_boards_get_no_group(self):
         live = self.board("Live", MIA, self.design)
         gone = self.board("Gone", MIA, self.design)
-        self.ok(self.ev("set_board_group", {"board_id": live, "group_id": self.design, "group_role": "editor"}, MIA))
         self.ok(self.ev("delete_board", {"board_id": gone}, MIA))
         other = self.board("Other", BEN, self.ops)
         r = self.ok(self.ev("delete_group", {"group_id": self.design}))
         self.assertEqual((r["deleted"], r["boards"]), (self.design, 2))
         self.assertEqual(self.sql("SELECT id, group_id, group_role, owner_id FROM boards ORDER BY name"), [
-            (gone, None, "viewer", self.pid("mia")), (live, None, "editor", self.pid("mia")),
-            (other, self.ops, "viewer", self.pid("ben"))],
-            "Trash included; the Group Role and the Owner are left as they were")
+            (gone, None, "editor", self.pid("mia")), (live, None, "editor", self.pid("mia")),
+            (other, self.ops, "editor", self.pid("ben"))],
+            "Trash included; the Owner is left as it was")
         self.assertEqual(self.in_group(self.design), set())
         self.assertEqual([g["name"] for g in self.ok(self.call("list_groups"))["groups"]], ["Ops", "Pana team"])
         self.assertEqual(self.sql("SELECT COUNT(*) FROM people")[0][0], 5, "its people stay in People")

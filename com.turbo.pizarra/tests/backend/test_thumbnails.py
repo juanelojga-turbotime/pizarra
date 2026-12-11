@@ -45,23 +45,21 @@ class SaveThumbnailTest(ThumbnailCase):
         self.assertEqual(self.save(b64(WEBP), who=BEN)["error"], "role_refused", "a Viewer")
         self.assertEqual(self.save(b64(WEBP), who=EVE)["error"], "not_member", "not on the board")
 
-    def put_in_group(self, group_role, boards=None):
-        """Eve in the starting Group, and the board(s) in it with group_role."""
+    def put_in_group(self, boards=None):
+        """Eve in the starting Group, and the board(s) in it (a Group always gets "can edit")."""
         self.join("eve@example.com")
         for b in boards or [self.board]:
             self.ok(self.ev("set_board_group", {"board_id": b, "group_id": self.start_group(),
-                                                "group_role": group_role}, MIA))
+                                                "group_role": ""}, MIA))
 
     def test_a_person_in_another_group_may_not(self):
         other = self.ok(self.ev("create_group", {"name": "Ops"}))["group"]["id"]
         self.join("eve@example.com", group_id=other)
         self.assertEqual(self.save(b64(WEBP), who=EVE)["error"], "not_member")
 
-    def test_the_boards_group_with_can_edit_may_and_can_view_may_not(self):
-        self.put_in_group("editor")
+    def test_the_boards_group_may(self):
+        self.put_in_group()
         self.assertTrue(self.ok(self.save(b64(WEBP), who=EVE))["saved"])
-        self.put_in_group("viewer")
-        self.assertEqual(self.save(b64(WEBP), who=EVE)["error"], "role_refused")
 
     def test_refusals(self):
         big = b"RIFF\x00\x00\x00\x00WEBP" + b"\x00" * (32768 - 11)
@@ -119,7 +117,7 @@ class GetThumbnailsTest(ThumbnailCase):
         self.join("eve@example.com")
         for b in (self.board, self.other):
             self.ok(self.ev("set_board_group", {"board_id": b, "group_id": self.start_group(),
-                                                "group_role": "viewer"}, MIA))
+                                                "group_role": ""}, MIA))
         self.assertEqual({t["board_id"] for t in self.get([self.board, self.other], EVE)},
                          {self.board, self.other})
 

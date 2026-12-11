@@ -111,10 +111,10 @@ body {
 .members-pick { width: 100%; }
 .members-hint { margin: var(--pana-space-2) 0 0; color: var(--pana-color-text-secondary); font-size: var(--pana-font-size-secondary); }
 .members-hint--top { margin: 0 0 var(--pana-space-3); }
-/* "Who has access": the board's Group and its Role at the top (step 17). */
+/* "Who has access": the board's Group, under "Add a person" (step 17; no Role since 11 Dec 2026). */
 .members-group__pickers { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pana-space-3); }
 .members-group__line { margin: 0; color: var(--pana-color-text-secondary); }
-.members-group__people { margin-top: var(--pana-space-3); }
+.members-group__avatars { margin-left: auto; }
 .groups-row__people { display: flex; align-items: center; gap: var(--pana-space-2); }
 .panel-text { margin: 0; color: var(--pana-color-text-secondary); }
 .list-actions { display: flex; gap: var(--pana-space-2); flex-wrap: wrap; }

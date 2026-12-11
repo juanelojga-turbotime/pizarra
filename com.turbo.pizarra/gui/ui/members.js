@@ -3,10 +3,10 @@
 // "Members" button and the board menu. Everyone on the board can open it; only
 // the Owner, the Host and Admins see the controls, and never on a phone. For
 // everyone else it is the same content, read-only.
-// - The board's Group at the top: a Group Selector ("No group" first) and the
-//   Group's Role ("can view" or "can edit"; set_board_group), a small
-//   AvatarGroup of its people, then the Group's people read-only (those with a
-//   row of their own, the Host and the Owner are left out: their row decides).
+// - The board's Group at the top: a Group Selector ("No group" first) and a small
+//   AvatarGroup of its people, names in the Tooltip (set_board_group). A Group
+//   always gets "can edit", so there is no Group's Role picker, and no list of
+//   the Group's people (both removed 11 Dec 2026).
 // - The rows: the Host first, then the Owner, both fixed, then each own row by
 //   name with a Role Selector (set_member) and remove (remove_member). There is
 //   no "Make owner": ownership never moves.
@@ -125,29 +125,22 @@ export function groupOptions(t, groups = [], current = null) {
   return [{ value: '', label: t('group.none') }, ...list.map((g) => ({ value: g.id, label: g.name }))];
 }
 
-// The Role entries, for the Group and for a person: "can view" and "can edit".
+// The Role entries for a person: "can view" and "can edit".
 // "Who has access" names a Role one way only (issue #184, item 11; glossary:
 // Editor is "can edit", Viewer is "can view").
 export function groupRoleOptions(t) {
   return [{ value: 'viewer', label: t('members.groupView') }, { value: 'editor', label: t('members.groupEdit') }];
 }
 
-// What a pick in the Group Selectors sends to set_board_group, or null when
-// nothing changed. `pick`: {group: id or ''} or {role: 'viewer'|'editor'}.
-// Another Group always starts at "can view", whatever the last one had: its
-// people must not get "can edit" by surprise (issue #184, bug 3). Only the Role
-// Selector gives "can edit". `toast`: the key of the Toast that says what
-// changed (issue #184, item 21). No DOM: tests import it.
+// What a pick in the Group Selector sends to set_board_group, or null when
+// nothing changed. `pick`: {group: id or ''}. A Group always gets "can edit"
+// (11 Dec 2026), so there is no Role to send. `toast`: the key of the Toast.
+// No DOM: tests import it.
 export function groupChange(group, pick) {
-  const currentId = group?.id || '';
-  const currentRole = group?.role === 'editor' ? 'editor' : 'viewer';
-  if (pick && 'group' in pick) {
-    const id = pick.group || '';
-    if (id === currentId) return null;
-    return { groupId: id, groupRole: 'viewer', toast: 'members.groupSaved' };
-  }
-  if (!group || !pick || pick.role === currentRole) return null;
-  return { groupId: currentId, groupRole: pick.role === 'editor' ? 'editor' : 'viewer', toast: 'members.groupRoleSaved' };
+  if (!pick || !('group' in pick)) return null;
+  const id = pick.group || '';
+  if (id === (group?.id || '')) return null;
+  return { groupId: id, toast: 'members.groupSaved' };
 }
 
 // The top line for someone who cannot change it: "Group: Design · can view",
@@ -156,30 +149,6 @@ export function groupLine(t, group) {
   if (!group) return t('group.none');
   return t('members.groupLine', { group: group.name,
     role: t(group.role === 'editor' ? 'members.groupEdit' : 'members.groupView') });
-}
-
-// The Group's people shown read-only under the Selectors: everyone in the
-// Group except the Owner and the Host. Someone with a row of their own stays,
-// with `ownRole` set to that row's Role, so the Owner still sees they are in
-// the Group (issue #185); their row below decides their Role. No DOM: tests
-// import it.
-export function groupPeopleShown(data) {
-  const group = data?.group;
-  if (!group) return [];
-  const members = data.members || [];
-  const fixed = new Set(members.filter((m) => m.owner || m.host).map((m) => m.id).filter(Boolean));
-  const rows = new Map(members.filter((m) => !m.owner && !m.host && m.id).map((m) => [m.id, m.role]));
-  return (group.people || []).filter((p) => !fixed.has(p.id))
-    .map((p) => ({ ...p, ownRole: p.own_row || rows.has(p.id) ? (rows.get(p.id) || null) : null }));
-}
-
-// The line under a person in the Group's read-only list: the Group's Role, or
-// "own row: can edit" when their own row decides (issue #185). No DOM.
-export function groupPersonLine(t, person, groupRole) {
-  const role = person.ownRole
-    ? t('members.ownRow', { role: t(person.ownRole === 'editor' ? 'members.groupEdit' : 'members.groupView') })
-    : t(groupRole === 'editor' ? 'members.groupEdit' : 'members.groupView');
-  return person.joined ? role : `${role} · ${t('members.notJoined')}`;
 }
 
 // The Toast after adding a person: it says their own Role beats the Group's
@@ -367,7 +336,7 @@ export function openMembers({ t, api, board, role, phone = false, onLeave, onRol
   async function saveGroup(change) {
     if (!change) return;
     try {
-      await api.setBoardGroup(board.id, change.groupId, change.groupRole);
+      await api.setBoardGroup(board.id, change.groupId);
       changed = true;
       toast(t(change.toast));
     } catch (err) {
@@ -377,18 +346,15 @@ export function openMembers({ t, api, board, role, phone = false, onLeave, onRol
   }
 
   // The board's Group, at the top: Selectors for those who can change it,
-  // plain text for everyone else; then the Group's people, read-only.
+  // plain text for everyone else; the Group's avatars beside them.
   function groupSection() {
     const group = data.group || null;
-    const role = group?.role === 'editor' ? 'editor' : 'viewer';
     const parts = [];
     if (canManage) {
       const pickers = h('div', { className: 'members-group__pickers' },
         roleSelector(t, group?.id || '', t('members.group'), (value) => saveGroup(groupChange(group, { group: value })),
           panel.el, layers, groupOptions(t, groups, group)));
       if (group) {
-        pickers.append(roleSelector(t, role, t('members.groupRole'), (value) => saveGroup(groupChange(group, { role: value })),
-          panel.el, layers, groupRoleOptions(t)));
         const avatars = groupAvatars(group);
         if (avatars) pickers.append(avatars);
       }
@@ -396,16 +362,6 @@ export function openMembers({ t, api, board, role, phone = false, onLeave, onRol
     } else {
       const line = h('p', { className: 'members-group__line' }, groupLine(t, group));
       parts.push(group ? h('div', { className: 'members-group__pickers' }, line, groupAvatars(group)) : line);
-    }
-    const shown = groupPeopleShown(data);
-    if (group && shown.length) {
-      parts.push(h('ul', { className: 'pana-list members-list members-group__people', role: 'list',
-        'aria-label': t('members.groupPeople', { group: group.name }) },
-      shown.map((p) => h('li', { className: 'pana-list__item members-row' },
-        h('span', { className: 'pana-list__start' }, avatar(nameOf(p), null, p.color)),
-        h('span', { className: 'pana-list__content' },
-          h('span', { className: 'pana-list__title' }, p.id && p.id === data.me ? t('members.you', { name: nameOf(p) }) : nameOf(p)),
-          h('span', { className: 'pana-list__description' }, groupPersonLine(t, p, role)))))));
     }
     return h('div', { className: 'members-section members-group' },
       h('h3', { className: 'members-heading' }, t('members.group')), ...parts.filter(Boolean));
@@ -469,18 +425,20 @@ export function openMembers({ t, api, board, role, phone = false, onLeave, onRol
   function render() {
     for (const layer of layers) layer.remove();
     layers = [];
-    const parts = [groupSection()];
-    parts.push(h('ul', { className: 'pana-list pana-list--divided members-list', role: 'list', 'aria-label': t('members.title') },
-      accessRows(data, { canChange: canManage }).map(row)));
+    const parts = [];
     if (canManage) {
+      // "Add a person" first, at the top of the dialog (11 Dec 2026).
       // The hint sits above the field, so the suggestions list never covers it.
       // One hint only, written out: no info icon saying the same (issue #184, item 13).
-      parts.push(h('div', { className: 'members-section' },
+      parts.push(h('div', { className: 'members-section members-add-section' },
         h('h3', { className: 'members-heading' }, t('members.addTitle')),
         h('p', { className: 'members-hint members-hint--top' }, addHint(t, { isHost: isHost(), hostName: hostName() })),
         addForm(),
         circleOk ? null : h('p', { className: 'members-hint', role: 'status' }, t('members.circleDown'))));
     }
+    parts.push(groupSection());
+    parts.push(h('ul', { className: 'pana-list pana-list--divided members-list', role: 'list', 'aria-label': t('members.title') },
+      accessRows(data, { canChange: canManage }).map(row)));
     body.replaceChildren(...parts);
   }
 
