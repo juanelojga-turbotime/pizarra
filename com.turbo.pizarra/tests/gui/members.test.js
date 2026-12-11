@@ -159,11 +159,11 @@ test('read-only, the top says the Group and its Role in plain text', () => {
 
 test('the hint names the Host for everyone but the Host', () => {
   assert.equal(addHint(en, { isHost: false, hostName: 'Juan' }),
-    "Not here? Only people in Juan's Circle can be added. Ask Juan to connect with them in Pana.");
+    "Not here? Only people in Juan's Circle can be added. Ask Juan to connect with them in Pana and share Whiteboard with them.");
   assert.equal(addHint(en, { isHost: false, hostName: '' }),
-    "Not here? Only people in the Host's Circle can be added. Ask the Host to connect with them in Pana.");
+    "Not here? Only people in the Host's Circle can be added. Ask the Host to connect with them in Pana and share Whiteboard with them.");
   assert.equal(addHint(en, { isHost: true, hostName: 'Juan' }),
-    'Not here? Only people in your Circle can be added. Connect with them in Pana first, then pick them here.');
+    'Not here? Only people in your Circle can be added. Connect with them in Pana and share Whiteboard with them, then pick them here.');
   assert.match(addHint(es, { isHost: true, hostName: 'Juan' }), /^¿No está\? Solo se puede agregar a personas de tu Círculo/);
   assert.match(addHint(pt, { isHost: true, hostName: 'Juan' }), /^Não está aqui\? Só é possível adicionar pessoas do seu Círculo/);
   assert.match(addHint(es, { isHost: false, hostName: 'Juan' }), /^¿No está\? Solo se puede agregar a personas del Círculo de Juan\. Pide a Juan/);
