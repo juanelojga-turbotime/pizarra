@@ -46,6 +46,16 @@ export function personMenuItems(t, person) {
   ];
 }
 
+// The question before "Remove from Whiteboard": it says how many boards move
+// to the Host, from list_people's `owned` (Trash included, the number
+// remove_person answers; issue #185). No DOM: tests import it.
+export function removeText(t, person) {
+  const b = Number(person?.owned) || 0;
+  const owns = b === 0 ? t('people.removeOwnsNone')
+    : b === 1 ? t('people.removeOwnsOne') : t('people.removeOwns', { b });
+  return t('people.removeConfirm', { owns });
+}
+
 // The Dropdown of the Host's own row: Rename only.
 export function hostMenuItems(t) {
   return [{ label: t('people.rename'), value: 'rename' }];
@@ -176,7 +186,7 @@ export function openPeople({ t, api, hostName = '', onChanged }) {
     step = 'confirm';
     clearLayers();
     const yes = await confirmStep({ t, panel, body, footer, title: t('people.removeTitle', { name: who }),
-      text: t('people.removeConfirm'), confirmLabel: t('people.removeFromWb') });
+      text: removeText(t, p), confirmLabel: t('people.removeFromWb') });
     if (!yes) { backToList(`[data-row="${p.id}"] .people-more`); return; }
     try {
       await api.removePerson(p.id);

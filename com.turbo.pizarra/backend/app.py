@@ -841,19 +841,20 @@ def remove_member(caller):
 def person_out(row, full):
     """One person. Only the Host (full) gets the email, as a second line that
     tells two people apart, the source, the last visit, the Admin mark and the
-    person's Group ids."""
-    person_id, email, name, joined, source, seen, in_groups, admin = row
+    person's Group ids, and how many boards they own, Trash included: the count
+    remove_person would answer (issue #185)."""
+    person_id, email, name, joined, source, seen, in_groups, admin, owned = row
     p = {"id": person_id, "display_name": name, "joined": bool(joined),
          "color": person_color(person_id, email)}
     if full:
         p.update({"email": email, "source": source, "seen_at": seen, "admin": bool(admin),
-                  "groups": json.loads(in_groups or "[]")})
+                  "groups": json.loads(in_groups or "[]"), "owned": owned})
     return p
 
 
 PEOPLE = ("SELECT p.id, p.email, p.display_name, p.caller_id IS NOT NULL, p.source, p.seen_at, "
           "(SELECT json_group_array(gp.group_id) FROM group_people gp WHERE gp.person_id = p.id), "
-          "p.admin FROM people p")
+          "p.admin, (SELECT COUNT(*) FROM boards b WHERE b.owner_id = p.id) FROM people p")
 
 
 def list_people(caller):

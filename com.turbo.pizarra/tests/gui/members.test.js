@@ -139,8 +139,9 @@ test('the Host is "you" when list_members says me: "admin"; a Host-owned board h
   assert.equal(rows[0].you, true);
 });
 
-test('the Group\'s people shown read-only leave out own rows, the Owner and the Host', () => {
-  assert.deepEqual(groupPeopleShown(reply(OLGA)).map((p) => p.display_name), ['Gus']);
+test('the Group\'s people shown read-only leave out the Owner and the Host, and keep own rows marked (issue #185)', () => {
+  const shown = groupPeopleShown(reply(OLGA));
+  assert.deepEqual(shown.map((p) => [p.display_name, p.ownRole]), [['Ed', 'editor'], ['Gus', null]]);
   assert.deepEqual(groupPeopleShown({ ...reply(OLGA), group: null }), []);
 });
 

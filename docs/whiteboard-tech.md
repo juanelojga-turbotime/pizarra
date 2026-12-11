@@ -304,7 +304,7 @@ The full rights table is in `whiteboard-product.md`, section 3.
 | `set_admin_name` | display_name | ok; the Host's own name; the Host only |
 | `set_my_name` | display_name | ok; a Collaborator's own name in `people`. The GUI no longer asks for it: the back end names every Collaborator (issue #65) |
 | `set_language` | lang (`en`, `es`, `pt`, or empty to clear) | lang; the caller's own screen language, sent by their Pana (0.15.5, #135) |
-| `list_people` (query) | none | People: person id, name, joined; for the Host also email, each person's Groups and whether they are an Admin; plus `circle` (the Host's Circle people not in People: an opaque key and a name, the email for the Host only) and `circle_ok`; anyone |
+| `list_people` (query) | none | People: person id, name, joined; for the Host also email, each person's Groups, whether they are an Admin and how many boards they own, Trash included (`owned`, for the "Remove from Whiteboard" question; issue #185, proposed); plus `circle` (the Host's Circle people not in People: an opaque key and a name, the email for the Host only) and `circle_ok`; anyone |
 | `add_person` | email, display_name | the person; adds someone from the Circle (the email comes from `read_circle`); safe to repeat; the Host only |
 | `set_person` | person_id, display_name | the person; updates the name (an empty name keeps the stored one); the Host only |
 | `set_admin` | person_id, admin | the person; marks or unmarks an Admin; the Host only |

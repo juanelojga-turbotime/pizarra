@@ -97,6 +97,18 @@ class AdminsTest(AccessCase):
                          "she keeps her own boards and rows")
         self.assertFalse(self.ok(self.call("list_boards", **ADA))["is_admin"])
 
+    def test_list_people_says_how_many_boards_each_person_owns_for_the_host_only(self):
+        b = self.ok(self.ev("create_board", {"name": "Ada's"}, ADA))["board"]["id"]
+        self.ok(self.ev("create_board", {"name": "Ada's 2"}, ADA))
+        self.ok(self.ev("delete_board", {"board_id": b}, ADA))
+        owned = {p["id"]: p["owned"] for p in self.ok(self.call("list_people"))["people"]}
+        self.assertEqual(owned[self.pid("eve")], 0)
+        self.assertEqual(owned[self.pid("ada")], 2, "Trash included")
+        for who in (ADA, MIA):
+            self.assertTrue(all("owned" not in p for p in self.ok(self.call("list_people", **who))["people"]))
+        self.assertEqual(self.ok(self.ev("remove_person", {"person_id": self.pid("ada")}))["boards"], 2,
+                         "the same number remove_person answers")
+
     def test_the_host_removes_an_admin(self):
         b = self.ok(self.ev("create_board", {"name": "Ada's"}, ADA))["board"]["id"]
         self.assertEqual(self.ok(self.ev("remove_person", {"person_id": self.pid("ada")}))["boards"], 1)

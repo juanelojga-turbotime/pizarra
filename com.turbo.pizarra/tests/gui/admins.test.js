@@ -76,9 +76,9 @@ test('each person\'s Groups, by name, from list_people\'s Group ids', () => {
 
 test('removing a person asks first, with the new text in three languages', () => {
   assert.equal(t('people.removeTitle', { name: 'Cy' }), 'Remove Cy from Whiteboard?');
-  assert.match(t('people.removeConfirm'), /You become the Owner of their boards/);
-  assert.match(es('people.removeConfirm'), /Pasas a ser propietario/);
-  assert.match(pt('people.removeConfirm'), /Você passa a ser o proprietário/);
+  assert.match(t('people.removeOwns', { b: 2 }), /you become their Owner/);
+  assert.match(es('people.removeOwns', { b: 2 }), /pasas a ser su propietario/);
+  assert.match(pt('people.removeOwns', { b: 2 }), /você passa a ser o proprietário/);
   assert.equal(t('people.nowAdmin', { name: 'Cy' }), 'Cy is now an Admin.');
 });
 

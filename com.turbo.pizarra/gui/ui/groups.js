@@ -52,6 +52,25 @@ export function peopleCount(t, n) {
   return t(n === 1 ? 'groups.countOne' : 'groups.count', { n });
 }
 
+// "{n} boards", "1 board", "no boards": how many boards use a Group, from
+// list_groups' `boards` (Trash included; issue #185).
+export function boardCount(t, b) {
+  if (!b) return t('groups.boardCountNone');
+  return b === 1 ? t('groups.boardCountOne') : t('groups.boardCount', { b });
+}
+
+// A Group row's line: "2 people · 4 boards" (issue #185). No DOM.
+export function groupCountLine(t, group) {
+  const n = group?.count ?? (group?.people || []).length;
+  return `${peopleCount(t, n)} · ${boardCount(t, group?.boards || 0)}`;
+}
+
+// The "Add people" button: "Add 2" with two ticked, plain "Add" at zero
+// (it is disabled then; issue #185). No DOM.
+export function addLabel(t, n) {
+  return n > 0 ? t('groups.addN', { n }) : t('people.addPicked');
+}
+
 // Folded for search: no case, no accents (as the members picker).
 const fold = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
@@ -158,17 +177,25 @@ export function openGroupsView({ t, api, panel, body, footer, onBack = null, onC
     const btn = h('button', { type: 'button', className: 'pana-button pana-button--primary groups-new' },
       icon('add-01', 'pana-icon pana-icon--sm'), t('groups.new'));
     btn.addEventListener('click', () => {
+      let created = null;
       footer.replaceChildren(nameForm({ t, panel, label: t('groups.name'), maxLength: MAX_GROUP_NAME,
         submitLabel: t('groups.create'), failed,
         async save(name) {
           const { group } = await api.createGroup(name);
           toast(t('groups.created', { name: group.name }));
+          created = group;
         },
-        onDone: (saved) => {
+        onDone: async (saved) => {
           if (left || step !== 'groups') return; // a slow save must not undo a Group's footer
           groupsFooter();
-          if (saved) { onChanged?.(); load(); }
-          footer.querySelector('.groups-new')?.focus();
+          if (!saved) { footer.querySelector('.groups-new')?.focus(); return; }
+          onChanged?.();
+          await load();
+          // Then straight into the new Group, with "Add people" focused: that
+          // is always the next step (issue #185).
+          if (left || step !== 'groups' || !created) return;
+          if (!groups.some((g) => g.id === created.id)) groups = sortGroups([...groups, created]);
+          showGroup(created.id, { focusAdd: true });
         } }));
       footer.hidden = false;
     });
@@ -236,13 +263,12 @@ export function openGroupsView({ t, api, panel, body, footer, onBack = null, onC
       if (value === 'rename') { renaming = g.id; renderGroups(); } else if (value === 'delete') removeGroup(g);
     });
     more.classList.add('groups-more');
-    const count = g.count ?? (g.people || []).length;
     const row = h('li', { className: 'pana-list__item pana-list__item--wrap groups-row', tabindex: '0',
       'aria-label': t('groups.openLabel', { name: g.name }), 'data-group': g.id },
     h('span', { className: 'pana-list__start' }, icon('user-group', 'pana-icon')),
     h('span', { className: 'pana-list__content' },
       h('span', { className: 'pana-list__title' }, g.name),
-      h('span', { className: 'pana-list__description groups-row__people' }, groupAvatars(g), peopleCount(t, count))),
+      h('span', { className: 'pana-list__description groups-row__people' }, groupAvatars(g), groupCountLine(t, g))),
     h('span', { className: 'pana-list__end members-row__end' }, more,
       icon('arrow-right-01', 'pana-icon pana-icon--sm')));
     const open = (e) => {
@@ -328,7 +354,7 @@ export function openGroupsView({ t, api, panel, body, footer, onBack = null, onC
           : h('p', { className: 'members-hint' }, t('groups.noPeople'))));
   }
 
-  function showGroup(id) {
+  function showGroup(id, { focusAdd = false } = {}) {
     step = 'group';
     openId = id;
     delete panel.el.dataset.purpose;
@@ -338,7 +364,8 @@ export function openGroupsView({ t, api, panel, body, footer, onBack = null, onC
     footer.replaceChildren(add);
     footer.hidden = false;
     renderGroup();
-    panel.backButton()?.focus();
+    if (focusAdd) add.focus();
+    else panel.backButton()?.focus();
   }
 
   // ---- Add people -----------------------------------------------------------
@@ -359,7 +386,7 @@ export function openGroupsView({ t, api, panel, body, footer, onBack = null, onC
     const searchBox = h('div', { className: 'pana-text-input' }, icon('search-01', 'pana-icon pana-icon--sm'), search);
     const content = h('div', { className: 'people-circle' }, h('div', { className: 'members-loading' }, spinner(t('common.loading'))));
     const addBtn = h('button', { type: 'button', className: 'pana-button pana-button--primary groups-add-picked',
-      'aria-disabled': 'true' }, t('people.addPicked'));
+      'aria-disabled': 'true' }, addLabel(t, 0));
     setHead(t('groups.addTo', { group: g.name }), () => showGroup(g.id), g.name);
     body.replaceChildren(h('div', { className: 'groups-add-step' }, searchBox, content));
     footer.replaceChildren(addBtn);
@@ -367,6 +394,7 @@ export function openGroupsView({ t, api, panel, body, footer, onBack = null, onC
     search.focus();
 
     const sync = () => {
+      addBtn.textContent = addLabel(t, picked.size);
       if (picked.size) addBtn.removeAttribute('aria-disabled');
       else addBtn.setAttribute('aria-disabled', 'true');
     };

@@ -106,6 +106,8 @@ function noticeBanner(message, { kind = 'info', action, onAction, duration = 500
   const place = () => {
     const host = noticeHost();
     host.prepend(el);
+    // At the top of a Dialog that may be scrolled down: bring it into view.
+    if (!host.classList.contains('whiteboard-notice-region')) el.scrollIntoView?.({ block: 'nearest' });
     const ms = kind !== 'error' ? duration
       : host.classList.contains('whiteboard-notice-region') ? ERROR_MS : 0;
     if (!timer && ms > 0) timer = setTimeout(dismiss, ms);
