@@ -97,11 +97,13 @@ export function openPeople({ t, api, hostName = '', onChanged }) {
   let step = 'list'; // 'list', 'confirm' (a question in the list's place) or 'groups'
   let editing = null; // the row whose name field is open: 'host' or a person id
   let groupsView = null;
+  let closed = false; // closed after host_only: nothing more is drawn or loaded
 
   // host_only: no longer the Host (an old tab): People closes, the list reloads.
   function failed(err) {
+    if (closed) return;
     toastError(t, err);
-    if (err?.code === 'host_only') { panel.close?.(); onChanged?.(); }
+    if (err?.code === 'host_only') { closed = true; panel.close?.(); onChanged?.(); }
   }
 
   function clearLayers() {
@@ -125,6 +127,7 @@ export function openPeople({ t, api, hostName = '', onChanged }) {
   function backToList(focusSel) {
     step = 'list';
     editing = null;
+    delete panel.el.dataset.purpose; // People is no form: a click on the scrim closes it again
     panel.setTitle(t('people.title'));
     panel.setBack(null);
     footer.replaceChildren(groupsBtn);
@@ -150,6 +153,8 @@ export function openPeople({ t, api, hostName = '', onChanged }) {
         onDone: (saved) => {
           editing = null;
           if (saved) after?.();
+          // A slow save must not draw the list over Groups or a question.
+          if (closed || step !== 'list') return;
           render();
           body.querySelector(`[data-row="${row}"] .people-more`)?.focus();
         } }));
@@ -180,7 +185,7 @@ export function openPeople({ t, api, hostName = '', onChanged }) {
     } catch (err) {
       failed(err);
     }
-    if (step !== 'confirm') return; // closed meanwhile (host_only)
+    if (closed || step !== 'confirm') return; // closed meanwhile (host_only)
     backToList();
     groupsBtn.focus();
     await load();

@@ -61,13 +61,16 @@ export function nameForm({ t, panel, label, value = '', maxLength, submitLabel, 
   const cancel = h('button', { type: 'button', className: 'pana-button pana-button--secondary' }, t('common.cancel'));
   const form = h('form', { className: 'steps-name-form', novalidate: true, id: newId('form') }, field,
     h('div', { className: 'steps-name-form__buttons' }, cancel, submit));
-  const hadForm = panel.el.dataset.purpose === 'form';
+  // Another name field may be open (a row's and the footer's), or one may have
+  // just been replaced without ending: only the panel's own `form` counts.
+  const otherForms = () => [...panel.el.querySelectorAll('.steps-name-form')].filter((f) => f !== form);
+  const hadForm = panel.el.dataset.purpose === 'form' && !otherForms().length;
   panel.el.dataset.purpose = 'form'; // a click on the scrim must not lose the name
   let over = false;
   const end = (saved) => {
     if (over) return;
     over = true;
-    if (!hadForm) delete panel.el.dataset.purpose;
+    if (!hadForm && !otherForms().length) delete panel.el.dataset.purpose;
     onDone?.(saved);
   };
   const showError = (text) => {
