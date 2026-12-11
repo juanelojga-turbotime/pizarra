@@ -212,3 +212,40 @@ class Opened(object):
     def __exit__(self, kind, value, tb):
         self.conn.close()
         return False
+
+
+def heal_columns(conn):
+    """Add any column the migrations define that this database lacks.
+
+    A database whose user_version was set by another release line's migrations
+    can claim a number while missing columns ours added (e.g. vote_rounds.
+    all_voted_at from 009), and then every sync fails with "no such column".
+    Builds the expected schema in memory and ADDs each missing column to a
+    table that exists. Only adds: extra columns or tables are left alone.
+    Returns the "table.column" names it added."""
+    ref = sqlite3.connect(":memory:", isolation_level=None)
+    try:
+        for _number, path in migration_files():
+            with open(path, encoding="utf-8") as f:
+                for stmt in statements(f.read()):
+                    ref.execute(stmt)
+        tables = [r[0] for r in ref.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")]
+        added = []
+        for table in tables:
+            have = {r[1] for r in conn.execute('PRAGMA table_info("%s")' % table)}
+            if not have:
+                continue  # a missing table is not a column drift; leave it to migrations
+            for cid, col, ctype, notnull, default, pk in ref.execute('PRAGMA table_info("%s")' % table):
+                if col in have:
+                    continue
+                sql = 'ALTER TABLE "%s" ADD COLUMN "%s" %s' % (table, col, ctype)
+                if default is not None:
+                    sql += " DEFAULT %s" % default
+                if notnull and default is not None:
+                    sql += " NOT NULL"
+                conn.execute(sql)
+                added.append("%s.%s" % (table, col))
+        return added
+    finally:
+        ref.close()
