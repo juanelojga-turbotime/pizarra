@@ -115,6 +115,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     table: { part: null, hover: null } };
   // The key of the table cell the editor is open on, if it is on one.
   let cellEdit = null;
+  // An Alt-drag's see-through copy, { ids, els } (copyGhost), or null.
+  let copyItemsFor = null;
   let selection = new Set();
   let held = new Map();
   const glow = new Map();
@@ -359,6 +361,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   // ---- the store, the grid and what is drawn ----
 
   store.onChange((ids) => {
+    // An Alt-drag's copy is built again if what it copies changed meanwhile.
+    if (copyItemsFor && [...ids].some((id) => copyItemsFor.ids.has(id))) copyItemsFor = null;
     for (const id of ids) {
       const el = store.get(id);
       if (el && el.type === 'section') sections.add(id); else sections.delete(id);
@@ -827,9 +831,9 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   // copy follows the pointer. The copy is what Duplicate will create on release
   // (the same items, pasteChanges), arrows inside the selection included. It
   // is drawn here only: nothing is sent until the release.
-  // { ids, els }: the copy, built once at the drag's start (where it starts),
-  // then only moved by (dx, dy) each frame, as pasteChanges moves it.
-  let copyItemsFor = null;
+  // copyItemsFor (declared at the top): the copy, built once at the drag's
+  // start (where it starts), then only moved by (dx, dy) each frame, as
+  // pasteChanges moves it.
   function copyGhost() {
     const d = state.drag;
     if (!d || !d.copy) return null;

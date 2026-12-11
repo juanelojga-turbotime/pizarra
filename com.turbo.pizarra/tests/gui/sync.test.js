@@ -329,3 +329,28 @@ test('the Board version does not move past a reply whose merge failed: it is pul
   assert.ok(b.grid.boxes.get('a'));
   assert.equal(logged.length, 1);
 });
+
+test('a merge that keeps failing shows "retrying", backs off, and a merge that works shows ok again', async () => {
+  const reply = () => ({ version: 3, changes: [fromPana(el('a'), 3)] });
+  const b = boardSetup([reply(), reply(), reply(), reply()]);
+  let faults = 3;
+  b.store.onChange(() => { if (faults > 0) { faults -= 1; throw new Error('a drawing bug'); } });
+  const log = console.error;
+  console.error = () => {};
+  after(() => { console.error = log; });
+  b.sync.start();
+  await b.clock.advance(0);
+  await b.clock.advance(BACKOFF_MS[0]);
+  assert.deepEqual(b.seen.status, [], 'two faults: no status yet');
+  // The waits grow with the faults in a row.
+  await b.clock.advance(BACKOFF_MS[1] - 1);
+  assert.equal(b.calls.length, 2);
+  await b.clock.advance(1);
+  assert.equal(b.calls.length, 3);
+  assert.deepEqual(b.seen.status, ['retrying']);
+  assert.equal(b.sync.version, 0);
+  await b.clock.advance(BACKOFF_MS[2]);
+  assert.equal(b.calls.length, 4);
+  assert.deepEqual(b.seen.status, ['retrying', 'ok']);
+  assert.equal(b.sync.version, 3);
+});

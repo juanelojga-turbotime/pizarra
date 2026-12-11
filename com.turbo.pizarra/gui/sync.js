@@ -131,8 +131,10 @@ export function makeSync({
         // If it keeps failing, the status shows "retrying".
         console.error(err);
         if (sending) store.retry();
-        failures += 1;
         mergeFaults += 1;
+        // The reply itself came back (failures was set to 0): back off by the
+        // faults in a row instead, so a merge that keeps failing waits longer.
+        failures = mergeFaults;
         if (mergeFaults >= MERGE_FAULTS_SHOWN) setStatus('retrying');
         inFlight = false;
         schedule();
