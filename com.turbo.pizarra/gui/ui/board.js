@@ -2129,6 +2129,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       return { x: g.x, y: g.y, w: g.w, h: g.h, cols: g.cols.map((c) => ({ ...c })), rows: g.rows.map((r) => ({ ...r })) };
     },
     tablePart: () => state.table.part,
+    tableRange: () => { const r = cellRange(); return r ? { anchor: r.anchor, focus: r.focus } : null; },
     editCell: () => cellEdit,
     // An arrow's route and label box as drawn, in board units.
     route: (id) => { const el = store.get(id); const g = el && arrowGeo(el); return g ? g.points.map((p) => [...p]) : null; },

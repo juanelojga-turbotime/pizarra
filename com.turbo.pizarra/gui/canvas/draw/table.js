@@ -282,11 +282,7 @@ export function drawTableChrome(ctx, cam, tokens, ui) {
     if (r0 && r1 && c0 && c1) {
       const [x, y] = toScreen(cam, c0.x, r0.y);
       const box = [x, y, (c1.x + c1.w - c0.x) * cam.zoom, (r1.y + r1.h - r0.y) * cam.zoom];
-      ctx.globalAlpha = 0.12;
-      ctx.fillStyle = tokens.accent;
-      ctx.fillRect(...box);
-      ctx.globalAlpha = 1;
-      ctx.strokeRect(...box);
+      ctx.strokeRect(...box); // border only, no fill tint
     }
   }
   if (ui.editCell) {

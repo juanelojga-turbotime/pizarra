@@ -253,11 +253,24 @@ export function attachTable(b) {
     b.apply([change, { op: 'set', id: el.id, fields: b.sized(tableAction(el, change)) }]);
   }
 
+  // The cell a plain press last landed on, so a later Shift+click has an anchor.
+  let lastPress = null;
+  function remember(e) {
+    if (e.shiftKey || e.button !== 0) return;
+    const [bx, by] = toBoardPoint(...point(e));
+    for (const x of b.store.all()) {
+      if (x.type !== 'table') continue;
+      const cell = cellAtGeo(b.geo(x), bx, by);
+      if (cell) { lastPress = { id: x.id, key: cell.key }; return; }
+    }
+    lastPress = null;
+  }
+
   function down(e) {
     press = null;
     if (e.button !== 0 || b.isSpace()) return;
     const el = selected();
-    if (!el) return;
+    if (!el) { remember(e); return; }
     const [sx, sy] = point(e);
     const hit = chromeAtFor(el, sx, sy);
     if (hit) {
@@ -276,18 +289,24 @@ export function attachTable(b) {
     if (cell) {
       if (b.state.table.part) setPart(null);
       const range = b.cellRange?.();
-      if (range && range.el.id === el.id && !b.editorOpen?.()) {
+      const mine = range && range.el.id === el.id;
+      if ((mine || e.shiftKey) && !b.editorOpen?.()) {
         // Cells already selected: a press selects (Shift grows the range) and a
         // drag sweeps a range, instead of moving the table.
         e.stopImmediatePropagation();
         e.preventDefault();
         b.area.focus({ preventScroll: true });
         try { over.setPointerCapture(e.pointerId); } catch { /* a synthetic pointer */ }
-        const anchor = e.shiftKey ? range.anchor : cell.key;
+        // Spreadsheet rule: Shift selects the whole rectangle from the fixed
+        // anchor (never toggles); with no range yet, the anchor is the cell
+        // the click that selected the table landed on.
+        const known = lastPress && lastPress.id === el.id && cellIndex(el, lastPress.key) ? lastPress.key : cell.key;
+        const anchor = e.shiftKey ? (mine ? range.anchor : known) : cell.key;
         b.selectCells(anchor, cell.key);
         press = { id: e.pointerId, sx, sy, kind: 'range', el, anchor };
         return;
       }
+      lastPress = { id: el.id, key: cell.key };
       press = { id: e.pointerId, sx, sy, kind: 'cell', el, key: cell.key, shift: e.shiftKey };
     }
   }

@@ -165,8 +165,9 @@ def write(board_id, caller_id, name, given, can_hold=True, holding_override=None
     given is parse()'s answer. None keeps the old holding and note and only
     marks the person as seen. A viewer (can_hold False) holds nothing.
     holding_override sets the holding to exactly these ids (a Pana's call).
-    pana_name is the name of the caller's Pana when no call gave one; a name
-    a Pana gave is kept across the person's own screen's calls.
+    pana_name is the name of the caller's Pana as this box knows it (the
+    host's own); it wins over a name a call gave. Without it, a name a Pana
+    gave is kept across the person's own screen's calls.
     """
     now = clock.now()
     folder = board_folder(board_id)
@@ -196,7 +197,11 @@ def write(board_id, caller_id, name, given, can_hold=True, holding_override=None
     if not isinstance(note_at, (int, float)) or now - note_at >= limits.NOTE_SECONDS:
         note, note_at = "", 0
     pname = old.get("pana_name", "") if isinstance(old.get("pana_name"), str) else ""
-    if given is not None and given.get("name"):
+    if pana_name:
+        # The box knows this Pana's own name (the host's YOU.md): it wins over
+        # any name a call gave, so a generic "Pana" never sticks.
+        pname = pana_name
+    elif given is not None and given.get("name"):
         pname = given["name"]
     elif not pname:
         pname = pana_name or ""
