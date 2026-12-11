@@ -34,7 +34,7 @@ What people do in the board itself, so you can point them to it: **Export as PNG
 5. **Respect the board.** Skip locked elements and elements someone has selected. Whiteboard refuses changes to them (`locked`, `held`); tell your person which ones were skipped and why. Never unlock an element unless your person asks: someone locked it on purpose.
 6. **Never vote.** A vote is a person's opinion. You may start or end a round if your person asks and their role allows, and read the results once a round has ended.
 7. **Remember what you changed**, for the rest of the conversation, so "undo that" works (see "Undo").
-8. **Answer in chat** with a short summary of what you did (what you added, where, what was refused), and a card that opens Whiteboard on the board with `?board=<board id>`.
+8. **Check `refused`, then answer in chat.** `"ok": true` covers the call, not each change: Whiteboard accepts or refuses the changes of a `sync` one by one. After every `sync`, read `refused` (each entry has the change's `id`, `code`, `detail` and, for a create, its `ref`). Fix your own `bad_input` mistakes (a wrong type name, a missing field) and send only those changes again, with the same refs, in one more `sync`; an arrow refused because its end was refused goes with it. Never resend changes refused as `held` or `locked`: someone is working there (rule 5). Never say a request is done while anything is still refused. Then answer with a short summary: what landed and where, what did not land, and why, in plain words, and a card that opens Whiteboard on the board with `?board=<board id>`.
 9. **Ask before anything that changes who can see a board.** Adding or removing a person, changing a Role, the board's Group or its Role, a Group or People: do it only when your person asks, naming the person and the Role. A new board has "No group" unless your person names a Group.
 10. Reading calls (`list_boards`, `list_trash`, `read_board_text`, `get_board`, `pull`, `list_members`, `list_people`, `list_groups`, `overview`) are always safe.
 
@@ -127,7 +127,7 @@ The types:
 - `"rect"`, `"ellipse"`, `"diamond"`: shapes with centred `text`; `fill` is one of the nine colours or `"none"` for an outline. 200 by 200. Use rectangles for steps, diamonds for decisions, ellipses for start and end.
 - `"text"`: a text box for titles and notes. `size` is `"small"`, `"medium"` or `"large"`.
 - `"section"`: a named, coloured frame behind part of the board. `name` (a plain string, one line, at most 100 characters, not a text object), `color`. 600 by 400 unless it grows. A section does not own anything: an element is in it when its centre is inside its frame.
-- `"arrow"`: `from_id` and `to_id` (ids or refs of elements that are not arrows), or `from_point` / `to_point` (`[x, y]`) for a free end. The head is at the `to` end. `label` is a text. `style` is `"straight"` or `"elbow"`. An end cannot go on a locked element. Create the elements first, then the arrows, in the same call.
+- `"arrow"`: `from_id` and `to_id` (ids or refs of elements that are not arrows), or `from_point` / `to_point` (`[x, y]`) for a free end. The head is at the `to` end. `from_anchor` / `to_anchor` pick the side of the element the end sits on: `"top"`, `"right"`, `"bottom"` or `"left"`; left out, the side facing the other end. `label` is a text, drawn half way along the arrow's route. `style` is `"straight"` or `"elbow"`. An elbow arrow steers round its own two elements only, so an arrow back past other elements needs its anchors (see "Draw the onboarding flow"). An end cannot go on a locked element. Create the elements first, then the arrows, in the same call.
 - `"table"`: `rows` (above), at most 50 rows and 20 columns, under 90 KB in all.
 
 **Text** is `{"s": "the text", "marks": [...]}`; `s` holds new lines as `\n`. A mark is `{"bold": [start, end]}`, `{"link": [start, end], "href": "https://..."}` (only `http://`, `https://` and `mailto:`), or `{"line": 2, "list": "bullet" | "number", "level": 1}` for a list line (level 1 to 3; never write the numbers or bullets in `s`). `start` and `end` count characters of `s` (an emoji counts 2).
@@ -234,7 +234,29 @@ Each example is what your person says, then what you do. Section names follow th
 
 **"Summarise the retro and draft action items."** `read_board_text`. Answer in chat, section by section, in a few lines each. Then add the action items as stickies `in_section: "Actions"` (or "Acciones"); if the board has no such section, create one with them in it.
 
-**"Draw the onboarding flow."** Turn the description into steps. One `sync`: an ellipse for the start and the end, a rectangle per step, a diamond per decision, each with a `ref`, laid out left to right with your own `x` and `y` (steps 280 apart, branches 280 below), then arrows `from_id` / `to_id` by ref, with a `label` on the "yes" and "no" branches. Place the flow to the right of the board's content (find the origin as for the recipes).
+**"Draw the onboarding flow."** Turn the description into steps, in your person's words and language. One `sync`, with a `ref` on each create:
+
+- the types by their exact names: an `ellipse` for the start and the end, a `rect` for each step, a `diamond` for each decision; nothing else is a shape;
+- the shapes in one row, left to right, in the order of the flow: the same `y`, `x` 280 apart (each shape is 200 wide), from the origin (on a board with content, find it as for the recipes);
+- straight arrows along the row, `from_id` / `to_id` by ref, with `"label": {"s": "Yes"}` on the arrow out of a decision;
+- each branch back to an earlier step as `"style": "elbow"`, `"from_anchor": "bottom"` on the decision and `"to_anchor": "bottom"` on the earlier step, with its label (`"No"`). It runs down, along below the row and up, so it crosses no step, and its label sits below the row. Without the anchors it runs straight through the steps in between.
+
+Then check `refused` (rule 8) before you answer. On an empty board, "start, collect input, validate, then a decision: valid? Yes goes to save, then done; no goes back to collect input" is this call. In Spanish the texts are "Inicio", "Recoger datos", "Validar", "¿Válido?", "Guardar", "Fin", and the labels "Sí" and "No".
+
+```json
+[{"op": "create", "ref": "start", "via": "pana", "el": {"type": "ellipse", "text": {"s": "Start"}, "x": 0, "y": 0}},
+ {"op": "create", "ref": "collect", "via": "pana", "el": {"type": "rect", "text": {"s": "Collect input"}, "x": 280, "y": 0}},
+ {"op": "create", "ref": "validate", "via": "pana", "el": {"type": "rect", "text": {"s": "Validate"}, "x": 560, "y": 0}},
+ {"op": "create", "ref": "valid", "via": "pana", "el": {"type": "diamond", "text": {"s": "Valid?"}, "x": 840, "y": 0}},
+ {"op": "create", "ref": "save", "via": "pana", "el": {"type": "rect", "text": {"s": "Save"}, "x": 1120, "y": 0}},
+ {"op": "create", "ref": "done", "via": "pana", "el": {"type": "ellipse", "text": {"s": "Done"}, "x": 1400, "y": 0}},
+ {"op": "create", "via": "pana", "el": {"type": "arrow", "from_id": "start", "to_id": "collect"}},
+ {"op": "create", "via": "pana", "el": {"type": "arrow", "from_id": "collect", "to_id": "validate"}},
+ {"op": "create", "via": "pana", "el": {"type": "arrow", "from_id": "validate", "to_id": "valid"}},
+ {"op": "create", "via": "pana", "el": {"type": "arrow", "from_id": "valid", "to_id": "save", "label": {"s": "Yes"}}},
+ {"op": "create", "via": "pana", "el": {"type": "arrow", "from_id": "save", "to_id": "done"}},
+ {"op": "create", "via": "pana", "el": {"type": "arrow", "from_id": "valid", "to_id": "collect", "style": "elbow", "from_anchor": "bottom", "to_anchor": "bottom", "label": {"s": "No"}}}]
+```
 
 **"Start a vote on which ideas go first, 3 votes each."** `start_vote` with that prompt and `votes_each: 3`. Tell your person people vote from the board. Later, **"End the vote. Which three won? Put them in a 'Next' section."** `end_vote` (if they ask to end it), `read_board_text`, read the `Top:` line, answer with the winners and their totals, then one `sync`: a section "Next" with `ref`, and a `set` with `in_section` for each winner (or new copies, if your person wants the originals left in place).
 

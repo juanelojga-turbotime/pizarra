@@ -194,7 +194,8 @@ The meeting of 4 Dec asked for a board that people who care about design enjoy l
 |---|---|
 | Bottom toolbar | ToggleButtonGroup of ToggleButtons, one per tool; IconButton for one-shot actions such as undo |
 | Name of each toolbar icon | Tooltip |
-| Options of the selected element (colour, width, straight or elbow) | Popover, with SegmentedControl for either-or choices and Switch for on-off choices |
+| Options of the selected element (colour, text size, straight or elbow) | A floating bar, with a ToggleButtonGroup of small icon buttons (each with a Tooltip, the current one pressed) for either-or choices and Switch for on-off choices (spec #178). Dialogs keep the SegmentedControl |
+| Controls on the board (toolbar, zoom, board menu, Members, More, vote bar, options bar) | The design system's small size, so controls side by side have one height, in the quieter ghost or secondary variants; only the active tool has the accent fill (spec #178). Dialogs, the board list and panels keep their sizes |
 | Right-click menu on an element or on the canvas | ContextMenu, always with a matching Dropdown ("More" button) so touch users reach the same actions |
 | Board list (home screen) | Card per board in a grid, EmptyState when there are none |
 | Board actions: rename, duplicate, delete | Dropdown on the card |
@@ -276,8 +277,8 @@ The board looks clean and flat. It does not imitate hand drawing.
 #### Resize
 
 - **What it is.** Changing an element's size.
-- **How you use it.** Drag a handle on the edge or corner of the selection. Hold Shift to keep the proportions.
-- **Rules.** Each kind of element resizes in its own way. Stickies have two widths and grow in height by themselves (see 6.2). Shapes and sections resize freely. Tables resize by their columns (see 6.5). Arrows have no size; you move their ends.
+- **How you use it.** Drag a handle on the edge or corner of the selection. Hold Shift to keep the proportions. Hold Alt (Option on a Mac) to grow or shrink from the centre: the opposite side moves by the same amount, so the centre stays where it was. Alt and Shift work together.
+- **Rules.** Each kind of element resizes in its own way. Stickies have two widths and grow in height by themselves (see 6.2). Shapes and sections resize freely. Tables resize by their columns (see 6.5). Arrows have no size; you move their ends. Alt works on shapes and sections only, the elements that resize freely; stickies and tables keep their own rules. Alt counts while it is held: let go of it during the drag and the opposite side stays put again. The minimum sizes stay the same. The new size is sent once, when you let go, as for every resize (issue #178, 10 Dec 2026). The shortcuts panel lists it.
 - **Who.** Editor.
 
 #### Delete
@@ -290,8 +291,8 @@ The board looks clean and flat. It does not imitate hand drawing.
 #### Copy, paste and duplicate
 
 - **What it is.** Making more of what you already have.
-- **How you use it.** Ctrl or Cmd plus C, then V. Ctrl or Cmd plus D duplicates in one step. Alt-drag also drags out a copy. With the mouse: Duplicate and Copy are in the element's right-click menu and in its "More" menu, with their keys next to the name. A right-click on empty board offers Paste, which lands where you clicked (issue #45, 8 Dec 2026).
-- **Rules.** A copy lands next to the original, or at the pointer when you paste. Paste from the menu uses what you copied in Whiteboard; text from another app comes in with Ctrl or Cmd plus V only, because a menu cannot read your computer's clipboard. Copying also puts the text of the copied elements on your computer's clipboard, so you can paste it into chat, email or a document. Copying a section copies what is inside it at that moment. Arrows between copied elements are copied with them. Pasting plain text from another app makes one text box.
+- **How you use it.** Ctrl or Cmd plus C, then V. Ctrl or Cmd plus D duplicates in one step. Alt-drag (Option-drag on a Mac) also drags out a copy: the original stays where it is and a see-through copy follows the pointer; let go and the copy is made there. Escape during the drag cancels it. With the mouse: Duplicate and Copy are in the element's right-click menu and in its "More" menu, with their keys next to the name. A right-click on empty board offers Paste, which lands where you clicked (issue #45, 8 Dec 2026).
+- **Rules.** A copy lands next to the original, or at the pointer when you paste. With Alt-drag, Alt is read when the drag starts. Nothing is sent while you drag, so other people see the copy only once you let go; a cancelled drag sends nothing. The copy is made the same way as Duplicate: one change and one undo step, the copy becomes the selection, and arrows inside the selection are copied with it (issue #178, 10 Dec 2026). Paste from the menu uses what you copied in Whiteboard; text from another app comes in with Ctrl or Cmd plus V only, because a menu cannot read your computer's clipboard. Copying also puts the text of the copied elements on your computer's clipboard, so you can paste it into chat, email or a document. Copying a section copies what is inside it at that moment. Arrows between copied elements are copied with them. Pasting plain text from another app makes one text box.
 - **Between boards.** You can copy on one board, go back to the board list, open another board of the same host and paste there. This is how you reuse what you already made without a template. It works inside one host's Whiteboard, in the same browser tab. Copying between two hosts' Whiteboards comes in Phase 2.
 - **Who.** Editor.
 - **Depends on.** Reading the clipboard on paste (section 11, item 3). If Pana blocks it, copy and paste still work inside Whiteboard, but not from other apps.
@@ -349,11 +350,11 @@ The board looks clean and flat. It does not imitate hand drawing.
 - **Rules.** The name is the person's name in People, because Pana gives Whiteboard the caller's email and id but not a name. A sticky made by a Pana shows "<person>'s Pana". Hiding the name does not remove who wrote it from the data; an editor can show it again.
 - **Who.** Editor can toggle it.
 
-#### Quick-add a neighbour sticky
+#### Quick-add
 
-- **What it is.** A fast way to write many stickies in a row.
-- **How you use it.** Hover a sticky and click the plus that appears on one of its sides. A new sticky of the same colour and width appears on that side, ready to type. Ctrl or Cmd plus Enter while typing does the same to the right.
-- **Rules.** No arrow is drawn between the two stickies.
+- **What it is.** A fast way to build a row of stickies or a flowchart: a plus beside a sticky or shape adds the next one, joined by an arrow.
+- **How you use it.** Hover a sticky or a shape. One plus shows, on the side nearest the pointer; move the pointer toward another side and the plus moves there. Point at the plus to see a see-through preview of what a click adds: the new element and the arrow that joins it. Click the plus. On a sticky, a new sticky of the same colour and width appears on that side; on a shape, the same shape with the same size and fill. An arrow bound to both joins them, and you type in the new one straight away. Drag from the plus onto another element to draw only an arrow to it; drag to empty board to put the new element there. Ctrl or Cmd plus Enter while typing in a sticky adds one to the right.
+- **Rules.** Only the plus that shows takes a click. The plus stays while the pointer moves from the element out to it, at any zoom. No plus shows on an element someone else holds, or while you type. The arrow uses the last arrow style you picked. The new element and its arrow are one change and one undo step. The row and column pluses of a table are not Quick-add and work as before (see 6.5). Quick-add on shapes moved from Phase 2 into the MVP as built (issue #178, 10 Dec 2026).
 - **Who.** Editor.
 
 ### 6.3 Shapes and text
@@ -383,8 +384,8 @@ The board looks clean and flat. It does not imitate hand drawing.
 #### Text box
 
 - **What it is.** Text on the board that is not inside a shape. Used for titles and instructions.
-- **How you use it.** Press T, click the board and type. Choose one of three sizes: small, medium, large.
-- **Rules.** Click for a box that grows sideways as you type. Drag for a box with a fixed width that wraps. Dragging a side handle sets a fixed width. The sizes are 16, 24 and 40 board units; a new text box is medium (proposed). A text box left empty is removed when you stop editing.
+- **How you use it.** Press T, click the board and type. Choose one of three sizes: small, medium, large. The size is in the formatting bar while you type, next to bold, lists and links, and in the options bar while the text box is selected (spec #178).
+- **Rules.** Click for a box that grows sideways as you type. Drag for a box with a fixed width that wraps. Dragging a side handle sets a fixed width. The sizes are 16, 24 and 40 board units; a new text box is medium (proposed). A size is for the whole text box, never for some of its words. Selecting several text boxes changes their size at once. A text box left empty is removed when you stop editing.
 - **Who.** Editor.
 - **Different from FigJam.** FigJam has four fonts, five preset sizes and custom sizes. The MVP has one font and three sizes.
 
@@ -400,7 +401,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 #### Arrow tool
 
-- **What it is.** A line with an arrowhead that connects two elements and stays connected.
+- **What it is.** A line with an arrowhead that connects two elements and stays connected. The head is open: two short lines at the end, as wide as the line (spec #178). The board, PNG export and the Quick-add preview draw the same head.
 - **How you use it.** Press A. Drag from one element to another. While you drag over an element, dots show where the arrow can attach. Drop on a dot and the end is attached to that side. Drop anywhere else on the element and the end is attached too, on whichever side faces the other end, so it turns as the elements move (built in step 5). To change an end later, select the arrow and drag the handle on that end.
 - **Rules.** An arrow can attach to shapes, stickies, text boxes, tables and sections, not to another arrow, and not with both ends on the same element. Moving or resizing an attached element moves the arrow with it. An end dropped on empty board stays free and does not follow anything. Dragging a selected arrow moves its free ends only. Deleting an element leaves its arrows with a free end where they were. A new end cannot go on a locked element. A new arrow is straight, or takes the style last picked for an arrow.
 - **Who.** Editor.
@@ -409,7 +410,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 - **What it is.** Two arrow styles: a straight line, or a line with right-angle bends.
 - **How you use it.** Select the arrow and choose the style in the options.
-- **Rules.** An elbow arrow picks its own route around the two elements. You cannot move the bends by hand in the MVP.
+- **Rules.** An elbow arrow picks its own route around the two elements. It steers around those two only, not around other elements in its way: an arrow from the last step of a row back to the first runs below the row only when both its ends sit on the bottom side (spec #183). You cannot move the bends by hand in the MVP.
 - **Who.** Editor.
 
 #### Label
@@ -477,7 +478,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 - **What it is.** What you have selected is yours until you let go. Others see who has it and cannot touch it. This is how people see each other working in the MVP.
 - **How you use it.** Select an element, or several. Others see a border in your colour around each one, with your name. Typing in an element is part of having it selected. When someone holds or changes several elements at once, their name shows once, next to the topmost of them that is on screen, not on every element.
-- **Rules.** While you hold an element, nobody else can select, move, resize, restyle, delete or type in it. Selecting anything in a table holds the whole table. The lock ends when you click away, or 5 seconds after your browser stops renewing it, for example if your connection drops. What you type reaches others about once a second while you type. If two people select the same element in the same second, the first one keeps it; the other's selection is dropped, along with anything they typed, and they see who has it. While a Pana changes an element, it holds it in the same way, shown as "<person>'s Pana". Decided 7 Dec 2026; it replaces the earlier text lock, which covered only the text.
+- **Rules.** While you hold an element, nobody else can select, move, resize, restyle, delete or type in it. Selecting anything in a table holds the whole table. The lock ends when you click away, or 5 seconds after your browser stops renewing it, for example if your connection drops. What you type reaches others about once a second while you type, so they read it a second or two behind. The text they see only grows as you type: letters never disappear and come back. If two people select the same element in the same second, the first one keeps it; the other's selection is dropped, along with anything they typed, and they see who has it. While a Pana changes an element, it holds it in the same way, shown as "<person>'s Pana". Decided 7 Dec 2026; it replaces the earlier text lock, which covered only the text.
 - **Who.** Applies to everyone who can edit, and to Panas. Viewers see the borders.
 - **Different from FigJam.** FigJam shows who has selected what, but lets two people change the same element at once. Whiteboard holds it, because changes from others arrive about a second late.
 
@@ -571,6 +572,8 @@ The MVP has no templates. Built-in templates, your own templates and inserting a
   - **Changes land all at once.** What Pana adds appears in one step. Everyone sees it about one second later, with a soft glow on the new items that fades after about 2 seconds. To take it back, ask your Pana to undo its last change: it remembers what it added and removes it in one step, without asking again.
   - **Its changes are labelled.** "Who is here" and the author name show "<person>'s Pana" (best effort: a Pana that does not label its changes shows as its person, with the same rights).
   - **It answers in chat** with a short summary of what it did and a card that opens the board at the right place.
+  - **"Done" means done.** Whiteboard accepts or refuses each change on its own, and says why it refused one. Before it answers, Pana reads what was refused, fixes its own mistakes (a wrong type name, a wrong colour) and sends those again. It never says a request is done while part of it is still refused: it says what landed, what did not, and why. Built in spec #183 (10 Dec 2026), after a Pana on the host said a flowchart was built while half of it had been refused; scenario B9 on the host is still to run.
+  - **Flows read left to right.** When Pana draws a flow, the steps sit in one row with straight arrows between them. A branch that goes back to an earlier step (a "No") runs below the row, from the bottom of the decision to the bottom of that step, so it never crosses the steps in between and its label sits below the row. Built in spec #183 (`SKILL.md`'s flow example).
   - **It respects the board.** It skips locked elements and elements someone has selected, and says so.
   - **Two recipes.** For a retro and a brainstorm, Pana follows a fixed layout kept in its skill doc, in English and Spanish, so those two boards come out the same every time. Any other layout comes from what you ask for in your own words. These recipes are not templates: there is no picker and nothing stored in Whiteboard.
   - **It does not vote.** A vote is a person's opinion. Pana can start or end a round, if your role allows, and read the results once a round has ended (see 6.14).
@@ -627,7 +630,7 @@ Ramírez's board of 4 Dec lists "anti intuitivo" as one of FigJam's problems. Wh
 
 - **What it is.** Three short tips the first time a person opens a board: how to add a sticky, how to move around, and how to ask Pana for help.
 - **How you use it.** Read a tip and click "Next", or "Got it" to close them all.
-- **Rules.** They show once per person. Closing them is remembered (proposed: in the browser, so a new browser shows them once more). They never show on a phone.
+- **Rules.** Each tip shows once per person. A tip counts as seen as soon as it shows, whatever you do with it next; "Got it" closes the rest and counts them as seen too. Each tip is remembered by itself, so a Viewer who later can edit gets the two editor tips, once. It is remembered in the browser, so a new browser shows them once more (spec #178). They never show on a phone.
 - **Who.** Everyone. Viewers get only the "move around" tip.
 - **Different from FigJam.** FigJam shows similar tips. Ours are fewer and point at Pana.
 
@@ -718,7 +721,6 @@ These are planned after the MVP. Each is described briefly. Details will be sett
 | Pen | Freehand drawing in a few palette colours and two widths. Each stroke is smoothed. |
 | Highlighter | A wide, see-through pen that goes over content without hiding it. |
 | Eraser | A tool that removes a whole pen or highlighter stroke when it touches it. |
-| Quick-add a connected shape | Hover a shape and click the arrow button on a side: a copy of the shape appears there, joined by an arrow, ready to type. |
 | End-point styles | Choose each end of an arrow: none, arrow, triangle, circle, diamond. |
 | Line styles | Dashed and thick arrows; curved arrows. |
 | Editable bends | Drag the bends of an elbow arrow; double-click to reset the route. |
@@ -855,6 +857,7 @@ This is the full inventory from the six tutorial videos and from Figma's help pa
 | Recenter button | MVP |
 | Move, nudge with arrow keys | MVP |
 | Resize, with Shift for proportions | MVP |
+| Resize from the centre with Alt (Option) | MVP (issue #178) |
 | Delete | MVP |
 | Copy, paste, duplicate, Alt-drag | MVP |
 | Undo and redo | MVP |
@@ -888,7 +891,7 @@ This is the full inventory from the six tutorial videos and from Figma's help pa
 | Square and wide formats | MVP |
 | Height grows with text | MVP |
 | Author name and toggle | MVP |
-| Quick-add neighbour (hover plus, Ctrl or Cmd plus Enter) | MVP |
+| Quick-add neighbour joined by an arrow (hover plus, Ctrl or Cmd plus Enter) | MVP |
 | Bold, bullets, links in stickies | MVP |
 | Stamps attach to stickies | 2 |
 | Bulk recolour of a selection | MVP † |
@@ -908,7 +911,7 @@ This is the full inventory from the six tutorial videos and from Figma's help pa
 | Text inside shapes | MVP |
 | Palette fill, no fill | MVP |
 | Free resize, text size unchanged | MVP |
-| Quick-add connected shape | 2 |
+| Quick-add connected shape | MVP (issue #178; was 2) |
 | Other basic shapes (triangle, rounded rectangle, pentagon, octagon, plus, arrows, chevron, star, speech bubble) | 2 |
 | Flowchart shapes (16) | 2 |
 | Change shape type | 2 |

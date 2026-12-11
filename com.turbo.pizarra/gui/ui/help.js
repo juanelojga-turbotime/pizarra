@@ -9,7 +9,8 @@ import { openPanel } from './panel.js';
 
 const RANK = { viewer: 1, editor: 2, owner: 3, admin: 4, host: 4 };
 
-// keys: what the panel shows, with "Mod" for Ctrl (Cmd on a Mac). A row with
+// keys: what the panel shows, with "Mod" for Ctrl (Cmd on a Mac) and "Alt" for
+// Alt (Option on a Mac). A row with
 // `tool` is a tool's letter. `button`: it has no key, only its button.
 export const SHORTCUTS = [
   { id: 'select', tool: 'select', keys: ['V'], label: 'tool.select', role: 'editor' },
@@ -36,6 +37,8 @@ export const SHORTCUTS = [
   { id: 'delete', keys: ['Delete'], label: 'help.delete', role: 'editor' },
   { id: 'edit', keys: ['Enter'], label: 'help.edit', role: 'editor' },
   { id: 'right', keys: ['Mod', 'Enter'], label: 'help.stickyRight', role: 'editor' },
+  // Issue #178: Alt (Option on a Mac) held while dragging a handle of a shape or section.
+  { id: 'resizeCentre', keys: ['Alt'], label: 'help.resizeCentre', role: 'editor' },
   { id: 'help', keys: ['?'], label: 'help.thisPanel', role: 'viewer' },
 ];
 
@@ -52,14 +55,14 @@ export function keyOfTool(tool) {
   return row && row.keys ? row.keys[0] : null;
 }
 
-// The rows a role can use, each with its keys as words: "Ctrl" or "Cmd".
+// The rows a role can use, each with its keys as words: "Ctrl" or "Cmd", "Alt" or "Option".
 // No DOM: tests import it.
 export function shortcutsFor(t, role, isMac = false) {
   const mod = isMac ? 'Cmd' : 'Ctrl';
   return SHORTCUTS.filter((s) => (RANK[role] || 0) >= RANK[s.role]).map((s) => ({
     id: s.id,
     label: t(s.label),
-    keys: s.keys ? s.keys.map((k) => (k === 'Mod' ? mod : k)) : null,
+    keys: s.keys ? s.keys.map((k) => (k === 'Mod' ? mod : k === 'Alt' && isMac ? 'Option' : k)) : null,
     extra: s.extra ? t(s.extra) : null,
     button: !!s.button,
   }));

@@ -48,6 +48,12 @@ def _bad(detail):
     return Fail("bad_input", detail)
 
 
+def bad_type():
+    """The refusal of an unknown type, the same from `check` and from what the
+    server fills in for a Pana (place.fill)."""
+    return _bad("type must be one of: %s." % ", ".join(sorted(TYPES)))
+
+
 def _number(el, key):
     v = el.get(key)
     if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
@@ -193,7 +199,7 @@ def check(el):
         raise _bad("An element must be an object.")
     kind = el.get("type")
     if kind not in TYPES:
-        raise _bad("type must be one of: %s." % ", ".join(sorted(TYPES)))
+        raise bad_type()
     allowed = set(COMMON) | set(SERVER_SET) | set(TYPES[kind])
     unknown = sorted(set(el) - allowed)
     if unknown:

@@ -7,13 +7,16 @@
 // Typing goes through the browser and is read back into the text object after
 // each input; Enter, Backspace at the start of a list line, Tab, Ctrl/Cmd+B and
 // paste go through text/model.js. The formatting bar sits above the editor:
-// bold, bullet list, numbered list, indent, outdent and link.
+// bold, bullet list, numbered list, indent, outdent and link, and in a text box
+// the text size after a divider (spec #178, part C: the options bar's control,
+// ui/choice.js).
 //
 // While the text changes, it is sent about once a second, and once more when
 // the editor closes.
 import { TEXT_SEND_MS } from '../limits.js';
 import { h } from '../ui/dom.js';
 import { icon } from '../icons.js';
+import { makeChoice } from '../ui/choice.js';
 import { renderText, readText, getCaret, setCaret, pastedText } from './dom.js';
 import {
   normalize, sameText, toggleBold, isBold, splitLine, insertText, toggleList, indent, linesIn,
@@ -26,8 +29,10 @@ import {
 // sits above it. onInput() is called after every change, so the canvas redraws.
 // onTab(back), for a table cell: Tab and Shift plus Tab close the editor and
 // call it, so the next cell opens; list lines are indented with the bar there.
+// onSize(size), for a text box only: the bar shows the text size, and a press
+// sends what was typed first, then calls it (the whole box, one undo step).
 export function openEditor({
-  view, el, t, label, frameFor, inkFor, boxFor, onInput, onText, onClose, onQuickAdd, onTab, onEscape, tabIndents = true,
+  view, el, t, label, frameFor, inkFor, boxFor, onInput, onText, onClose, onQuickAdd, onTab, onEscape, onSize = null, tabIndents = true,
   setTimer = setTimeout, clearTimer = clearTimeout,
 }) {
   const div = h('div', {
@@ -62,6 +67,12 @@ export function openEditor({
     tool('format.outdent', 'text-indent-less', () => command('outdent')),
     tool('format.indent', 'text-indent-more', () => command('indent')),
     linkBtn);
+  // Text size, for the whole text box: one control with the options bar.
+  const sizeChoice = onSize ? makeChoice({ t, kind: 'size', current: el.size, keepFocus: true,
+    // Afterwards the control shows the box's size: unchanged if the change was
+    // not made (a locked box), and update() sets it when the change lands.
+    pick: (size) => { flush(); onSize(size); sizeChoice.set(current.size); } }) : null;
+  if (sizeChoice) buttons.append(h('hr', { className: 'pana-hr--vertical', 'aria-orientation': 'vertical' }), sizeChoice.el);
   const linkInput = h('input', { type: 'text', inputmode: 'url', className: 'pana-text-input__input', 'aria-label': t('format.linkAddress'),
     placeholder: 'https://', autocomplete: 'off', spellcheck: 'false' });
   const linkError = h('div', { className: 'board-format__error', role: 'alert' });
@@ -345,7 +356,7 @@ export function openEditor({
   return {
     id: el.id,
     // The element changed under the editor (moved, recoloured, resized).
-    update(next) { current = next; place(); },
+    update(next) { current = next; sizeChoice?.set(next.size); place(); },
     text: () => text,
     height: () => div.offsetHeight || 0,
     close,

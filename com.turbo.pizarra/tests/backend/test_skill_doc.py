@@ -6,6 +6,10 @@ so a change to SKILL.md that no longer matches the code fails here:
 - the retro and brainstorm recipes, built from the doc's own tables and texts,
   in English and Spanish, land in one step and come out the same way, on an
   empty board and beside existing content;
+- the flow example of "Draw the onboarding flow", in English and Spanish,
+  lands in one step in one row, its branch back an elbow with bottom anchors
+  (spec #178, part E); a create of an unknown type and an arrow to it are
+  refused with their refs, and rule 8 says to check `refused`;
 - the error codes listed are exactly the ones the back end uses;
 - the reading calls of rule 10 are queries, and the 100 KB rule's numbers hold.
 
@@ -309,3 +313,169 @@ class RevealRuleTest(__import__("unittest").TestCase):
         self.assertIn("Create one at a time, delete in one go", doc)
         self.assertIn("one by one", doc)
         self.assertIn("single call", doc)
+
+
+# Spec #178, part E: Pana from chat. The flow example, the refusal of an
+# unknown type, and rule 8.
+
+def flow_example(doc):
+    """The ```json block of "Draw the onboarding flow", and the Spanish texts
+    the same example names, in the order of the English ones."""
+    m = re.search(r'^\*\*"Draw the onboarding flow\."\*\*(.*?)```json\n(.*?)```', doc, re.S | re.M)
+    if not m:
+        raise AssertionError('SKILL.md has no ```json block under "Draw the onboarding flow."')
+    prose, block = m.group(1), m.group(2)
+    line = next(l for l in prose.splitlines() if l.startswith("In Spanish") or " In Spanish " in l)
+    spanish = re.findall(r"\"([^\"]+)\"", line[line.index("In Spanish"):])
+    return json.loads(block), spanish
+
+
+def flow_texts(changes):
+    """Every text and label of the flow, in order."""
+    out = []
+    for c in changes:
+        for key in ("text", "label"):
+            if key in c["el"]:
+                out.append(c["el"][key]["s"])
+    return out
+
+
+class FlowTest(PanaCase):
+    """The flow example of "Draw the onboarding flow", as SKILL.md writes it."""
+
+    def setUp_board(self):
+        self.board = self.ok(self.call("create_board", "event", payload={"name": "Flow"}))["board"]["id"]
+
+    def flow(self, lang, origin):
+        changes, spanish = flow_example(skill_doc())
+        changes = json.loads(json.dumps(changes))
+        if lang == "es":
+            english = flow_texts(changes)
+            # Each English text has its Spanish one ("No" is the same).
+            self.assertEqual(len(set(english)), len(spanish), (english, spanish))
+            words = dict(zip(dict.fromkeys(english), spanish))
+            for c in changes:
+                for key in ("text", "label"):
+                    if key in c["el"]:
+                        c["el"][key]["s"] = words[c["el"][key]["s"]]
+        for c in changes:
+            if "x" in c["el"]:
+                c["el"]["x"] += origin[0]
+                c["el"]["y"] += origin[1]
+        return changes
+
+    def check_flow(self, lang, beside):
+        self.setUp_board()
+        origin, before = (0, 0), 0
+        if beside:
+            self.ok_sync([{"op": "create", "el": sticky(x=-300, y=500)},
+                          {"op": "create", "el": sticky(x=100, y=-50)}])
+            b = self.ok(self.call("read_board_text", params={"board_id": self.board}))["bounds"]
+            origin = (b["x"] + b["w"] + 200, b["y"] + 200)
+            before = self.version()[0]
+        changes = self.flow(lang, origin)
+        r = self.ok_sync(changes)
+        self.assertEqual(r["refused"], [], r["refused"])
+        self.assertEqual(len(r["created"]), len(changes))
+        self.assertEqual(r["version"], before + 1, "the flow must land in one sync")
+        els = self.all()
+        ids = r["ids"]
+        shapes = [els[ids[c["ref"]]] for c in changes if c["el"]["type"] != "arrow"]
+        # The exact types: ellipses at the ends, a diamond for the decision.
+        self.assertEqual([s["type"] for s in shapes],
+                         ["ellipse", "rect", "rect", "diamond", "rect", "ellipse"])
+        # One row, left to right, 280 apart, clear of what was there.
+        self.assertEqual({s["y"] for s in shapes}, {origin[1]})
+        self.assertEqual([s["x"] - shapes[0]["x"] for s in shapes], [0, 280, 560, 840, 1120, 1400])
+        if beside:
+            self.assertGreaterEqual(shapes[0]["x"], 300 + 200)
+        arrows = [el for el in els.values() if el["type"] == "arrow"]
+        self.assertEqual(len(arrows), 6)
+        by_id = {s["id"]: s for s in shapes}
+        back = [a for a in arrows if a["style"] == "elbow"]
+        self.assertEqual(len(back), 1, arrows)
+        back = back[0]
+        self.assertEqual((back["from_anchor"], back["to_anchor"]), ("bottom", "bottom"))
+        self.assertEqual(back["label"]["s"], "No")
+        self.assertEqual(by_id[back["from_id"]]["type"], "diamond")
+        self.assertEqual(by_id[back["to_id"]]["x"], shapes[1]["x"], "No goes back to the first step")
+        yes = next(a for a in arrows if a["label"]["s"] in ("Yes", "Sí"))
+        self.assertEqual((yes["style"], by_id[yes["from_id"]]["type"]), ("straight", "diamond"))
+        self.assertEqual(yes["label"]["s"], {"en": "Yes", "es": "Sí"}[lang])
+        # Every other arrow goes one step to the right along the row.
+        for a in arrows:
+            if a is not back:
+                self.assertEqual((a["style"], by_id[a["to_id"]]["x"] - by_id[a["from_id"]]["x"]),
+                                 ("straight", 280), a)
+
+    def test_the_flow_on_an_empty_board(self):
+        for lang in ("en", "es"):
+            with self.subTest(lang=lang):
+                self.check_flow(lang, False)
+
+    def test_the_flow_beside_content(self):
+        for lang in ("en", "es"):
+            with self.subTest(lang=lang):
+                self.check_flow(lang, True)
+
+
+class UnknownTypeTest(PanaCase):
+    """A create of a type Whiteboard does not know is refused first, with the
+    list of types, and an arrow to it with it; the rest of the call lands."""
+
+    def test_an_unknown_type_and_an_arrow_to_it_are_refused_the_rest_lands(self):
+        for placed in (False, True):
+            with self.subTest(placed=placed):
+                box = {"type": "process", "text": {"s": "Collect input"}}
+                if placed:
+                    box.update({"x": 280, "y": 0})
+                r = self.ok_sync([
+                    pana({"type": "ellipse", "text": {"s": "Start"}}, ref="start"),
+                    pana(box, ref="collect"),
+                    pana({"type": "arrow", "from_id": "start", "to_id": "collect"}, ref="a1"),
+                    pana(note("Still lands")),
+                ])
+                refused = {x["ref"]: dict(x, detail=d) for x, d in zip(r["refused"], r["details"])}
+                self.assertEqual(set(refused), {"collect", "a1"}, r["refused"])
+                for x in refused.values():
+                    self.assertEqual(x["code"], "bad_input")
+                self.assertEqual(refused["collect"]["detail"],
+                                 "type must be one of: arrow, diamond, ellipse, rect, section, sticky, table, text.")
+                self.assertEqual(len(r["created"]), 2)
+                self.assertEqual({self.element(i)["type"] for i in r["created"]}, {"ellipse", "sticky"})
+                self.assertIn("start", r["ids"])
+
+    def test_the_fix_lands_with_the_same_refs(self):
+        """Rule 8: resend only the refused changes, fixed, with the same refs."""
+        first = self.ok_sync([
+            pana({"type": "ellipse", "text": {"s": "Start"}}, ref="start"),
+            pana({"type": "process", "text": {"s": "Collect input"}}, ref="collect"),
+            pana({"type": "arrow", "from_id": "start", "to_id": "collect"}, ref="a1"),
+        ])
+        self.assertEqual(len(first["refused"]), 2)
+        start = first["ids"]["start"]
+        r = self.ok_sync([
+            pana({"type": "rect", "text": {"s": "Collect input"}}, ref="collect"),
+            pana({"type": "arrow", "from_id": start, "to_id": "collect"}, ref="a1"),
+        ])
+        self.assertEqual(r["refused"], [])
+        self.assertEqual(set(r["ids"]), {"collect", "a1"})
+
+
+class RuleEightTest(__import__("unittest").TestCase):
+    def test_rule_8_check_refused_then_answer(self):
+        rule = next(line for line in part(skill_doc(), "Rules for every Pana").splitlines()
+                    if line.startswith("8."))
+        self.assertIn("Check `refused`, then answer in chat", rule)
+        self.assertIn('`"ok": true` covers the call, not each change', rule)
+        self.assertIn("same refs", rule)
+        self.assertIn("Never resend changes refused as `held` or `locked`", rule)
+        self.assertIn("Never say a request is done while anything is still refused", rule)
+        self.assertIn("?board=<board id>", rule)
+
+    def test_the_arrow_type_names_anchors_label_and_elbow(self):
+        line = next(l for l in part(skill_doc(), "Create: what you can leave out").splitlines()
+                    if l.startswith('- `"arrow"`'))
+        for words in ("`from_anchor`", "`to_anchor`", '`"bottom"`', "half way along",
+                      "steers round its own two elements only"):
+            self.assertIn(words, line)

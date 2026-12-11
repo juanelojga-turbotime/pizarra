@@ -49,6 +49,34 @@ export function nearPluses(el, cam, sx, sy) {
   return sx >= x - m && sx <= x + el.w * cam.zoom + m && sy >= y - m && sy <= y + el.h * cam.zoom + m;
 }
 
+// The side whose plus shows: the side of the element's box nearest screen
+// point (sx, sy), measured to each edge in screen pixels. Inside the box the
+// diagonals split it; outside, the edge the point faces. Ties go in the order
+// right, bottom, left, top. The overlay draws only this plus and the click
+// takes only this plus, so what shows is what a click uses (issue #178).
+export function nearestSide(el, cam, sx, sy) {
+  const [x0, y0] = toScreen(cam, el.x, el.y);
+  const x1 = x0 + el.w * cam.zoom;
+  const y1 = y0 + el.h * cam.zoom;
+  const cx = Math.min(Math.max(sx, x0), x1);
+  const cy = Math.min(Math.max(sy, y0), y1);
+  const d = {
+    right: Math.hypot(sx - x1, sy - cy),
+    bottom: Math.hypot(sx - cx, sy - y1),
+    left: Math.hypot(sx - x0, sy - cy),
+    top: Math.hypot(sx - cx, sy - y0),
+  };
+  return SIDES.reduce((best, side) => (d[side] < d[best] ? side : best), SIDES[0]);
+}
+
+// The plus a press at screen point (sx, sy) takes on element `el`: the side
+// nearest the pointer, and only when the point is on that plus. Null otherwise.
+export function plusHit(el, cam, sx, sy) {
+  const side = nearestSide(el, cam, sx, sy);
+  const [px, py] = toScreen(cam, ...plusPoints(el, cam.zoom)[side]);
+  return Math.hypot(px - sx, py - sy) <= PLUS_R + 2 ? side : null;
+}
+
 // The width handle of a selected sticky: the middle of its right edge.
 export const handlePoint = (el) => [el.x + el.w, el.y + el.h / 2];
 
@@ -263,10 +291,12 @@ function dropShadow(ctx, el, b, color, zoom, width, height) {
   ctx.restore();
 }
 
-// s: { store, selection: Set, held: Map id -> person, drag: {ids, dx, dy} | null,
+// s: { store, selection: Set, held: Map id -> person, drag: {ids, dx, dy, copy} | null,
 //      resize: {el} | null (the element at its new size), create: box | null,
 //      editing: bool,
 //      box: {x, y, w, h} board | null, hover: id | null, showPlus: bool,
+//      plusSide: the side whose quick-add plus shows | null, plusOn: bool (the
+//      pointer is on that plus, so its preview shows instead),
 //      unsaved: Set | null, glow: Map id -> {start ms, person}, now: ms, layout, authorLabel,
 //      nameTag(person) -> string, retryingLabel, arrowGeo(el) -> geometry | null,
 //      draft: an arrow being drawn | null, dots: {box, anchor} | null,
@@ -284,8 +314,9 @@ export function drawOverlay(ctx, cam, width, height, tokens, s) {
     drawElement(ctx, s.resize.el, z, tokens, s.layout, { authorLabel: s.authorLabel });
     ctx.restore();
   }
-  // Elements being dragged, drawn where they will land.
-  if (s.drag) {
+  // Elements being dragged, drawn where they will land. An Alt-drag leaves
+  // them in place; the board draws its see-through copy.
+  if (s.drag && !s.drag.copy) {
     // Arrows are not moved here: the scene draws them, following their ends.
     const els = [...s.drag.ids].map((id) => s.store.get(id)).filter((el) => el && el.type !== 'arrow').sort(drawOrder);
     ctx.save();
@@ -295,7 +326,7 @@ export function drawOverlay(ctx, cam, width, height, tokens, s) {
   }
   const off = (el) => {
     if (s.resize && s.resize.el.id === el.id) return s.resize.el;
-    return s.drag && s.drag.ids.has(el.id) ? { ...el, x: el.x + s.drag.dx, y: el.y + s.drag.dy } : el;
+    return s.drag && !s.drag.copy && s.drag.ids.has(el.id) ? { ...el, x: el.x + s.drag.dx, y: el.y + s.drag.dy } : el;
   };
 
   // Others' holds. One name per holder, above the box round all they hold.
@@ -450,27 +481,29 @@ export function drawOverlay(ctx, cam, width, height, tokens, s) {
   // The row and column handles of the one selected table, and the cell being edited.
   if (s.table && !s.drag) drawTableChrome(ctx, cam, tokens, s.table);
 
-  // Quick-add pluses on the hovered sticky.
-  // Not on a sticky someone else holds: a click there could not add anything.
-  if (s.showPlus && s.hover && !s.drag && !s.held.has(s.hover)) {
+  // The Quick-add plus of the hovered sticky or shape: only the side nearest
+  // the pointer (s.plusSide). Not on an element someone else holds: a click
+  // there could not add anything. While the pointer is on the plus (s.plusOn),
+  // the plus gives way to the preview of what a click adds: the plus sits in
+  // the gap the joining arrow crosses, and drawn over it the arrow could not be
+  // seen (issue #178).
+  if (s.showPlus && s.hover && s.plusSide && !s.plusOn && !s.drag && !s.held.has(s.hover)) {
     const el = s.store.get(s.hover);
     if (el && ['sticky', 'rect', 'ellipse', 'diamond'].includes(el.type)) {
-      for (const side of SIDES) {
-        const [px, py] = toScreen(cam, ...plusPoints(el, z)[side]);
-        ctx.fillStyle = tokens.surface;
-        ctx.strokeStyle = tokens.borderStrong;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.arc(px, py, PLUS_R, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.strokeStyle = tokens.text;
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(px - 5, py); ctx.lineTo(px + 5, py);
-        ctx.moveTo(px, py - 5); ctx.lineTo(px, py + 5);
-        ctx.stroke();
-      }
+      const [px, py] = toScreen(cam, ...plusPoints(el, z)[s.plusSide]);
+      ctx.fillStyle = tokens.surface;
+      ctx.strokeStyle = tokens.borderStrong;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(px, py, PLUS_R, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = tokens.text;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(px - 5, py); ctx.lineTo(px + 5, py);
+      ctx.moveTo(px, py - 5); ctx.lineTo(px, py + 5);
+      ctx.stroke();
     }
   }
 

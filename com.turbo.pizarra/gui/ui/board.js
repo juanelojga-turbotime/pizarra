@@ -18,11 +18,12 @@
 import { h, spinner } from './dom.js';
 import { icon } from '../icons.js';
 import { makeView } from '../canvas/view.js';
-import { drawScene, drawnBox, byZ, drawElement } from '../canvas/scene.js';
+import { drawScene, drawnBox, byZ, drawOrder, drawElement } from '../canvas/scene.js';
 import { drawOverlay, SELECTION_BLUE } from '../canvas/overlay.js';
 import { makeClearance } from './clear.js';
 import { readTokens, watchTheme } from '../canvas/tokens.js';
 import { SpatialGrid } from '../canvas/grid.js';
+import { makePlacing, boxOf } from '../canvas/placing.js';
 import { fit, fitReadable, stepZoom, zoomAt, viewRect, toBoard, toScreen } from '../canvas/camera.js';
 import { stickyHeight, stickyLines, stickyWidth } from '../canvas/draw/sticky.js';
 import { shapeHeight, shapeInk } from '../canvas/draw/shape.js';
@@ -38,7 +39,8 @@ import {
 } from '../canvas/draw/frame.js';
 import { attachHand } from '../tools/hand.js';
 import { attachSelect, hitTest } from '../tools/select.js';
-import { stickyAt, neighbour, toolAfterEscape } from '../tools/sticky.js';
+import { stickyAt, toolAfterEscape } from '../tools/sticky.js';
+import { quickAddParts } from '../tools/quickadd.js';
 import { newShape, shapeBox } from '../tools/shape.js';
 import { newTextBox } from '../tools/text.js';
 import { endAt as arrowEndAt, endFields, boxFields, newArrow, movedArrow, freeEnds } from '../tools/arrow.js';
@@ -85,10 +87,7 @@ export const LEAVE_CODES = new Set(['not_member', 'board_in_trash', 'identity_mi
 
 // The stored box of an element, or null if it has none. An arrow's box comes
 // from its route instead (arrowGeo).
-export function boxOf(el) {
-  const { x, y, w, h: hh } = el;
-  return [x, y, w, hh].every(Number.isFinite) && w > 0 && hh > 0 ? { x, y, w, h: hh } : null;
-}
+export { boxOf };
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -112,13 +111,10 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   let naming = null;            // the open name field of a section
   const sections = new Set();   // ids of the live sections, for their names
   const cleanups = [];
-  const state = { drag: null, box: null, hover: null, create: null, resize: null, arrow: null, plus: null,
+  const state = { drag: null, box: null, hover: null, create: null, resize: null, arrow: null, plus: null, plusSide: null,
     table: { part: null, hover: null } };
   // The key of the table cell the editor is open on, if it is on one.
   let cellEdit = null;
-  // Which arrows are attached to each element, so they are placed again when it changes.
-  const attached = new Map();  // element id -> Set of arrow ids
-  const ends = new Map();      // arrow id -> [element ids]
   let selection = new Set();
   let held = new Map();
   const glow = new Map();
@@ -191,11 +187,20 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   const revealing = new Map();
   const live = (el) => {
     if (el && revealing.size && revealing.has(el.id) && performance.now() < revealing.get(el.id)) return null;
+    return edited(el);
+  };
+  // The element with the text typed in its open editor, if any.
+  const edited = (el) => {
     if (!el || !editor || el.id !== editor.id) return el;
     if (el.type === 'table') return cellEdit ? { ...el, cells: mergeCells(el, { [cellEdit]: editor.text() }) } : el;
     return el.type === 'arrow' ? { ...el, label: editor.text() } : { ...el, text: editor.text() };
   };
   const liveStore = { get: (id) => live(store.get(id)) };
+  // The spatial index, placed as stored: an Element still waiting for its turn
+  // in a reveal is placed, only not drawn (issue #178, part A).
+  const placing = makePlacing({ grid, get: store.get, edited, shown: live,
+    editing: (id) => !!editor && editor.id === id, layout, tokens: () => tokens });
+  const { attached } = placing;
   const skip = new Set();
   let clearance = null; // set just below, once the canvas is there
   const canvas = makeView(area, {
@@ -204,10 +209,11 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       skip.clear();
       // Dragged elements are drawn on the overlay; dragged arrows stay here,
       // where arrowGeo moves their free ends with the drag.
-      if (state.drag) for (const id of state.drag.ids) if (store.get(id)?.type !== 'arrow') skip.add(id);
+      // An Alt-drag leaves the originals where they are (drawCopyGhost).
+      if (state.drag && !state.drag.copy) for (const id of state.drag.ids) if (store.get(id)?.type !== 'arrow') skip.add(id);
       if (state.resize) skip.add(state.resize.el.id);
       drawScene(ctx, cam, w, hh, tokens, {
-        visible: (rect) => [...grid.query(rect)].map((id) => live(store.get(id))).filter(Boolean),
+        visible: placing.visible,
         skip, editing: editor && editor.id, editCell: cellEdit, layout, authorLabel, arrowGeo: (el) => arrowGeo(el),
         renaming: naming && naming.id, sectionPlaceholder: t('section.untitled'),
       });
@@ -216,12 +222,13 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       store: liveStore, selection, held, drag: state.drag, box: state.box, hover: state.hover,
       resize: state.resize, create: createBox(), editing: !!editor,
       showPlus: canEdit() && !editor && toolbar.tool() !== 'arrow', canEdit: canEdit(),
+      plusSide: state.plusSide, plusOn: !!state.plus,
       arrowGeo: (el) => arrowGeo(el), draft: state.arrow && state.arrow.isNew && !(state.arrow.fromPlus && !state.arrow.hover) ? state.arrow.el : null, dots: dots(),
       unsaved: status === 'ok' ? null : store.unsavedIds(), retryingLabel: t('sync.retrying'),
       glow, now: performance.now(), reducedMotion: reducedMotion(), layout, authorLabel, nameTag, table: tableUi(),
       votes: voting.draw(), voteBox: (id) => voteBox(id),
       focus: focusId ? focusBox(focusId) : null,
-    }), drawGhost(ctx, cam), drawPlusGhost(ctx, cam), drawPlusTarget(ctx, cam)),
+    }), drawGhost(ctx, cam), drawPlusGhost(ctx, cam), drawPlusTarget(ctx, cam), drawCopyGhost(ctx, cam)),
   });
   cleanups.push(() => canvas.destroy());
   // Toasts above the bottom bar, header controls off the handles (issue #41).
@@ -352,29 +359,12 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   // ---- the store, the grid and what is drawn ----
 
   store.onChange((ids) => {
-    const place = new Set();
     for (const id of ids) {
       const el = store.get(id);
-      for (const target of ends.get(id) || []) attached.get(target)?.delete(id);
-      ends.delete(id);
-      if (el && el.type === 'arrow') {
-        const targets = [el.from_id, el.to_id].filter(Boolean);
-        ends.set(id, targets);
-        for (const target of targets) {
-          if (!attached.has(target)) attached.set(target, new Set());
-          attached.get(target).add(id);
-        }
-      }
-      place.add(id);
-      for (const a of attached.get(id) || []) place.add(a);
       if (el && el.type === 'section') sections.add(id); else sections.delete(id);
       if (!el) { selection.delete(id); layout.forget(id); }
     }
-    for (const id of place) {
-      const el = store.get(id);
-      const box = el && (el.type === 'arrow' ? arrowGeo(el, true)?.box : boxOf(el));
-      if (box) grid.set(id, box); else grid.delete(id);
-    }
+    placing.update(ids);
     if (editor) {
       const el = store.get(editor.id);
       if (!el) closeEditor(false); else editor.update(el);
@@ -396,24 +386,28 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   // The box element `id` is drawn in, or null (arrows have none). Unless
   // `still`, an element being dragged or resized is where it is shown.
   function elementBox(id, still = false) {
+    if (still) return placing.elementBox(id);
     let el = store.get(id);
     if (!el || el.type === 'arrow') return null;
-    el = !still && state.resize && state.resize.el.id === id ? state.resize.el : live(el);
+    el = state.resize && state.resize.el.id === id ? state.resize.el : live(el);
+    if (!el) return null; // still waiting for its turn in a reveal
     const b = drawnBox(el, layout, tokens);
     const d = state.drag;
-    return !still && d && d.ids.has(id) ? { ...b, x: b.x + d.dx, y: b.y + d.dy } : b;
+    return d && !d.copy && d.ids.has(id) ? { ...b, x: b.x + d.dx, y: b.y + d.dy } : b;
   }
 
   // An arrow's route, label and box (draw/arrow.js), as it is shown now: with
   // the end being dragged, its free ends moved with a drag, its label being
   // typed. With `still`, as stored (the grid uses that).
   function arrowGeo(el, still = false) {
+    if (still) return placing.arrowGeo(el, { editing: !!editor && editor.id === el.id });
     let a = live(el);
-    if (!still && state.arrow && !state.arrow.isNew && state.arrow.el.id === el.id) a = live(state.arrow.el);
-    else if (!still && state.drag && state.drag.ids.has(el.id)) {
+    if (!a) return null; // still waiting for its turn in a reveal
+    if (state.arrow && !state.arrow.isNew && state.arrow.el.id === el.id) a = live(state.arrow.el);
+    else if (state.drag && !state.drag.copy && state.drag.ids.has(el.id)) {
       a = { ...a, ...movedArrow(a, state.drag.dx, state.drag.dy, false, state.drag.ends.get(el.id)) };
     }
-    return arrowGeometry(a, (id) => elementBox(id, still), layout, tokens, { editing: !!editor && editor.id === el.id });
+    return arrowGeometry(a, (id) => elementBox(id), layout, tokens, { editing: !!editor && editor.id === el.id });
   }
 
   // How far from its line an arrow is hit, in board units.
@@ -568,15 +562,16 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   // An element resized from handle `key` by (dx, dy): what the overlay shows
   // and what is sent on release. A shape never gets shorter than its text; a
   // text box changes width only, and its height follows its lines.
-  function resized(el, key, box, dx, dy, keep) {
+  function resized(el, key, box, dx, dy, keep, centre = false) {
     if (el.type === 'text') {
       const size = TEXT_SIZES[el.size] || TEXT_SIZES.medium;
       const b = resizeBox(box, key, dx, 0, size, false);
       const next = { ...el, x: b.x, w: b.w, fixed_width: true };
       return { ...next, ...textBoxSize(next, laidOut(next, layout, tokens).laid) };
     }
-    if (el.type === 'section') return { ...el, ...resizeBox(box, key, dx, dy, SECTION_MIN, keep) };
-    const b = resizeBox(box, key, dx, dy, SHAPE_MIN, keep);
+    // Alt grows a shape or a section from its centre (issue #178).
+    if (el.type === 'section') return { ...el, ...resizeBox(box, key, dx, dy, SECTION_MIN, keep, centre) };
+    const b = resizeBox(box, key, dx, dy, SHAPE_MIN, keep, centre);
     const next = { ...el, ...b };
     return { ...next, h: shapeHeight(next, layout, tokens) };
   }
@@ -676,6 +671,12 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
         area.focus({ preventScroll: true });
       },
       onQuickAdd: el.type === 'sticky' ? () => { const cur = store.get(id); if (cur) quickAdd(cur, 'right'); } : null,
+      // Text size in the formatting bar, for a text box only (spec #178, part C):
+      // the whole box, one change and one undo step, as from the options bar.
+      onSize: el.type === 'text' ? (size) => {
+        const cur = store.get(id);
+        if (cur && !cur.locked && cur.size !== size) apply([{ op: 'set', id, fields: { size, ...fitFields({ ...cur, size }) } }]);
+      } : null,
       // One Escape in a sticky ends the typing and leaves the sticky tool too
       // (issue #45): the sticky stays selected.
       onEscape: () => {
@@ -759,14 +760,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     edit(el.id);
   }
 
-  // FigJam-style quick add: a new sticky beside `el` on `side`, joined to it by
-  // an arrow bound to both. `at` (board point) places it there instead.
-  const OPPOSITE = { right: 'left', left: 'right', top: 'bottom', bottom: 'top' };
-  function plusSticky(el, side, at) {
-    if (!at) return neighbour(store, el, side);
-    const n = neighbour(store, el, side);
-    return { ...n, x: Math.round(at[0] - n.w / 2), y: Math.round(at[1] - n.h / 2) };
-  }
+  // Quick-add (tools/quickadd.js): a new element beside `el` on `side`, joined
+  // to it by an arrow bound to both. `at` (board point) places it there instead.
   function plusArrowBox(a, n) {
     const ea = elementBox(a.id, true) || a;
     const pts = [[ea.x + ea.w / 2, ea.y + ea.h / 2], [n.x + n.w / 2, n.y + n.h / 2]];
@@ -776,9 +771,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   function quickAdd(el, side, at = null) {
     if (!canEdit()) return;
     state.plus = null;
-    const n = plusSticky(el, side, at);
-    const arrow = newArrow(store, { id: el.id, anchor: at ? null : side }, { id: n.id, anchor: at ? null : OPPOSITE[side] }, lastStyle);
-    arrow.z = zAbove(n.z);
+    const { el: n, arrow } = quickAddParts(store, el, side, at, lastStyle);
     apply([{ op: 'create', el: n }, { op: 'create', el: { ...arrow, ...plusArrowBox(el, n) } }]);
     setSelection(new Set([n.id]));
     edit(n.id);
@@ -797,34 +790,68 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     state.plus = p;
     canvas.markOverlay();
   }
-  // The see-through sticky and arrow a click on the hovered plus would add.
-  function drawPlusGhost(ctx, cam) {
-    if (!state.plus || !canEdit() || editor) return;
+  // The side whose plus shows on the hovered element: the one nearest the pointer.
+  function setPlusSide(side) {
+    if (side === state.plusSide) return;
+    state.plusSide = side;
+    canvas.markOverlay();
+  }
+  // What the preview of the hovered plus shows: the element and the arrow a
+  // click adds, with the arrow's route (draw/arrow.js) to the new element.
+  // Null when there is no preview.
+  function plusPreview() {
+    if (!state.plus || !canEdit() || editor) return null;
     // Dragging from the plus onto an element: the draft arrow shows the link.
-    if (state.arrow && (!state.arrow.fromPlus || state.arrow.hover)) return;
-    const el = store.get(state.plus.id);
-    if (!el) return;
-    const n = plusSticky(el, state.plus.side, state.plus.at || null);
-    const ea = elementBox(el.id, true) || el;
-    const anchor = (b, side) => ({ right: [b.x + b.w, b.y + b.h / 2], left: [b.x, b.y + b.h / 2],
-      top: [b.x + b.w / 2, b.y], bottom: [b.x + b.w / 2, b.y + b.h] }[side]);
-    const [x0, y0] = anchor(ea, state.plus.side);
-    const [x1, y1] = anchor(n, OPPOSITE[state.plus.side]);
+    if (state.arrow && (!state.arrow.fromPlus || state.arrow.hover)) return null;
+    const src = store.get(state.plus.id);
+    if (!src) return null;
+    const { el, arrow } = quickAddParts(store, src, state.plus.side, state.plus.at || null, lastStyle);
+    const boxOf = (id) => (id === el.id ? drawnBox(el, layout, tokens) : elementBox(id, true));
+    return { el, arrow, geo: arrowGeometry(arrow, boxOf, layout, tokens) };
+  }
+  // The see-through element and arrow a click on the hovered plus would add.
+  // The arrow is drawn by the same code as every arrow, so it looks the same.
+  function drawPlusGhost(ctx, cam) {
+    const p = plusPreview();
+    if (!p) return;
     ctx.save();
-    ctx.globalAlpha = 0.45;
     ctx.setTransform(ctx.getTransform().scale(cam.zoom, cam.zoom).translate(-cam.x, -cam.y));
-    drawElement(ctx, n, cam.zoom, tokens, layout, { authorLabel });
+    ctx.globalAlpha = 0.45;
+    drawElement(ctx, p.el, cam.zoom, tokens, layout, { authorLabel });
+    // The arrow a little stronger than the element, so it reads at every zoom.
     ctx.globalAlpha = 0.8;
-    ctx.strokeStyle = tokens.text; ctx.fillStyle = tokens.text;
-    ctx.lineWidth = 2 / cam.zoom;
-    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-    const ang = Math.atan2(y1 - y0, x1 - x0); const hl = 10 / cam.zoom;
-    ctx.beginPath(); ctx.moveTo(x1, y1);
-    ctx.lineTo(x1 - hl * Math.cos(ang - 0.45), y1 - hl * Math.sin(ang - 0.45));
-    ctx.lineTo(x1 - hl * Math.cos(ang + 0.45), y1 - hl * Math.sin(ang + 0.45));
-    ctx.closePath(); ctx.fill();
+    if (p.geo) drawElement(ctx, p.arrow, cam.zoom, tokens, layout, { geo: p.geo });
     ctx.restore();
   }
+  // An Alt-drag (issue #178): the originals stay in place, and a see-through
+  // copy follows the pointer. The copy is what Duplicate will create on release
+  // (the same items, pasteChanges), arrows inside the selection included. It
+  // is drawn here only: nothing is sent until the release.
+  let copyItemsFor = null; // { ids, items }: what the drag copies, read once at its start
+  function copyGhost() {
+    const d = state.drag;
+    if (!d || !d.copy) return null;
+    if (!copyItemsFor || copyItemsFor.ids !== d.ids) copyItemsFor = { ids: d.ids, items: copied(d.ids) };
+    let n = 0;
+    const { changes } = pasteChanges(copyItemsFor.items, { dx: d.dx, dy: d.dy, newId: () => `copy-${n++}` });
+    return changes.map((c) => c.el);
+  }
+  function drawCopyGhost(ctx, cam) {
+    const els = copyGhost();
+    if (!els) return;
+    const byId = new Map(els.map((el) => [el.id, el]));
+    const boxOf = (id) => (byId.has(id) ? drawnBox(byId.get(id), layout, tokens) : elementBox(id, true));
+    ctx.save();
+    ctx.setTransform(ctx.getTransform().scale(cam.zoom, cam.zoom).translate(-cam.x, -cam.y));
+    for (const el of [...els].sort(drawOrder)) {
+      ctx.globalAlpha = 0.5;
+      if (el.type !== 'arrow') { drawElement(ctx, el, cam.zoom, tokens, layout, { authorLabel }); continue; }
+      const geo = arrowGeometry(el, boxOf, layout, tokens);
+      if (geo) drawElement(ctx, el, cam.zoom, tokens, layout, { geo });
+    }
+    ctx.restore();
+  }
+
   // While dragging from a plus: an accent outline on the element it would join.
   function drawPlusTarget(ctx, cam) {
     if (!state.arrow || !state.arrow.fromPlus || !state.arrow.hover) return;
@@ -1340,7 +1367,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     get selection() { return selection; },
     tool: () => toolbar.tool(), isSpace: () => hand.isSpace(), canEdit,
     showPlus: () => canEdit() && !editor,
-    setSelection, apply, edit, quickAdd, frontZ, quickLink, setPlusHover, place, placeAt, showHeld, deleteSelection, resized,
+    setSelection, apply, edit, quickAdd, frontZ, quickLink, setPlusHover, setPlusSide, place, placeAt, showHeld, deleteSelection, resized,
     hit, carried, rename: renameSection, toggleLock, say: (key) => toast(t(key)), duplicate: (dx, dy, ids) => duplicate([Math.round(dx), Math.round(dy)], ids),
     drawnBox: (el) => drawnBox(el, layout, tokens),
     near: nearArrow, reach: arrowReach, arrowGeo: (el) => arrowGeo(el), endAt, finishArrow, moved,
@@ -1389,7 +1416,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   const undoGroup = h('div', { className: 'pana-button-group pana-button-group--elevated board-undo', role: 'group',
     'aria-label': t('undo.label') }, undoButton, redoButton);
   function undoIconButton(name, label, keys, onClick) {
-    const b = h('button', { type: 'button', className: 'pana-button pana-button--secondary pana-icon-button',
+    const b = h('button', { type: 'button', className: 'pana-button pana-button--secondary pana-icon-button pana-button--sm',
       'aria-label': label, 'aria-keyshortcuts': keys.replace('Ctrl', 'Control'), onClick }, icon(name, 'pana-icon pana-icon--sm'));
     window.PanaTooltip?.attach(b, t('tool.withKey', { name: label, key: keys }));
     return b;
@@ -1536,7 +1563,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   function startTips() {
     if (phone || tips) return;
     tips = showTips({
-      t, role: role || 'viewer',
+      t, role: role || 'viewer', board: board.name,
       anchor: (id) => (id === 'sticky' ? toolbar.el.querySelector('[value="sticky"]')
         : id === 'move' ? toolbar.el.querySelector('[value="hand"]')
           : id === 'pana' ? title.firstElementChild : null),
@@ -1620,7 +1647,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     }
     title.replaceChildren(makeBoardMenu({ t, name: board.name, role, onList: () => leave(), onRename: rename, onMembers: members,
       onExport: canEdit() ? exportBoard : null }));
-    const membersButton = h('button', { type: 'button', className: 'pana-button pana-button--secondary', onClick: members },
+    // Small, like every control on the board (spec #178, part C).
+    const membersButton = h('button', { type: 'button', className: 'pana-button pana-button--secondary pana-button--sm', onClick: members },
       icon('user-group', 'pana-icon pana-icon--sm'), t('board.members'));
     topEnd.replaceChildren(who.el, membersButton);
     renderNotices();
@@ -1924,6 +1952,11 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     presence: () => (lastReply ? lastReply.presence : []),
     camera: () => ({ ...canvas.camera }),
     hover: () => state.hover,
+    // Quick-add (issue #178): the side whose plus shows, whether it is drawn
+    // (not while its preview shows), and what the preview shows: the new
+    // element and the joining arrow's route, or null.
+    plus: () => ({ side: state.plusSide, drawn: !!state.plusSide && !state.plus && !!state.hover }),
+    preview: () => { const p = plusPreview(); return p ? { el: { ...p.el }, route: p.geo ? p.geo.points.map((q) => [...q]) : null } : null; },
     zoomTo: (z) => zoomTo(z),
     // Put this board point in the middle of the screen, at the current zoom.
     lookAt: (bx, by) => {
