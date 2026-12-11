@@ -492,6 +492,7 @@ Added on 10 Dec 2026, after the second FigJam design review with Camila, Adolfo 
   - A `.beta` check on the host with a real Collaborator before Juan merges.
   - `GLOSSARY.md`, the product, tech, backend and frontend docs and the mockups agree with what was built.
 - **Rollback.** Migration 010 only adds a column and clears `group_id`. 0.15.x reads the data again, but its repair step puts every board without a Group into "Pana team" and its Group managers come back from `group_people.manager`, so a rollback should be short. When 0.16.0 comes back, migration 010 does not run again, so every board in "Pana team" would open to everyone in it: the Host clears "Pana team" from those boards, or deletes it, before moving forward again (proposed).
+- **Changed 11 Dec 2026 (Juan decided).** A board's Group always gets "can edit": there is no "can view" for a Group and no Group's Role picker. Migration `011_group_edits.sql` sets every `group_role` to `editor`; `create_board`, `duplicate_board` and `set_board_group` only store `editor`, and `set_board_group` refuses `viewer`. In "Who has access", "Add a person" comes first, and the Group's people show only as its AvatarGroup. The text above about the Group's Role "can view" describes 0.16.0 as first built. Done when: migration 011 runs on a 0.16.x database and every board's Group can edit; a person in the Group with a Viewer row of their own only views.
 - **Merged:** not yet.
 
 ### Step 17b. UAT ideas: people, access and Groups made clearer (0.16.x, S; proposed)
