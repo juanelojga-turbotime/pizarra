@@ -1,6 +1,6 @@
 // Votes on the overlay (whiteboard-frontend.md, section 10, "Voting mode"): my own
-// dots while a round runs, and each element's total after it ends, the highest
-// ones highlighted. No DOM here, so node --test can check the maths.
+// hearts while a round runs (dots with an X until #169), and each element's
+// total after it ends, the winners marked by a thin green border and a "★ n" pill. No DOM here, so node --test can check the maths.
 // Nobody else's votes exist in the browser: the server never sends them.
 import { VOTE_DOT_R, VOTE_DOT_GAP, VOTE_DOT_HIT, VOTE_TOP } from '../../limits.js';
 import { TINTS } from '../tokens.js';
@@ -66,10 +66,31 @@ export function winnerIds(totals) {
   return new Set(Object.entries(totals).filter(([, n]) => n === best).map(([id]) => id));
 }
 
-// The small "x" drawn on each of my dots, so it reads as "take this vote back".
-export function dotCross(p, r = VOTE_DOT_R) {
-  const d = r * 0.42;
-  return [[p.x - d, p.y - d, p.x + d, p.y + d], [p.x + d, p.y - d, p.x - d, p.y + d]];
+// My hearts sit where the dots sat, with the same hit area (#169).
+export const heartPoints = dotPoints;
+export const onHeart = onDot;
+
+// One filled heart centred on p, inside the circle of radius r (a dot's size):
+// a path of canvas commands, [op, ...args], so tests can check its extent.
+export function heartPath(p, r = VOTE_DOT_R) {
+  const { x, y } = p;
+  const top = y - r * 0.55;    // where the two lobes meet
+  const bottom = y + r * 0.95; // the point
+  return [
+    ['moveTo', x, bottom],
+    ['bezierCurveTo', x - r * 0.25, y + r * 0.6, x - r, y + r * 0.2, x - r, y - r * 0.25],
+    ['bezierCurveTo', x - r, y - r * 0.85, x - r * 0.2, y - r * 0.95, x, top],
+    ['bezierCurveTo', x + r * 0.2, y - r * 0.95, x + r, y - r * 0.85, x + r, y - r * 0.25],
+    ['bezierCurveTo', x + r, y + r * 0.2, x + r * 0.25, y + r * 0.6, x, bottom],
+    ['closePath'],
+  ];
+}
+
+// The winner's border: 2 px, drawn just outside the element's own outline.
+export const WINNER_BORDER = 2;
+export function winnerFrame(box) {
+  const d = WINNER_BORDER / 2;
+  return [box.x - d, box.y - d, box.w + 2 * d, box.h + 2 * d];
 }
 
 function pill(ctx, text, right, top, bg, fg, border, tokens) {
@@ -93,28 +114,23 @@ function pill(ctx, text, right, top, bg, fg, border, tokens) {
 export function drawVotes(ctx, tokens, v, boxOf) {
   if (!v) return;
   if (v.mine) {
-    // The strong tone of my tint (the one on name tags), with a ring of the
-    // surface so a dot stands out on a sticky of the same colour.
+    // A filled heart in the strong tone of my tint (the one on name tags), with
+    // a ring of the surface so it stands out on a sticky of the same colour.
     const color = PEOPLE[v.tint] || tokens.onTints[v.tint] || tokens.accent;
     const ring = tokens.surface;
     for (const [id, n] of Object.entries(v.mine)) {
       const box = boxOf(id);
       if (!box || n <= 0) continue;
-      for (const p of dotPoints(box, n)) {
+      for (const p of heartPoints(box, n)) {
         ctx.beginPath();
-        ctx.arc(p.x, p.y, VOTE_DOT_R, 0, Math.PI * 2);
-        ctx.fillStyle = color;
-        ctx.fill();
+        for (const [op, ...args] of heartPath(p)) ctx[op](...args);
+        ctx.lineJoin = 'round';
         ctx.strokeStyle = ring;
         ctx.lineWidth = 2;
         ctx.stroke();
-        ctx.beginPath();
-        for (const [x1, y1, x2, y2] of dotCross(p)) { ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); }
-        ctx.strokeStyle = '#FFFFFF';
-        ctx.lineWidth = 1.6;
-        ctx.lineCap = 'round';
-        ctx.stroke();
-        ctx.lineCap = 'butt';
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.lineJoin = 'miter';
       }
     }
   }
@@ -122,23 +138,19 @@ export function drawVotes(ctx, tokens, v, boxOf) {
     for (const [id, n] of Object.entries(v.totals)) {
       const box = boxOf(id);
       if (!box || n <= 0) continue;
-      // Results are told by colour only: a winner gets a strong green wash and
-      // a thick solid green frame plus a green pill; every other idea, top
-      // ones included, stays neutral (no dashes, no pattern).
+      // A winner gets a thin (2 px) solid green border on its own outline and a
+      // green "★ n" pill; no wash, so its colour and text stay readable (#169).
+      // Every other idea gets a neutral pill (no dashes, no pattern).
       const win = tokens.success || tokens.accent;
       const onWin = tokens.onSuccess || tokens.surface;
       const winner = !!(v.winners && v.winners.has(id));
       if (winner) {
         ctx.save();
-        const [x, y, w, h] = [box.x - 7, box.y - 7, box.w + 14, box.h + 14];
+        const [x, y, w, h] = winnerFrame(box);
         ctx.beginPath();
-        if (ctx.roundRect) ctx.roundRect(x, y, w, h, 10); else ctx.rect(x, y, w, h);
-        ctx.globalAlpha = 0.35;
-        ctx.fillStyle = win;
-        ctx.fill();
-        ctx.globalAlpha = 1;
+        if (ctx.roundRect) ctx.roundRect(x, y, w, h, 4); else ctx.rect(x, y, w, h);
         ctx.strokeStyle = win;
-        ctx.lineWidth = 5;
+        ctx.lineWidth = WINNER_BORDER;
         ctx.stroke();
         ctx.restore();
       }

@@ -6,6 +6,8 @@
 // Each tip counts as seen as soon as it shows, and is remembered by itself in
 // this browser: localStorage, key whiteboard.tips.v1, a list of tip ids, the
 // only thing Whiteboard keeps in the browser. Never on a phone.
+// A fourth tip, on how to vote, shows by itself the first time I am in a
+// voting round (VOTE_TIP, #169), once per browser, under the same key.
 import { h, newId } from './dom.js';
 import { keyOfTool, isMac } from './help.js';
 
@@ -19,6 +21,16 @@ export const TIPS = [
   { id: 'pana', title: 'tips.panaTitle', text: 'tips.panaText', role: 'editor' },
 ];
 const ALL = TIPS.map((tip) => tip.id);
+// The voting tip (#169): one line, no title, pointing at the Vote button.
+export const VOTE_TIP = { id: 'vote', title: null, text: 'tips.vote', role: 'viewer' };
+// Every tip id the seen list may keep. The old "done" means the first three:
+// the voting tip came later, so it still shows once.
+const KNOWN = [...ALL, VOTE_TIP.id];
+
+// Whether the voting tip is still to show in this browser. No DOM.
+export function voteTipDue(seen = []) {
+  return !new Set(seen).has(VOTE_TIP.id);
+}
 
 const RANK = { viewer: 1, editor: 2, owner: 3, admin: 4, host: 4 };
 
@@ -50,7 +62,7 @@ function parse(raw) {
   if (raw === 'done') return ALL;
   try {
     const list = JSON.parse(raw);
-    return Array.isArray(list) ? list.filter((id) => ALL.includes(id)) : [];
+    return Array.isArray(list) ? list.filter((id) => KNOWN.includes(id)) : [];
   } catch { return []; }
 }
 export function seenTips(store = globalThis.localStorage) {
@@ -73,15 +85,18 @@ export function seenTips(store = globalThis.localStorage) {
 export function markTipsSeen(ids, store = globalThis.localStorage) {
   const seen = seenTips(store);
   ids.forEach((id) => seen.add(id));
-  try { store?.setItem(TIPS_KEY, JSON.stringify(ALL.filter((id) => seen.has(id)))); } catch { /* not kept */ }
+  try { store?.setItem(TIPS_KEY, JSON.stringify(KNOWN.filter((id) => seen.has(id)))); } catch { /* not kept */ }
   return seen;
 }
 
 // showTips({t, role, board, anchor(tipId) -> element}) -> {close()}. Shows the
 // first tip at once, if any is due. `board` is the open board's name. `store`
-// and `mac` are for tests.
-export function showTips({ t, role, board = '', anchor, store = globalThis.localStorage, mac = isMac() }) {
-  const list = tipsFor(role, seenTips(store)).filter((tip) => anchor(tip.id));
+// and `mac` are for tests. `only` shows just those tips instead (the voting
+// tip), if not seen yet.
+export function showTips({ t, role, board = '', anchor, store = globalThis.localStorage, mac = isMac(), only = null }) {
+  const seen = seenTips(store);
+  const due = only ? only.filter((tip) => !seen.has(tip.id)) : tipsFor(role, seen);
+  const list = due.filter((tip) => anchor(tip.id));
   let i = 0;
   let pop = null;
 
@@ -110,9 +125,9 @@ export function showTips({ t, role, board = '', anchor, store = globalThis.local
     next?.addEventListener('click', () => { i += 1; show(); next.blur(); });
     pop = h('div', { className: 'pana-popover board-tip', role: 'dialog', 'aria-labelledby': titleId,
       popover: 'manual', 'data-placement': 'above', 'data-alignment': 'center', 'data-tip': tip.id },
-    h('p', { className: 'board-tip__count' }, t('tips.count', { n: i + 1, of: list.length })),
-    h('p', { className: 'board-tip__title', id: titleId }, t(tip.title)),
-    h('p', { className: 'board-tip__text' }, tipParts(tipText(t, tip, { mac, board }), tip.key).map((p) => (typeof p === 'string' ? p : h('kbd', {}, p.kbd)))),
+    only ? null : h('p', { className: 'board-tip__count' }, t('tips.count', { n: i + 1, of: list.length })),
+    tip.title ? h('p', { className: 'board-tip__title', id: titleId }, t(tip.title)) : null,
+    h('p', { className: 'board-tip__text', id: tip.title ? null : titleId }, tipParts(tipText(t, tip, { mac, board }), tip.key).map((p) => (typeof p === 'string' ? p : h('kbd', {}, p.kbd)))),
     h('div', { className: 'board-tip__actions' }, got, next));
     pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); close(true); } });
     document.body.append(pop);

@@ -30,6 +30,7 @@ export function makeSync({
   phone = false,           // the read-only phone view: present, but it cannot vote
   holding = () => [],
   hidden = () => false,
+  maySend = () => true,    // false while a voting round runs, after the grace send (#169)
   setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(),
   onReply = () => {},      // (reply) after every answer: role, presence
   beforeMerge = () => {},  // (changes) before the host's changes land: last looks of what goes
@@ -76,6 +77,13 @@ export function makeSync({
     let merging = false;
     try {
       let reply;
+      // During a voting round, after the one grace send, changes are not sent:
+      // they are dropped as the host would refuse them (#169).
+      if (!maySend() && store.hasPending()) {
+        store.takeBatch(Infinity, Infinity, sizeOf);
+        const dropped = store.drop();
+        onError(Object.assign(new Error('vote_running'), { code: 'vote_running' }), dropped);
+      }
       if (store.hasPending()) {
         sending = true;
         const batch = store.takeBatch(MAX_CHANGES, BATCH_BYTES, sizeOf);

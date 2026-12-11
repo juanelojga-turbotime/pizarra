@@ -124,6 +124,9 @@ def sync(caller):
             if row is None:
                 raise Fail("not_found", "There is no such board.")
             version, floor = row
+            if items:
+                # The board is read-only while a round runs, after a short grace window (#169).
+                votes.refuse_change(conn, board_id, grace=True)
             board = changes.Board(conn, board_id, version, caller["id"], name, holders,
                                   pana_name=(mine or {}).get("pana_name", "") or "")
             # What a Pana left out is filled in, and refs swapped for ids (section 7).
