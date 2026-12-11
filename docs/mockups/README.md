@@ -15,6 +15,8 @@ People, access and Groups as redesigned for step 17 (0.16.0, issue #180) came to
 - `Members.dc.html` is "Who has access", as the board's Owner: the board's Group ("Design") and the Group's Role ("can view") at the top, with the Group's AvatarGroup and its people read-only; then the Host, the Owner and the own rows with their Role and remove button; no "Make owner" and no "Can manage" rows; "Add a person" with the hint that names the Host.
 - `People.dc.html`, `Groups.dc.html` and `GroupAdd.dc.html` are new: the Host's People dialog over the board list (the three steps, "Host · you", each person's email, Group and Admin Badges, "Hasn't opened Whiteboard", and Marta's menu with Rename, "Remove Admin" and "Remove from Whiteboard"); its Groups view with an AvatarGroup per Group and the delete warning with the board count; and a Group's "Add people" step with checkboxes, People first and then "From your Circle".
 
+Still to do on the canvas (issue #184, 10 Dec 2026): the board list filter is now a Dropdown under its button, with a divider before the Groups, and the count follows it ("2 of 18 boards"); the canvas still shows the Selector "Show". People and its Groups view now have one header row with a back arrow, rename in the row itself, and the questions ("Remove from Whiteboard", Delete Group, "Remove from Group") as a step of the same Dialog; the canvas still shows the older layout. Update the canvas, then copy the files here again.
+
 The dev-server screenshots in `../flows/groups/` (9 Dec 2026) show the step 15 design (Group managers, access requests) and are out of date.
 
 | File | Screen |
