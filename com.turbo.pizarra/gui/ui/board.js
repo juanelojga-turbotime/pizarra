@@ -31,7 +31,7 @@ import { laidOut } from '../canvas/draw/text.js';
 import { arrowGeometry } from '../canvas/draw/arrow.js';
 import { nameBox as sectionNameBox, nameFont, onBorder } from '../canvas/draw/section.js';
 import {
-  tableGeometry, tableSize, cellAt, cellFrame, tableChrome, chromeAt, plusHover, cellInk,
+  tableGeometry, tableSize, cellAt, cellFrame, tableChrome, chromeAt, plusHover, cellInk, cellSize,
 } from '../canvas/draw/table.js';
 import { distToRoute } from '../canvas/route.js';
 import {
@@ -352,9 +352,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     onSectionColor: (c) => { lastSection = c; applySelected(() => ({ color: c }), 'section'); },
     tablePart: () => state.table.part,
     tableCell: () => state.table.cell || null,
-    onTableSize: (size, scope) => styleTable(scope, (el) => (scope.kind === 'table'
-      ? { font_size: size === TABLE_FONT ? null : size, cell_styles: clearKey(el, scope.keys, 'size') }
-      : { cell_styles: Object.fromEntries(scope.keys.map((k) => [k, { size: size === (el.font_size || TABLE_FONT) ? null : size }])) })),
+    onTableSize: (size, scope) => onTableSizeFor(size, scope),
     onCellStyle: (style, scope) => styleTable(scope, () => ({ cell_styles: Object.fromEntries(scope.keys.map((k) => [k, style])) })),
     onMenu,
     boxOf: (el) => grid.boxes.get(el.id) || el, nameBox: (el) => nameBoxOf(el),
@@ -598,6 +596,13 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
 
   // A table style change (Juan's FigJam review, 10 Dec 2026): the fields from
   // fieldsOf(el), then the table's new size, since text size changes row heights.
+  // Text size for the whole table or for the cells in `scope`.
+  function onTableSizeFor(size, scope) {
+    styleTable(scope, (el) => (scope.kind === 'table'
+      ? { font_size: size === TABLE_FONT ? null : size, cell_styles: clearKey(el, scope.keys, 'size') }
+      : { cell_styles: Object.fromEntries(scope.keys.map((k) => [k, { size: size === (el.font_size || TABLE_FONT) ? null : size }])) }));
+  }
+
   function styleTable(scope, fieldsOf) {
     if (selection.size !== 1) return;
     const el = store.get([...selection][0]);
@@ -734,6 +739,10 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     editor = openEditor({
       view: canvas, el: { ...el, text: el.cells[key] || plain('') }, t, label: t('editor.cell'), frameFor, inkFor,
       tabIndents: false,
+      // While typing in a cell the options bar is hidden, so the cell's text
+      // size lives in the formatting bar (the one size control, as for text).
+      sizeKind: 'tsize', sizeOf: (e) => String(cellSize(store.get(id) || e, key)),
+      onSize: (v) => { const cur = store.get(id); if (cur && !cur.locked) onTableSizeFor(Number(v), { kind: 'cell', keys: [key] }); },
       boxFor: () => {
         // Above the table's column handles and their pluses, over the cell's column.
         const g = tableGeometry(live(store.get(id) || el), layout, tokens);
