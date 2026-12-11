@@ -32,7 +32,7 @@ import {
 // onSize(size), for a text box only: the bar shows the text size, and a press
 // sends what was typed first, then calls it (the whole box, one undo step).
 export function openEditor({
-  view, el, t, label, frameFor, inkFor, boxFor, onInput, onText, onClose, onQuickAdd, onTab, onEscape, onSize = null, tabIndents = true,
+  view, el, t, label, frameFor, inkFor, boxFor, onInput, onText, onClose, onQuickAdd, onTab, onEscape, onSize = null, sizeKind = 'size', sizeOf = (e) => e.size, tools = null, tabIndents = true,
   setTimer = setTimeout, clearTimer = clearTimeout,
 }) {
   const div = h('div', {
@@ -68,11 +68,16 @@ export function openEditor({
     tool('format.indent', 'text-indent-more', () => command('indent')),
     linkBtn);
   // Text size, for the whole text box: the only size control (ui/choice.js).
-  const sizeChoice = onSize ? makeChoice({ t, kind: 'size', current: el.size, keepFocus: true,
+  const sizeChoice = onSize ? makeChoice({ t, kind: sizeKind, current: sizeOf(el), keepFocus: true,
     // Afterwards the control shows the box's size: unchanged if the change was
     // not made (a locked box), and update() sets it when the change lands.
-    pick: (size) => { flush(); onSize(size); sizeChoice.set(current.size); } }) : null;
+    pick: (size) => { flush(); onSize(size); sizeChoice.set(sizeOf(current)); } }) : null;
   if (sizeChoice) buttons.append(h('hr', { className: 'pana-hr--vertical', 'aria-orientation': 'vertical' }), sizeChoice.el);
+  // tools(el) -> more controls after the size (a table cell's fill and text
+  // colour), drawn again when the element changes.
+  const toolsBox = tools ? h('span', { className: 'board-format__extra', style: 'display:contents' }) : null;
+  const drawTools = (e) => { if (toolsBox) toolsBox.replaceChildren(...tools(e)); };
+  if (toolsBox) { buttons.append(h('hr', { className: 'pana-hr--vertical', 'aria-orientation': 'vertical' }), toolsBox); drawTools(el); }
   const linkInput = h('input', { type: 'text', inputmode: 'url', className: 'pana-text-input__input', 'aria-label': t('format.linkAddress'),
     placeholder: 'https://', autocomplete: 'off', spellcheck: 'false' });
   const linkError = h('div', { className: 'board-format__error', role: 'alert' });
@@ -302,9 +307,12 @@ export function openEditor({
     show(r.text, r.caret);
   }
 
+  // A colour menu opened from the bar lives in <body>; focus there keeps it open.
+  const inMenu = (n) => !!(n && n.closest && n.closest('[role="menu"], [popover]'));
+
   function blur(e) {
     // Focus moving into the formatting bar keeps the editor open.
-    if (bar.contains(e.relatedTarget)) return;
+    if (bar.contains(e.relatedTarget) || inMenu(e.relatedTarget)) return;
     if (!closed) close();
   }
 
@@ -331,7 +339,7 @@ export function openEditor({
   div.addEventListener('blur', blur);
   bar.addEventListener('pointerdown', (e) => e.stopPropagation());
   bar.addEventListener('focusout', (e) => {
-    if (closed || div.contains(e.relatedTarget) || bar.contains(e.relatedTarget)) return;
+    if (closed || div.contains(e.relatedTarget) || bar.contains(e.relatedTarget) || inMenu(e.relatedTarget)) return;
     close();
   });
   document.addEventListener('selectionchange', selectionchange);
@@ -356,7 +364,21 @@ export function openEditor({
   return {
     id: el.id,
     // The element changed under the editor (moved, recoloured, resized).
-    update(next) { current = next; sizeChoice?.set(next.size); place(); },
+    update(next) {
+      const was = current; current = next; sizeChoice?.set(sizeOf(next));
+      if (toolsBox && JSON.stringify(was?.cell_styles) !== JSON.stringify(next?.cell_styles)) {
+        // A colour picked from a palette: the bar is drawn again (the palette
+        // that held focus goes with it), so focus comes back to the text.
+        const a = document.activeElement;
+        const away = !a || a === document.body || toolsBox.contains(a) || inMenu(a);
+        drawTools(next);
+        if (away && !closed) div.focus({ preventScroll: true });
+      }
+      place();
+    },
+    // Replaces the whole text with `s`, as typing it would (one edit group):
+    // a character typed on a selected cell starts editing with it.
+    typeOver(s) { const r = insertText(text, 0, text.s.length, { s, marks: [] }); show(r.text, r.caret, r.caret, 'type'); },
     text: () => text,
     height: () => div.offsetHeight || 0,
     close,

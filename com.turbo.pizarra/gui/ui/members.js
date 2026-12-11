@@ -20,7 +20,7 @@ import { initial } from '../format.js';
 import { openPanel } from './panel.js';
 import { toast, toastError } from './notices.js';
 import { baseColor } from '../colors.js';
-import { memberRow as avatarsOf } from './list.js';
+import { memberRow as avatarsOf, compactNames } from './list.js';
 
 const LEAVE = new Set(['not_member', 'board_in_trash', 'identity_mismatch', 'not_found']);
 
@@ -326,6 +326,7 @@ export function openMembers({ t, api, board, role, phone = false, onLeave, onRol
     const list = (full?.people || group.people || []).map((p) => ({ name: p.display_name, color: p.color }));
     const shown = avatarsOf(t, list);
     if (!shown) return null;
+    shown.tip = compactNames(t, list.map((p) => p.name || t('who.someone')));
     const items = shown.avatars.map((p) => h('span', { className: `pana-avatar board-who__avatar board-who__avatar--${p.color}` },
       h('span', { className: 'pana-avatar__initials' }, p.initial)));
     if (shown.more) items.push(h('span', { className: 'pana-avatar-group__more' }, shown.more.text));

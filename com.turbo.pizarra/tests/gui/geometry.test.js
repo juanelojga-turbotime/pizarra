@@ -105,7 +105,7 @@ test('dots thin out when they get close', () => {
 });
 
 test('the hover reaches every quick-add plus at 50%, 100% and 200% (issue #17)', async () => {
-  const { plusPoints, plusReach, nearPluses, PLUS_R, sides } = await import('../../gui/canvas/overlay.js');
+  const { plusPoints, plusReach, nearPluses, PLUS_R, sides, HOVER_SLACK_PX } = await import('../../gui/canvas/overlay.js');
   const el = { x: 100, y: 50, w: 200, h: 200 };
   // The reach in plain numbers: 20 board units out, then 6 + 11 + 2 screen pixels.
   assert.deepEqual([0.5, 1, 2].map(plusReach), [29, 39, 59]);
@@ -120,9 +120,12 @@ test('the hover reaches every quick-add plus at 50%, 100% and 200% (issue #17)',
       for (let d = 0; d <= len + PLUS_R; d += 1) {
         assert.ok(nearPluses(el, cam, cx + ux * d, cy + uy * d), `${side} at ${zoom}: ${d} px from the centre`);
       }
-      // Farther out than the pluses reach, the hover goes.
+      // Within 24 px past the pluses' reach it stays; farther out, it goes.
       const out = len - (side === 'left' || side === 'right' ? el.w : el.h) * zoom / 2;
-      const far = len + (plusReach(zoom) - out) + 1;
+      assert.equal(HOVER_SLACK_PX, 24);
+      const slack = len + (plusReach(zoom) - out) + HOVER_SLACK_PX - 1;
+      assert.ok(nearPluses(el, cam, cx + ux * slack, cy + uy * slack), `${side} within the slack at ${zoom}`);
+      const far = len + (plusReach(zoom) - out) + HOVER_SLACK_PX + 1;
       assert.equal(nearPluses(el, cam, cx + ux * far, cy + uy * far), false, `${side} beyond the reach at ${zoom}`);
     }
   }

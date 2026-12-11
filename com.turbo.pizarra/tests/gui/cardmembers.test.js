@@ -80,3 +80,12 @@ test('row: the avatars stay the other Members in the order given, no per-avatar 
   assert.deepEqual(row.avatars.map((a) => a.name), ['Owen', 'Eda', 'Vic']);
   assert.deepEqual(Object.keys(row).sort(), ['avatars', 'more', 'tip']);
 });
+
+test('a Group tooltip is a compact "Juan +5", never a long list', async () => {
+  const { compactNames } = await import('../../gui/ui/list.js');
+  const { makeT } = await import('../../gui/i18n.js');
+  const t = makeT('en');
+  assert.equal(compactNames(t, ['Juan', 'A', 'B', 'C', 'D', 'E']), 'Juan +5');
+  assert.equal(compactNames(t, ['Juan']), 'Juan');
+  assert.equal(compactNames(t, []), '');
+});

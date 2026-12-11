@@ -14,7 +14,8 @@
 // section it sits above the section's name.
 import { h, newId as domId, popupBag } from './dom.js';
 import { icon } from '../icons.js';
-import { SWATCHES } from '../canvas/tokens.js';
+import { SWATCHES, readTokens } from '../canvas/tokens.js';
+import { cellInk } from '../canvas/draw/table.js';
 import { toScreen } from '../canvas/camera.js';
 import { boundsOf } from '../canvas/camera.js';
 import { plusReach } from '../canvas/overlay.js';
@@ -76,7 +77,10 @@ export function clearBox(els, boxOf = (e) => e, nameBox = null) {
 // review, 10 Dec 2026): what they show and where they send.
 export function tableScope(el, part = null, cell = null) {
   if (part) return { kind: part.kind, keys: styleTargets(el, part) };
-  if (cell && styleTargets(el).includes(cell)) return { kind: 'cell', keys: [cell] };
+  // `cell` is one key or the keys of the selected cells.
+  const all = styleTargets(el);
+  const keys = (Array.isArray(cell) ? cell : cell ? [cell] : []).filter((k) => all.includes(k));
+  if (keys.length) return { kind: 'cell', keys };
   return { kind: 'table', keys: styleTargets(el) };
 }
 
@@ -84,6 +88,39 @@ export function tableScope(el, part = null, cell = null) {
 export function colorEntries(t, kind, current) {
   const values = kind === 'fill' ? ['none', ...CELL_FILLS] : ['auto', ...CELL_INKS];
   return values.map((v) => ({ label: `${v === current ? '✓ ' : ''}${t(`cell.${kind}.${v}`)}`, value: v }));
+}
+
+// Fill and Text colour pills for some cells, as the options bar and the cell
+// editor's formatting bar both show them (one bar at a time, never both).
+export function cellPicks({ t, popups, el, keys, onCellStyle, scope = { kind: 'cell', keys } }) {
+  const pick = (kind, current, label) => {
+    const b = h('button', { type: 'button', className: 'pana-button pana-button--ghost pana-button--sm board-options__pick',
+      'aria-label': label },
+    h('span', { className: `board-options__dot board-swatch--${current || 'none'} board-cell--${current || 'none'}` }), label);
+    popups.tip(b, label);
+    // A palette of round swatches, like the sticky colours (Juan, 11 Dec 2026):
+    // the names live in the tooltip and aria-label, the current one is ringed.
+    const values = kind === 'fill' ? ['none', ...CELL_FILLS] : ['auto', ...CELL_INKS];
+    // The design system's Popover holds the swatch row (whiteboard-frontend.md, "Design system gaps").
+    const panel = h('div', { className: 'pana-popover board-swatches board-cell-palette', role: 'group', 'aria-label': label,
+      popover: 'auto', 'data-side': 'below' });
+    const apply = (v) => { panel.hidePopover?.(); onCellStyle(kind === 'fill' ? { fill: v } : { color: v === 'auto' ? null : v }, scope); };
+    // Text swatches show the ink the canvas really paints (cellInk), not the tint.
+    const tokens = kind === 'color' ? readTokens() : null;
+    for (const v of values) {
+      const name = t(`cell.${kind}.${v}`);
+      const ink = tokens && v !== 'auto' ? cellInk({ color: v }, tokens) : null;
+      const sw = h('button', { type: 'button', className: `board-swatch board-swatch--${v} board-cell--${v}`, 'aria-label': name,
+        'aria-pressed': String(v === current), onClick: () => apply(v) });
+      if (ink) sw.style.setProperty('--_tint', ink);
+      panel.append(sw);
+      popups.tip(sw, name);
+    }
+    popups.panel(b, panel);
+    return b;
+  };
+  return [pick('fill', sharedStyle(el, keys, 'fill', 'none'), t('cell.fillLabel')),
+    pick('color', sharedStyle(el, keys, 'color', 'auto'), t('cell.colorLabel'))];
 }
 
 export function makeOptions({ t, view, onColor, onAuthor, onFill, onStyle, onSectionColor, onMenu, boxOf = (e) => e, nameBox = null,
@@ -156,17 +193,7 @@ export function makeOptions({ t, view, onColor, onAuthor, onFill, onStyle, onSec
     const own = scope.keys.some((k) => el.cell_styles?.[k]?.size);
     const size = tableWide ? (own ? null : el.font_size || TABLE_FONT) : sharedStyle(el, scope.keys, 'size', el.font_size || TABLE_FONT);
     const sizes = choice('tsize', size === null ? null : String(size), (v) => onTableSize(Number(v), scope));
-    const fill = sharedStyle(el, scope.keys, 'fill', 'none');
-    const ink = sharedStyle(el, scope.keys, 'color', 'auto');
-    const pick = (kind, current, label) => {
-      const b = h('button', { type: 'button', className: 'pana-button pana-button--ghost pana-button--sm board-options__pick',
-        'aria-label': label },
-      h('span', { className: `board-options__dot board-swatch--${current || 'none'} board-cell--${current || 'none'}` }), label);
-      popups.tip(b, label);
-      popups.menu(b, colorEntries(t, kind, current), (v) => onCellStyle(kind === 'fill' ? { fill: v } : { color: v === 'auto' ? null : v }, scope));
-      return b;
-    };
-    return [tag, sizes, pick('fill', fill, t('cell.fillLabel')), pick('color', ink, t('cell.colorLabel'))];
+    return [tag, sizes, ...cellPicks({ t, popups, el, keys: scope.keys, onCellStyle, scope })];
   }
 
   function place() {

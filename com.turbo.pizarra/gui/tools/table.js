@@ -253,11 +253,24 @@ export function attachTable(b) {
     b.apply([change, { op: 'set', id: el.id, fields: b.sized(tableAction(el, change)) }]);
   }
 
+  // The cell a plain press last landed on, so a later Shift+click has an anchor.
+  let lastPress = null;
+  function remember(e) {
+    if (e.shiftKey || e.button !== 0) return;
+    const [bx, by] = toBoardPoint(...point(e));
+    for (const x of b.store.all()) {
+      if (x.type !== 'table') continue;
+      const cell = cellAtGeo(b.geo(x), bx, by);
+      if (cell) { lastPress = { id: x.id, key: cell.key }; return; }
+    }
+    lastPress = null;
+  }
+
   function down(e) {
     press = null;
     if (e.button !== 0 || b.isSpace()) return;
     const el = selected();
-    if (!el) return;
+    if (!el) { remember(e); return; }
     const [sx, sy] = point(e);
     const hit = chromeAtFor(el, sx, sy);
     if (hit) {
@@ -275,7 +288,26 @@ export function attachTable(b) {
     const cell = cellAtGeo(geo, bx, by);
     if (cell) {
       if (b.state.table.part) setPart(null);
-      press = { id: e.pointerId, sx, sy, kind: 'cell', el, key: cell.key };
+      const range = b.cellRange?.();
+      const mine = range && range.el.id === el.id;
+      if ((mine || e.shiftKey) && !b.editorOpen?.()) {
+        // Cells already selected: a press selects (Shift grows the range) and a
+        // drag sweeps a range, instead of moving the table.
+        e.stopImmediatePropagation();
+        e.preventDefault();
+        b.area.focus({ preventScroll: true });
+        try { over.setPointerCapture(e.pointerId); } catch { /* a synthetic pointer */ }
+        // Spreadsheet rule: Shift selects the whole rectangle from the fixed
+        // anchor (never toggles); with no range yet, the anchor is the cell
+        // the click that selected the table landed on.
+        const known = lastPress && lastPress.id === el.id && cellIndex(el, lastPress.key) ? lastPress.key : cell.key;
+        const anchor = e.shiftKey ? (mine ? range.anchor : known) : cell.key;
+        b.selectCells(anchor, cell.key);
+        press = { id: e.pointerId, sx, sy, kind: 'range', el, anchor };
+        return;
+      }
+      lastPress = { id: el.id, key: cell.key };
+      press = { id: e.pointerId, sx, sy, kind: 'cell', el, key: cell.key, shift: e.shiftKey };
     }
   }
 
@@ -286,6 +318,17 @@ export function attachTable(b) {
       const w = Math.max(TABLE_COL_MIN, Math.round(press.w0 + (sx - press.sx) / b.view.camera.zoom));
       const next = { ...press.el, col_widths: { ...press.el.col_widths, [press.col]: w } };
       b.resizing({ ...next, ...b.sized(next) });
+      return;
+    }
+    if (press && e.pointerId === press.id && press.kind === 'range') {
+      e.stopImmediatePropagation();
+      const [bx, by] = toBoardPoint(sx, sy);
+      const g = b.geo(press.el);
+      // Past the table's edge, the nearest row and column.
+      const cx = Math.max(g.x, Math.min(g.x + g.w - 0.01, bx));
+      const cy = Math.max(g.y, Math.min(g.y + g.h - 0.01, by));
+      const cell = cellAtGeo(g, cx, cy);
+      if (cell) b.selectCells(press.anchor, cell.key);
       return;
     }
     if (press) return;
@@ -316,8 +359,13 @@ export function attachTable(b) {
       }
       return;
     }
-    // A click (no drag) on a cell of the table that was already selected.
-    if (Math.hypot(sx - p.sx, sy - p.sy) < 3 && selected()?.id === p.el.id) b.editCell(p.el.id, p.key);
+    if (p.kind === 'range') { e.stopImmediatePropagation(); return; }
+    // A click (no drag) on a cell of the table that was already selected
+    // selects that cell; a double-click or typing edits it.
+    if (Math.hypot(sx - p.sx, sy - p.sy) < 3 && selected()?.id === p.el.id) {
+      if (b.editing(p.el.id, p.key)) return;
+      if (b.selectCells) b.selectCells(p.key, p.key); else b.editCell(p.el.id, p.key);
+    }
   }
 
   function dblclick(e) {
@@ -375,5 +423,121 @@ export function attachTable(b) {
       over.removeEventListener('dblclick', dblclick);
       over.removeEventListener('pointerleave', leave);
     },
+  };
+}
+
+// ---- a range of selected cells (copy, paste, clear, style) ----
+
+// The row and column index of cell `key`, or null when it is gone.
+export function cellIndex(el, key) {
+  const [row, col] = splitKey(key);
+  const r = el.row_ids.indexOf(row);
+  const c = el.col_ids.indexOf(col);
+  return r < 0 || c < 0 ? null : [r, c];
+}
+
+// The bounds {r0, c0, r1, c1} of the range from `anchor` to `focus`, or null.
+export function rangeBounds(el, anchor, focus = anchor) {
+  const a = cellIndex(el, anchor);
+  const f = cellIndex(el, focus) || a;
+  if (!a) return null;
+  return { r0: Math.min(a[0], f[0]), c0: Math.min(a[1], f[1]), r1: Math.max(a[0], f[0]), c1: Math.max(a[1], f[1]) };
+}
+
+// The cell keys of the range, row by row.
+export function rangeKeys(el, anchor, focus = anchor) {
+  const b = rangeBounds(el, anchor, focus);
+  if (!b) return [];
+  const keys = [];
+  for (let r = b.r0; r <= b.r1; r += 1) for (let c = b.c0; c <= b.c1; c += 1) keys.push(cellKey(el.row_ids[r], el.col_ids[c]));
+  return keys;
+}
+
+// The cell `dr` rows and `dc` columns from `key`, kept inside the table.
+export function stepCell(el, key, dr, dc) {
+  const i = cellIndex(el, key);
+  if (!i) return null;
+  const r = Math.max(0, Math.min(el.row_ids.length - 1, i[0] + dr));
+  const c = Math.max(0, Math.min(el.col_ids.length - 1, i[1] + dc));
+  return cellKey(el.row_ids[r], el.col_ids[c]);
+}
+
+const cellPlain = (text) => (text && typeof text.s === 'string' ? text.s : '');
+
+// The range as tab-separated values, as spreadsheets copy it: a cell with a
+// tab, a line break or a quote is quoted, its quotes doubled.
+export function rangeTsv(el, anchor, focus = anchor) {
+  const b = rangeBounds(el, anchor, focus);
+  if (!b) return '';
+  const quote = (s) => (/[\t\n\r"]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+  const lines = [];
+  for (let r = b.r0; r <= b.r1; r += 1) {
+    const row = [];
+    for (let c = b.c0; c <= b.c1; c += 1) row.push(quote(cellPlain(el.cells?.[cellKey(el.row_ids[r], el.col_ids[c])])));
+    lines.push(row.join('\t'));
+  }
+  return lines.join('\n');
+}
+
+// Tab-separated text (Google Sheets, Excel, a range copied here) as rows of
+// strings. Quoted fields may hold tabs and line breaks. One trailing line
+// break is dropped.
+export function parseTsv(s) {
+  s = String(s ?? '').replace(/\r\n?/g, '\n');
+  if (s.endsWith('\n')) s = s.slice(0, -1);
+  const rows = [[]];
+  let cur = '';
+  let i = 0;
+  let quoted = false;
+  let start = true;
+  while (i < s.length) {
+    const ch = s[i];
+    if (quoted) {
+      if (ch === '"' && s[i + 1] === '"') { cur += '"'; i += 2; continue; }
+      if (ch === '"') { quoted = false; i += 1; continue; }
+      cur += ch; i += 1; continue;
+    }
+    if (ch === '"' && start) { quoted = true; start = false; i += 1; continue; }
+    if (ch === '\t') { rows[rows.length - 1].push(cur); cur = ''; start = true; i += 1; continue; }
+    if (ch === '\n') { rows[rows.length - 1].push(cur); rows.push([]); cur = ''; start = true; i += 1; continue; }
+    cur += ch; start = false; i += 1;
+  }
+  rows[rows.length - 1].push(cur);
+  return rows;
+}
+
+// Pasting `grid` (rows of strings) into the table from the range's top-left
+// cell. A single value fills the whole range, as spreadsheets do. Rows and
+// columns are added past the edge, up to the limits. Answers {changes (the
+// `table` inserts), el (the table after them), cells ({key: string}), anchor,
+// focus} or null when nothing lands.
+export function pastePlan(el, anchor, focus, grid) {
+  const b = rangeBounds(el, anchor, focus);
+  if (!b || !grid.length) return null;
+  const single = grid.length === 1 && grid[0].length === 1;
+  const nr = single ? b.r1 - b.r0 + 1 : grid.length;
+  const nc = single ? b.c1 - b.c0 + 1 : Math.max(...grid.map((r) => r.length));
+  const changes = [];
+  let cur = el;
+  while (cur.row_ids.length < Math.min(MAX_TABLE_ROWS, b.r0 + nr)) {
+    const ch = insertChange(cur, 'row', cur.row_ids[cur.row_ids.length - 1]);
+    changes.push(ch); cur = tableAction(cur, ch);
+  }
+  while (cur.col_ids.length < Math.min(MAX_TABLE_COLS, b.c0 + nc)) {
+    const ch = insertChange(cur, 'col', cur.col_ids[cur.col_ids.length - 1]);
+    changes.push(ch); cur = tableAction(cur, ch);
+  }
+  const cells = {};
+  let lastR = b.r0; let lastC = b.c0;
+  for (let i = 0; i < nr && b.r0 + i < cur.row_ids.length; i += 1) {
+    for (let j = 0; j < nc && b.c0 + j < cur.col_ids.length; j += 1) {
+      const v = single ? grid[0][0] : grid[i][j] ?? '';
+      cells[cellKey(cur.row_ids[b.r0 + i], cur.col_ids[b.c0 + j])] = v;
+      lastR = b.r0 + i; lastC = b.c0 + j;
+    }
+  }
+  return {
+    changes, el: cur, cells,
+    anchor: cellKey(cur.row_ids[b.r0], cur.col_ids[b.c0]), focus: cellKey(cur.row_ids[lastR], cur.col_ids[lastC]),
   };
 }

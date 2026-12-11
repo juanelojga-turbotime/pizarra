@@ -32,12 +32,26 @@ export function cellFill(style, tokens) {
   return tint ? (tokens.dark ? stronger(tint, 1.5) : tint) : null;
 }
 
+// Whether a colour has no transparency: anything but an rgba() (or rgb() with
+// an alpha) below 1.
+function opaque(color) {
+  const m = /^rgba?\(([^)]*)\)$/.exec(String(color).trim());
+  if (!m) return true;
+  const parts = m[1].split(/[\s,/]+/).filter(Boolean);
+  return parts.length < 4 || Number(parts[3]) >= 1;
+}
+
 // The colour of a cell's text: its own choice, else what reads on its fill.
 export function cellInk(style, tokens) {
   const c = style?.color;
   if (c === 'ink') return tokens.text;
   if (c === 'paper') return tokens.surface;
-  if (c && tokens.tints?.[c]) return stronger(tokens.tints[c], 8);
+  if (c && tokens.tints?.[c]) {
+    // A translucent tint made 8x strong is a saturated ink; an opaque tint
+    // (blue is a pale #E2EAF1) cannot strengthen, so use its on-tint ink.
+    const tint = tokens.tints[c];
+    return opaque(tint) && tokens.onTints?.[c] ? tokens.onTints[c] : stronger(tint, 8);
+  }
   const f = style?.fill;
   if (f === 'ink') return tokens.surface;
   if (f && tokens.onTints?.[f]) return tokens.onTints[f];
@@ -240,6 +254,7 @@ export function chromeAt(ch, sx, sy, hover = plusHover(ch, sx, sy)) {
 }
 
 // ui: {geo, part: {kind, id} | null, hover: {kind, after} | null, editCell: key | null,
+//      range: {r0, c0, r1, c1} | null (the selected cells),
 //      handles: bool (the row and column handles; not while someone else holds it)}
 export function drawTableChrome(ctx, cam, tokens, ui) {
   const ch = tableChrome(ui.geo, cam);
@@ -268,6 +283,15 @@ export function drawTableChrome(ctx, cam, tokens, ui) {
       ctx.fillRect(...box);
       ctx.globalAlpha = 1;
       ctx.strokeRect(...box);
+    }
+  }
+  if (ui.range && !ui.editCell) {
+    const r0 = ui.geo.rows[ui.range.r0]; const r1 = ui.geo.rows[ui.range.r1];
+    const c0 = ui.geo.cols[ui.range.c0]; const c1 = ui.geo.cols[ui.range.c1];
+    if (r0 && r1 && c0 && c1) {
+      const [x, y] = toScreen(cam, c0.x, r0.y);
+      const box = [x, y, (c1.x + c1.w - c0.x) * cam.zoom, (r1.y + r1.h - r0.y) * cam.zoom];
+      ctx.strokeRect(...box); // border only, no fill tint
     }
   }
   if (ui.editCell) {

@@ -203,8 +203,15 @@ export function attachSelect(b) {
       else {
         const hit = b.hit(bx, by, 0);
         const cur = b.state.hover && b.store.get(b.state.hover);
-        if (hit) next = hit.id;
-        else if (cur && PLUS_TYPES.has(cur.type) && nearPluses(cur, b.view.camera, sx, sy)) next = cur.id;
+        // Inside the hovered sticky's reach only another sticky or shape takes
+        // the hover: an arrow leaving it or the section around it does not,
+        // or the pluses would vanish on the way to them.
+        const keep = cur && PLUS_TYPES.has(cur.type) && nearPluses(cur, b.view.camera, sx, sy);
+        // A shape drawn behind the sticky as its backdrop (a big rect framing a
+        // group of stickies) encloses it: it must not take the hover either.
+        const encloses = (o) => o.x <= cur.x && o.y <= cur.y && o.x + o.w >= cur.x + cur.w && o.y + o.h >= cur.y + cur.h;
+        if (hit && (!keep || (PLUS_TYPES.has(hit.type) && !encloses(hit)))) next = hit.id;
+        else if (keep) next = cur.id;
       }
       if (next !== b.state.hover) { b.state.hover = next; b.markOverlay(); }
       // Only the plus of the side nearest the pointer shows.
