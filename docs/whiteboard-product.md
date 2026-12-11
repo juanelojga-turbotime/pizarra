@@ -194,7 +194,7 @@ The meeting of 4 Dec asked for a board that people who care about design enjoy l
 |---|---|
 | Bottom toolbar | ToggleButtonGroup of ToggleButtons, one per tool; IconButton for one-shot actions such as undo |
 | Name of each toolbar icon | Tooltip |
-| Options of the selected element (colour, text size, straight or elbow) | A floating bar, with a ToggleButtonGroup of small icon buttons (each with a Tooltip, the current one pressed) for either-or choices and Switch for on-off choices (spec #178). Dialogs keep the SegmentedControl |
+| Options of the selected element (colour, straight or elbow) | A floating bar, with a ToggleButtonGroup of small icon buttons (each with a Tooltip, the current one pressed) for either-or choices and Switch for on-off choices (spec #178). Dialogs keep the SegmentedControl |
 | Controls on the board (toolbar, zoom, board menu, Members, More, vote bar, options bar) | The design system's small size, so controls side by side have one height, in the quieter ghost or secondary variants; only the active tool has the accent fill (spec #178). Dialogs, the board list and panels keep their sizes |
 | Right-click menu on an element or on the canvas | ContextMenu, always with a matching Dropdown ("More" button) so touch users reach the same actions |
 | Board list (home screen) | Card per board in a grid, EmptyState when there are none |
@@ -384,8 +384,8 @@ The board looks clean and flat. It does not imitate hand drawing.
 #### Text box
 
 - **What it is.** Text on the board that is not inside a shape. Used for titles and instructions.
-- **How you use it.** Press T, click the board and type. Choose one of three sizes: small, medium, large. The size is in the formatting bar while you type, next to bold, lists and links, and in the options bar while the text box is selected (spec #178).
-- **Rules.** Click for a box that grows sideways as you type. Drag for a box with a fixed width that wraps. Dragging a side handle sets a fixed width. The sizes are 16, 24 and 40 board units; a new text box is medium (proposed). A size is for the whole text box, never for some of its words. Selecting several text boxes changes their size at once. A text box left empty is removed when you stop editing.
+- **How you use it.** Press T, click the board and type. Choose one of three sizes: small, medium, large. The size is in the formatting bar while you type, next to bold, lists and links (spec #178). It is not in the options bar of a selected text box, which shows only More (10 Dec 2026).
+- **Rules.** Click for a box that grows sideways as you type. Drag for a box with a fixed width that wraps. Dragging a side handle sets a fixed width. The sizes are 16, 24 and 40 board units; a new text box is medium (proposed). A size is for the whole text box, never for some of its words. The size changes one text box at a time, while you type in it. A text box left empty is removed when you stop editing.
 - **Who.** Editor.
 - **Different from FigJam.** FigJam has four fonts, five preset sizes and custom sizes. The MVP has one font and three sizes.
 

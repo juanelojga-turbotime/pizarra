@@ -66,9 +66,9 @@
 //  24. looks (spec #178, part C): every control on the board is the small size
 //      and side by side at one height, and only the active tool has the accent
 //      fill; while typing in a text box the formatting bar changes its size
-//      (the whole box, one undo step), a sticky's bar has no size; the options
-//      bar's text size and arrow style are pressed icon buttons, worked with
-//      the keyboard.
+//      (the whole box, one undo step), a sticky's bar has no size, and a
+//      selected text box's options bar has none either; the options bar's
+//      arrow style is pressed icon buttons, worked with the keyboard.
 //   node tests/e2e/flows.mjs
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -1173,40 +1173,36 @@ try {
   assert.equal(evalJs(`!!${q('.board-format [data-choice]')}`), false, 'no size for a sticky');
   typeIn('No size');
   await closeEditor();
-  // The options bar: text size as pressed icon buttons, worked with the keyboard.
+  // A selected text box, not being typed in, has no size in its options bar:
+  // only "More" (10 Dec 2026). The size is in the formatting bar alone.
   const sized = `whiteboardDebug.elements().find(e => e.type === 'text' && e.text.s === 'Size me')`;
   evalJs(pressOn(sized));
-  await until(`${q('.board-options [data-choice="size"]')} && !${q('.board-options')}.hidden`);
-  assert.equal(evalJs(`${q('.board-options .pana-segmented')}`), null, 'no SegmentedControl on the board');
-  assert.equal(evalJs(`${q('.board-options [data-choice="size"]')}.getAttribute('role')`), 'group');
-  assert.equal(evalJs(`${q('.board-options [data-choice="size"] [aria-pressed="true"]')}.getAttribute('aria-label')`), 'Large');
-  // Only the active tool has the accent fill: a pressed choice is quieter.
-  const bg = (sel) => `getComputedStyle(${q(sel)}).backgroundColor`;
-  assert.notEqual(evalJs(bg('.board-options [data-choice="size"] [aria-pressed="true"]')), evalJs(bg('.board-toolbar [aria-pressed="true"]')));
-  evalJs(`${q('.board-options [data-choice="size"] [aria-pressed="true"]')}.focus(), true`);
-  ab('press', 'ArrowLeft');
-  assert.equal(evalJs('document.activeElement.getAttribute("aria-label")'), 'Medium', 'the arrow keys move along the group');
-  ab('press', 'Enter');
-  await until(`${sized}.size === 'medium' && !whiteboardDebug.busy()`);
-  assert.equal(evalJs(`${q('.board-options [data-choice="size"] [aria-pressed="true"]')}.getAttribute('aria-label')`), 'Medium');
-  // The Tooltip names the choice.
-  ab('hover', '.board-options [data-choice="size"] button[aria-label="Small"]');
-  await until(`[...document.querySelectorAll('.pana-tooltip')].some(p => p.matches(':popover-open') && p.textContent.trim() === 'Small')`, 5000);
-  ab('press', 'Escape');
+  await until(`${q('.board-options')} && !${q('.board-options')}.hidden && whiteboardDebug.selection().length === 1`);
+  assert.equal(evalJs(`!!${q('.board-options [data-choice]')}`), false, 'no size in the options bar of a selected text box');
+  assert.equal(evalJs(`!!${q('.board-options button[aria-label="More"]')}`), true, 'More stays');
   evalJs(key('Escape'));
   // An arrow's style: Straight pressed, then Elbow with the keyboard.
   evalJs(`${q('button[aria-label="Arrow"]')}.click(), true`);
   evalJs(drag(6900, 7300, 7300, 7400));
   await until(`whiteboardDebug.elements().find(e => e.type === 'arrow' && e.id === whiteboardDebug.selection()[0]) && ${q('.board-options [data-choice="style"]')} && !${q('.board-options')}.hidden`);
   const newArrow = `whiteboardDebug.elements().find(e => e.id === ${JSON.stringify(evalJs('whiteboardDebug.selection()[0]'))})`;
+  assert.equal(evalJs(`${q('.board-options .pana-segmented')}`), null, 'no SegmentedControl on the board');
+  assert.equal(evalJs(`${q('.board-options [data-choice="style"]')}.getAttribute('role')`), 'group');
   assert.equal(evalJs(`${q('.board-options [data-choice="style"] [aria-pressed="true"]')}.getAttribute('aria-label')`), 'Straight');
+  // Only the active tool has the accent fill: a pressed choice is quieter.
+  const bg = (sel) => `getComputedStyle(${q(sel)}).backgroundColor`;
+  assert.notEqual(evalJs(bg('.board-options [data-choice="style"] [aria-pressed="true"]')), evalJs(bg('.board-toolbar [aria-pressed="true"]')));
+  // The Tooltip names the choice.
+  ab('hover', '.board-options [data-choice="style"] button[aria-label="Elbow"]');
+  await until(`[...document.querySelectorAll('.pana-tooltip')].some(p => p.matches(':popover-open') && p.textContent.trim() === 'Elbow')`, 5000);
   evalJs(`${q('.board-options [data-choice="style"] [aria-pressed="true"]')}.focus(), true`);
   ab('press', 'ArrowRight');
+  assert.equal(evalJs('document.activeElement.getAttribute("aria-label")'), 'Elbow', 'the arrow keys move along the group');
   ab('press', 'Space');
   await until(`${newArrow}.style === 'elbow' && !whiteboardDebug.busy()`);
   assert.equal(evalJs(`${q('.board-options [data-choice="style"] [aria-pressed="true"]')}.getAttribute('aria-label')`), 'Elbow');
   evalJs(key('Escape'));
-  console.log('ok flow 24: small controls at one height, text size from the formatting bar in one undo step, pressed icon buttons for size and arrow style with the keyboard');
+  console.log('ok flow 24: small controls at one height, text size from the formatting bar in one undo step and not in the options bar, pressed icon buttons for arrow style with the keyboard');
   console.log('flows: all passed');
 } finally {
   try { ab('close'); } catch { /* already closed */ }
