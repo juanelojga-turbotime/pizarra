@@ -19,6 +19,9 @@ export function percent(zoom, lang) {
 
 // The person's initial for an Avatar: one letter, the same in every place
 // (People rows, Who has access, Groups, board cards, Who is here; issue #184).
+// Leading punctuation ("@camila", "(Juan)") is skipped.
 export function initial(name) {
-  return ([...String(name || '').trim()][0] || '?').toUpperCase();
+  const text = String(name || '').trim();
+  const first = text.match(/[\p{L}\p{N}]/u)?.[0] || [...text][0] || '?';
+  return first.toUpperCase();
 }

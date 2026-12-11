@@ -190,6 +190,7 @@ export function openGroupsView({ t, api, panel, body, footer, onBack = null, onC
     if (yes) {
       try {
         await api.deleteGroup(g.id);
+        groups = groups.filter((x) => x.id !== g.id); // not drawn again before the reload
         toast(t('groups.deleted', { name: g.name }));
         onChanged?.();
       } catch (err) {

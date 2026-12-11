@@ -282,8 +282,10 @@ function filterControl(t, data, value, onChange) {
     cardMenus.push(menu.el);
     // The menu's radio rows send nothing for the entry already picked: that
     // pick closes the menu all the same.
-    menu.el.addEventListener('click', (e) => {
-      if (e.target.closest?.('[role="menuitemradio"][aria-checked="true"]')) menu.close?.();
+    const onChecked = (e) => Boolean(e.target.closest?.('[role="menuitemradio"][aria-checked="true"]'));
+    menu.el.addEventListener('click', (e) => { if (onChecked(e)) menu.close?.(); });
+    menu.el.addEventListener('keydown', (e) => {
+      if ((e.key === 'Enter' || e.key === ' ') && onChecked(e)) { e.preventDefault(); menu.close?.(); }
     });
   }
   return h('div', { className: 'list-filter' }, label, button);

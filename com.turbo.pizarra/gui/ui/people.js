@@ -180,6 +180,7 @@ export function openPeople({ t, api, hostName = '', onChanged }) {
     if (!yes) { backToList(`[data-row="${p.id}"] .people-more`); return; }
     try {
       await api.removePerson(p.id);
+      people = people.filter((x) => x.id !== p.id); // not drawn again before the reload
       toast(t('people.removed', { name: who }));
       onChanged?.();
     } catch (err) {
