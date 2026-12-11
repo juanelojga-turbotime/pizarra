@@ -1,6 +1,6 @@
 # Whiteboard mockups
 
-A copy of the "Whiteboard mockups" Design canvas on claude.ai, version `1796939638-83b2` (10 Dec 2026), renamed from Pizarra on 9 Dec 2026. The live canvas is https://claude.ai/artifact/HfLidZFjxdoM29DNGePWoJ. Edit it there, then copy the files here again.
+A copy of the "Whiteboard mockups" Design canvas on claude.ai, version `1797010287-ebe1` (11 Dec 2026), renamed from Pizarra on 9 Dec 2026. The live canvas is https://claude.ai/artifact/HfLidZFjxdoM29DNGePWoJ. Edit it there, then copy the files here again.
 
 They show the MVP as it was cut on 4 Dec 2026, following `../whiteboard-product.md`. On 7 Dec 2026 (issue #17) the Width control left the sticky options in `Board.dc.html`: the side handle is the only way to switch a sticky's width. The "Export" button in the board's header (`Board.dc.html`, `Workshop.dc.html`, `Members.dc.html`) is older than the build: Export lives in the board menu on the board's name (step 12, Juan, 8 Dec 2026). The files do not open on their own in a browser: they need the canvas's `support.js`.
 
@@ -16,6 +16,8 @@ People, access and Groups as redesigned for step 17 (0.16.0, issue #180) came to
 - `People.dc.html`, `Groups.dc.html` and `GroupAdd.dc.html` are new: the Host's People dialog over the board list (the three steps, "Host · you", each person's email, Group and Admin Badges, "Hasn't opened Whiteboard", and Marta's menu with Rename, "Remove Admin" and "Remove from Whiteboard"); its Groups view with an AvatarGroup per Group and the delete warning with the board count; and a Group's "Add people" step with checkboxes, People first and then "From your Circle".
 
 Still to do on the canvas (issue #184, 10 Dec 2026): the board list filter is now a Dropdown under its button, with a divider before the Groups, and the count follows it ("2 of 18 boards"); the canvas still shows the Selector "Show". People and its Groups view now have one header row with a back arrow, rename in the row itself, and the questions ("Remove from Whiteboard", Delete Group, "Remove from Group") as a step of the same Dialog; the canvas still shows the older layout. Update the canvas, then copy the files here again.
+
+Voting as agreed in issue #169 (10 Dec 2026) came to the canvas on 11 Dec 2026, in its own row, following `../whiteboard-product.md` 6.14 and `../whiteboard-frontend.md` section 10, "Voting mode". Camila is voting on the Sprint 14 retro. `VoteMode.dc.html`: the bar with only the question, "You have 1 of 3 votes left" and "End vote"; the clock pill at the top right; her votes as hearts in her colour on the corners of two stickies; the heart pointer over an idea; the first-use tip; the tools and the board menu greyed out. `VoteTakeBack.dc.html`: the "take back" pointer and the "Click to take back" tooltip on her own heart, "No votes left", the clock pill as "Everyone has voted · 0:08" in the warning colour, and Pana in the chat saying a vote is running and offering to add the stickies once it ends. `VoteReadOnly.dc.html`: the tooltip "Not while a vote is running" on a greyed tool, and the Toast for a change that arrived after the 5-second grace window. `VoteResults.dc.html`: totals in pills on each element's corner, the winner with a thin green border and a green "★ 5" pill and no wash, and the bar "Vote ended. Most votes: Unclear ticket scope (5)" with "Clear results". `VoteStartOn.dc.html` and `VoteStartOff.dc.html`: the Start dialog with the "Time limit" Switch on (minutes shown) and off (minutes hidden). The Vote button sits at the end of the toolbar with a green dot while a round runs.
 
 The dev-server screenshots in `../flows/groups/` (9 Dec 2026) show the step 15 design (Group managers, access requests) and are out of date.
 
@@ -33,4 +35,10 @@ The dev-server screenshots in `../flows/groups/` (9 Dec 2026) show the step 15 d
 | `People.dc.html` | 10. People (Host only) |
 | `Groups.dc.html` | 11. People › Groups: deleting a Group |
 | `GroupAdd.dc.html` | 12. People › Groups: add people to a Group |
+| `VoteMode.dc.html` | 13. Voting mode: hearts, the heart pointer, the clock pill, first-use tip |
+| `VoteTakeBack.dc.html` | 14. Taking a vote back; everyone has voted; Pana refused during a vote |
+| `VoteReadOnly.dc.html` | 15. The board is read-only during a vote |
+| `VoteResults.dc.html` | 16. Results: winner border and pills, "Most votes" |
+| `VoteStartOn.dc.html` | 17. Start a vote: time limit on |
+| `VoteStartOff.dc.html` | 18. Start a vote: time limit off |
 | `canvas.json` | Layout of the canvas, screen titles and the note |
