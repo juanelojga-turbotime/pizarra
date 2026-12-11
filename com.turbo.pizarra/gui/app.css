@@ -473,3 +473,6 @@ html:not(:has(body.screen-board)) { scrollbar-gutter: stable; }
   .board-bottom__row > span:first-child { display: block; }
   .board-bottom__row > .board-tools { justify-self: center; }
 }
+/* Votar: keep its grey fill, one clean border, no stacked shadows. */
+.board-bottom .board-vote-button { box-shadow: none; }
+.board-bottom .board-vote-button .pana-button, .board-bottom .board-vote-button > button { box-shadow: none; border: none; background: transparent; }
