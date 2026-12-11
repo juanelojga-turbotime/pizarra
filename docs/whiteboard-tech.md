@@ -324,6 +324,7 @@ The full rights table is in `whiteboard-product.md`, section 3.
 - `read_circle` calls the Circle trick's `get_circle` query on the host, over HTTP on the same machine (`pana-platform.md`, section 3). It is not documented for tricks, so a failure answers `circle_unavailable` and People still fills on first visits. `list_people` reads the Circle the same way for everyone's picker, and shows emails only to the Host.
 - Lists and objects as inputs (`changes`, `presence`) are one `string` field holding JSON. Query inputs are strings; numbers are parsed in the handler. See section 5, "Field types".
 - There are no template calls in the MVP. Pana makes a retro or a brainstorm with ordinary changes through `sync`, from the two recipes in the skill doc.
+- While a round runs, the board is read-only for everyone, the Host and Panas included: element changes and board-level calls (rename, Trash, members, Group) are refused with `vote_running`, except element changes in the first 5 seconds, so nobody loses what they were typing (#169). Only votes change.
 - While a round runs, `pull` and `sync` carry only the caller's own votes and votes left, the seconds left (`ends_in`) and, once everyone has voted, the seconds until it closes (`closing_in`); after it ends, only totals. Details: `whiteboard-backend.md`, section 10, "Voting".
 - A Pana uses the same calls. To add many elements it sends them in one `sync` call, split into several calls so each `changes` field stays under about 100 KB.
 
@@ -356,6 +357,7 @@ The full rights table is in `whiteboard-product.md`, section 3.
   - list what it would delete and wait for its person's yes before deleting anything;
   - skip locked elements and elements someone has selected, and say so;
   - never vote; it may start or end a round if its person's role allows, and read the results after a round ends;
+  - not change a board while a round runs on it: on `vote_running`, tell its person a vote is running and offer to do it once the vote ends;
   - answer its person with a short summary and a card that opens the board with `?board=<id>`;
   - remember, for the rest of the conversation, the ids and earlier values of what it changed, so "undo that" can put them back in one step without asking again.
 - Two board recipes, retro and brainstorm, in English and Spanish: the sections, their colours and the starting stickies. These replace templates in the MVP.

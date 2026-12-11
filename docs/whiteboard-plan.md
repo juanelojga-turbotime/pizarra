@@ -515,6 +515,23 @@ Added on 10 Dec 2026 from the UAT of 0.16.0 on the staging host (issue #185; rep
 - **Rollback.** Nothing is stored: `owned` is a count, and older GUIs ignore the field.
 - **Merged:** not yet.
 
+### Voting review fixes (#169, 0.16.x, S)
+
+Agreed on 10 Dec 2026, from Camila's second design review ("FigJam Take 2") and Juan's decisions in a question-by-question session. One pull request. Not a numbered step: it changes features of steps 10 and 14 and of #135.
+
+- **Back end.** While a round runs, `sync` with element changes, `rename_board`, `delete_board`, `set_member`, `add_circle_member`, `remove_member` and `set_board_group` are refused with `vote_running`, for everyone, the Host and Panas included; `sync` still takes element changes in the first 5 seconds (`VOTE_START_GRACE_SECONDS`). `SKILL.md`: on `vote_running`, a Pana tells its person a vote is running and offers to do it once the vote ends. No migration.
+- **Front end.** The board read-only during a round (tools and board menu disabled in place, with a tooltip; changing keys do nothing); the open text edit and unsent changes sent when a round is first seen, then nothing; no "Leave vote"; the bar with only the prompt, votes left and "End vote"; a clock pill at the top right, also for "Everyone has voted"; a "Time limit" Switch that hides the minutes; hearts in my colour instead of dots with an X, and a heart cursor over what I can vote on; the hint as a first-use tip; winners with a thin green border and a "★ 5" pill, no wash; "Vote ended. Most votes: …" in the bar. New strings in English, Spanish and Portuguese.
+- **Product features.** Voting round, voting mode and results (6.14).
+- **Done when.**
+  - Back-end tests show every listed call refused during a round for an Editor, the Owner, an Admin, the Host and a call with `via: pana`; a `sync` in the first 5 seconds accepted, and one after refused; `vote`, `end_vote`, `pull`, a presence-only `sync`, `save_thumbnail` and `duplicate_board` still working.
+  - On the dev server with two people: someone typing in a sticky when the other starts a round keeps their text; nobody can change the board until the round ends, and everything works again after it; Escape does not leave voting mode.
+  - The clock pill counts down a 1-minute round at the top right, turns to the warning colour, and shows "Everyone has voted · 0:10" in a timed and an untimed round; the bar holds only the prompt, votes left and "End vote".
+  - Hearts in my colour, no X, "Click to take back" on hover; the heart cursor only over a sticky, shape or text box while I have votes left; the first-use tip once per device.
+  - Winners readable on every sticky colour, light and dark: a 2-pixel green border and a "★ n" pill, other ideas a grey pill; the bar says "Vote ended. Most votes: … (n)", and "Most votes, tied: …" on a tie; the PNG export unchanged.
+  - Turning "Time limit" off hides the minutes and starts an untimed round.
+  - A Pana asked to add stickies during a round says a vote is running and does nothing; after the round it can.
+  - The product, tech, back-end and front-end docs, `SKILL.md` and the mockups agree.
+
 ### Step 13. Pilot and first Production release (1.0.0)
 
 - An internal team session on Juan's Pana, run from `release/next`, with at least three people and their Panas.
