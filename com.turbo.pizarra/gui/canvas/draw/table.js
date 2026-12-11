@@ -32,6 +32,15 @@ export function cellFill(style, tokens) {
   return tint ? (tokens.dark ? stronger(tint, 1.5) : tint) : null;
 }
 
+// Whether a colour has no transparency: anything but an rgba() (or rgb() with
+// an alpha) below 1.
+function opaque(color) {
+  const m = /^rgba?\(([^)]*)\)$/.exec(String(color).trim());
+  if (!m) return true;
+  const parts = m[1].split(/[\s,/]+/).filter(Boolean);
+  return parts.length < 4 || Number(parts[3]) >= 1;
+}
+
 // The colour of a cell's text: its own choice, else what reads on its fill.
 export function cellInk(style, tokens) {
   const c = style?.color;
@@ -40,8 +49,8 @@ export function cellInk(style, tokens) {
   if (c && tokens.tints?.[c]) {
     // A translucent tint made 8x strong is a saturated ink; an opaque tint
     // (blue is a pale #E2EAF1) cannot strengthen, so use its on-tint ink.
-    const ink = stronger(tokens.tints[c], 8);
-    return ink === tokens.tints[c] && tokens.onTints?.[c] ? tokens.onTints[c] : ink;
+    const tint = tokens.tints[c];
+    return opaque(tint) && tokens.onTints?.[c] ? tokens.onTints[c] : stronger(tint, 8);
   }
   const f = style?.fill;
   if (f === 'ink') return tokens.surface;

@@ -457,7 +457,9 @@ html:not(:has(body.screen-board)) { scrollbar-gutter: stable; }
 }
 .board-top .board-who .board-who__avatar, .board-top button.board-who__avatar { border: none; box-shadow: none; }
 /* Votar, zoom and the header buttons keep their grey but solid.
-   #E3E3E0 = the neutral 10% tint flattened over the board background. */
+   #E3E3E0 = the neutral 10% tint flattened over the board background. The
+   design system has no solid neutral token: see whiteboard-frontend.md,
+   "Design system gaps". */
 .board-bottom .board-vote-button, .board-zoom, .board-zoom .pana-button,
 .board-top .pana-button, .board-top button {
   --pana-button-secondary-bg: light-dark(#E3E3E0, #3A3631);
@@ -486,11 +488,7 @@ html:not(:has(body.screen-board)) { scrollbar-gutter: stable; }
 .board-bottom .board-vote-button .pana-button, .board-bottom .board-vote-button > button { box-shadow: none; border: none; background: transparent; }
 
 /* Table Fill and Text colour palettes (Juan, 11 Dec 2026): round swatches in
-   a popover card, like the sticky colours; "none" crossed, "auto" split. */
-.board-cell-palette[popover] {
-  position: fixed; inset: auto; margin: 0; flex-wrap: wrap; gap: 4px; max-width: 176px;
-  padding: var(--pana-space-2); background: var(--pana-color-background-surface);
-  border: 1px solid var(--pana-color-border); border-radius: var(--pana-radius-12); box-shadow: var(--pana-shadow-high);
-}
+   a design-system Popover, like the sticky colours; "none" crossed, "auto" split. */
+.board-cell-palette.pana-popover { flex-wrap: wrap; gap: var(--pana-space-1); max-width: 176px; --pana-popover-padding: var(--pana-space-2); }
 .board-cell-palette:popover-open { display: flex; }
 .board-cell-palette .board-cell--auto { background: linear-gradient(135deg, var(--pana-color-text-primary) 50%, var(--pana-color-background-surface) 50%); }

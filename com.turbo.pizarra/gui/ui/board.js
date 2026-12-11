@@ -115,7 +115,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   const sections = new Set();   // ids of the live sections, for their names
   const cleanups = [];
   const state = { drag: null, box: null, hover: null, create: null, resize: null, arrow: null, plus: null, plusSide: null,
-    table: { part: null, cell: null, focus: null, hover: null } };
+    table: { part: null, cell: null, focus: null, picked: false, hover: null } };
   let cellClip = null; // the text of the last cells copied, for a paste the frame does not pass on
   // The key of the table cell the editor is open on, if it is on one.
   let cellEdit = null;
@@ -590,7 +590,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     return {
       geo: tableGeometry(shown, layout, tokens), part: state.table.part, hover: state.table.hover,
       editCell: editor && editor.id === el.id ? cellEdit : null,
-      range: !editor && state.table.cell ? rangeBounds(shown, state.table.cell, state.table.focus || state.table.cell) : null,
+      range: !editor && state.table.cell && state.table.picked ? rangeBounds(shown, state.table.cell, state.table.focus || state.table.cell) : null,
       handles: canChange() && !el.locked && toolbar.tool() === 'select',
     };
   }
@@ -703,6 +703,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       state.table.part = null;
       state.table.cell = null;
       state.table.focus = null;
+      state.table.picked = false;
       state.table.hover = null;
       if (editor && !selection.has(editor.id)) closeEditor(true);
       if (naming && !selection.has(naming.id)) naming.close(true);
@@ -809,6 +810,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     state.table.part = null;
     cellEdit = key;
     state.table.cell = key;
+    state.table.picked = false;
     const group = `edit:${++editSession}`;
     editor = openEditor({
       view: canvas, el: { ...el, text: el.cells[key] || plain('') }, t, label: t('editor.cell'), frameFor, inkFor,
@@ -878,15 +880,22 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     const focus = state.table.focus && cellIndex(el, state.table.focus) ? state.table.focus : state.table.cell;
     return { el, anchor: state.table.cell, focus };
   }
+  // The selected cells when the person picked them (a click on a cell, a sweep
+  // or a key), or null. The cell left after closing the editor only aims the
+  // style controls: keys, copy and paste go to the table, as before.
+  function pickedRange() {
+    return state.table.picked ? cellRange() : null;
+  }
   // The range the cells can be changed in now, or null.
   function cellRangeToChange() {
-    const r = cellRange();
+    const r = pickedRange();
     return r && canChange() && !r.el.locked && !held.has(r.el.id) ? r : null;
   }
 
   function selectCells(anchor, focus = anchor) {
-    if (state.table.cell === anchor && state.table.focus === focus && !state.table.part) return;
+    if (state.table.cell === anchor && state.table.focus === focus && state.table.picked && !state.table.part) return;
     state.table.part = null;
+    state.table.picked = true;
     state.table.cell = anchor;
     state.table.focus = focus;
     canvas.markOverlay();
@@ -909,7 +918,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   }
 
   function copyCells() {
-    const r = cellRange();
+    const r = pickedRange();
     if (!r) return null;
     cellClip = rangeTsv(r.el, r.anchor, r.focus);
     toast(t('clip.copied'));
@@ -929,7 +938,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   // plus an arrow grows the range), Enter or F2 edits, Delete clears, Escape
   // goes back to the table, and a typed character starts editing with it.
   function cellKeys(e) {
-    const r = editor ? null : cellRange();
+    const r = editor ? null : pickedRange();
     if (!r) return false;
     const mod = e.ctrlKey || e.metaKey;
     if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'x') {
@@ -947,13 +956,14 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       return true;
     }
     if (e.key === 'Tab') { const k = nextCell(r.el, r.anchor, e.shiftKey) || r.anchor; selectCells(k, k); return true; }
-    if (e.key === 'Escape') { state.table.cell = null; state.table.focus = null; canvas.markOverlay(); refreshOptions(); return true; }
+    if (e.key === 'Escape') { state.table.cell = null; state.table.focus = null; state.table.picked = false; canvas.markOverlay(); refreshOptions(); return true; }
     if (!cellRangeToChange()) return false;
     if (e.key === 'Delete' || e.key === 'Backspace') { clearCells(); return true; }
     if (e.key === 'Enter' || e.key === 'F2') { editCell(r.el.id, r.anchor); return true; }
     if (e.key.length === 1 && e.key !== ' ') { // Space stays the hand
-      setCells(r.el, { [r.anchor]: e.key });
+      // The editor takes the character, so it is one undo step with what follows.
       editCell(r.el.id, r.anchor);
+      editor?.typeOver?.(e.key);
       return true;
     }
     return false;
@@ -1458,7 +1468,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     if (e.target !== area) return;
     clearTimeout(copyWait);
     copyWait = null;
-    const text = cellRange() && !editor ? copyCells() : copy();
+    const text = pickedRange() && !editor ? copyCells() : copy();
     if (text === null) return;
     e.preventDefault();
     e.clipboardData?.setData('text/plain', text);
@@ -1495,7 +1505,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       clearTimeout(copyWait);
       copyWait = setTimeout(() => {
         copyWait = null;
-        const text = cellRange() && !editor ? copyCells() : copy();
+        const text = pickedRange() && !editor ? copyCells() : copy();
         if (text !== null) navigator.clipboard?.writeText(text).catch(() => {});
       }, PASTE_WAIT_MS);
       return true;
@@ -1568,8 +1578,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       return was;
     },
     markOverlay: () => canvas.markOverlay(),
-    partChanged: () => { state.table.cell = null; state.table.focus = null; refreshOptions(); },
-    cellRange: () => cellRange(), selectCells,
+    partChanged: () => { state.table.cell = null; state.table.focus = null; state.table.picked = false; refreshOptions(); },
+    cellRange: () => pickedRange(), selectCells,
     toast: (key) => toast(t(key)),
   });
   cleanups.push(() => tables.destroy());
@@ -2221,7 +2231,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       return { x: g.x, y: g.y, w: g.w, h: g.h, cols: g.cols.map((c) => ({ ...c })), rows: g.rows.map((r) => ({ ...r })) };
     },
     tablePart: () => state.table.part,
-    tableRange: () => { const r = cellRange(); return r ? { anchor: r.anchor, focus: r.focus } : null; },
+    tableRange: () => { const r = pickedRange(); return r ? { anchor: r.anchor, focus: r.focus } : null; },
     editCell: () => cellEdit,
     // An arrow's route and label box as drawn, in board units.
     route: (id) => { const el = store.get(id); const g = el && arrowGeo(el); return g ? g.points.map((p) => [...p]) : null; },

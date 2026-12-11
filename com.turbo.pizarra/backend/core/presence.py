@@ -203,8 +203,6 @@ def write(board_id, caller_id, name, given, can_hold=True, holding_override=None
         pname = pana_name
     elif given is not None and given.get("name"):
         pname = given["name"]
-    elif not pname:
-        pname = pana_name or ""
     joined = old.get("joined")
     key = color_key(caller_id, email)
     color = old.get("color")

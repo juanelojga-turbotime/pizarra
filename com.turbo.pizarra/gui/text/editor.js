@@ -364,7 +364,21 @@ export function openEditor({
   return {
     id: el.id,
     // The element changed under the editor (moved, recoloured, resized).
-    update(next) { const was = current; current = next; sizeChoice?.set(sizeOf(next)); if (toolsBox && !toolsBox.contains(document.activeElement) && JSON.stringify(was?.cell_styles) !== JSON.stringify(next?.cell_styles)) drawTools(next); place(); },
+    update(next) {
+      const was = current; current = next; sizeChoice?.set(sizeOf(next));
+      if (toolsBox && JSON.stringify(was?.cell_styles) !== JSON.stringify(next?.cell_styles)) {
+        // A colour picked from a palette: the bar is drawn again (the palette
+        // that held focus goes with it), so focus comes back to the text.
+        const a = document.activeElement;
+        const away = !a || a === document.body || toolsBox.contains(a) || inMenu(a);
+        drawTools(next);
+        if (away && !closed) div.focus({ preventScroll: true });
+      }
+      place();
+    },
+    // Replaces the whole text with `s`, as typing it would (one edit group):
+    // a character typed on a selected cell starts editing with it.
+    typeOver(s) { const r = insertText(text, 0, text.s.length, { s, marks: [] }); show(r.text, r.caret, r.caret, 'type'); },
     text: () => text,
     height: () => div.offsetHeight || 0,
     close,

@@ -101,7 +101,9 @@ export function cellPicks({ t, popups, el, keys, onCellStyle, scope = { kind: 'c
     // A palette of round swatches, like the sticky colours (Juan, 11 Dec 2026):
     // the names live in the tooltip and aria-label, the current one is ringed.
     const values = kind === 'fill' ? ['none', ...CELL_FILLS] : ['auto', ...CELL_INKS];
-    const panel = h('div', { className: 'board-swatches board-cell-palette', role: 'group', 'aria-label': label, popover: 'auto' });
+    // The design system's Popover holds the swatch row (whiteboard-frontend.md, "Design system gaps").
+    const panel = h('div', { className: 'pana-popover board-swatches board-cell-palette', role: 'group', 'aria-label': label,
+      popover: 'auto', 'data-side': 'below' });
     const apply = (v) => { panel.hidePopover?.(); onCellStyle(kind === 'fill' ? { fill: v } : { color: v === 'auto' ? null : v }, scope); };
     // Text swatches show the ink the canvas really paints (cellInk), not the tint.
     const tokens = kind === 'color' ? readTokens() : null;
