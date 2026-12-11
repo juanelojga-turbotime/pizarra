@@ -12,15 +12,15 @@ class HandlersTest(TrickCase):
         r = self.call("overview")
         self.assertTrue(r["ok"], r)
         self.assertEqual(r["trick"], "com.turbo.pizarra")
-        self.assertEqual(r["schema_version"], 9)
+        self.assertEqual(r["schema_version"], 10)
         self.assertEqual((r["boards"], r["elements"]), (0, 0))
         self.assertGreater(r["db_bytes"], 0)
         with open(os.path.join(os.path.dirname(BACKEND), "manifest.json")) as f:
             self.assertEqual(r["version"], json.load(f)["version"])
 
-    def test_overview_is_admin_only(self):
+    def test_overview_is_host_only(self):
         r = self.call("overview", role="guest")
-        self.assertEqual(r["error"], "admin_only")
+        self.assertEqual(r["error"], "host_only")
 
     def test_no_caller(self):
         for name, kind in (("overview", "query"), ("probe", "query"), ("probe_echo", "event")):
@@ -45,7 +45,7 @@ class HandlersTest(TrickCase):
         self.assertTrue(r["ok"], r)
         r = self.call("probe", extra_env={"TRICK_APP_SUPPORT": other})
         self.assertIsNone(r["install"], "no install record in a folder install.sh never saw")
-        self.assertEqual(r["schema_version"], 9)
+        self.assertEqual(r["schema_version"], 10)
 
     def test_probe_reports_a_database_failure_and_still_answers(self):
         blocker = os.path.join(self.tmp, "a-file")
@@ -86,7 +86,7 @@ class HandlersTest(TrickCase):
         self.assertEqual(self.call("probe_echo", "event", payload={"text": 42})["error"], "bad_input")
 
     def test_unknown_call_and_wrong_kind(self):
-        self.assertEqual(self.call("nope")["error"], "bad_input")
+        self.assertEqual(self.call("nope")["error"], "unknown_call")
         self.assertEqual(self.call("probe_echo", "query")["error"], "bad_input")
         self.assertEqual(self.call("overview", "event")["error"], "bad_input")
 

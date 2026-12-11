@@ -121,7 +121,7 @@ export function imageWidth(type, b64) {
 }
 
 // Who changes a board's content, and so may draw its picture.
-const EDIT_ROLES = new Set(['editor', 'owner', 'group_manager', 'admin']);
+const EDIT_ROLES = new Set(['editor', 'owner', 'admin', 'host']);
 
 // Is the board's picture out of date, so that the list should redraw it
 // (issue #175)? Only for a person who may edit it (not a Viewer), not on a

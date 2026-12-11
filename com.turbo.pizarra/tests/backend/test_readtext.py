@@ -55,7 +55,7 @@ class ReadTextTest(SyncCase):
 
     def test_sections_in_reading_order_with_ids(self):
         r = self.ok(self.read())
-        self.assertEqual((r["board"]["name"], r["role"], r["truncated"]), ("Retro", "admin", False))
+        self.assertEqual((r["board"]["name"], r["role"], r["truncated"]), ("Retro", "host", False))
         self.assertEqual(r["version"], self.version()[0])
         lines = r["text"].split("\n")
         self.assertEqual(lines[0], "Board: Retro")

@@ -150,8 +150,8 @@ test('three tips for those who can edit, "move around" for a viewer, none once s
   assert.deepEqual(tipsFor('editor').map((x) => x.id), ['sticky', 'move', 'pana']);
   assert.deepEqual(tipsFor('admin', new Set()).map((x) => x.id), ['sticky', 'move', 'pana']);
   assert.deepEqual(tipsFor('viewer').map((x) => x.id), ['move']);
-  assert.deepEqual(tipsFor('group_manager').map((x) => x.id), ['sticky', 'move', 'pana']);
-  assert.equal(toolForKey('s', 'group_manager'), 'sticky');
+  assert.deepEqual(tipsFor('host').map((x) => x.id), ['sticky', 'move', 'pana']);
+  assert.equal(toolForKey('s', 'host'), 'sticky');
   assert.deepEqual(tipsFor('editor', new Set(['sticky', 'move', 'pana'])), []);
   assert.deepEqual(tipsFor('editor', ['move']).map((x) => x.id), ['sticky', 'pana']);
   assert.equal(TIPS_KEY, 'whiteboard.tips.v1');

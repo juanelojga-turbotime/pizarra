@@ -7,7 +7,7 @@
 import { h } from './dom.js';
 import { openPanel } from './panel.js';
 
-const RANK = { viewer: 1, editor: 2, owner: 3, group_manager: 3, admin: 4 };
+const RANK = { viewer: 1, editor: 2, owner: 3, admin: 4, host: 4 };
 
 // keys: what the panel shows, with "Mod" for Ctrl (Cmd on a Mac) and "Alt" for
 // Alt (Option on a Mac). A row with

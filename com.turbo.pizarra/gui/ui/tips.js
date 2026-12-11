@@ -20,7 +20,7 @@ export const TIPS = [
 ];
 const ALL = TIPS.map((tip) => tip.id);
 
-const RANK = { viewer: 1, editor: 2, owner: 3, group_manager: 3, admin: 4 };
+const RANK = { viewer: 1, editor: 2, owner: 3, admin: 4, host: 4 };
 
 // The tips to show a role, less those already seen (a Set or list of ids).
 // No DOM: tests import it.

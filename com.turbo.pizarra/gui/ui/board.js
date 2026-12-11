@@ -162,7 +162,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   }
 
   // On a phone nobody edits, whatever their role (whiteboard-frontend.md, section 16).
-  const canEdit = () => !phone && (role === 'editor' || role === 'owner' || role === 'group_manager' || role === 'admin');
+  const canEdit = () => !phone && (role === 'editor' || role === 'owner' || role === 'admin' || role === 'host');
 
   // Text layout, measured with the canvas's own font.
   const measureCtx = document.createElement('canvas').getContext('2d');
@@ -1672,8 +1672,9 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     openRename({ t, api, board, onRenamed: (b) => { board = { ...board, name: b.name }; renderChrome(); onRenamed?.(b); } });
   }
   function members() {
-    // A role change (a handover) arrives with the next pull.
-    openMembers({ t, api, board, role, onLeave: (err) => leave(err), onRoleChanged: () => sync?.hint() });
+    // A role change (an Admin unmarked, say) arrives with the next pull.
+    // Read-only on a phone (product 6.11).
+    openMembers({ t, api, board, role, phone, onLeave: (err) => leave(err), onRoleChanged: () => sync?.hint() });
   }
 
   function leave(err) {

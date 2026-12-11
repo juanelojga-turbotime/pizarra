@@ -41,7 +41,7 @@ class DuplicateTest(SyncCase):
         self.assertEqual(page["elements"][0]["text"], a["text"])
         # No members are copied: Ana and Ben are on the original only.
         members = self.ok(self.call("list_members", params={"board_id": copy["id"]}, **MIA))["members"]
-        self.assertEqual([m["role"] for m in members], ["admin", "owner"])
+        self.assertEqual([m["role"] for m in members], ["host", "owner"])
         self.assertEqual(self.call("get_board", params={"board_id": copy["id"], "cursor": ""}, **ANA)["error"],
                          "not_member")
         # The copy pulls and syncs like any board, from version 1.
@@ -50,15 +50,14 @@ class DuplicateTest(SyncCase):
 
     def test_the_admin_owns_its_copy_and_an_empty_board_copies(self):
         copy = self.ok(self.ev("duplicate_board", {"board_id": self.board, "name": "Empty"}))["board"]
-        self.assertEqual((copy["role"], copy["element_count"]), ("admin", 0))
+        self.assertEqual((copy["role"], copy["element_count"]), ("host", 0))
         self.assertEqual(self.ok(self.pull(0, board=copy["id"]))["version"], 0)
         self.assertNotIn(copy["id"], [b["id"] for b in self.ok(self.call("list_boards", **MIA))["boards"]])
 
-    def test_an_owner_in_no_group_cannot_duplicate(self):
-        # Handed the board, Ana owns it but is in no Group, so a copy has no Group to go to.
-        self.ok(self.ev("set_owner", {"board_id": self.board, "person_id": self.pid("ana@example.com")}, MIA))
-        r = self.ev("duplicate_board", {"board_id": self.board, "name": "Copy"}, ANA)
-        self.assertEqual(r["error"], "not_in_group")
+    def test_an_owner_in_no_group_duplicates(self):
+        # Since 0.16.0 a copy has "No group", so being in a Group plays no part.
+        copy = self.ok(self.ev("duplicate_board", {"board_id": self.board, "name": "Copy"}, MIA))["board"]
+        self.assertEqual((copy["role"], copy["group_id"]), ("owner", None))
 
     def test_inputs_are_checked(self):
         for payload, code in (({"board_id": self.board, "name": ""}, "bad_input"),
@@ -324,4 +323,4 @@ class HousekeepingTest(SyncCase):
         self.assertEqual([b["id"] for b in r["boards"]], [self.board])
 
     def test_only_the_admin_runs_it_by_hand(self):
-        self.assertEqual(self.ev("housekeeping", {}, MIA)["error"], "admin_only")
+        self.assertEqual(self.ev("housekeeping", {}, MIA)["error"], "host_only")

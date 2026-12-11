@@ -12,7 +12,7 @@ import { icon } from '../icons.js';
 // The items for a role. No DOM: tests import it.
 export function boardMenuItems(t, role, { exportReady = false } = {}) {
   const items = [{ label: t('menu.allBoards'), value: 'list' }, { type: 'divider' }];
-  if (role === 'owner' || role === 'group_manager' || role === 'admin') items.push({ label: t('board.rename'), value: 'rename' });
+  if (role === 'owner' || role === 'admin' || role === 'host') items.push({ label: t('board.rename'), value: 'rename' });
   if (role && role !== 'viewer') {
     items.push(exportReady ? { label: t('menu.export'), value: 'export' }
       : { label: t('menu.exportSoon'), value: 'export', disabled: true });

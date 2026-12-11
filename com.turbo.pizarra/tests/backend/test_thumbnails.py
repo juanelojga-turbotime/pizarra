@@ -45,14 +45,23 @@ class SaveThumbnailTest(ThumbnailCase):
         self.assertEqual(self.save(b64(WEBP), who=BEN)["error"], "role_refused", "a Viewer")
         self.assertEqual(self.save(b64(WEBP), who=EVE)["error"], "not_member", "not on the board")
 
-    def test_a_group_manager_of_another_group_may_not(self):
+    def put_in_group(self, group_role, boards=None):
+        """Eve in the starting Group, and the board(s) in it with group_role."""
+        self.join("eve@example.com")
+        for b in boards or [self.board]:
+            self.ok(self.ev("set_board_group", {"board_id": b, "group_id": self.start_group(),
+                                                "group_role": group_role}, MIA))
+
+    def test_a_person_in_another_group_may_not(self):
         other = self.ok(self.ev("create_group", {"name": "Ops"}))["group"]["id"]
-        self.join("eve@example.com", manager=True, group_id=other)
+        self.join("eve@example.com", group_id=other)
         self.assertEqual(self.save(b64(WEBP), who=EVE)["error"], "not_member")
 
-    def test_a_group_manager_of_the_boards_group_may(self):
-        self.join("eve@example.com", manager=True)
+    def test_the_boards_group_with_can_edit_may_and_can_view_may_not(self):
+        self.put_in_group("editor")
         self.assertTrue(self.ok(self.save(b64(WEBP), who=EVE))["saved"])
+        self.put_in_group("viewer")
+        self.assertEqual(self.save(b64(WEBP), who=EVE)["error"], "role_refused")
 
     def test_refusals(self):
         big = b"RIFF\x00\x00\x00\x00WEBP" + b"\x00" * (32768 - 11)
@@ -106,8 +115,11 @@ class GetThumbnailsTest(ThumbnailCase):
         self.assertEqual(self.get(both, EVE), [])
         self.assertEqual({t["board_id"] for t in self.get(both)}, set(both), "the Admin sees every board")
 
-    def test_a_group_manager_sees_the_groups_boards(self):
-        self.join("eve@example.com", manager=True)
+    def test_a_group_person_sees_the_groups_boards(self):
+        self.join("eve@example.com")
+        for b in (self.board, self.other):
+            self.ok(self.ev("set_board_group", {"board_id": b, "group_id": self.start_group(),
+                                                "group_role": "viewer"}, MIA))
         self.assertEqual({t["board_id"] for t in self.get([self.board, self.other], EVE)},
                          {self.board, self.other})
 
@@ -183,9 +195,8 @@ class CardMembersScopeTest(BoardCase):
         app = load_module("whiteboard_app_scope", os.path.join(BACKEND, "app.py"))
         other = self.ok(self.call("create_board", "event", payload={"name": "Mine"}, **MIA))["board"]["id"]
         with self.db() as conn:
-            rows = conn.execute(app.CARD_MEMBERS + " AND " + app.GUEST_SEES,
-                                {"p": self.pid("ana@example.com")}).fetchall()
+            scoped = app.CARD_MEMBERS + " WHERE x.board_id IN (SELECT b.id FROM boards b WHERE " + app.SEES + ")"
+            rows = conn.execute(scoped, {"p": self.pid("ana@example.com")}).fetchall()
             self.assertEqual({r[0] for r in rows}, {self.board})
-            rows = conn.execute(app.CARD_MEMBERS + " AND " + app.GUEST_SEES,
-                                {"p": self.pid("mia@example.com")}).fetchall()
+            rows = conn.execute(scoped, {"p": self.pid("mia@example.com")}).fetchall()
             self.assertEqual({r[0] for r in rows}, {self.board, other})
