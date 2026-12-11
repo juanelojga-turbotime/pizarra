@@ -196,7 +196,7 @@ class DuplicateTest(AccessCase):
                 self.assertEqual((b["role"], b["via"], b["group_id"], b["group_role"], b["members"]),
                                  (role, "owner", None, None, []), "an old tab's group_id is ignored")
                 self.assertEqual(self.sql("SELECT owner_id, group_id, group_role FROM boards WHERE id = ?",
-                                          (b["id"],)), [(owner and self.pid(owner), None, "viewer")])
+                                          (b["id"],)), [(owner and self.pid(owner), None, "editor")])
                 self.assertEqual(self.sql("SELECT COUNT(*) FROM members WHERE board_id = ?", (b["id"],))[0][0], 0)
                 self.assertEqual(self.role(ANA, b["id"]), "not_member")
 

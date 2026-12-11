@@ -3,7 +3,8 @@
 // "Members" button and the board menu. Everyone on the board can open it; only
 // the Owner, the Host and Admins see the controls, and never on a phone. For
 // everyone else it is the same content, read-only.
-// - The board's Group at the top: a Group Selector ("No group" first) and a small
+// - "Add a person" at the top, for those who can change access (11 Dec 2026).
+// - The board's Group under it: a Group Selector ("No group" first) and a small
 //   AvatarGroup of its people, names in the Tooltip (set_board_group). A Group
 //   always gets "can edit", so there is no Group's Role picker, and no list of
 //   the Group's people (both removed 11 Dec 2026).
@@ -347,7 +348,7 @@ export function openMembers({ t, api, board, role, phone = false, onLeave, onRol
     await load();
   }
 
-  // The board's Group, at the top: Selectors for those who can change it,
+  // The board's Group, under "Add a person": Selectors for those who can change it,
   // plain text for everyone else; the Group's avatars beside them.
   function groupSection() {
     const group = data.group || null;

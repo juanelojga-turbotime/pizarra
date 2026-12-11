@@ -594,8 +594,9 @@ def duplicate_board(caller):
             new_id = db.new_id()
             count = conn.execute("SELECT COUNT(*) FROM elements WHERE board_id = ? AND deleted = 0",
                                  (board_id,)).fetchone()[0]
-            conn.execute("INSERT INTO boards (id, name, created_at, version, element_count, owner_id, owner_email) "
-                         "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            # A Group always gets "can edit", so the copy stores editor too.
+            conn.execute("INSERT INTO boards (id, name, created_at, version, element_count, owner_id, owner_email, "
+                         "group_role) VALUES (?, ?, ?, ?, ?, ?, ?, 'editor')",
                          (new_id, name, now, 1 if count else 0, count, owner and owner["id"],
                           owner and owner["email"]))
             conn.execute("INSERT INTO elements (board_id, id, type, data, z, version, updated_by, via, "
