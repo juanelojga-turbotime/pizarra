@@ -14,7 +14,8 @@
 // section it sits above the section's name.
 import { h, newId as domId, popupBag } from './dom.js';
 import { icon } from '../icons.js';
-import { SWATCHES } from '../canvas/tokens.js';
+import { SWATCHES, readTokens } from '../canvas/tokens.js';
+import { cellInk } from '../canvas/draw/table.js';
 import { toScreen } from '../canvas/camera.js';
 import { boundsOf } from '../canvas/camera.js';
 import { plusReach } from '../canvas/overlay.js';
@@ -102,10 +103,14 @@ export function cellPicks({ t, popups, el, keys, onCellStyle, scope = { kind: 'c
     const values = kind === 'fill' ? ['none', ...CELL_FILLS] : ['auto', ...CELL_INKS];
     const panel = h('div', { className: 'board-swatches board-cell-palette', role: 'group', 'aria-label': label, popover: 'auto' });
     const apply = (v) => { panel.hidePopover?.(); onCellStyle(kind === 'fill' ? { fill: v } : { color: v === 'auto' ? null : v }, scope); };
+    // Text swatches show the ink the canvas really paints (cellInk), not the tint.
+    const tokens = kind === 'color' ? readTokens() : null;
     for (const v of values) {
       const name = t(`cell.${kind}.${v}`);
+      const ink = tokens && v !== 'auto' ? cellInk({ color: v }, tokens) : null;
       const sw = h('button', { type: 'button', className: `board-swatch board-swatch--${v} board-cell--${v}`, 'aria-label': name,
         'aria-pressed': String(v === current), onClick: () => apply(v) });
+      if (ink) sw.style.setProperty('--_tint', ink);
       panel.append(sw);
       popups.tip(sw, name);
     }

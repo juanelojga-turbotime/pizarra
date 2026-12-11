@@ -37,7 +37,12 @@ export function cellInk(style, tokens) {
   const c = style?.color;
   if (c === 'ink') return tokens.text;
   if (c === 'paper') return tokens.surface;
-  if (c && tokens.tints?.[c]) return stronger(tokens.tints[c], 8);
+  if (c && tokens.tints?.[c]) {
+    // A translucent tint made 8x strong is a saturated ink; an opaque tint
+    // (blue is a pale #E2EAF1) cannot strengthen, so use its on-tint ink.
+    const ink = stronger(tokens.tints[c], 8);
+    return ink === tokens.tints[c] && tokens.onTints?.[c] ? tokens.onTints[c] : ink;
+  }
   const f = style?.fill;
   if (f === 'ink') return tokens.surface;
   if (f && tokens.onTints?.[f]) return tokens.onTints[f];

@@ -42,6 +42,24 @@ export function spinner(label, size = 'lg') {
 
 // Tooltips and menus from the design system add their popups to <body>. A part
 // that re-renders keeps them in a bag and drops them before the next render.
+const openPanels = new Set();
+function closePanels(except) {
+  for (const o of openPanels) {
+    if (!o.isConnected) { openPanels.delete(o); continue; }
+    if (o !== except && o.matches(':popover-open')) o.hidePopover();
+  }
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('pointerdown', (e) => {
+    const inside = [...openPanels].find((o) => o.contains(e.target));
+    if (inside) return;
+    // A press on a palette's own trigger is handled by its click (toggle).
+    if (e.target.closest?.('[aria-haspopup="true"][aria-expanded="true"]')) return;
+    closePanels(null);
+  }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePanels(null); }, true);
+}
+
 export function popupBag() {
   let items = [];
   return {
@@ -56,8 +74,13 @@ export function popupBag() {
       document.body.append(layer); items.push(layer);
       el.setAttribute('aria-haspopup', 'true');
       layer.addEventListener('toggle', (e) => el.setAttribute('aria-expanded', String(e.newState === 'open')));
+      // Manual popover: we enforce one open at a time and close it ourselves on
+      // an outside press or Escape (two palettes overlapped, Juan 11 Dec 2026).
+      layer.popover = 'manual';
       el.addEventListener('click', () => {
         if (layer.matches(':popover-open')) { layer.hidePopover(); return; }
+        closePanels(layer);
+        openPanels.add(layer);
         layer.showPopover();
         const r = el.getBoundingClientRect();
         const w = layer.offsetWidth;
