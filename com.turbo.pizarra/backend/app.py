@@ -464,6 +464,7 @@ def set_board_group(caller):
     with db.Opened() as conn:
         need(board_role(conn, caller, board_id), "owner")
         with db.Write(conn):
+            votes.refuse_change(conn, board_id)
             if group_id is not None:
                 group_exists(conn, group_id)
             conn.execute("UPDATE boards SET group_id = ?, group_role = 'editor' WHERE id = ?",
@@ -478,6 +479,7 @@ def rename_board(caller):
     with db.Opened() as conn:
         need(board_role(conn, caller, board_id), "owner")
         with db.Write(conn):
+            votes.refuse_change(conn, board_id)
             conn.execute("UPDATE boards SET name = ? WHERE id = ?", (name, board_id))
     return {"board": {"id": board_id, "name": name}}
 
@@ -632,6 +634,7 @@ def delete_board(caller):
         need(board_role(conn, caller, board_id), "owner")
         now = int(clock.now())
         with db.Write(conn):
+            votes.refuse_change(conn, board_id)
             conn.execute("UPDATE boards SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL", (now, board_id))
     return {"board": trash_row(board_id, now, now)}
 
@@ -760,6 +763,7 @@ def set_member(caller):
     with db.Opened() as conn:
         need(board_role(conn, caller, board_id), "owner")
         with db.Write(conn):
+            votes.refuse_change(conn, board_id)
             return put_member(conn, board_id, person_id, role)
 
 
@@ -772,6 +776,7 @@ def add_circle_member(caller):
     role = role_of(payload("role"))
     with db.Opened() as conn:
         need(board_role(conn, caller, board_id), "owner")
+        votes.refuse_change(conn, board_id)
     match = [(n, e) for n, e in fetch_circle() if circle_key(e) == key]
     if not match:
         raise Fail("not_in_circle", "This person is not in the host's Circle any more.")
@@ -779,6 +784,7 @@ def add_circle_member(caller):
     with db.Opened() as conn:
         need(board_role(conn, caller, board_id), "owner")
         with db.Write(conn):
+            votes.refuse_change(conn, board_id)
             person_id = person_from_circle(conn, email, name)[0]
             return put_member(conn, board_id, person_id, role)
 
@@ -822,6 +828,7 @@ def remove_member(caller):
     with db.Opened() as conn:
         need(board_role(conn, caller, board_id), "owner")
         with db.Write(conn):
+            votes.refuse_change(conn, board_id)
             if person_id == board_owner(conn, board_id):
                 raise Fail("owner_fixed", "The board's Owner can't be removed from it.")
             conn.execute("DELETE FROM members WHERE board_id = ? AND person_id = ?",

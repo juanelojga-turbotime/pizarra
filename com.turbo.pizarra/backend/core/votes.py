@@ -9,6 +9,8 @@ as ended everywhere, without anything being written, so pull stays read-only.
 Votes on deleted elements do not count, so a deleted element gives its votes
 back; sync also drops them while the round runs (forget), so an undo of the
 delete does not bring them back over the voter's number.
+While a round runs the board is read-only for everyone (#169): refuse_change
+is the one check the changing calls ask, with a short grace window for sync.
 
 hot.py imports this module for the `vote` object in pull and sync, so it
 imports only what hot.py may (section 3).
@@ -20,7 +22,7 @@ from core.inputs import is_element_id
 
 VOTABLE = frozenset(("sticky", "rect", "ellipse", "diamond", "text"))
 
-ROUND = ("SELECT id, prompt, votes_each, started_by, ended_at, cleared, ends_at, all_voted_at FROM vote_rounds "
+ROUND = ("SELECT id, prompt, votes_each, started_by, ended_at, cleared, ends_at, all_voted_at, started_at FROM vote_rounds "
          "WHERE board_id = ? ORDER BY started_at DESC, id DESC LIMIT 1")
 # Votes of a round on live elements only.
 LIVE = ("FROM votes v JOIN elements e ON e.board_id = ? AND e.id = v.element_id AND e.deleted = 0 "
@@ -38,7 +40,7 @@ def _round(conn, board_id):
     timed_out = (ends_at is not None and now >= ends_at) or (closing_at is not None and now >= closing_at)
     return {"id": row[0], "prompt": row[1], "votes_each": row[2], "started_by": row[3],
             "ended": row[4] is not None or timed_out, "cleared": bool(row[5]), "ends_at": ends_at,
-            "closing_at": closing_at}
+            "closing_at": closing_at, "started_at": row[8]}
 
 
 def _running(conn, board_id):
@@ -46,6 +48,20 @@ def _running(conn, board_id):
     if r is None or r["ended"]:
         raise Fail("no_vote", "No vote is running on this board.")
     return r
+
+
+def refuse_change(conn, board_id, grace=False):
+    """The board is read-only while a round runs on it (#169): no exception for
+    the starter, the Owner, an Admin, the Host or a Pana. With grace (sync's
+    element changes), the first VOTE_START_GRACE_SECONDS of the round still
+    take changes, so someone who was typing when it started keeps their work.
+    Callers check the role first, so role_refused wins over vote_running."""
+    r = _round(conn, board_id)
+    if r is None or r["ended"]:
+        return
+    if grace and clock.now() < (r["started_at"] or 0) + limits.VOTE_START_GRACE_SECONDS:
+        return
+    raise Fail("vote_running", "A vote is running on this board; the board cannot change until it ends.")
 
 
 def _mine(conn, board_id, round_id, voter):

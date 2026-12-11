@@ -1,11 +1,13 @@
 """Voting (whiteboard-backend.md, section 10, "Voting"; whiteboard-product.md, 6.14),
 through scripts/run.sh: rounds, who may start and end them, votes and votes left,
-hidden totals, votes given back on delete, a refused Pana, and that no answer
-ever names a voter. The minimum role of each call is in test_rules too."""
+hidden totals, votes given back on delete, a refused Pana, that no answer
+ever names a voter, and the board read-only while a round runs (#169), with its
+5-second grace window. The minimum role of each call is in test_rules too."""
+import base64
 import json
 
-from synchelp import SyncCase, arrow, create, delete, shape, sticky, textbox
-from test_rules import ANA, BEN, EVE, MIA
+from synchelp import SyncCase, arrow, create, delete, set_, shape, sticky, textbox
+from test_rules import ADA, ANA, BEN, CY, EVE, MIA
 
 ADMIN = {}
 VOTERS = ("user_mia", "user_ana", "user_ben", "admin")
@@ -32,6 +34,17 @@ class VoteCase(SyncCase):
 
     def state(self, who):
         return self.ok(self.pull(0, who=who))["vote"]
+
+    def in_grace(self):
+        """The stubbed clock: the running round started just now, so sync is
+        still in the grace window however slow the earlier calls were."""
+        with self.db() as conn:
+            conn.execute("UPDATE vote_rounds SET started_at = CAST(strftime('%s', 'now') AS INTEGER)")
+
+    def grace_over(self):
+        """The stubbed clock: the round started long ago, past the grace window."""
+        with self.db() as conn:
+            conn.execute("UPDATE vote_rounds SET started_at = started_at - 1000")
 
 
 class RoundTest(VoteCase):
@@ -119,8 +132,10 @@ class RoundTest(VoteCase):
 
     def test_a_board_in_trash_refuses_voting(self):
         self.ok(self.start(ANA))
+        self.ok(self.end(ANA))
         self.ok(self.ev("delete_board", {"board_id": self.board}, MIA))
         self.assertEqual(self.vote(self.a["id"], BEN)["error"], "board_in_trash")
+        self.assertEqual(self.start(ANA)["error"], "board_in_trash")
 
     def test_duplicating_does_not_copy_the_round(self):
         self.ok(self.start(ANA))
@@ -229,10 +244,10 @@ class VotingTest(VoteCase):
         gone = sticky()
         self.ok(self.sync([create(ar), create(gone)], since=1, who=MIA))
         self.ok(self.sync([delete(gone["id"])], since=2, who=MIA))
+        shapes = [shape(type_=t) for t in ("rect", "ellipse", "diamond")]
+        self.ok(self.sync([create(s) for s in shapes], who=MIA))
         self.ok(self.start(ANA, each=20))
-        for type_ in ("rect", "ellipse", "diamond"):
-            s = shape(type_=type_)
-            self.ok(self.sync([create(s)], who=MIA))
+        for s in shapes:
             self.ok(self.vote(s["id"], BEN))
         self.ok(self.vote(self.a["id"], BEN))
         self.ok(self.vote(self.c["id"], BEN))
@@ -316,11 +331,14 @@ class DeleteTest(VoteCase):
         self.ok(self.vote(self.a["id"], BEN))
         self.ok(self.vote(self.a["id"], BEN))
         self.assertEqual(self.vote(self.b["id"], BEN)["error"], "no_votes_left")
+        # Only in the grace window: a change made before its author saw the round.
+        self.in_grace()
         self.ok(self.sync([delete(self.a["id"])], since=1, who=MIA))
         v = self.state(BEN)
         self.assertEqual((v["mine"], v["left"]), ({}, 2))
         self.ok(self.vote(self.b["id"], BEN))
         # An undo that brings the element back does not bring the votes back.
+        self.in_grace()
         self.ok(self.sync([create(self.a)], since=2, who=MIA))
         self.assertEqual(self.state(BEN)["mine"], {self.b["id"]: 1})
         self.ok(self.end(ANA))
@@ -376,6 +394,7 @@ class AutoEndTest(VoteCase):
         self.ok(self.vote(self.b["id"], MIA))
         self.ok(self.vote(self.a["id"], ANA))
         self.assertIsNotNone(self.state(ANA)["closing_in"])
+        self.in_grace()
         self.ok(self.sync([delete(self.a["id"])], since=1, who=MIA))
         self.grace_passes()
         v = self.state(ANA)
@@ -395,3 +414,179 @@ class AutoEndTest(VoteCase):
         self.ok(self.vote(self.a["id"], ANA))
         self.grace_passes()
         self.assertTrue(self.state(ANA)["ended"])
+
+
+PNG_THUMB = base64.b64encode(b"RIFF\x24\x00\x00\x00WEBPVP8 " + b"\x00" * 24).decode("ascii")
+HOST = {}
+# The five kinds of caller the rule names: no exception for any of them.
+ACTORS = (("an Editor", ANA), ("the Owner", MIA), ("an Admin", ADA), ("the Host", HOST))
+
+
+class ReadOnlyTest(VoteCase):
+    """While a round runs the board is read-only for everyone (#169): element
+    changes after the 5-second grace window, and the board-level calls, answer
+    vote_running and change nothing."""
+
+    def setUp(self):
+        super().setUp()
+        self.ok(self.call("list_boards", **ADA))
+        self.ok(self.ev("set_admin", {"person_id": self.pid("ada@example.com"), "admin": True}))
+        self.design = self.group("Design")
+
+    def snapshot(self):
+        with self.db() as conn:
+            return (conn.execute("SELECT name, deleted_at, group_id, version, element_count FROM boards "
+                                 "WHERE id = ?", (self.board,)).fetchone(),
+                    sorted(conn.execute("SELECT person_id, role FROM members WHERE board_id = ?",
+                                        (self.board,)).fetchall()),
+                    sorted(conn.execute("SELECT id, data, deleted FROM elements WHERE board_id = ?",
+                                        (self.board,)).fetchall()))
+
+    def board_calls(self, who):
+        """Each board-level call that a round blocks, with valid inputs."""
+        b = self.board
+        ev = lambda n, p: self.ev(n, dict(p, board_id=b), who)  # noqa: E731
+        return {
+            "rename_board": lambda: ev("rename_board", {"name": "Renamed"}),
+            "set_member": lambda: ev("set_member", {"person_id": self.pid("cy@example.com"), "role": "editor"}),
+            "add_circle_member": lambda: ev("add_circle_member", {"circle_key": "c" * 16, "role": "editor"}),
+            "remove_member": lambda: ev("remove_member", {"person_id": self.pid("ana@example.com")}),
+            "set_board_group": lambda: ev("set_board_group", {"group_id": self.design, "group_role": ""}),
+            "delete_board": lambda: ev("delete_board", {}),
+        }
+
+    def changes(self, n=0):
+        return [set_(self.a["id"], text={"s": "Changed %d" % n, "marks": []}), delete(self.c["id"])]
+
+    def test_every_change_is_refused_for_everyone_after_the_grace_window(self):
+        self.ok(self.start(ANA))
+        self.grace_over()
+        before = self.snapshot()
+        for label, who in ACTORS:
+            with self.subTest(who=label, call="sync"):
+                r = self.sync(self.changes(), who=who)
+                self.assertEqual(r.get("error"), "vote_running", r)
+                self.assertIn("cannot change until it ends", r["detail"])
+            with self.subTest(who=label, call="sync via pana"):
+                r = self.sync([dict(c, via="pana") for c in self.changes()], who=who,
+                              presence={"holding": [], "via": "pana", "note": "x", "name": "Pana"})
+                self.assertEqual(r.get("error"), "vote_running", r)
+            if who is ANA:
+                continue  # an Editor has no board-level calls: role_refused wins
+            for name, call in self.board_calls(who).items():
+                with self.subTest(who=label, call=name):
+                    r = call()
+                    self.assertEqual(r.get("error"), "vote_running", r)
+        self.assertEqual(self.snapshot(), before)
+
+    def test_the_role_check_comes_first(self):
+        self.ok(self.start(ANA))
+        self.grace_over()
+        for name, call in self.board_calls(ANA).items():
+            with self.subTest(call=name):
+                self.assertEqual(call()["error"], "role_refused")
+        self.assertEqual(self.sync(self.changes(), who=BEN)["error"], "role_refused")
+        self.assertEqual(self.sync(self.changes(), who=EVE)["error"], "not_member")
+
+    def test_the_starter_has_no_exception(self):
+        self.ok(self.start(MIA))
+        self.grace_over()
+        self.assertEqual(self.sync(self.changes(), who=MIA)["error"], "vote_running")
+        self.assertEqual(self.board_calls(MIA)["rename_board"]()["error"], "vote_running")
+
+    def test_a_second_start_still_says_already_running(self):
+        self.ok(self.start(ANA))
+        r = self.start(MIA)
+        self.assertEqual(r["error"], "vote_running")
+        self.assertIn("already running", r["detail"])
+
+    def test_the_grace_window_takes_element_changes(self):
+        self.ok(self.start(ANA))
+        self.in_grace()
+        r = self.ok(self.sync(self.changes(), who=MIA))
+        self.assertEqual(r["refused"], [])
+        with self.db() as conn:
+            data = json.loads(conn.execute("SELECT data FROM elements WHERE id = ?", (self.a["id"],)).fetchone()[0])
+            self.assertEqual(data["text"]["s"], "Changed 0")
+        # The board-level calls have no grace window.
+        self.assertEqual(self.board_calls(MIA)["rename_board"]()["error"], "vote_running")
+        # Past the 5 seconds, the next change is refused.
+        with self.db() as conn:
+            conn.execute("UPDATE vote_rounds SET started_at = started_at - 6")
+        self.assertEqual(self.sync(self.changes(1), who=MIA)["error"], "vote_running")
+
+    def test_a_delete_in_the_grace_window_gives_the_votes_back(self):
+        self.ok(self.start(ANA, each=2))
+        self.ok(self.vote(self.a["id"], BEN))
+        self.ok(self.vote(self.a["id"], BEN))
+        self.in_grace()
+        self.ok(self.sync([delete(self.a["id"])], who=ANA))
+        v = self.state(BEN)
+        self.assertEqual((v["mine"], v["left"]), ({}, 2))
+
+    def test_what_still_works_during_a_round(self):
+        self.ok(self.start(ANA, minutes=3))
+        self.grace_over()
+        before = self.snapshot()
+        # Presence only: no element changes.
+        r = self.ok(self.sync([], who=ANA, presence={"holding": [self.a["id"]], "via": ""}))
+        self.assertIn(self.a["id"], r["holding"])
+        self.ok(self.sync([], who=HOST))
+        self.ok(self.pull(0, who=BEN))
+        self.ok(self.vote(self.a["id"], BEN))
+        self.ok(self.vote(self.a["id"], BEN, delta=-1))
+        self.ok(self.call("get_board", params={"board_id": self.board}, **ANA))
+        self.ok(self.call("read_board_text", params={"board_id": self.board}, **ANA))
+        self.ok(self.call("list_members", params={"board_id": self.board}, **MIA))
+        version = self.version()[0]
+        self.ok(self.ev("save_thumbnail", {"board_id": self.board, "board_version": version,
+                                           "image": PNG_THUMB}, ANA))
+        copy = self.ok(self.ev("duplicate_board", {"board_id": self.board, "name": "Copy"}, MIA))["board"]
+        # The copy has no round, so it takes changes.
+        self.ok(self.sync([set_(self.a["id"], text={"s": "On the copy", "marks": []})], who=MIA, board=copy["id"]))
+        self.assertEqual(self.snapshot(), before)
+        self.assertTrue(self.ok(self.end(ANA))["vote"]["ended"])
+
+    def check_everything_works(self):
+        r = self.ok(self.sync(self.changes(), who=ANA))
+        self.assertEqual(r["refused"], [])
+        self.ok(self.sync([dict(set_(self.b["id"], text={"s": "By Pana", "marks": []}), via="pana")], who=ANA,
+                          presence={"holding": [], "via": "pana", "note": "x", "name": "Pana"}))
+        calls = self.board_calls(MIA)
+        for name in ("rename_board", "set_member", "remove_member", "set_board_group", "delete_board"):
+            with self.subTest(call=name):
+                self.ok(calls[name]())
+        # No Circle in tests: the call gets past the round check to the Circle.
+        self.ok(self.ev("restore_board", {"board_id": self.board}, MIA))
+        self.assertNotEqual(calls["add_circle_member"]().get("error"), "vote_running")
+
+    def test_everything_works_again_after_end_vote(self):
+        self.ok(self.start(ANA))
+        self.grace_over()
+        self.ok(self.end(ANA))
+        self.check_everything_works()
+
+    def test_everything_works_again_after_the_time_runs_out(self):
+        self.ok(self.start(ANA, minutes=1))
+        self.grace_over()
+        with self.db() as conn:
+            conn.execute("UPDATE vote_rounds SET ends_at = ends_at - 1000")
+        self.check_everything_works()
+        with self.db() as conn:
+            self.assertIsNone(conn.execute("SELECT ended_at FROM vote_rounds").fetchone()[0])
+
+    def test_everything_works_again_after_everyone_voted(self):
+        self.ok(self.start(ANA, each=1))
+        self.grace_over()
+        self.ok(self.vote(self.a["id"], MIA))
+        self.ok(self.vote(self.a["id"], ANA))
+        with self.db() as conn:
+            conn.execute("UPDATE vote_rounds SET all_voted_at = all_voted_at - 1000")
+        self.assertTrue(self.state(ANA)["ended"])
+        self.check_everything_works()
+
+    def test_cleared_results_block_nothing(self):
+        self.ok(self.start(ANA))
+        self.ok(self.end(ANA))
+        self.ok(self.clear(ANA))
+        self.check_everything_works()

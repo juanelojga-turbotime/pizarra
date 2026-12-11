@@ -307,6 +307,29 @@ class DocMatchesCodeTest(PanaCase):
         self.assertEqual((r["refused"], len(r["created"])), ([], 501))
 
 
+class VoteRunningRuleTest(__import__("unittest").TestCase):
+    """#169: while a round runs, a Pana changes nothing; on vote_running it tells
+    its person and offers to do it once the vote ends. It may still read the
+    board and start or end a round."""
+
+    def test_rule_6_leaves_the_board_alone_while_a_vote_runs(self):
+        rule = next(line for line in part(skill_doc(), "Rules for every Pana").splitlines()
+                    if line.startswith("6."))
+        for words in ("`vote_running`", "change nothing", "a vote is running",
+                      "offer to do it once the vote ends", "read the board", "start or end a round"):
+            self.assertIn(words, rule)
+
+    def test_voting_and_error_codes_name_the_rule(self):
+        doc = skill_doc()
+        voting = part(doc, "Voting")
+        for call in ("rename_board", "delete_board", "set_member", "add_circle_member",
+                     "remove_member", "set_board_group", "duplicate_board"):
+            self.assertIn("`%s`" % call, voting)
+        self.assertIn("first 5 seconds", voting)
+        line = next(l for l in part(doc, "Error codes").splitlines() if l.startswith("- `vote_running`"))
+        self.assertIn("offer to do it once the vote ends", line)
+
+
 class RevealRuleTest(__import__("unittest").TestCase):
     def test_rule_create_one_at_a_time_delete_in_one_go(self):
         doc = skill_doc()

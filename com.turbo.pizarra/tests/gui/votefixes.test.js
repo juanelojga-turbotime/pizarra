@@ -1,12 +1,11 @@
 // 9 Dec 2026 fixes: one name pill per person on a multi-select and the voting
-// UX (X on my dots, winners in green).
+// UX (winners in green). The X on my dots went with #169: hearts instead
+// (vote.test.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { groupByPerson } from '../../gui/ui/glow.js';
-import { winnerIds, dotCross, dotPoints } from '../../gui/canvas/draw/vote.js';
-import en from '../../gui/strings/en.js';
-import es from '../../gui/strings/es.js';
+import { winnerIds } from '../../gui/canvas/draw/vote.js';
 
 const src = (p) => readFileSync(new URL(`../../gui/${p}`, import.meta.url), 'utf8');
 
@@ -40,20 +39,6 @@ test('the winners are the highest total, ties included', () => {
   assert.deepEqual([...winnerIds({ a: 3, b: 5, c: 5, d: 1 })].sort(), ['b', 'c']);
   assert.equal(winnerIds({}).size, 0);
   assert.equal(winnerIds({ a: 0 }).size, 0);
-});
-
-test('my dot carries a small x inside it', () => {
-  const [p] = dotPoints({ x: 0, y: 0, w: 100, h: 100 }, 1);
-  const lines = dotCross(p, 7);
-  assert.equal(lines.length, 2);
-  for (const [x1, y1, x2, y2] of lines) for (const [x, y] of [[x1, y1], [x2, y2]]) assert.ok(Math.hypot(x - p.x, y - p.y) < 7);
-});
-
-test('the new strings exist in English and Spanish', () => {
-  for (const k of ['vote.winners']) {
-    assert.ok(en[k], k);
-    assert.ok(es[k] && es[k] !== en[k], k);
-  }
 });
 
 test('drawOverlay writes one name for a person holding three elements', async () => {

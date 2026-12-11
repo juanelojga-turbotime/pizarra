@@ -28,12 +28,14 @@ export const TOOLS = TOOL_LIST.map((tool) => ({ ...tool, key: keyOfTool(tool.id)
 export function makeToolbar({ t, role, onTool, decorate = () => {} }) {
   const RANK = { viewer: 1, editor: 2, owner: 3, admin: 4, host: 4 };
   const allowed = TOOLS.filter((tool) => (RANK[role] || 0) >= RANK[tool.role]);
+  const tips = new Map(); // button -> its Tooltip and its own text
   const buttons = allowed.map((tool) => {
     const name = t(tool.label);
     const b = h('button', { type: 'button', className: 'pana-button pana-toggle-button pana-icon-button pana-button--sm',
       'aria-pressed': 'false', value: tool.id, 'aria-label': name, ...(tool.key ? { 'aria-keyshortcuts': tool.key } : {}) },
     icon(tool.icon, 'pana-icon'));
-    window.PanaTooltip?.attach(b, tool.key ? t('tool.withKey', { name, key: tool.key }) : name);
+    const own = tool.key ? t('tool.withKey', { name, key: tool.key }) : name;
+    tips.set(b, { api: window.PanaTooltip?.attach(b, own), own });
     decorate(tool.id, b);
     return b;
   });
@@ -58,6 +60,16 @@ export function makeToolbar({ t, role, onTool, decorate = () => {} }) {
     tool: () => current,
     setTool,
     keyFor(key) { return allowed.find((tool) => tool.key && tool.key.toLowerCase() === key.toLowerCase())?.id || null; },
+    // While a voting round runs (#169): every tool but the hand stays in place,
+    // greyed out, with the tooltip `tip` ("Not while a vote is running").
+    setReadOnly(on, tip) {
+      for (const b of buttons) {
+        if (b.value === 'hand') continue;
+        if (on) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled');
+        const t2 = tips.get(b);
+        t2?.api?.setText(on ? tip : t2.own);
+      }
+    },
     setDisabled(off) {
       if (off) group.setAttribute('aria-disabled', 'true');
       else group.removeAttribute('aria-disabled');

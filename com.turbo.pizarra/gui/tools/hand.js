@@ -5,14 +5,17 @@
 // and pans with both fingers (step 12, for the phone view).
 import { panBy, wheel, pinch } from '../canvas/camera.js';
 
-export function attachHand(view, keyTarget, { tool }) {
+// cursorOverride() -> a CSS cursor, or null: voting mode's pointer (#169)
+// replaces the hand's open hand, but a pan still shows the closed one.
+export function attachHand(view, keyTarget, { tool, cursorOverride = () => null }) {
   const el = view.overlay;
   let space = false;
   let drag = null;
   const touches = new Map(); // pointer id -> [x, y], fingers down while panning
 
   function cursor() {
-    el.style.cursor = drag ? 'grabbing' : (space || tool() === 'hand') ? 'grab' : '';
+    const over = drag || space ? null : cursorOverride();
+    el.style.cursor = drag ? 'grabbing' : over !== null ? over : (space || tool() === 'hand') ? 'grab' : '';
   }
 
   // A pointer the browser no longer knows (or a synthetic one) cannot be

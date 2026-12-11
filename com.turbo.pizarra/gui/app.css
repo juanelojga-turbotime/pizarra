@@ -306,7 +306,6 @@ body.screen-board #view { max-width: none; padding: 0; height: 100dvh; }
   box-shadow: 0 0 0 2px var(--pana-color-background-surface);
 }
 .board-vote-bar .pana-banner__description { overflow-wrap: anywhere; }
-.board-vote-bar .board-vote-bar__how { color: var(--pana-color-text-secondary); }
 
 /* Step 12: the hint on an empty board, the shortcuts panel, the tips, the
    hidden list, the export dialog and the phone view. */
@@ -387,14 +386,23 @@ body.screen-board .whiteboard-notice-region {
 
 /* Voting: a big clock. */
 .board-vote-bar .pana-banner { align-items: center; }
-.board-vote-bar__clock {
-  flex: none; align-self: center; margin: 0 var(--pana-space-3);
-  font-size: 28px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.01em;
-  padding: var(--pana-space-2) var(--pana-space-3); border-radius: var(--pana-radius-md, 10px);
+/* #169: the time is in a clock pill of its own at the top right of the board,
+   below the header: big tabular digits, the warning colour in the last 10
+   seconds, at "Time is up" and while the round closes because everyone voted. */
+.board-vote-clock {
+  position: absolute; z-index: 2; top: 64px; right: var(--pana-space-3);
+  padding: var(--pana-space-2) var(--pana-space-4); border-radius: 999px;
   background: var(--pana-color-background-surface); color: var(--pana-color-text-primary);
-  border: 1px solid var(--pana-color-border);
+  border: 1px solid var(--pana-color-border); box-shadow: var(--pana-shadow-md, 0 2px 8px rgba(0, 0, 0, .15));
+  font-size: 28px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.01em;
+  white-space: nowrap; pointer-events: none;
 }
-.board-vote-bar__clock--warn, .board-vote-bar__clock--up { color: var(--pana-color-status-error); border-color: currentColor; }
+.board-vote-clock[hidden] { display: none; }
+.board-vote-clock--warn, .board-vote-clock--up, .board-vote-clock--closing {
+  color: var(--pana-color-status-warning); border-color: currentColor;
+}
+.board-vote-clock--up, .board-vote-clock--closing { font-size: var(--pana-font-size-body, 16px); font-weight: 600; padding: var(--pana-space-3) var(--pana-space-4); }
+.vote-form__time[hidden] { display: none; }
 
 /* While a modal Dialog or BottomSheet is open, the page behind it does not
    scroll, and scrolling inside it never reaches the page (issue #184, bug 4). */

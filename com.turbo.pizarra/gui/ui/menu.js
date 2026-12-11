@@ -9,10 +9,13 @@
 import { h } from './dom.js';
 import { icon } from '../icons.js';
 
-// The items for a role. No DOM: tests import it.
-export function boardMenuItems(t, role, { exportReady = false } = {}) {
+// The items for a role. No DOM: tests import it. readOnly: a voting round runs
+// (#169), so rename is greyed out; Members opens read-only.
+export function boardMenuItems(t, role, { exportReady = false, readOnly = false } = {}) {
   const items = [{ label: t('menu.allBoards'), value: 'list' }, { type: 'divider' }];
-  if (role === 'owner' || role === 'admin' || role === 'host') items.push({ label: t('board.rename'), value: 'rename' });
+  if (role === 'owner' || role === 'admin' || role === 'host') {
+    items.push(readOnly ? { label: t('board.rename'), value: 'rename', disabled: true } : { label: t('board.rename'), value: 'rename' });
+  }
   if (role && role !== 'viewer') {
     items.push(exportReady ? { label: t('menu.export'), value: 'export' }
       : { label: t('menu.exportSoon'), value: 'export', disabled: true });
@@ -23,8 +26,8 @@ export function boardMenuItems(t, role, { exportReady = false } = {}) {
 
 let lastMenu = null;
 
-// makeBoardMenu({t, name, role, onList, onRename, onExport, onMembers}) -> the trigger button.
-export function makeBoardMenu({ t, name, role, onList, onRename, onExport, onMembers }) {
+// makeBoardMenu({t, name, role, onList, onRename, onExport, onMembers, readOnly}) -> the trigger button.
+export function makeBoardMenu({ t, name, role, onList, onRename, onExport, onMembers, readOnly = false }) {
   const trigger = h('button', { type: 'button', className: 'pana-button pana-button--ghost pana-button--sm board-menu',
     'aria-label': t('menu.boardMenu', { name }) },
   h('span', { className: 'board-name' }, name), icon('arrow-down-01', 'pana-icon pana-icon--sm'));
@@ -32,8 +35,8 @@ export function makeBoardMenu({ t, name, role, onList, onRename, onExport, onMem
   // The design system adds the popup to <body>; only one board is open at a
   // time, so a new menu drops the one before it (each rename makes a new one).
   lastMenu?.remove();
-  const menu = window.PanaMenu?.attach(trigger, boardMenuItems(t, role, { exportReady: !!onExport }),
-    (value) => actions[value]?.());
+  const menu = window.PanaMenu?.attach(trigger, boardMenuItems(t, role, { exportReady: !!onExport, readOnly }),
+    (value) => { if (!(readOnly && value === 'rename')) actions[value]?.(); });
   lastMenu = menu?.el || null;
   return trigger;
 }
