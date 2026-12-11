@@ -17,6 +17,12 @@ export const CHOICES = {
     values: ['small', 'medium', 'large'],
     icons: { small: ['text', 'pana-icon pana-icon--xsm'], medium: ['text', 'pana-icon pana-icon--sm'], large: ['text', 'pana-icon'] },
   },
+  // A table's (or its cells') text size: pills with a short text each.
+  tsize: {
+    label: 'options.tableSize',
+    values: ['12', '14', '18', '24', '32'],
+    texts: { 12: 'S', 14: 'M', 18: 'L', 24: 'XL', 32: '2XL' },
+  },
   style: {
     label: 'options.style',
     values: ['straight', 'elbow'],
@@ -39,11 +45,15 @@ export function makeChoice({ t, kind, current = null, pick, tip = (b, text) => w
   let value = current;
   const buttons = spec.values.map((v) => {
     const name = choiceLabel(t, kind, v);
-    const [iconName, cls] = spec.icons[v];
-    const b = h('button', {
-      type: 'button', className: 'pana-button pana-toggle-button pana-icon-button pana-button--sm',
-      value: v, 'aria-label': name, 'aria-pressed': String(v === value),
-    }, icon(iconName, cls));
+    const b = spec.texts
+      ? h('button', {
+        type: 'button', className: 'pana-button pana-toggle-button pana-button--sm board-choice__text',
+        value: v, 'aria-label': name, 'aria-pressed': String(v === value),
+      }, spec.texts[v])
+      : h('button', {
+        type: 'button', className: 'pana-button pana-toggle-button pana-icon-button pana-button--sm',
+        value: v, 'aria-label': name, 'aria-pressed': String(v === value),
+      }, icon(...spec.icons[v]));
     if (keepFocus) b.addEventListener('pointerdown', (e) => e.preventDefault());
     tip(b, name);
     return b;

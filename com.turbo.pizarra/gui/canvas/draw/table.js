@@ -8,23 +8,53 @@ import {
 } from '../../limits.js';
 import { toScreen } from '../camera.js';
 import { fontsFor } from '../../text/layout.js';
-import { cellKey, splitKey, colWidth } from '../../tools/table.js';
+import { cellKey, splitKey, colWidth, cellStyle } from '../../tools/table.js';
+import { stronger } from '../tokens.js';
 import { paintText, paintFarLines } from './text.js';
 
 const EMPTY = { s: '', marks: [] };
 export const TABLE_LINE_H = TABLE_FONT * STICKY_LINE;
 
+// The text size of cell `key`: its own, else the table's `font_size`, else
+// TABLE_FONT (Juan's FigJam review, 10 Dec 2026).
+export function cellSize(el, key) {
+  return cellStyle(el, key)?.size || el.font_size || TABLE_FONT;
+}
+
+// The colour a cell is filled with, or null for none: ink is the text colour
+// (dark in the light theme), muted the secondary background, a tint as a sticky's.
+export function cellFill(style, tokens) {
+  const f = style?.fill;
+  if (!f) return null;
+  if (f === 'ink') return tokens.text;
+  if (f === 'muted') return tokens.secondary || tokens.border;
+  const tint = tokens.tints?.[f];
+  return tint ? (tokens.dark ? stronger(tint, 1.5) : tint) : null;
+}
+
+// The colour of a cell's text: its own choice, else what reads on its fill.
+export function cellInk(style, tokens) {
+  const c = style?.color;
+  if (c === 'ink') return tokens.text;
+  if (c === 'paper') return tokens.surface;
+  if (c && tokens.tints?.[c]) return stronger(tokens.tints[c], 8);
+  const f = style?.fill;
+  if (f === 'ink') return tokens.surface;
+  if (f && tokens.onTints?.[f]) return tokens.onTints[f];
+  return tokens.text;
+}
+
 // The text frame of one cell whose column starts at x (width w) and whose row
-// starts at y (height h).
-export function cellFrame(x, y, w, h, family) {
+// starts at y (height h), for text of `size` (TABLE_FONT by default).
+export function cellFrame(x, y, w, h, family, size = TABLE_FONT) {
   return {
     x: x + TABLE_PAD, y: y + TABLE_PAD, w: Math.max(1, w - 2 * TABLE_PAD), h: Math.max(1, h - 2 * TABLE_PAD),
-    size: TABLE_FONT, lineH: TABLE_LINE_H, fonts: fontsFor(TABLE_FONT, family), align: 'left', valign: 'top',
+    size, lineH: size * STICKY_LINE, fonts: fontsFor(size, family), align: 'left', valign: 'top',
   };
 }
 
-// The height a row needs for `lines` lines in its tallest cell.
-export const rowNeed = (lines) => Math.max(TABLE_ROW_H, Math.ceil(lines * TABLE_LINE_H + 2 * TABLE_PAD));
+// The height a row needs for `lines` lines of `size` in its tallest cell.
+export const rowNeed = (lines, size = TABLE_FONT) => Math.max(TABLE_ROW_H, Math.ceil(lines * size * STICKY_LINE + 2 * TABLE_PAD));
 
 const cache = new WeakMap();
 
@@ -34,7 +64,6 @@ const cache = new WeakMap();
 export function tableGeometry(el, layout, tokens) {
   const hit = cache.get(el);
   if (hit && hit.font === tokens.font && hit.layout === layout) return hit.geo;
-  const fonts = fontsFor(TABLE_FONT, tokens.font);
   const cols = [];
   let x = el.x;
   for (const id of el.col_ids) {
@@ -46,16 +75,16 @@ export function tableGeometry(el, layout, tokens) {
   const rows = [];
   let y = el.y;
   for (const rid of el.row_ids) {
-    let lines = 1;
+    let h = 0;
     for (const col of cols) {
       const key = cellKey(rid, col.id);
+      const size = cellSize(el, key);
       const text = el.cells?.[key];
-      if (!text) continue;
-      const l = layout.layout(`${el.id}|${key}`, text, Math.max(1, col.w - 2 * TABLE_PAD), fonts);
+      if (!text) { h = Math.max(h, rowNeed(1, size)); continue; }
+      const l = layout.layout(`${el.id}|${key}`, text, Math.max(1, col.w - 2 * TABLE_PAD), fontsFor(size, tokens.font));
       laid.set(key, l);
-      lines = Math.max(lines, l.lines.length);
+      h = Math.max(h, rowNeed(l.lines.length, size));
     }
-    const h = rowNeed(lines);
     rows.push({ id: rid, y, h });
     y += h;
   }
@@ -66,7 +95,7 @@ export function tableGeometry(el, layout, tokens) {
       const r = rows.find((row) => row.id === rid);
       const col = cols.find((cc) => cc.id === cid);
       if (!r || !col) return null;
-      const frame = cellFrame(col.x, r.y, col.w, r.h, tokens.font);
+      const frame = cellFrame(col.x, r.y, col.w, r.h, tokens.font, cellSize(el, key));
       return { frame, laid: laid.get(key) || layout.layout(`${el.id}|${key}`, EMPTY, frame.w, frame.fonts), row: r, col };
     },
   };
@@ -111,6 +140,17 @@ export function drawTable(ctx, el, zoom, tokens, layout, { hideCell = null, hide
     ctx.fillStyle = tokens.secondary;
     ctx.fillRect(head.x, head.y, head.w, head.h);
   }
+  // Each styled cell's fill, over the surface and the header band.
+  if (el.cell_styles) {
+    for (const r of g.rows) {
+      for (const c of g.cols) {
+        const fill = cellFill(el.cell_styles[cellKey(r.id, c.id)], tokens);
+        if (!fill) continue;
+        ctx.fillStyle = fill;
+        ctx.fillRect(c.x, r.y, c.w, r.h);
+      }
+    }
+  }
   const line = Math.max(1, 1 / Math.max(zoom, 0.5));
   ctx.fillStyle = tokens.border;
   for (const c of g.cols.slice(1)) ctx.fillRect(c.x - line / 2, g.y, line, g.h);
@@ -127,8 +167,9 @@ export function drawTable(ctx, el, zoom, tokens, layout, { hideCell = null, hide
       const key = cellKey(r.id, c.id);
       if (key === hideCell || !el.cells?.[key]) continue;
       const cell = g.cell(key);
-      if (zoom < FAR_ZOOM) paintFarLines(ctx, cell.frame, cell.laid, tokens.textSecondary);
-      else paintText(ctx, cell.frame, cell.laid, tokens.text);
+      const style = el.cell_styles?.[key];
+      if (zoom < FAR_ZOOM) paintFarLines(ctx, cell.frame, cell.laid, style ? cellInk(style, tokens) : tokens.textSecondary);
+      else paintText(ctx, cell.frame, cell.laid, cellInk(style, tokens));
     }
   }
 }

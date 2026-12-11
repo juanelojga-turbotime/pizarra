@@ -212,3 +212,49 @@ class TableLockTest(TableCase):
         r = self.ok(self.sync([op(self.t["id"], "insert_row", rid(3), rid(2))], who=ANA,
                               presence={"holding": [self.t["id"]], "via": "", "note": ""}))
         self.assertEqual(r["refused"], [])
+
+
+class TableStyleTest(TableCase):
+    """Text size per table or per cell, and a cell's fill and text colour, so a
+    header or a total row can be dark (Juan's FigJam review, 10 Dec 2026)."""
+
+    def key(self, r, c):
+        return "%s:%s" % (rid(r), cid(c))
+
+    def test_font_size_is_set_and_cleared(self):
+        self.ok(self.sync([set_(self.t["id"], font_size=18)]))
+        self.assertEqual(self.stored()["font_size"], 18)
+        self.ok(self.sync([set_(self.t["id"], font_size=None)]))
+        self.assertNotIn("font_size", self.stored())
+
+    def test_cell_styles_merge_per_cell_and_per_key(self):
+        dark = {"fill": "ink", "color": "paper"}
+        self.ok(self.sync([set_(self.t["id"], cell_styles={self.key(1, 1): dark, self.key(1, 2): dark})]))
+        self.ok(self.sync([set_(self.t["id"], cell_styles={self.key(1, 1): {"size": 24}})]))
+        got = self.stored()["cell_styles"]
+        self.assertEqual(got[self.key(1, 1)], {"fill": "ink", "color": "paper", "size": 24})
+        self.assertEqual(got[self.key(1, 2)], dark)
+        self.ok(self.sync([set_(self.t["id"], cell_styles={self.key(1, 1): {"fill": "none", "color": None, "size": None},
+                                                           self.key(1, 2): None})]))
+        self.assertNotIn("cell_styles", self.stored())
+
+    def test_bad_styles_are_refused(self):
+        bad = [
+            table(font_size=13),
+            table(cell_styles={self.key(1, 1): {"fill": "black"}}),
+            table(cell_styles={self.key(1, 1): {"color": "#000"}}),
+            table(cell_styles={self.key(1, 1): {"size": 99}}),
+            table(cell_styles={self.key(1, 1): {"bold": True}}),
+            table(cell_styles={self.key(1, 1): {}}),
+            table(cell_styles={"%s:%s" % (rid(9), cid(1)): {"fill": "ink"}}),
+        ]
+        self.refused([create(el) for el in bad])
+
+    def test_deleting_a_row_drops_its_styles(self):
+        self.ok(self.sync([set_(self.t["id"], cell_styles={self.key(1, 1): {"fill": "ink"}, self.key(2, 1): {"fill": "red"}})]))
+        self.ok(self.sync([op(self.t["id"], "delete_row", rid(1))]))
+        self.assertEqual(self.stored()["cell_styles"], {self.key(2, 1): {"fill": "red"}})
+
+    def test_a_table_without_style_fields_is_still_valid(self):
+        self.assertNotIn("font_size", self.stored())
+        self.assertNotIn("cell_styles", self.stored())

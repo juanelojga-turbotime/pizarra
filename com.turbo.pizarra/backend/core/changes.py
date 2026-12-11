@@ -148,11 +148,47 @@ def _set(board, change, via):
     merged.update(fields)
     if stored["type"] == "table" and "cells" in fields:
         merged["cells"] = merge_cells(stored, fields["cells"], merged)
+    if stored["type"] == "table" and "cell_styles" in fields:
+        merged["cell_styles"] = merge_cell_styles(stored, fields["cell_styles"], merged)
+        if not merged["cell_styles"]:
+            del merged["cell_styles"]
+    if stored["type"] == "table" and fields.get("font_size", 0) is None:
+        del merged["font_size"]  # null goes back to the default size
     if merged == stored:
         return  # a retry
     model.check(merged)
     _check_targets(board, merged, stored)
     _write(board, merged, False, via, insert=False)
+
+
+def merge_cell_styles(stored, given, merged):
+    """`cell_styles` in a set is merged per cell, and per key inside a cell:
+    {"fill": "ink"} keeps the cell's color and size. A key set to null, or the
+    whole cell set to null, clears it. A cell of a gone row or column is dropped."""
+    if not isinstance(given, dict):
+        raise Fail("bad_input", "cell_styles must be a map from \"row:col\" to a style.")
+    rows, cols = merged.get("row_ids"), merged.get("col_ids")
+    out = {k: dict(v) for k, v in (stored.get("cell_styles") or {}).items()}
+    for key, st in given.items():
+        row, _, col = key.partition(":")
+        if isinstance(rows, list) and isinstance(cols, list) and (row not in rows or col not in cols):
+            continue
+        if st is None:
+            out.pop(key, None)
+            continue
+        if not isinstance(st, dict):
+            raise Fail("bad_input", "A cell style is {fill, color, size}, each optional.")
+        cur = out.get(key, {})
+        for k, v in st.items():
+            if v is None or (k == "fill" and v == "none"):
+                cur.pop(k, None)
+            else:
+                cur[k] = v
+        if cur:
+            out[key] = cur
+        else:
+            out.pop(key, None)
+    return out
 
 
 def merge_cells(stored, given, merged):
@@ -198,6 +234,8 @@ def table_action(el, action, target, after):
         ids.remove(target)
         side = 0 if key == "row_ids" else 1
         out["cells"] = {k: v for k, v in el["cells"].items() if k.split(":")[side] != target}
+        if el.get("cell_styles"):
+            out["cell_styles"] = {k: v for k, v in el["cell_styles"].items() if k.split(":")[side] != target}
         if key == "col_ids":
             out["col_widths"] = {k: v for k, v in el["col_widths"].items() if k != target}
     else:

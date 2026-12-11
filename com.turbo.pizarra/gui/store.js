@@ -7,7 +7,7 @@
 // What is drawn is the server copy with `sent`, then `pending`, applied on top.
 // A change is drawn at once; the host's answer only confirms or refuses it.
 
-import { mergeCells, tableAction } from './tools/table.js';
+import { mergeCells, mergeCellStyles, tableAction } from './tools/table.js';
 
 const clone = (v) => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
 
@@ -16,6 +16,11 @@ const clone = (v) => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
 function setFields(base, fields) {
   const next = { ...base, ...clone(fields) };
   if (base.type === 'table' && fields.cells) next.cells = mergeCells({ ...next, cells: base.cells }, fields.cells);
+  if (base.type === 'table' && 'cell_styles' in fields) {
+    next.cell_styles = mergeCellStyles({ ...next, cell_styles: base.cell_styles }, fields.cell_styles);
+    if (!Object.keys(next.cell_styles).length) delete next.cell_styles;
+  }
+  if (base.type === 'table' && fields.font_size === null) delete next.font_size;
   return next;
 }
 

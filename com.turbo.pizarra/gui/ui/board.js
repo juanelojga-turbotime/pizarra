@@ -31,7 +31,7 @@ import { laidOut } from '../canvas/draw/text.js';
 import { arrowGeometry } from '../canvas/draw/arrow.js';
 import { nameBox as sectionNameBox, nameFont, onBorder } from '../canvas/draw/section.js';
 import {
-  tableGeometry, tableSize, cellAt, cellFrame, tableChrome, chromeAt, plusHover,
+  tableGeometry, tableSize, cellAt, cellFrame, tableChrome, chromeAt, plusHover, cellInk,
 } from '../canvas/draw/table.js';
 import { distToRoute } from '../canvas/route.js';
 import {
@@ -46,7 +46,7 @@ import { newTextBox } from '../tools/text.js';
 import { endAt as arrowEndAt, endFields, boxFields, newArrow, movedArrow, freeEnds } from '../tools/arrow.js';
 import { newSection, sectionBox, sectionAround, contentsOf } from '../tools/section.js';
 import { openSectionName } from './sectionname.js';
-import { newTable, attachTablePicker, attachTable, mergeCells, firstCell, nextCell, insertChange, tableAction, cellKey } from '../tools/table.js';
+import { newTable, attachTablePicker, attachTable, mergeCells, firstCell, nextCell, insertChange, tableAction, cellKey, mergeCellStyles } from '../tools/table.js';
 import { makeLayoutCache } from '../text/layout.js';
 import { textOf, plain } from '../text/model.js';
 import { openEditor } from '../text/editor.js';
@@ -61,7 +61,7 @@ import { heldByOthers, tintOf } from '../presence.js';
 import { zAbove, zBelow, newId } from '../ids.js';
 import {
   MAX_SELECT, MAX_HOLDING, GLOW_MS, GHOST_MS, SHAPE_MIN, SECTION_MIN, HANDLE_PX, ATTACH_PX, DOT_SNAP_PX, LABEL_FONT,
-  STRIP_PX, STRIP_GAP_PX, TABLE_PLUS_R, DOT_SPACING, MAX_ELEMENTS, PASTE_WAIT_MS,
+  STRIP_PX, STRIP_GAP_PX, TABLE_PLUS_R, DOT_SPACING, MAX_ELEMENTS, PASTE_WAIT_MS, TABLE_FONT,
 } from '../limits.js';
 import { makeToolbar } from './toolbar.js';
 import { makeZoom, makeBackToContent } from './zoom.js';
@@ -112,7 +112,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   const sections = new Set();   // ids of the live sections, for their names
   const cleanups = [];
   const state = { drag: null, box: null, hover: null, create: null, resize: null, arrow: null, plus: null, plusSide: null,
-    table: { part: null, hover: null } };
+    table: { part: null, cell: null, hover: null } };
   // The key of the table cell the editor is open on, if it is on one.
   let cellEdit = null;
   let selection = new Set();
@@ -351,6 +351,12 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     onSize: (size) => applySelected((el) => ({ size, ...fitFields({ ...el, size }) }), 'text'),
     onStyle: (style) => { lastStyle = style; applySelected(() => ({ style }), 'arrow'); },
     onSectionColor: (c) => { lastSection = c; applySelected(() => ({ color: c }), 'section'); },
+    tablePart: () => state.table.part,
+    tableCell: () => state.table.cell || null,
+    onTableSize: (size, scope) => styleTable(scope, (el) => (scope.kind === 'table'
+      ? { font_size: size === TABLE_FONT ? null : size, cell_styles: clearKey(el, scope.keys, 'size') }
+      : { cell_styles: Object.fromEntries(scope.keys.map((k) => [k, { size: size === (el.font_size || TABLE_FONT) ? null : size }])) })),
+    onCellStyle: (style, scope) => styleTable(scope, () => ({ cell_styles: Object.fromEntries(scope.keys.map((k) => [k, style])) })),
     onMenu,
     boxOf: (el) => grid.boxes.get(el.id) || el, nameBox: (el) => nameBoxOf(el),
   });
@@ -554,6 +560,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   }
 
   function inkFor(el) {
+    if (el.type === 'table' && cellEdit) return cellInk(el.cell_styles?.[cellEdit], tokens);
     if (el.type === 'sticky') return tokens.onTints[el.color] || tokens.text;
     if (isShape(el)) return shapeInk(el, tokens);
     return tokens.text;
@@ -590,6 +597,25 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     apply(changes);
   }
 
+  // A table style change (Juan's FigJam review, 10 Dec 2026): the fields from
+  // fieldsOf(el), then the table's new size, since text size changes row heights.
+  function styleTable(scope, fieldsOf) {
+    if (selection.size !== 1) return;
+    const el = store.get([...selection][0]);
+    if (!el || el.type !== 'table' || el.locked) return;
+    const fields = fieldsOf(el);
+    if (fields.cell_styles && !Object.keys(fields.cell_styles).length) delete fields.cell_styles;
+    const next = { ...el, ...fields };
+    if (fields.cell_styles) next.cell_styles = mergeCellStyles(el, fields.cell_styles);
+    if (fields.font_size === null) delete next.font_size;
+    apply([{ op: 'set', id: el.id, fields: { ...fields, ...tableSize(next, layout, tokens) } }]);
+  }
+
+  // cell_styles that drop key `k` from the cells in `keys` that have it.
+  function clearKey(el, keys, k) {
+    return Object.fromEntries(keys.filter((key) => el.cell_styles?.[key]?.[k] !== undefined).map((key) => [key, { [k]: null }]));
+  }
+
   function setSelection(next, live = false) {
     // In voting mode I select and hold nothing (a right-click or Ctrl+A included).
     let ids = voting.mode() ? [] : [...next].filter((id) => store.has(id) && !held.has(id));
@@ -601,6 +627,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     selection = new Set(ids);
     if (changed) {
       state.table.part = null;
+      state.table.cell = null;
       state.table.hover = null;
       if (editor && !selection.has(editor.id)) closeEditor(true);
       if (naming && !selection.has(naming.id)) naming.close(true);
@@ -726,6 +753,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       },
       onClose: () => {
         editor = null;
+        state.table.cell = cellEdit; // the style controls act on it next
         cellEdit = null;
         canvas.markScene();
         canvas.markOverlay();
@@ -1356,6 +1384,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       return was;
     },
     markOverlay: () => canvas.markOverlay(),
+    partChanged: () => { state.table.cell = null; refreshOptions(); },
     toast: (key) => toast(t(key)),
   });
   cleanups.push(() => tables.destroy());

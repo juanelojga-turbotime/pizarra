@@ -52,6 +52,54 @@ export function mergeCells(el, given) {
   return out;
 }
 
+// The style choices of a table, as on the server (model.py): the text sizes,
+// a cell's fill (none, ink = the text colour, muted, the tints) and its text
+// colour (ink, paper = the surface colour, the tints).
+export const TABLE_FONT_SIZES = [12, 14, 18, 24, 32];
+export const CELL_FILLS = ['ink', 'muted', 'yellow', 'orange', 'pink', 'red', 'purple', 'blue', 'cyan', 'teal', 'green'];
+export const CELL_INKS = ['ink', 'paper', 'yellow', 'orange', 'pink', 'red', 'purple', 'blue', 'cyan', 'teal', 'green'];
+
+// `cell_styles` of a set, merged per cell and per key inside a cell, as on the
+// server: null (or fill "none") clears a key, a cell set to null is cleared.
+export function mergeCellStyles(el, given) {
+  const rows = new Set(el.row_ids || []);
+  const cols = new Set(el.col_ids || []);
+  const out = {};
+  for (const [k, v] of Object.entries(el.cell_styles || {})) out[k] = { ...v };
+  for (const [key, st] of Object.entries(given || {})) {
+    const [row, col] = splitKey(key);
+    if (!rows.has(row) || !cols.has(col)) continue;
+    if (!st) { delete out[key]; continue; }
+    const cur = out[key] || {};
+    for (const [k, v] of Object.entries(st)) {
+      if (v === null || v === undefined || (k === 'fill' && v === 'none')) delete cur[k];
+      else cur[k] = v;
+    }
+    if (Object.keys(cur).length) out[key] = cur; else delete out[key];
+  }
+  return out;
+}
+
+// The style of one cell: its own keys over nothing. The size falls back to the
+// table's `font_size`, then to TABLE_FONT.
+export const cellStyle = (el, key) => (el.cell_styles && el.cell_styles[key]) || null;
+
+// The cells a style choice goes to: a selected row or column (`part`), or
+// every cell of the table.
+export function styleTargets(el, part = null) {
+  const rows = part && part.kind === 'row' ? [part.id] : el.row_ids;
+  const cols = part && part.kind === 'col' ? [part.id] : el.col_ids;
+  const keys = [];
+  for (const r of rows) for (const c of cols) if (el.row_ids.includes(r) && el.col_ids.includes(c)) keys.push(cellKey(r, c));
+  return keys;
+}
+
+// The value of style key `k` shared by every cell in `keys`, or null.
+export function sharedStyle(el, keys, k, dflt = null) {
+  const vals = new Set(keys.map((key) => cellStyle(el, key)?.[k] ?? dflt));
+  return vals.size === 1 ? [...vals][0] : null;
+}
+
 const ACTIONS = {
   insert_row: ['row_ids', 'insert'], insert_col: ['col_ids', 'insert'],
   delete_row: ['row_ids', 'delete'], delete_col: ['col_ids', 'delete'],
@@ -81,6 +129,10 @@ export function tableAction(el, change) {
     ids.splice(ids.indexOf(target), 1);
     const side = key === 'row_ids' ? 0 : 1;
     out.cells = Object.fromEntries(Object.entries(el.cells || {}).filter(([k]) => splitKey(k)[side] !== target));
+    if (el.cell_styles) {
+      out.cell_styles = Object.fromEntries(Object.entries(el.cell_styles).filter(([k]) => splitKey(k)[side] !== target));
+      if (!Object.keys(out.cell_styles).length) delete out.cell_styles;
+    }
     if (key === 'col_ids') out.col_widths = Object.fromEntries(Object.entries(el.col_widths || {}).filter(([k]) => k !== target));
   } else {
     if (!ids.includes(target) || target === after) return el;
@@ -192,6 +244,7 @@ export function attachTable(b) {
   function setPart(part) {
     b.state.table.part = part;
     b.markOverlay();
+    b.partChanged?.();
   }
 
   function insert(el, kind, after) {

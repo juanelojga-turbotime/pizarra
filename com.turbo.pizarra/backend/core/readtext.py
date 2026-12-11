@@ -66,14 +66,20 @@ def element_lines(el, totals, by_id):
             line += " (%s)" % who
         return [line + _flags(el, totals)]
     if kind == "table":
-        lines = [head + "table, %d rows by %d columns%s:" % (
-            len(el["row_ids"]), len(el["col_ids"]), _flags(el, totals))]
+        lines = [head + "table, %d rows by %d columns%s%s:" % (
+            len(el["row_ids"]), len(el["col_ids"]),
+            ", text size %d" % el["font_size"] if el.get("font_size") else "", _flags(el, totals))]
         for r in el["row_ids"]:
             cells = []
             for c in el["col_ids"]:
                 cell = el["cells"].get(model.cell_key(r, c))
                 cells.append(_one_line(cell["s"]) if cell else "")
-            lines.append("  | " + " | ".join(cells) + " |")
+            line = "  | " + " | ".join(cells) + " |"
+            looks = {tuple(sorted((el.get("cell_styles") or {}).get(model.cell_key(r, c), {}).items()))
+                     for c in el["col_ids"]}
+            if len(looks) == 1 and looks != {()}:
+                line += " (style: %s)" % ", ".join("%s %s" % kv for kv in next(iter(looks)))
+            lines.append(line)
         return lines
     if kind == "arrow":
         ends = []

@@ -20,6 +20,8 @@ import { plusReach } from '../canvas/overlay.js';
 import { isShape } from '../canvas/draw/frame.js';
 import { isMac } from './help.js';
 import { makeChoice } from './choice.js';
+import { CELL_FILLS, CELL_INKS, styleTargets, sharedStyle } from '../tools/table.js';
+import { TABLE_FONT } from '../limits.js';
 
 // `els` are the selected elements: arrows add their own entries first. When
 // all of them are locked, only Unlock is left. "Create section" shows when no
@@ -68,7 +70,23 @@ export function clearBox(els, boxOf = (e) => e, nameBox = null) {
   }));
 }
 
-export function makeOptions({ t, view, onColor, onAuthor, onFill, onSize, onStyle, onSectionColor, onMenu, boxOf = (e) => e, nameBox = null }) {
+// The table's style controls act on the selected row or column (`part`), else
+// on the cell last edited (`cell`), else on the whole table (Juan's FigJam
+// review, 10 Dec 2026): what they show and where they send.
+export function tableScope(el, part = null, cell = null) {
+  if (part) return { kind: part.kind, keys: styleTargets(el, part) };
+  if (cell && styleTargets(el).includes(cell)) return { kind: 'cell', keys: [cell] };
+  return { kind: 'table', keys: styleTargets(el) };
+}
+
+// The menu entries of a fill or text colour pick: the current one marked.
+export function colorEntries(t, kind, current) {
+  const values = kind === 'fill' ? ['none', ...CELL_FILLS] : ['auto', ...CELL_INKS];
+  return values.map((v) => ({ label: `${v === current ? '✓ ' : ''}${t(`cell.${kind}.${v}`)}`, value: v }));
+}
+
+export function makeOptions({ t, view, onColor, onAuthor, onFill, onSize, onStyle, onSectionColor, onMenu, boxOf = (e) => e, nameBox = null,
+  tablePart = () => null, tableCell = () => null, onTableSize = () => {}, onCellStyle = () => {} }) {
   const root = h('div', { className: 'board-options', role: 'toolbar', 'aria-label': t('options.label') });
   root.hidden = true;
   view.domLayer.append(root);
@@ -119,6 +137,8 @@ export function makeOptions({ t, view, onColor, onAuthor, onFill, onSize, onStyl
       parts.push(choice('style', same('style'), onStyle));
     } else if (els.every((e) => e.type === 'section')) {
       parts.push(swatchGroup(t('options.color'), same('color'), onSectionColor));
+    } else if (els.length === 1 && els[0].type === 'table') {
+      parts.push(...tableControls(els[0]));
     }
     const more = h('button', { type: 'button', className: 'pana-button pana-button--ghost pana-icon-button pana-button--sm',
       'aria-label': t('options.more') }, icon('more-horizontal', 'pana-icon'));
@@ -126,6 +146,28 @@ export function makeOptions({ t, view, onColor, onAuthor, onFill, onSize, onStyl
     popups.menu(more, menuItems(t, els), (value) => onMenu(value));
     parts.push(more);
     root.replaceChildren(...parts);
+  }
+
+  // Scope tag, text size pills, then Fill and Text colour as pill buttons that
+  // open a menu of colours, each with a dot of the colour it holds now.
+  function tableControls(el) {
+    const scope = tableScope(el, tablePart(), tableCell());
+    const tag = h('span', { className: 'pana-badge board-options__scope' }, t(`cell.scope.${scope.kind}`));
+    const tableWide = scope.kind === 'table';
+    const own = scope.keys.some((k) => el.cell_styles?.[k]?.size);
+    const size = tableWide ? (own ? null : el.font_size || TABLE_FONT) : sharedStyle(el, scope.keys, 'size', el.font_size || TABLE_FONT);
+    const sizes = choice('tsize', size === null ? null : String(size), (v) => onTableSize(Number(v), scope));
+    const fill = sharedStyle(el, scope.keys, 'fill', 'none');
+    const ink = sharedStyle(el, scope.keys, 'color', 'auto');
+    const pick = (kind, current, label) => {
+      const b = h('button', { type: 'button', className: 'pana-button pana-button--ghost pana-button--sm board-options__pick',
+        'aria-label': label },
+      h('span', { className: `board-options__dot board-swatch--${current || 'none'} board-cell--${current || 'none'}` }), label);
+      popups.tip(b, label);
+      popups.menu(b, colorEntries(t, kind, current), (v) => onCellStyle(kind === 'fill' ? { fill: v } : { color: v === 'auto' ? null : v }, scope));
+      return b;
+    };
+    return [tag, sizes, pick('fill', fill, t('cell.fillLabel')), pick('color', ink, t('cell.colorLabel'))];
   }
 
   function place() {
@@ -148,7 +190,8 @@ export function makeOptions({ t, view, onColor, onAuthor, onFill, onSize, onStyl
     // Show the bar for these elements, or hide it with an empty list.
     show(next) {
       // Re-render only when what the bar shows changes, not on every move.
-      const nextKey = JSON.stringify(next.map((e) => [e.id, e.type, e.color, e.wide, e.show_author, e.fill, e.size, e.style, e.locked]));
+      const nextKey = JSON.stringify([next.map((e) => [e.id, e.type, e.color, e.wide, e.show_author, e.fill, e.size, e.style, e.locked,
+        e.font_size, e.cell_styles, e.row_ids, e.col_ids]), next.length === 1 ? [tablePart(), tableCell()] : null]);
       els = next;
       root.hidden = !next.length;
       if (nextKey !== key && next.length) {
