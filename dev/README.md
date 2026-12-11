@@ -20,6 +20,14 @@ Then open `http://127.0.0.1:8765/tricks/com.turbo.pizarra/?as=admin`.
 
 It runs the real handlers through `scripts/run.sh`, with Pana's environment contract and limits (128 KiB per variable, about 2 MiB in all, 30 s). Board data goes to `dev/data/`, which git ignores. Delete it to start empty. It is a stand-in: the real token, frame and SDK are checked on a `.beta` install (`docs/whiteboard-plan.md`, section 4).
 
+## `seed.py`: sample data for the dev server
+
+```bash
+python3 dev/seed.py
+```
+
+Fills a running dev server with sample data, through the real calls: seven people (Ben is an Admin), two Groups (Design and Engineering), five boards with Members, and one board in Trash. The boards show stickies in sections, a flowchart of shapes and arrows, a table and a board Ana owns. "Sprint 42 retro" has a voting round open. It refuses to run when the server already has boards, so it never makes duplicates. To seed again, stop the server, delete `dev/data/`, start the server and run it again. `--port` matches the server's `--port`.
+
 ## `vendor_design.py`: the design system files
 
 ```bash
