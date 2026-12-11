@@ -832,9 +832,11 @@ try {
   fill('dialog[open] .vote-form input[type=number]', '2');
   submit('dialog[open] .vote-form');
   await until(`!${q('dialog[open]')} && whiteboardDebug.voting() && ${myVote}.left === 2`);
-  // Mia enters voting mode with her next pull; the bar says who started it.
+  // Mia enters voting mode with her next pull. The bar holds only the prompt,
+  // the votes left and "End vote"; the time is in the clock pill (#169).
   await untilIn(ab2, `whiteboardDebug.voting() && ${myVote}.left === 2 && ${q('.board-vote-bar')}`, 5000);
-  assert.match(evalIn(ab2, `${q('.board-vote-bar')}.textContent`), /Which first\?[23]:\d\d left · You have 2 of 2 votes left.*Started by Ana/);
+  assert.equal(evalIn(ab2, `${q('.board-vote-bar')}.textContent`), 'Which first?You have 2 of 2 votes left');
+  assert.match(evalIn(ab2, `${q('.board-vote-clock')}.textContent`), /^[23]:\d\d$/);
   assert.equal(evalIn(ab2, `!!${byText('.board-vote-bar button', 'End vote')}`), false, 'only the starter, the owner or the admin ends it');
   // The label stays "Vote" so the toolbar does not move (issue #42); a dot shows the running round.
   // Ana is already voting, so the button does not invite her to click to vote.
@@ -893,7 +895,7 @@ try {
     const seen = evalIn(run, `JSON.stringify(${myVote}) + ${q('.board-vote-bar')}.textContent`);
     for (const name of ['Ana', 'Mia', 'Ben', 'user_', '@']) assert.ok(!seen.includes(name), `${name} in ${seen}`);
   }
-  assert.match(evalIn(ab2, `${q('.board-vote-bar')}.textContent`), /^Which first\?Results/);
+  assert.match(evalIn(ab2, `${q('.board-vote-bar')}.textContent`), /^Which first\?Vote ended\. Most votes: Vote A \(3\)/);
   assert.equal(evalIn(ab2, `!!${byText('.board-vote-bar button', 'Clear results')}`), false, 'a viewer cannot clear');
   assert.equal(evalJs(`!!${byText('.board-vote-bar button', 'Clear results')}`), true);
   evalJs(`${byText('.board-vote-bar button', 'Clear results')}.click(), true`);
@@ -907,11 +909,11 @@ try {
   evalJs(`(() => { const i = document.querySelectorAll('dialog[open] .vote-form input[type=number]')[1]; i.value = '1'; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
   submit('dialog[open] .vote-form');
   await until(`${myVote} && !${myVote}.ended && ${myVote}.ends_in !== null`);
-  await untilIn(ab2, `${myVote} && /^Quick one\\?[01]:\\d\\d left/.test(${q('.board-vote-bar')}.textContent)`, 5000);
-  assert.equal(evalIn(ab2, `!!${q('.board-vote-bar .pana-banner--info')}`), true);
+  await untilIn(ab2, `${myVote} && /^[01]:\\d\\d$/.test(${q('.board-vote-clock')}.textContent)`, 5000);
+  assert.equal(evalIn(ab2, `!!${q('.board-vote-clock--running')}`), true);
   // The round's end comes closer: 8 seconds from now.
   execFileSync('python3', ['-c', `import sqlite3, time; c = sqlite3.connect(${JSON.stringify(path.join(data, 'whiteboard.db'))}); c.execute("UPDATE vote_rounds SET ends_at = ? WHERE ended_at IS NULL", (int(time.time()) + 8,)); c.commit()`]);
-  await untilIn(ab2, `!!${q('.board-vote-bar .pana-banner--warning')}`, 8000);
+  await untilIn(ab2, `!!${q('.board-vote-clock--warn')}`, 8000);
   await until(`${myVote} && ${myVote}.ended`, 15000);
   await untilIn(ab2, `${myVote} && ${myVote}.ended && ${q('.board-vote-bar')}.textContent.includes('Nobody voted')`, 8000);
   evalJs(`${byText('.board-vote-bar button', 'Clear results')}.click(), true`);

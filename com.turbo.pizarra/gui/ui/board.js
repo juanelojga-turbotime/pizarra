@@ -73,9 +73,11 @@ import { makeBoardMenu } from './menu.js';
 import { openRename } from './newboard.js';
 import { banner, loadFailure, toast, toastError } from './notices.js';
 import { makeVoting } from './vote.js';
-import { onDot, topIds } from '../canvas/draw/vote.js';
+import { onHeart, topIds } from '../canvas/draw/vote.js';
+import { boardReadOnly, makeGraceSend, voteCursor } from '../votemode.js';
+import { heartCursor } from './votecursor.js';
 import { openHelp } from './help.js';
-import { showTips } from './tips.js';
+import { showTips, VOTE_TIP } from './tips.js';
 import { boardKeySource } from './keys.js';
 import { makeMirror, mirrorName } from './mirror.js';
 import { openExport } from './export.js';
@@ -165,6 +167,15 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
 
   // On a phone nobody edits, whatever their role (whiteboard-frontend.md, section 16).
   const canEdit = () => !phone && (role === 'editor' || role === 'owner' || role === 'admin' || role === 'host');
+  // While a voting round runs the board is read-only for everyone (#169): the
+  // last vote object seen, and the pure gate (votemode.js). Every change made
+  // here asks canChange(); canEdit() is only the role.
+  let liveVote = null;
+  const readOnlyNow = () => boardReadOnly(liveVote);
+  const canChange = () => canEdit() && !readOnlyNow();
+  // The grace send: the open edit and unsent changes go once, when a round is
+  // first seen; then nothing until it ends.
+  const grace = makeGraceSend();
 
   // Text layout, measured with the canvas's own font.
   const measureCtx = document.createElement('canvas').getContext('2d');
@@ -223,7 +234,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     drawOverlay: (ctx, cam, w, hh) => clearance?.update(drawOverlay(ctx, cam, w, hh, tokens, {
       store: liveStore, selection, held, drag: state.drag, box: state.box, hover: state.hover,
       resize: state.resize, create: createBox(), editing: !!editor,
-      showPlus: canEdit() && !editor && toolbar.tool() !== 'arrow', canEdit: canEdit(),
+      showPlus: canChange() && !editor && toolbar.tool() !== 'arrow', canEdit: canChange(),
       plusSide: state.plusSide, plusOn: !!state.plus,
       arrowGeo: (el) => arrowGeo(el), draft: state.arrow && state.arrow.isNew && !(state.arrow.fromPlus && !state.arrow.hover) ? state.arrow.el : null, dots: dots(),
       unsaved: status === 'ok' ? null : store.unsavedIds(), retryingLabel: t('sync.retrying'),
@@ -257,7 +268,10 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   cleanups.push(() => picker?.remove());
   let toolbar = makeToolbar({ t, role: 'viewer', onTool, decorate });
   toolbar.setDisabled(true);
-  const hand = attachHand(canvas, area, { tool: () => toolbar.tool() });
+  // Voting mode's pointer (#169): a heart over what I can vote on, "take back"
+  // over one of my hearts, the normal arrow everywhere else.
+  let votePointer = null;
+  const hand = attachHand(canvas, area, { tool: () => toolbar.tool(), cursorOverride: () => votePointer });
   cleanups.push(() => hand.destroy());
 
   // ---- voting (whiteboard-frontend.md, section 10, "Voting mode") ----
@@ -266,7 +280,19 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   // and a click on an element votes. My selection is cleared: I hold nothing.
   const voting = makeVoting({
     t, api, boardId, canEdit, readOnly: phone,
-    textOf: (id) => { const el = store.get(id); return el ? plainText([el]).split('\n')[0].slice(0, 40) : ''; },
+    textOf: (id) => { const el = store.get(id); return el ? plainText([el]) : ''; },
+    // Before the gate closes: the first sight of a running round sends what
+    // was typed before it (the open edit, unsent changes) in one sync.
+    onRound: (v) => {
+      if (grace.see(v) && !phone) {
+        closeEditor(true);
+        naming?.close(true);
+        sync?.kick();
+      }
+      const was = readOnlyNow();
+      liveVote = v;
+      if (was !== readOnlyNow()) renderReadOnly();
+    },
     onMode: (on) => {
       if (on) {
         closeEditor(true);
@@ -275,15 +301,19 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       } else if (toolbar.tool() === 'hand' && canEdit()) {
         toolbar.setTool('select');
       }
+      votePointer = on ? 'default' : null;
+      if (!on) { voteTip.hide(); onMyHeart = false; heartTip?.hide(); }
       hand.update();
-      canvas.overlay.style.cursor = '';
       area.classList.toggle('board-area--voting', on);
+      if (on) startVoteTip();
     },
     onChange: () => { renderVoting(); canvas.markOverlay(); },
     // A timed round reached 0:00: pull soon, so its totals show.
     onTimeUp: () => sync?.hint(),
   });
   cleanups.push(() => voting.destroy());
+  // The clock pill at the top right of the board (#169).
+  root.append(voting.clock());
 
   // The box the focus ring goes round, in board units: an element's drawn box,
   // or an arrow's route box.
@@ -293,7 +323,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     return el.type === 'arrow' ? arrowGeo(el)?.box || null : elementBox(id);
   }
 
-  // An element's box on screen, for its dots and its total.
+  // An element's box on screen, for its hearts and its total.
   function voteBox(id) {
     const b = elementBox(id);
     if (!b) return null;
@@ -302,13 +332,13 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   }
 
   // What a click at screen point (sx, sy) does in voting mode: on one of my
-  // dots it takes that vote back; on an element it adds one. Answers false when
-  // it hit nothing, so the press pans.
+  // hearts it takes that vote back; on an element it adds one. Answers false
+  // when it hit nothing, so the press pans.
   function voteAt(sx, sy) {
     const v = voting.state();
     for (const [id, n] of Object.entries((v && v.mine) || {})) {
       const box = voteBox(id);
-      if (box && onDot(box, n, sx, sy)) return { el: store.get(id), delta: -1 };
+      if (box && onHeart(box, n, sx, sy)) return { el: store.get(id), delta: -1 };
     }
     const [bx, by] = toBoard(canvas.camera, sx, sy);
     const el = hitTest(store, grid, bx, by, 0, nearArrow, arrowReach());
@@ -335,10 +365,45 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < 4) voting.cast(p.hit.el, p.hit.delta);
   }, true);
 
-  function onTool(tool) {
-    if (tool !== 'hand' && voting.mode()) voting.leave();
+  // The pointer and the "Click to take back" Tooltip in voting mode (#169).
+  const heartAnchor = h('span', { className: 'board-link-anchor', 'aria-hidden': 'true' });
+  canvas.domLayer.append(heartAnchor);
+  const heartTip = window.PanaTooltip?.attach(heartAnchor, t('vote.take_back'));
+  cleanups.push(() => heartTip?.el?.remove());
+  let onMyHeart = false;
+  area.addEventListener('pointermove', (e) => {
+    if (!voting.mode() || e.buttons) return;
+    const r = canvas.overlay.getBoundingClientRect();
+    const hit = e.target === canvas.overlay ? voteAt(e.clientX - r.left, e.clientY - r.top) : null;
+    const mine = !!hit && hit.delta < 0;
+    const kind = voteCursor({ vote: voting.state(), onMyHeart: mine, el: hit && hit.delta > 0 ? hit.el : null,
+      timeUp: voting.timeLeft() === 0 });
+    votePointer = heartCursor(kind, voting.tint());
     hand.update();
-    canvas.overlay.style.cursor = '';
+    if (mine !== onMyHeart) {
+      onMyHeart = mine;
+      if (mine) {
+        heartAnchor.style.transform = `translate(${e.clientX - r.left}px, ${e.clientY - r.top - 8}px)`;
+        heartTip?.show();
+      } else heartTip?.hide();
+    }
+  });
+  area.addEventListener('pointerleave', () => { if (onMyHeart) { onMyHeart = false; heartTip?.hide(); } });
+
+  // The voting tip, the first time I am in a round, once per browser (#169).
+  let voteTip = { hide() {} };
+  function startVoteTip() {
+    if (phone || (tips && tips.open())) return;
+    const shown = showTips({ t, role: role || 'viewer', only: [VOTE_TIP],
+      anchor: () => voting.button() });
+    voteTip = { hide: () => shown.close() };
+  }
+  cleanups.push(() => voteTip.hide());
+
+  function onTool(tool) {
+    // Nobody leaves voting mode until the round ends (#169): only the hand.
+    if (tool !== 'hand' && voting.mode()) { toolbar.setTool('hand'); return; }
+    hand.update();
     setGhost(null);
     if (tool !== 'select' && tool !== 'sticky') setSelection(new Set());
   }
@@ -450,7 +515,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   // The anchor dots to show: on the element an arrow end is over, or, with
   // the arrow tool, on the element under the pointer.
   function dots() {
-    const id = state.arrow ? state.arrow.hover : (toolbar.tool() === 'arrow' && canEdit() ? state.hover : null);
+    const id = state.arrow ? state.arrow.hover : (toolbar.tool() === 'arrow' && canChange() ? state.hover : null);
     const box = id && elementBox(id, true);
     return box ? { box, anchor: state.arrow ? state.arrow.anchor : null } : null;
   }
@@ -526,7 +591,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       geo: tableGeometry(shown, layout, tokens), part: state.table.part, hover: state.table.hover,
       editCell: editor && editor.id === el.id ? cellEdit : null,
       range: !editor && state.table.cell ? rangeBounds(shown, state.table.cell, state.table.focus || state.table.cell) : null,
-      handles: canEdit() && !el.locked && toolbar.tool() === 'select',
+      handles: canChange() && !el.locked && toolbar.tool() === 'select',
     };
   }
 
@@ -588,7 +653,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   // Every change made here goes through history.js, which records it for undo.
   // `opts.group` joins changes into one step (typing in one editor).
   function apply(changes, opts) {
-    if (!canEdit() || !changes.length) return null;
+    if (!canChange() || !changes.length) return null;
     return history.apply(changes, opts);
   }
 
@@ -648,12 +713,12 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   }
 
   function refreshOptions() {
-    const show = canEdit() && !editor && !naming && !state.drag && !state.box && !state.resize && !state.arrow && selection.size > 0;
+    const show = canChange() && !editor && !naming && !state.drag && !state.box && !state.resize && !state.arrow && selection.size > 0;
     options.show(show ? [...selection].map((id) => store.get(id)).filter(Boolean) : []);
   }
 
   function holding() {
-    if (!canEdit()) return [];
+    if (!canChange()) return [];
     const ids = new Set(selection);
     if (editor) ids.add(editor.id);
     if (naming) ids.add(naming.id);
@@ -670,7 +735,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       editCell(id, key);
       return;
     }
-    if (!el || !(hasText(el) || el.type === 'arrow') || !canEdit() || held.has(id) || el.locked) return;
+    if (!el || !(hasText(el) || el.type === 'arrow') || !canChange() || held.has(id) || el.locked) return;
     if (editor) closeEditor(true);
     setSelection(new Set([id]));
     const isArrow = el.type === 'arrow';
@@ -694,7 +759,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
         editor = null;
         const cur = store.get(id);
         // A text box left empty goes away, and leaves nothing to undo.
-        if (cur && cur.type === 'text' && !textOf(cur.text).trim() && !textOf(text).trim() && canEdit()) {
+        if (cur && cur.type === 'text' && !textOf(cur.text).trim() && !textOf(text).trim() && canChange()) {
           history.forget(new Set([id]));
           store.apply([{ op: 'delete', id }]);
           sync?.kick();
@@ -737,7 +802,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   cleanups.push(() => cellPops.clear());
   function editCell(id, key) {
     const el = store.get(id);
-    if (!el || el.type !== 'table' || !canEdit() || held.has(id) || el.locked) return;
+    if (!el || el.type !== 'table' || !canChange() || held.has(id) || el.locked) return;
     if (!tableGeometry(el, layout, tokens).cell(key)) return;
     if (editor) closeEditor(true);
     setSelection(new Set([id]));
@@ -816,7 +881,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   // The range the cells can be changed in now, or null.
   function cellRangeToChange() {
     const r = cellRange();
-    return r && canEdit() && !r.el.locked && !held.has(r.el.id) ? r : null;
+    return r && canChange() && !r.el.locked && !held.has(r.el.id) ? r : null;
   }
 
   function selectCells(anchor, focus = anchor) {
@@ -909,7 +974,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     return boxFields({ x, y, w: Math.abs(pts[0][0] - pts[1][0]), h: Math.abs(pts[0][1] - pts[1][1]) });
   }
   function quickAdd(el, side, at = null) {
-    if (!canEdit()) return;
+    if (!canChange()) return;
     state.plus = null;
     const { el: n, arrow } = quickAddParts(store, el, side, at, lastStyle);
     apply([{ op: 'create', el: n }, { op: 'create', el: { ...arrow, ...plusArrowBox(el, n) } }]);
@@ -918,7 +983,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   }
   // An arrow from `el`'s side to an existing element `targetId`.
   function quickLink(el, side, targetId) {
-    if (!canEdit() || !store.get(targetId) || targetId === el.id) return;
+    if (!canChange() || !store.get(targetId) || targetId === el.id) return;
     state.plus = null;
     const arrow = newArrow(store, { id: el.id, anchor: side }, { id: targetId, anchor: null }, lastStyle);
     apply([{ op: 'create', el: { ...arrow, ...plusArrowBox(el, store.get(targetId)) } }]);
@@ -940,7 +1005,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   // click adds, with the arrow's route (draw/arrow.js) to the new element.
   // Null when there is no preview.
   function plusPreview() {
-    if (!state.plus || !canEdit() || editor) return null;
+    if (!state.plus || !canChange() || editor) return null;
     // Dragging from the plus onto an element: the draft arrow shows the link.
     if (state.arrow && (!state.arrow.fromPlus || state.arrow.hover)) return null;
     const src = store.get(state.plus.id);
@@ -1005,7 +1070,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   }
 
   function place(bx, by) {
-    if (!canEdit()) return;
+    if (!canChange()) return;
     toolbar.setTool('select');
     onTool('select');
     create(stickyAt(store, bx, by, { color: lastColor, wide: false }));
@@ -1031,7 +1096,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
 
   function drawGhost(ctx, cam) {
     const tool = toolbar.tool();
-    if (!ghostAt || !GHOST_TOOLS.has(tool) || !canEdit() || editor || state.create || voting.mode()) return;
+    if (!ghostAt || !GHOST_TOOLS.has(tool) || !canChange() || editor || state.create || voting.mode()) return;
     const el = ghostElement(tool, ghostAt[0], ghostAt[1]);
     ctx.save();
     ctx.globalAlpha = 0.5;
@@ -1078,7 +1143,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   // The text and shape tools: a click at (bx, by), or the dragged box `drag`.
   // Then the tool goes back to Select.
   function placeAt(tool, bx, by, drag) {
-    if (!canEdit()) return;
+    if (!canChange()) return;
     toolbar.setTool('select');
     onTool('select');
     if (tool === 'table') {
@@ -1138,7 +1203,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   // Open the name field of a section.
   function renameSection(id) {
     const el = store.get(id);
-    if (!el || el.type !== 'section' || !canEdit() || held.has(id) || el.locked) return;
+    if (!el || el.type !== 'section' || !canChange() || held.has(id) || el.locked) return;
     closeEditor(true);
     naming?.close(true);
     setSelection(new Set([id]));
@@ -1282,19 +1347,19 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     renderUndo();
   }
   function undo() {
-    if (!canEdit()) return;
+    if (!canChange()) return;
     closeEditor(true);
     naming?.close(true);
     afterReplay(history.undo());
   }
   function redo() {
-    if (!canEdit()) return;
+    if (!canChange()) return;
     closeEditor(true);
     naming?.close(true);
     afterReplay(history.redo());
   }
   function undoStep(step) {
-    if (!alive || !canEdit()) return;
+    if (!alive || !canChange()) return;
     afterReplay(history.undoStep(step));
   }
 
@@ -1339,7 +1404,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   // originals if they are in view, or in the middle of the view. The pasted
   // elements become the selection. One undo step.
   function pasteItems(items, offset = null) {
-    if (!canEdit() || !items || !items.length) return;
+    if (!canChange() || !items || !items.length) return;
     if (store.size + items.length > MAX_ELEMENTS) { toastError(t, { code: 'limit_reached' }); return; }
     const b = boundsOf(items) || { x: 0, y: 0, w: 0, h: 0 };
     let dx, dy;
@@ -1362,7 +1427,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
 
   // Text from another app: one text box at the pointer, or in the middle of the view.
   function pasteText(s) {
-    if (!canEdit()) return;
+    if (!canChange()) return;
     const view = viewRect(canvas.camera, canvas.width, canvas.height);
     const [x, y] = pointer || [view.x + view.w / 2, view.y + view.h / 2];
     const base = newTextBox(store, { x, y });
@@ -1377,7 +1442,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   // `offset`, the drop point of an Alt-drag, with `from` the elements the drag
   // moved). The clipboard is not touched.
   function duplicate(offset = [DOT_SPACING, DOT_SPACING], from = selection) {
-    if (!canEdit() || !from.size) return;
+    if (!canChange() || !from.size) return;
     pasteItems(copied(from), offset);
   }
 
@@ -1488,7 +1553,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
 
   // Tables first: their handles and cells take the pointer before select.js.
   const tables = attachTable({
-    view: canvas, area, store, state, canEdit, tool: () => toolbar.tool(), isSpace: () => hand.isSpace(),
+    view: canvas, area, store, state, canEdit: canChange, tool: () => toolbar.tool(), isSpace: () => hand.isSpace(),
     selection: () => selection, held: { has: (id) => held.has(id) },
     geo: (el) => tableGeometry(live(el), layout, tokens),
     chrome: (el, sx, sy, hover) => chromeAt(tableChrome(tableGeometry(live(el), layout, tokens), canvas.camera), sx, sy, hover),
@@ -1514,8 +1579,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   const select = attachSelect({
     view: canvas, area, store, grid, state, held: { has: (id) => held.has(id) },
     get selection() { return selection; },
-    tool: () => toolbar.tool(), isSpace: () => hand.isSpace(), canEdit,
-    showPlus: () => canEdit() && !editor,
+    tool: () => toolbar.tool(), isSpace: () => hand.isSpace(), canEdit: canChange,
+    showPlus: () => canChange() && !editor,
     setSelection, apply, edit, quickAdd, frontZ, quickLink, setPlusHover, setPlusSide, place, placeAt, showHeld, deleteSelection, resized,
     hit, carried, rename: renameSection, toggleLock, say: (key) => toast(t(key)), duplicate: (dx, dy, ids) => duplicate([Math.round(dx), Math.round(dy)], ids),
     drawnBox: (el) => drawnBox(el, layout, tokens),
@@ -1526,10 +1591,10 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       apply([{ op: 'set', id: el.id, fields: { wide, w, h: heightFor({ ...el, w }) } }]);
     },
     contextMenu: (x, y) => !voting.mode() && window.PanaContextMenu?.open(area,
-      menuItems(t, [...selection].map((id) => store.get(id)).filter(Boolean), undefined, canEdit()), onMenu, x, y),
+      menuItems(t, [...selection].map((id) => store.get(id)).filter(Boolean), undefined, canChange()), onMenu, x, y),
     // A right-click on empty board offers Paste, at the click (issue #45).
     emptyMenu: (x, y, bx, by) => {
-      const items = emptyMenuItems(t, { canPaste: canEdit() && !voting.mode() && !clipboard.empty });
+      const items = emptyMenuItems(t, { canPaste: canChange() && !voting.mode() && !clipboard.empty });
       if (!items.length) return;
       window.PanaContextMenu?.open(area, items, (value) => {
         if (value !== 'paste') return;
@@ -1572,8 +1637,24 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   }
   function renderUndo() {
     undoGroup.hidden = !canEdit();
-    undoButton.disabled = !history.canUndo();
-    redoButton.disabled = !history.canRedo();
+    // During a round they stay in place, greyed out, with the read-only tooltip.
+    const off = readOnlyNow();
+    for (const [b, can, label, keys] of [[undoButton, history.canUndo(), t('undo.undo'), 'Ctrl+Z'],
+      [redoButton, history.canRedo(), t('undo.redo'), 'Ctrl+Shift+Z']]) {
+      b.disabled = !off && !can;
+      b.toggleAttribute('aria-disabled', off);
+      if (off) b.setAttribute('aria-disabled', 'true');
+      window.PanaTooltip?.attach(b, '')?.setText(off ? t('vote.read_only') : t('tool.withKey', { name: label, key: keys }));
+    }
+  }
+
+  // The board read-only while a round runs (#169): tools, undo and the board
+  // menu greyed out in place. Called when the gate opens or closes.
+  function renderReadOnly() {
+    toolbar.setReadOnly(readOnlyNow(), t('vote.read_only'));
+    renderUndo();
+    renderChrome();
+    canvas.markOverlay();
   }
   const tools = phone
     ? h('p', { className: 'board-phone-hint' }, t('phone.hint'))
@@ -1601,17 +1682,17 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     name: (el) => mirrorName(t, el, { author: (x) => authorLabel(x) || '', sectionOf, get: (id) => store.get(id) }),
     onFocus: (id) => {
       focusId = id;
-      if (canEdit() && !voting.mode()) setSelection(new Set([id]));
+      if (canChange() && !voting.mode()) setSelection(new Set([id]));
       canvas.markOverlay();
     },
     onBlur: () => { focusId = null; canvas.markOverlay(); },
     onEdit: (id) => {
       const el = store.get(id);
-      if (!el || !canEdit()) return;
+      if (!el || !canChange()) return;
       if (el.type === 'section') renameSection(id); else edit(id);
     },
     onDelete: (id) => {
-      if (!canEdit()) return;
+      if (!canChange()) return;
       setSelection(new Set([id]));
       deleteSelection();
       area.focus({ preventScroll: true });
@@ -1664,7 +1745,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     return [...out].map((id) => store.get(id)).filter(Boolean);
   }
   function exportBoard() {
-    if (!canEdit()) return;
+    if (!canChange()) return;
     closeEditor(true);
     naming?.close(true);
     const secs = [...sections].map((id) => store.get(id)).filter(Boolean).sort((a, b) => (a.y - b.y) || (a.x - b.x))
@@ -1738,6 +1819,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return false;
     if (e.key === '?') { e.preventDefault(); help(); return true; }
+    // Escape does not leave voting mode, and no tool key works during a round (#169).
+    if (readOnlyNow() && (e.key === 'Escape' || (e.key.length === 1 && toolbar.keyFor(e.key)))) return true;
     if (e.key === 'Escape') { toolbar.setTool(canEdit() ? 'select' : 'hand'); onTool(toolbar.tool()); return true; }
     const tool = e.key.length === 1 ? toolbar.keyFor(e.key) : null;
     if (tool) { e.preventDefault(); toolbar.setTool(tool); onTool(tool); return true; }
@@ -1778,6 +1861,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     const tb = makeToolbar({ t, role: phone ? 'viewer' : role || 'viewer', onTool, decorate });
     toolbar.el.replaceWith(tb.el);
     toolbar = tb;
+    toolbar.setReadOnly(readOnlyNow(), t('vote.read_only'));
     if (voting.mode()) toolbar.setTool('hand');
     voting.button();
   }
@@ -1795,7 +1879,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       return;
     }
     title.replaceChildren(makeBoardMenu({ t, name: board.name, role, onList: () => leave(), onRename: rename, onMembers: members,
-      onExport: canEdit() ? exportBoard : null }));
+      onExport: canEdit() ? exportBoard : null, readOnly: readOnlyNow() }));
     // Small, like every control on the board (spec #178, part C).
     const membersButton = h('button', { type: 'button', className: 'pana-button pana-button--secondary pana-button--sm', onClick: members },
       icon('user-group', 'pana-icon pana-icon--sm'), t('board.members'));
@@ -1824,7 +1908,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   function members() {
     // A role change (an Admin unmarked, say) arrives with the next pull.
     // Read-only on a phone (product 6.11).
-    openMembers({ t, api, board, role, phone, onLeave: (err) => leave(err), onRoleChanged: () => sync?.hint() });
+    // While a round runs it opens read-only, like on a phone (#169, mockup 5b).
+    openMembers({ t, api, board, role, phone: phone || readOnlyNow(), onLeave: (err) => leave(err), onRoleChanged: () => sync?.hint() });
   }
 
   function leave(err) {
@@ -1980,13 +2065,20 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     sync = makeSync({
       api, store, boardId, since, phone,
       holding,
+      // After the grace send, no element changes until the round ends (#169).
+      maySend: () => grace.maySend(liveVote),
       hidden: () => document.hidden,
       onReply, beforeMerge: rememberDeleted,
       onRefused,
       onStatus: (s) => { status = s; renderNotices(); canvas.markOverlay(); },
       onLeave: (err) => leave(err),
       onReload: () => reload(),
-      onError: (err, ids) => { if (ids && ids.size) history.forget(ids, { latest: true }); toastError(t, err); },
+      onError: (err, ids) => {
+        if (ids && ids.size) history.forget(ids, { latest: true });
+        // A change that reached the host after the round's grace window (#169).
+        if (grace.refused(err && err.code) === 'lost') toast(t('vote.change_lost'));
+        else toastError(t, err);
+      },
     });
     cleanups.push(() => sync.stop());
     sync.start();

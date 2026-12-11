@@ -1,7 +1,7 @@
 {
   "id": "com.turbo.pizarra",
   "name": "Whiteboard",
-  "version": "0.16.6",
+  "version": "0.16.7",
   "icon": "hugeicons:pen-tool-03",
   "links": {
     "board": "the id of a board, from list_boards; read on boot and looked up before use",

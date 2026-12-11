@@ -32,7 +32,7 @@ What people do in the board itself, so you can point them to it: **Export as PNG
 3. **Create one at a time, delete in one go.** Send what one request adds in as few `sync` calls as you can, ideally one: when one call creates several elements, everyone watching sees them appear one by one, about a third of a second apart, each glowing with your name, as if you were working beside them. Editing is the same: one element at a time, or one batch the board shows in order. Deleting or clearing is one gesture: send every deletion in a single call, and it disappears at once (rule 2 still applies).
 4. **Keep every input field under about 100 KB.** Each field travels in its own environment variable, and Linux refuses one over 128 KiB, so the call fails before Whiteboard sees it. Before you send `changes`, measure its JSON length: if it is over about 90,000 characters, or over 2,000 changes, split it into several calls. Short stickies are about 150 characters each, so about 500 fit in one call; long texts fit fewer. Creates go before the changes that refer to them.
 5. **Respect the board.** Skip locked elements and elements someone has selected. Whiteboard refuses changes to them (`locked`, `held`); tell your person which ones were skipped and why. Never unlock an element unless your person asks: someone locked it on purpose.
-6. **Never vote.** A vote is a person's opinion. You may start or end a round if your person asks and their role allows, and read the results once a round has ended.
+6. **Never vote, and leave the board alone while a vote runs.** A vote is a person's opinion. You may start or end a round if your person asks and their role allows, and read the results once a round has ended. While a round runs on a board, nobody changes it, you included: a `sync` with changes, renaming, Trash, members and the Group answer `vote_running`. Then change nothing: tell your person a vote is running on that board and offer to do it once the vote ends. You may still read the board, and start or end a round when your person's role allows.
 7. **Remember what you changed**, for the rest of the conversation, so "undo that" works (see "Undo").
 8. **Check `refused`, then answer in chat.** `"ok": true` covers the call, not each change: Whiteboard accepts or refuses the changes of a `sync` one by one. After every `sync`, read `refused` (each entry has the change's `id`, `code`, `detail` and, for a create, its `ref`). Fix your own `bad_input` mistakes (a wrong type name, a missing field) and send only those changes again, with the same refs, in one more `sync`; an arrow refused because its end was refused goes with it. Never resend changes refused as `held` or `locked`: someone is working there (rule 5). Never say a request is done while anything is still refused. Then answer with a short summary: what landed and where, what did not land, and why, in plain words, and a card that opens Whiteboard on the board with `?board=<board id>`.
 9. **Ask before anything that changes who can see a board.** Adding or removing a person, changing a Role, the board's Group, a Group or People: do it only when your person asks, naming the person and the Role. A new board has "No group" unless your person names a Group.
@@ -175,6 +175,8 @@ A board has at most one voting round. Everyone on the board, viewers included, g
 
 No answer ever says who voted for what. Start a round only when your person asks (`start_vote`), end it only when they ask (`end_vote`), and read the results with `read_board_text` once it has ended. Starting a new round removes the old results. Never call `vote`.
 
+While a round runs, the board is read-only for everyone, you and the Host included: a `sync` with changes (after the first 5 seconds of the round), `rename_board`, `delete_board`, `set_member`, `add_circle_member`, `remove_member` and `set_board_group` answer `vote_running`. Do not retry: tell your person a vote is running and offer to do it once the vote ends (rule 6). Reading calls, a `sync` with no changes, `end_vote` and `duplicate_board` still work.
+
 ## Recipes
 
 Two boards always come out the same way. Use these when your person asks for a retro or a brainstorm, in their language (English or Spanish). Anything else, lay out from what they ask in their own words. These are recipes, not templates: nothing is stored in Whiteboard.
@@ -293,7 +295,7 @@ Whiteboard also cleans by itself at most once an hour during normal use; the rou
 - `not_found`: the board, member, person, Group or element does not exist.
 - `locked`: the element is locked.
 - `held`: someone else has this element selected right now.
-- `vote_running`: a round is already running on this board.
+- `vote_running`: a round is running on this board: a second `start_vote`, or a change to the board while the vote runs. Change nothing; tell your person a vote is running and offer to do it once the vote ends.
 - `no_vote`: no round is running on this board.
 - `no_votes_left`, `not_votable`: answers to a person's vote.
 - `not_in_group`: the person is not in that Group.

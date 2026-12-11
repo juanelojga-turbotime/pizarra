@@ -32,6 +32,7 @@ export const MAX_VOTES_EACH = 20;
 export const VOTE_MINUTES = 3;
 export const MAX_VOTE_MINUTES = 60;
 export const VOTE_GRACE_SECONDS = 10; // everyone here used all their votes: the round ends this much later
+export const VOTE_START_GRACE_SECONDS = 5; // after a round starts, sync still takes element changes this long (#169)
 export const HOLD_SECONDS = 5;
 export const PRESENCE_SECONDS = 10;
 export const NOTE_SECONDS = 5;
