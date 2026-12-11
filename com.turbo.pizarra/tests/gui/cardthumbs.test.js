@@ -19,10 +19,10 @@ const board = (id, v = null) => ({ id, thumb_version: v });
 test('menu: Refresh thumbnail for the Owner, an Admin and the Host', () => {
   for (const role of ['owner', 'admin', 'host']) {
     const items = cardMenuItems(en, { role });
-    assert.deepEqual(values(items), ['rename', 'duplicate', 'refreshThumb', 'divider', 'delete'], role);
-    assert.equal(items[2].label, 'Refresh thumbnail');
+    assert.deepEqual(values(items), ['rename', 'duplicate', 'access', 'refreshThumb', 'divider', 'delete'], role);
+    assert.equal(items[3].label, 'Refresh thumbnail');
   }
-  assert.equal(cardMenuItems(es, { role: 'owner' })[2].label, 'Actualizar miniatura');
+  assert.equal(cardMenuItems(es, { role: 'owner' })[3].label, 'Actualizar miniatura');
 });
 
 test('menu: never for an Editor or a Viewer, never on a phone', () => {

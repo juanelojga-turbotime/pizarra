@@ -13,6 +13,7 @@ import { openNewBoard, openRename } from './ui/newboard.js';
 import { openBoard } from './ui/board.js';
 import { askMyName } from './ui/name.js';
 import { openPeople } from './ui/people.js';
+import { openMembers } from './ui/members.js';
 import { openTrash } from './ui/trash.js';
 import { confirmAction } from './ui/confirm.js';
 import { toast, toastError } from './ui/notices.js';
@@ -177,6 +178,12 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
       onDuplicate: (board) => duplicateBoard(board),
       onDelete: (board) => deleteBoard(board),
       onRefreshThumb: (board) => refreshThumb(board),
+      // "Who has access" from the card's menu (issue #185): the same panel as
+      // on the board; the list loads again after a change or an error.
+      onAccess: (board) => openMembers({ t, api, board, role: board.role, phone,
+        onLeave: (err) => { toastError(t, err); showList(); },
+        onRoleChanged: () => showList(),
+        onClose: (changed) => { if (changed) showList(); } }),
       onTrash: () => openTrash({ t, api, onRestored: () => showList() }),
       // People and its Groups view: the Host only (step 17).
       onPeople: () => openPeople({ t, api, hostName: data.admin_name || '', onChanged: () => showList() }),

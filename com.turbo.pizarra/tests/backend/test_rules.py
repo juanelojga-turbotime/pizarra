@@ -345,7 +345,7 @@ class PeopleTest(BoardCase):
         admin = self.ok(self.call("list_people"))["people"]
         ana = [p for p in admin if p["email"] == "ana@example.com"][0]
         self.assertEqual(set(ana), {"id", "email", "display_name", "joined", "color", "admin", "source", "seen_at",
-                                    "groups"})
+                                    "groups", "owned"})
         self.assertEqual(ana["groups"], [])
         self.assertEqual(ana["id"], self.pid("ana@example.com"))
         self.assertRegex(ana["id"], r"^[A-Za-z0-9]{16}$")

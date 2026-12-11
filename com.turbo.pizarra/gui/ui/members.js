@@ -159,13 +159,34 @@ export function groupLine(t, group) {
 }
 
 // The Group's people shown read-only under the Selectors: everyone in the
-// Group except those with a row of their own, the Owner and the Host, whose
-// row below decides their Role. No DOM: tests import it.
+// Group except the Owner and the Host. Someone with a row of their own stays,
+// with `ownRole` set to that row's Role, so the Owner still sees they are in
+// the Group (issue #185); their row below decides their Role. No DOM: tests
+// import it.
 export function groupPeopleShown(data) {
   const group = data?.group;
   if (!group) return [];
-  const fixed = new Set((data.members || []).filter((m) => m.owner || m.host).map((m) => m.id).filter(Boolean));
-  return (group.people || []).filter((p) => !p.own_row && !fixed.has(p.id));
+  const members = data.members || [];
+  const fixed = new Set(members.filter((m) => m.owner || m.host).map((m) => m.id).filter(Boolean));
+  const rows = new Map(members.filter((m) => !m.owner && !m.host && m.id).map((m) => [m.id, m.role]));
+  return (group.people || []).filter((p) => !fixed.has(p.id))
+    .map((p) => ({ ...p, ownRole: p.own_row || rows.has(p.id) ? (rows.get(p.id) || null) : null }));
+}
+
+// The line under a person in the Group's read-only list: the Group's Role, or
+// "own row: can edit" when their own row decides (issue #185). No DOM.
+export function groupPersonLine(t, person, groupRole) {
+  const role = person.ownRole
+    ? t('members.ownRow', { role: t(person.ownRole === 'editor' ? 'members.groupEdit' : 'members.groupView') })
+    : t(groupRole === 'editor' ? 'members.groupEdit' : 'members.groupView');
+  return person.joined ? role : `${role} · ${t('members.notJoined')}`;
+}
+
+// The Toast after adding a person: it says their own Role beats the Group's
+// when they are in the board's Group (issue #185). No DOM.
+export function addedMessage(t, data, person, name) {
+  const inGroup = !!person?.id && (data?.group?.people || []).some((p) => p.id === person.id);
+  return t(inGroup ? 'members.addedOverGroup' : 'members.added', { name });
 }
 
 // The rows, in list_members' order: the Host, the Owner (when not the Host),
@@ -190,13 +211,17 @@ export function addHint(t, { isHost, hostName }) {
 
 // role: the caller's Role on the board. phone: the read-only phone view.
 // onRoleChanged: the caller lost the right to change it here (an Admin
-// unmarked, say), so the board re-reads the Role.
-export function openMembers({ t, api, board, role, phone = false, onLeave, onRoleChanged }) {
+// unmarked, say), so the board re-reads the Role. onClose(changed): the panel
+// closed, and whether anything was changed in it; the board list uses it to
+// load again when it was opened from a card's menu (issue #185).
+export function openMembers({ t, api, board, role, phone = false, onLeave, onRoleChanged, onClose }) {
   const canManage = canChangeAccess(role, { phone });
   // list_members' `me` is "admin" for the Host only.
   const isHost = () => data?.me === 'admin';
   const body = h('div', { className: 'members' });
-  const panel = openPanel({ title: t('members.title'), body, t, form: false, width: 560 });
+  let changed = false;
+  const panel = openPanel({ title: t('members.title'), body, t, form: false, width: 560,
+    onClose: () => onClose?.(changed) });
   let data = null;
   let groups = [];
   let people = [];
@@ -263,7 +288,17 @@ export function openMembers({ t, api, board, role, phone = false, onLeave, onRol
       remove.setAttribute('aria-busy', 'true');
       try {
         await api.removeMember(board.id, m.id);
-        toast(t('members.removed', { name }));
+        changed = true;
+        // No AlertDialog (never a Dialog on top of this one): Undo gives the
+        // row back with the Role it had (issue #185).
+        toast(t('members.removed', { name }), { action: t('common.undo'), duration: 8000, onAction: async () => {
+          try {
+            await api.setMember(board.id, m.id, m.role);
+          } catch (err) {
+            fail(err);
+          }
+          await load();
+        } });
         await load();
       } catch (err) {
         remove.removeAttribute('aria-busy');
@@ -287,6 +322,7 @@ export function openMembers({ t, api, board, role, phone = false, onLeave, onRol
       end.append(roleSelector(t, m.role, t('members.roleOf', { name }), async (value) => {
         try {
           await api.setMember(board.id, m.id, value);
+          changed = true;
           toast(t(value === 'editor' ? 'members.nowEditor' : 'members.nowViewer', { name }));
         } catch (err) {
           fail(err);
@@ -324,6 +360,7 @@ export function openMembers({ t, api, board, role, phone = false, onLeave, onRol
     if (!change) return;
     try {
       await api.setBoardGroup(board.id, change.groupId, change.groupRole);
+      changed = true;
       toast(t(change.toast));
     } catch (err) {
       fail(err);
@@ -354,15 +391,13 @@ export function openMembers({ t, api, board, role, phone = false, onLeave, onRol
     }
     const shown = groupPeopleShown(data);
     if (group && shown.length) {
-      const roleText = t(role === 'editor' ? 'members.groupEdit' : 'members.groupView');
       parts.push(h('ul', { className: 'pana-list members-list members-group__people', role: 'list',
         'aria-label': t('members.groupPeople', { group: group.name }) },
       shown.map((p) => h('li', { className: 'pana-list__item members-row' },
         h('span', { className: 'pana-list__start' }, avatar(nameOf(p), null, p.color)),
         h('span', { className: 'pana-list__content' },
           h('span', { className: 'pana-list__title' }, p.id && p.id === data.me ? t('members.you', { name: nameOf(p) }) : nameOf(p)),
-          h('span', { className: 'pana-list__description' },
-            p.joined ? roleText : `${roleText} · ${t('members.notJoined')}`))))));
+          h('span', { className: 'pana-list__description' }, groupPersonLine(t, p, role)))))));
     }
     return h('div', { className: 'members-section members-group' },
       h('h3', { className: 'members-heading' }, t('members.group')), ...parts.filter(Boolean));
@@ -411,7 +446,8 @@ export function openMembers({ t, api, board, role, phone = false, onLeave, onRol
       try {
         if (person?.fromCircle) await api.addCircleMember(board.id, person.key, role);
         else await api.setMember(board.id, picked, role);
-        toast(t('members.added', { name: person ? nameOf(person) : t('members.noName') }));
+        changed = true;
+        toast(addedMessage(t, data, person, person ? nameOf(person) : t('members.noName')));
         await load();
       } catch (err) {
         add.removeAttribute('aria-busy');

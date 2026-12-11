@@ -11,9 +11,9 @@ import { boardMenuItems } from '../../gui/ui/menu.js';
 const t = makeT('en');
 const values = (items) => items.filter((i) => i.value).map((i) => i.value);
 
-test('card menu: rename, duplicate and delete for the Owner, Admins and the Host only', () => {
+test('card menu: rename, duplicate, Who has access and delete for the Owner, Admins and the Host only', () => {
   for (const role of ['owner', 'admin', 'host']) {
-    assert.deepEqual(values(cardMenuItems(t, { role })), ['rename', 'duplicate', 'refreshThumb', 'delete'], role);
+    assert.deepEqual(values(cardMenuItems(t, { role })), ['rename', 'duplicate', 'access', 'refreshThumb', 'delete'], role);
   }
   assert.deepEqual(values(cardMenuItems(t, { role: 'editor' })), []);
   assert.deepEqual(values(cardMenuItems(t, { role: 'viewer' })), []);

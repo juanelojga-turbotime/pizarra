@@ -143,6 +143,8 @@ export function cardMenuItems(t, board, { phone = false } = {}) {
   return [
     { label: t('board.rename'), value: 'rename' },
     { label: t('list.duplicate'), value: 'duplicate' },
+    // Change who has access without opening the board (issue #185).
+    { label: t('members.title'), value: 'access' },
     { label: t('list.refreshThumb'), value: 'refreshThumb' },
     { type: 'divider' },
     { label: t('list.delete'), value: 'delete', destructive: true },
@@ -292,7 +294,7 @@ function filterControl(t, data, value, onChange) {
 }
 
 export function renderList({ view, t, lang, data, phone = false, thumbs, onOpen, onNew, onRename, onDuplicate, onDelete,
-  onRefreshThumb, onTrash, onPeople }) {
+  onRefreshThumb, onAccess, onTrash, onPeople }) {
   for (const el of cardMenus) el.remove();
   cardMenus = [];
   const { boards } = data;
@@ -345,7 +347,7 @@ export function renderList({ view, t, lang, data, phone = false, thumbs, onOpen,
       more = h('button', { type: 'button', className: 'pana-button pana-button--ghost pana-icon-button list-more',
         'aria-label': t('list.moreFor', { name: board.name }) }, icon('more-horizontal', 'pana-icon pana-icon--sm'));
       more.addEventListener('click', (e) => e.stopPropagation());
-      const actions = { rename: onRename, duplicate: onDuplicate, delete: onDelete, refreshThumb: onRefreshThumb };
+      const actions = { rename: onRename, duplicate: onDuplicate, delete: onDelete, refreshThumb: onRefreshThumb, access: onAccess };
       const menu = window.PanaMenu?.attach(more, items, (value) => actions[value]?.(board), { align: 'end' });
       if (menu?.el) cardMenus.push(menu.el);
     }
