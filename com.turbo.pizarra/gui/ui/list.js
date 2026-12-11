@@ -186,6 +186,12 @@ export function memberRow(t, members = []) {
 }
 
 // "Ana", "Ana and Ben", "Ana, Dana and Ben", "Ana, Dana, Ben and 4 more".
+// A Group's tooltip: a compact hint, "Juan +5", never a long list of names.
+export function compactNames(t, names) {
+  if (names.length < 2) return names[0] || '';
+  return t('who.compact', { name: names[0], n: names.length - 1 });
+}
+
 export function namesList(t, names) {
   const first = names.slice(0, MEMBERS_SHOWN);
   const rest = names.length - first.length;

@@ -117,7 +117,10 @@ body {
 .members-group__avatars { margin-left: auto; }
 .groups-row__people { display: flex; align-items: center; gap: var(--pana-space-2); }
 .panel-text { margin: 0; color: var(--pana-color-text-secondary); }
-.list-actions { display: flex; gap: var(--pana-space-2); flex-wrap: wrap; }
+.list-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; align-self: center; }
+/* One row, one height: New board and the square More button share size and radius. */
+.list-actions > .pana-button, .list-more > .pana-button { height: 36px; border-radius: var(--pana-radius-control); box-shadow: none; }
+.list-actions .pana-button.pana-icon-button { width: 36px; padding: 0; }
 /* The More menu (People, Trash) beside New board. */
 .list-more { position: relative; }
 /* An icon button next to a text button takes its height (issue #172). */
