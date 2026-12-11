@@ -827,14 +827,29 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   // copy follows the pointer. The copy is what Duplicate will create on release
   // (the same items, pasteChanges), arrows inside the selection included. It
   // is drawn here only: nothing is sent until the release.
-  let copyItemsFor = null; // { ids, items }: what the drag copies, read once at its start
+  // { ids, els }: the copy, built once at the drag's start (where it starts),
+  // then only moved by (dx, dy) each frame, as pasteChanges moves it.
+  let copyItemsFor = null;
   function copyGhost() {
     const d = state.drag;
     if (!d || !d.copy) return null;
-    if (!copyItemsFor || copyItemsFor.ids !== d.ids) copyItemsFor = { ids: d.ids, items: copied(d.ids) };
-    let n = 0;
-    const { changes } = pasteChanges(copyItemsFor.items, { dx: d.dx, dy: d.dy, newId: () => `copy-${n++}` });
-    return changes.map((c) => c.el);
+    if (!copyItemsFor || copyItemsFor.ids !== d.ids) {
+      let n = 0;
+      const { changes } = pasteChanges(copied(d.ids), { newId: () => `copy-${n++}` });
+      copyItemsFor = { ids: d.ids, els: changes.map((c) => c.el) };
+    }
+    const r = Math.round;
+    const at = (p) => [r(p[0] + d.dx), r(p[1] + d.dy)];
+    return copyItemsFor.els.map((el) => {
+      const out = { ...el };
+      if (Number.isFinite(el.x)) out.x = r(el.x + d.dx);
+      if (Number.isFinite(el.y)) out.y = r(el.y + d.dy);
+      if (el.type === 'arrow') {
+        if (!el.from_id && Array.isArray(el.from_point)) out.from_point = at(el.from_point);
+        if (!el.to_id && Array.isArray(el.to_point)) out.to_point = at(el.to_point);
+      }
+      return out;
+    });
   }
   function drawCopyGhost(ctx, cam) {
     const els = copyGhost();

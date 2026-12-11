@@ -45,6 +45,10 @@ export function makeSync({
   let stopped = false;
   let paused = false;
   let failures = 0;
+  // Merge faults in a row. From the third, the status says "retrying": the
+  // same changes keep failing, so nothing is saving (issue #178, part A).
+  let mergeFaults = 0;
+  const MERGE_FAULTS_SHOWN = 3;
   let lastHint = -Infinity;
   let status = 'ok';
 
@@ -96,7 +100,7 @@ export function makeSync({
       }
       if (stopped) return;
       failures = 0;
-      setStatus('ok');
+      if (mergeFaults < MERGE_FAULTS_SHOWN) setStatus('ok');
       if (reply.reload) {
         if (sending) store.retry();
         paused = true;
@@ -111,6 +115,8 @@ export function makeSync({
       beforeMerge(reply.changes || []);
       store.merge(reply.changes);
       merging = false;
+      mergeFaults = 0;
+      setStatus('ok');
       version = reply.version;
       if (sending) {
         store.confirm(reply.refused || []);
@@ -122,9 +128,12 @@ export function makeSync({
       if (merging) {
         // A fault here, not on the host: no notice. What was sent goes again
         // (every change is safe to repeat) and the changes are pulled again.
+        // If it keeps failing, the status shows "retrying".
         console.error(err);
         if (sending) store.retry();
         failures += 1;
+        mergeFaults += 1;
+        if (mergeFaults >= MERGE_FAULTS_SHOWN) setStatus('retrying');
         inFlight = false;
         schedule();
         return;
