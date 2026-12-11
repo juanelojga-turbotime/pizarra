@@ -385,6 +385,9 @@ body.screen-board .whiteboard-notice-region {
    scroll, and scrolling inside it never reaches the page (issue #184, bug 4). */
 .pana-dialog__content, .pana-bottom-sheet__body { overscroll-behavior: contain; }
 html:has(dialog:modal), html:has(dialog:modal) body { overflow: hidden; overscroll-behavior: none; }
+/* The scrollbar's room stays while it hides, so the page never jumps sideways.
+   Not on the board, which never scrolls and must fill the frame. */
+html:not(:has(body.screen-board)) { scrollbar-gutter: stable; }
 
 /* Row menus over a Dialog or BottomSheet: the menu's colour matches the
    Dialog's in the dark theme, so it gets a border and a deeper shadow to read
