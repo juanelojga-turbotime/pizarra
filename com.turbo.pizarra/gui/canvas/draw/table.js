@@ -240,6 +240,7 @@ export function chromeAt(ch, sx, sy, hover = plusHover(ch, sx, sy)) {
 }
 
 // ui: {geo, part: {kind, id} | null, hover: {kind, after} | null, editCell: key | null,
+//      range: {r0, c0, r1, c1} | null (the selected cells),
 //      handles: bool (the row and column handles; not while someone else holds it)}
 export function drawTableChrome(ctx, cam, tokens, ui) {
   const ch = tableChrome(ui.geo, cam);
@@ -264,6 +265,19 @@ export function drawTableChrome(ctx, cam, tokens, ui) {
     const box = c ? [c.x, ch.y0, c.w, ch.h] : r ? [ch.x0, r.y, ch.w, r.h] : null;
     if (box) {
       ctx.globalAlpha = 0.08;
+      ctx.fillStyle = tokens.accent;
+      ctx.fillRect(...box);
+      ctx.globalAlpha = 1;
+      ctx.strokeRect(...box);
+    }
+  }
+  if (ui.range && !ui.editCell) {
+    const r0 = ui.geo.rows[ui.range.r0]; const r1 = ui.geo.rows[ui.range.r1];
+    const c0 = ui.geo.cols[ui.range.c0]; const c1 = ui.geo.cols[ui.range.c1];
+    if (r0 && r1 && c0 && c1) {
+      const [x, y] = toScreen(cam, c0.x, r0.y);
+      const box = [x, y, (c1.x + c1.w - c0.x) * cam.zoom, (r1.y + r1.h - r0.y) * cam.zoom];
+      ctx.globalAlpha = 0.12;
       ctx.fillStyle = tokens.accent;
       ctx.fillRect(...box);
       ctx.globalAlpha = 1;
