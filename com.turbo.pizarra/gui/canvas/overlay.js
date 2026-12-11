@@ -43,9 +43,11 @@ export const plusReach = (zoom) => (QUICK_ADD_GAP / 2) * zoom + 6 + PLUS_R + 2;
 
 // Whether a screen point is in the sticky's box grown by the pluses' reach:
 // the hover stays here, so the pointer can travel from the sticky to a plus.
+// HOVER_SLACK_PX more on every side, so a hand that overshoots keeps them.
+export const HOVER_SLACK_PX = 24;
 export function nearPluses(el, cam, sx, sy) {
   const [x, y] = toScreen(cam, el.x, el.y);
-  const m = plusReach(cam.zoom);
+  const m = plusReach(cam.zoom) + HOVER_SLACK_PX;
   return sx >= x - m && sx <= x + el.w * cam.zoom + m && sy >= y - m && sy <= y + el.h * cam.zoom + m;
 }
 

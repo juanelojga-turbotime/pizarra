@@ -170,10 +170,10 @@ test('the hint names the Host for everyone but the Host', () => {
   assert.match(addHint(pt, { isHost: false, hostName: 'Juan' }), /^Não está aqui\? Só é possível adicionar pessoas do Círculo de Juan\. Peça a Juan/);
 });
 
-test('the panel is "Who has access" in three languages, with no "Make owner"', () => {
-  assert.equal(en('members.title'), 'Who has access');
-  assert.equal(es('members.title'), 'Quién tiene acceso');
-  assert.equal(pt('members.title'), 'Quem tem acesso');
+test('the panel is "Who has access to this board" in three languages, with no "Make owner"', () => {
+  assert.equal(en('members.title'), 'Who has access to this board');
+  assert.equal(es('members.title'), 'Quién tiene acceso a este tablero');
+  assert.equal(pt('members.title'), 'Quem tem acesso a este quadro');
   for (const tr of [en, es, pt]) assert.equal(tr('members.makeOwner'), 'members.makeOwner');
 });
 

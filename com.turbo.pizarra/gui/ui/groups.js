@@ -19,7 +19,7 @@ import { initial } from '../format.js';
 import { confirmStep, nameForm } from './steps.js';
 import { errorText, toast, toastError } from './notices.js';
 import { MAX_GROUP_NAME } from '../limits.js';
-import { memberRow as avatarsOf } from './list.js';
+import { memberRow as avatarsOf, compactNames } from './list.js';
 
 const byName = (a, b) => (a.name || a.display_name || '').localeCompare(b.name || b.display_name || '', undefined, { sensitivity: 'base' });
 
@@ -232,8 +232,10 @@ export function openGroupsView({ t, api, panel, body, footer, onBack = null, onC
 
   // A small AvatarGroup of the Group's people ("Juan +5"), names in the Tooltip.
   function groupAvatars(g) {
-    const shown = avatarsOf(t, (g.people || []).map((p) => ({ name: p.display_name, color: p.color })));
+    const list = (g.people || []).map((p) => ({ name: p.display_name, color: p.color }));
+    const shown = avatarsOf(t, list);
     if (!shown) return null;
+    shown.tip = compactNames(t, list.map((p) => p.name || t('who.someone')));
     const items = shown.avatars.map((p) => h('span', { className: `pana-avatar board-who__avatar board-who__avatar--${p.color}` },
       h('span', { className: 'pana-avatar__initials' }, p.initial)));
     if (shown.more) items.push(h('span', { className: 'pana-avatar-group__more' }, shown.more.text));
