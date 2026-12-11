@@ -3,9 +3,9 @@
 // ToggleButtonGroup of small icon buttons, one per choice, with a Tooltip and
 // the current choice pressed (`aria-pressed`). The group is one tab stop; the
 // arrow keys move between its buttons (ButtonGroup's roving focus), Enter and
-// Space press one. The options bar and the text editor's formatting bar build
-// text size from here, so the two bars show one control. Dialogs keep the
-// SegmentedControl.
+// Space press one. The options bar builds arrow style from here, and the text
+// editor's formatting bar builds text size; a selected text box's options bar
+// has no size (10 Dec 2026). Dialogs keep the SegmentedControl.
 import { h } from './dom.js';
 import { icon } from '../icons.js';
 

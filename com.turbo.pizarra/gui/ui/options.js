@@ -1,9 +1,10 @@
 // The options bar for the selection, and the menu that mirrors the right-click
 // menu (whiteboard-frontend.md, section 15; mockup Board.dc.html). For stickies:
 // the nine colour swatches and Show author; for shapes: the nine swatches and
-// "No fill"; for text boxes: Small, Medium and Large; for arrows: Straight and
-// Elbow (both as small icon buttons, ui/choice.js, spec #178 part C) (and, in "More", Edit label for one arrow); for sections: the nine
-// swatches; for all: "More" with Bring to front, Send to back, Lock or Unlock,
+// "No fill"; for arrows: Straight and Elbow (small icon buttons, ui/choice.js,
+// spec #178 part C) (and, in "More", Edit label for one arrow); for sections:
+// the nine swatches; for text boxes: "More" only, because the text size is in
+// the formatting bar while you type (text/editor.js, 10 Dec 2026); for all: "More" with Bring to front, Send to back, Lock or Unlock,
 // Create section and Delete, with Duplicate and Copy first (issue #45). A
 // selection with a locked element shows "More" only, and when all of it is
 // locked, "More" holds Unlock, Duplicate and Copy (step 6). A sticky's width switches only with its side handle
@@ -68,7 +69,7 @@ export function clearBox(els, boxOf = (e) => e, nameBox = null) {
   }));
 }
 
-export function makeOptions({ t, view, onColor, onAuthor, onFill, onSize, onStyle, onSectionColor, onMenu, boxOf = (e) => e, nameBox = null }) {
+export function makeOptions({ t, view, onColor, onAuthor, onFill, onStyle, onSectionColor, onMenu, boxOf = (e) => e, nameBox = null }) {
   const root = h('div', { className: 'board-options', role: 'toolbar', 'aria-label': t('options.label') });
   root.hidden = true;
   view.domLayer.append(root);
@@ -113,8 +114,6 @@ export function makeOptions({ t, view, onColor, onAuthor, onFill, onSize, onStyl
       const none = named(h('button', { type: 'button', className: 'board-swatch board-swatch--none', 'aria-label': t('options.noFill'),
         'aria-pressed': String(fill === 'none'), onClick: () => onFill('none') }), t('options.noFill'));
       parts.push(swatchGroup(t('options.fill'), fill, onFill, [none]));
-    } else if (els.every((e) => e.type === 'text')) {
-      parts.push(choice('size', same('size'), onSize));
     } else if (els.every((e) => e.type === 'arrow')) {
       parts.push(choice('style', same('style'), onStyle));
     } else if (els.every((e) => e.type === 'section')) {
