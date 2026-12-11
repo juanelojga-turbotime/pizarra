@@ -351,7 +351,9 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     onStyle: (style) => { lastStyle = style; applySelected(() => ({ style }), 'arrow'); },
     onSectionColor: (c) => { lastSection = c; applySelected(() => ({ color: c }), 'section'); },
     tablePart: () => state.table.part,
-    tableCell: () => state.table.cell || null,
+    // The cell being edited counts as the one the style controls act on, so
+    // Fill and Text colour show while typing in it.
+    tableCell: () => cellEdit || state.table.cell || null,
     onTableSize: (size, scope) => styleTable(scope, (el) => (scope.kind === 'table'
       ? { font_size: size === TABLE_FONT ? null : size, cell_styles: clearKey(el, scope.keys, 'size') }
       : { cell_styles: Object.fromEntries(scope.keys.map((k) => [k, { size: size === (el.font_size || TABLE_FONT) ? null : size }])) })),
@@ -637,7 +639,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   }
 
   function refreshOptions() {
-    const show = canEdit() && !editor && !naming && !state.drag && !state.box && !state.resize && !state.arrow && selection.size > 0;
+    const show = canEdit() && (!editor || cellEdit) && !naming && !state.drag && !state.box && !state.resize && !state.arrow && selection.size > 0;
     options.show(show ? [...selection].map((id) => store.get(id)).filter(Boolean) : []);
   }
 
@@ -730,6 +732,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     setSelection(new Set([id]));
     state.table.part = null;
     cellEdit = key;
+    state.table.cell = key;
     const group = `edit:${++editSession}`;
     editor = openEditor({
       view: canvas, el: { ...el, text: el.cells[key] || plain('') }, t, label: t('editor.cell'), frameFor, inkFor,
