@@ -753,6 +753,7 @@ tests/
   gui/keys.test.js        which keys are the board's: the area, the page, a chrome button, and what keeps its keys (issue #36)
   gui/groups.test.js      the Groups view in People, for the Host only: the avatar group, "Add people" from People and the Host's Circle, "Remove from Group", the delete warning with its board count, each person's Groups, the Group calls (issues #77, step 17)
   gui/people.test.js      People for the Host only: the Host row first with "Host · you", the three steps, Make Admin and Remove Admin, Remove from Whiteboard, no "Add from Circle" step; nobody else gets the More menu's People (step 17)
+  gui/steps.test.js       the step helpers inside People (`ui/steps.js`): confirmStep's Cancel, back arrow and Escape and the scrim rule; nameForm's empty name, `name_taken`, other errors, and two name fields open at once (issue #184)
   gui/cardmembers.test.js the board card's Member row: its avatars, the "+N" text and names, and the card link's label, in English and Spanish (issue #115)
   gui/cardthumbs.test.js  the board card's thumbnail tile states, the get_thumbnails batches and cache, "Refresh thumbnail" in the card menu, and the capped "+N" Tooltip (issue #117)
   gui/thumbredraw.test.js the "should I draw a thumbnail" rule (changed, Board version moved, not a Viewer, not a phone), 15 seconds idle, and the synchronous encoding (issue #118)
