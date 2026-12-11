@@ -240,6 +240,25 @@ class FreeGridTest(PanaCase):
         self.assertEqual((second["x"], second["y"]), (1200 + FAR, 1000))
 
 
+class TableStyleFillTest(PanaCase):
+    def test_row_styles_and_font_size_from_a_pana(self):
+        r = self.ok_sync([pana({"type": "table", "font_size": 18,
+                                "rows": [["Item", "Cost"], ["A", "1"], ["Total", "1"]],
+                                "row_styles": [{"fill": "ink", "color": "paper"}, None, {"fill": "ink", "color": "paper"}]})])
+        self.assertEqual(r["refused"], [])
+        tbl = self.element(r["created"][0])
+        self.assertEqual(tbl["font_size"], 18)
+        rows, cols = tbl["row_ids"], tbl["col_ids"]
+        self.assertEqual(len(tbl["cell_styles"]), 4)
+        self.assertEqual(tbl["cell_styles"]["%s:%s" % (rows[2], cols[1])], {"fill": "ink", "color": "paper"})
+        self.assertNotIn("%s:%s" % (rows[1], cols[0]), tbl["cell_styles"])
+        self.assertNotIn("row_styles", tbl)
+
+    def test_bad_row_styles_are_refused(self):
+        r = self.ok_sync([pana({"type": "table", "rows": [["a"]], "row_styles": [{"fill": "black"}]})])
+        self.assertEqual([x["code"] for x in r["refused"]], ["bad_input"])
+
+
 class SectionGridTest(PanaCase):
     def make_section(self, **fields):
         el = {"type": "section", "name": "Went well", "x": 1000, "y": 0, "w": 600, "h": 400}

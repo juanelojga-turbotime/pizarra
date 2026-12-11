@@ -20,7 +20,7 @@ export const MAX_STEPS = MAX_UNDO;
 // Fields the server sets: never sent back, never compared.
 const SERVER = new Set(['version', 'updated_by', 'updated_at', 'via', 'deleted', 'author', 'author_name', 'author_via']);
 // Fields undo puts back in its own way, not as plain fields.
-const OWN = new Set(['id', 'type', 'row_ids', 'col_ids', 'cells', 'col_widths']);
+const OWN = new Set(['id', 'type', 'row_ids', 'col_ids', 'cells', 'col_widths', 'cell_styles', 'font_size']);
 // A table's structure, per kind of change.
 const AXIS = { row: 'row_ids', col: 'col_ids' };
 
@@ -161,6 +161,22 @@ export function inverse(step, get, blocked = () => false) {
       const widths = undoMap(before.col_widths, after.col_widths, table.col_widths);
       skipped = skipped || cells.skipped || widths.skipped;
       if (cells.out) fields.cells = cells.out;
+      // A style goes back whole: the keys it did not have are sent as null,
+      // since the server merges a cell's style per key.
+      const styles = undoMap(before.cell_styles, after.cell_styles, table.cell_styles);
+      skipped = skipped || styles.skipped;
+      if (styles.out) {
+        fields.cell_styles = {};
+        for (const [k, v] of Object.entries(styles.out)) {
+          if (v === null) { fields.cell_styles[k] = null; continue; }
+          const was = (after.cell_styles || {})[k] || {};
+          fields.cell_styles[k] = { ...Object.fromEntries(Object.keys(was).map((x) => [x, null])), ...v };
+        }
+      }
+      if ((before.font_size ?? null) !== (after.font_size ?? null)) {
+        if ((cur.font_size ?? null) !== (after.font_size ?? null)) skipped = true;
+        else fields.font_size = before.font_size ?? null;
+      }
       if (widths.out) {
         const w = { ...(table.col_widths || {}) };
         for (const [k, v] of Object.entries(widths.out)) { if (v === null) delete w[k]; else w[k] = v; }

@@ -9,7 +9,8 @@ import es from '../../gui/strings/es.js';
 import pt from '../../gui/strings/pt.js';
 
 test('every choice has its name in EN, ES and PT, and an icon', () => {
-  assert.deepEqual(Object.keys(CHOICES), ['size', 'style']);
+  assert.deepEqual(Object.keys(CHOICES), ['size', 'tsize', 'style']);
+  assert.deepEqual(CHOICES.tsize.values, ['12', '14', '18', '24', '32']);
   assert.deepEqual(CHOICES.size.values, ['small', 'medium', 'large']);
   assert.deepEqual(CHOICES.style.values, ['straight', 'elbow']);
   for (const [lang, strings] of Object.entries({ en, es, pt })) {
@@ -18,7 +19,7 @@ test('every choice has its name in EN, ES and PT, and an icon', () => {
       assert.ok(t(spec.label), `${lang}: ${spec.label}`);
       for (const v of spec.values) {
         assert.ok(choiceLabel(t, kind, v), `${lang}: ${kind}.${v}`);
-        assert.ok(spec.icons[v], `${kind}.${v} has an icon`);
+        assert.ok(spec.icons?.[v] || spec.texts?.[v], `${kind}.${v} has an icon or a text`);
       }
     }
   }

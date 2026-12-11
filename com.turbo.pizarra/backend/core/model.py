@@ -35,6 +35,12 @@ TEXT_SIZES = ("small", "medium", "large")
 ANCHORS = ("top", "right", "bottom", "left")
 ARROW_STYLES = ("straight", "elbow")
 ENDS = ("from", "to")
+# Optional fields: an element without them is still whole (older tables).
+OPTIONAL = {"table": ("font_size", "cell_styles")}
+TABLE_FONT_SIZES = (12, 14, 18, 24, 32)    # a table's or a cell's text size
+CELL_FILLS = ("ink", "muted") + TINTS        # a cell's background ("none" = no style)
+CELL_INKS = ("ink", "paper") + TINTS         # a cell's text colour
+CELL_STYLE_KEYS = ("fill", "color", "size")
 
 LINK_PREFIXES = ("http://", "https://", "mailto:")
 LISTS = ("bullet", "number")
@@ -191,6 +197,28 @@ def _check_table(el):
         if row not in rows or col not in cols:
             raise _bad("cells names a cell the table does not have.")
         check_text(text, "A cell")
+    if "font_size" in el and el["font_size"] not in TABLE_FONT_SIZES:
+        raise _bad("font_size must be one of %s." % ", ".join(map(str, TABLE_FONT_SIZES)))
+    styles = el.get("cell_styles", {})
+    if not isinstance(styles, dict):
+        raise _bad("cell_styles must be a map from \"row:col\" to a style.")
+    for key, st in styles.items():
+        row, _, col = key.partition(":")
+        if row not in rows or col not in cols:
+            raise _bad("cell_styles names a cell the table does not have.")
+        check_cell_style(st)
+
+
+def check_cell_style(st):
+    """A cell's style: {fill?, color?, size?}, at least one of them."""
+    if not isinstance(st, dict) or not st or set(st) - set(CELL_STYLE_KEYS):
+        raise _bad("A cell style is {fill, color, size}, each optional, at least one.")
+    if "fill" in st and st["fill"] not in CELL_FILLS:
+        raise _bad("A cell fill must be one of: %s." % ", ".join(CELL_FILLS))
+    if "color" in st and st["color"] not in CELL_INKS:
+        raise _bad("A cell color must be one of: %s." % ", ".join(CELL_INKS))
+    if "size" in st and st["size"] not in TABLE_FONT_SIZES:
+        raise _bad("A cell size must be one of %s." % ", ".join(map(str, TABLE_FONT_SIZES)))
 
 
 def check(el):
@@ -200,7 +228,7 @@ def check(el):
     kind = el.get("type")
     if kind not in TYPES:
         raise bad_type()
-    allowed = set(COMMON) | set(SERVER_SET) | set(TYPES[kind])
+    allowed = set(COMMON) | set(SERVER_SET) | set(TYPES[kind]) | set(OPTIONAL.get(kind, ()))
     unknown = sorted(set(el) - allowed)
     if unknown:
         raise _bad("Unknown field: %s." % unknown[0])

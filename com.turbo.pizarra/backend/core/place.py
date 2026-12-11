@@ -145,10 +145,29 @@ def text_box_size(s, size):
     return min(w, L.MAX_SIZE), int(math.ceil(len(lines) * px * 1.4))
 
 
-def _row_height(texts):
-    per_line = int((L.TABLE_COL_W - 2 * L.TABLE_PAD) / (CELL_FONT * CHAR_W))
+def _row_height(texts, font=CELL_FONT):
+    per_line = int((L.TABLE_COL_W - 2 * L.TABLE_PAD) / (font * CHAR_W))
     most = max([_lines(t, per_line) for t in texts] or [1])
-    return max(L.TABLE_ROW_H, int(math.ceil(2 * L.TABLE_PAD + most * CELL_FONT * 1.4)))
+    return max(L.TABLE_ROW_H, int(math.ceil(2 * L.TABLE_PAD + most * font * 1.4)))
+
+
+def _row_styles(el, row_ids, col_ids):
+    """`row_styles`, a list beside `rows` (null for a plain row), is a Pana's
+    short way to style whole rows: each {fill, color, size} goes on every cell."""
+    given = el.pop("row_styles", None)
+    if given is None:
+        return
+    if not isinstance(given, list) or len(given) > len(row_ids):
+        raise Fail("bad_input", "row_styles must be a list beside rows, one style or null per row.")
+    styles = dict(el.get("cell_styles") or {})
+    for r, st in zip(row_ids, given):
+        if st is None:
+            continue
+        model.check_cell_style(st)
+        for c in col_ids:
+            styles[model.cell_key(r, c)] = dict(st)
+    if styles:
+        el["cell_styles"] = styles
 
 
 def _table_from_rows(el):
@@ -170,8 +189,11 @@ def _table_from_rows(el):
             if text:
                 cells[model.cell_key(r, c)] = {"s": text, "marks": []}
     el["row_ids"], el["col_ids"], el["cells"] = row_ids, col_ids, cells
+    _row_styles(el, row_ids, col_ids)
     if "h" not in el:
-        el["h"] = sum(_row_height(row) for row in rows)
+        base = el.get("font_size") if el.get("font_size") in model.TABLE_FONT_SIZES else CELL_FONT
+        el["h"] = sum(_row_height(row, max([base] + [st.get("size", base) for k, st in (el.get("cell_styles") or {}).items() if k.startswith(r + ":")]))
+                      for r, row in zip(row_ids, rows))
 
 
 def _rows_as_stored(rows, stored):
@@ -393,6 +415,7 @@ def prepare(conn, board_id, items, holders=None, caller_id=None):
                 el["cells"] = {k: _plain_text(v) for k, v in el["cells"].items()}
             if "rows" in el and _rows_as_stored(el["rows"], live[el["id"]]):
                 del el["rows"]  # the first send made it into row_ids, col_ids and cells
+                el.pop("row_styles", None)  # and its row_styles into cell_styles
     top = None
     if any("z" not in c["el"] for c in creates):
         top = board.top_z()

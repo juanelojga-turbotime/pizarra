@@ -411,3 +411,16 @@ html:not(:has(body.screen-board)) { scrollbar-gutter: stable; }
   border: var(--pana-border-width) solid var(--pana-color-border-strong);
   box-shadow: var(--pana-shadow-high);
 }
+/* A table's style controls (Juan's FigJam review, 10 Dec 2026): what they act
+   on, the text size pills, and Fill and Text colour as pill buttons with a dot. */
+.board-options__scope { white-space: nowrap; }
+.board-choice > .board-choice__text { min-width: 28px; padding-inline: var(--pana-space-1); font-weight: 600; }
+.board-options__pick { white-space: nowrap; gap: var(--pana-space-1); border-radius: var(--pana-radius-full); }
+.board-options__dot {
+  width: 14px; height: 14px; border-radius: var(--pana-radius-full); flex: none;
+  border: 1px solid var(--pana-color-border); background: var(--_tint, transparent);
+}
+.board-cell--ink { --_tint: var(--pana-color-text-primary); }
+.board-cell--paper { --_tint: var(--pana-color-background-surface); }
+.board-cell--muted { --_tint: var(--pana-color-background-secondary); }
+.board-cell--auto { --_tint: linear-gradient(135deg, var(--pana-color-text-primary) 50%, var(--pana-color-background-surface) 50%); background: var(--_tint); }
