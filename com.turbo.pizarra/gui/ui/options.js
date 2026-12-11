@@ -76,7 +76,10 @@ export function clearBox(els, boxOf = (e) => e, nameBox = null) {
 // review, 10 Dec 2026): what they show and where they send.
 export function tableScope(el, part = null, cell = null) {
   if (part) return { kind: part.kind, keys: styleTargets(el, part) };
-  if (cell && styleTargets(el).includes(cell)) return { kind: 'cell', keys: [cell] };
+  // `cell` is one key or the keys of the selected cells.
+  const all = styleTargets(el);
+  const keys = (Array.isArray(cell) ? cell : cell ? [cell] : []).filter((k) => all.includes(k));
+  if (keys.length) return { kind: 'cell', keys };
   return { kind: 'table', keys: styleTargets(el) };
 }
 
