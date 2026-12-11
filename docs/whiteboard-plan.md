@@ -301,6 +301,25 @@ Added on 7 Dec 2026, after the FigJam design review moved voting into the MVP (`
 - **0.11.1** (8 Dec 2026), from a second build of this step compared against PR #33. A create with its own id that leaves fields out is safe to send twice again, as `SKILL.md` promises (it was refused as "already used" the second time). `read_board_text` answers `bounds`, and the recipes in `SKILL.md` use it instead of paging through `get_board`. A ref used twice is named in its refusal; moving a missing element into a section is `not_found`. Tests in `test_place.py` and `test_readtext.py`.
 - **Merged:** not yet.
 
+#### Refused changes and branches back (spec #183, 10 Dec 2026)
+
+Found in the live check of #178 on the host (10 Dec 2026, 0.15.8): a Pana asked to draw a flowchart said "Done" while every step box had been refused, and its "No" arrow ran straight back through a step. Documented in the spec and in these docs; built on 10 Dec 2026 (part E of #178). One pull request into `release/next`, a patch version from CI.
+
+- **Back end.** Filling in a create refuses an unknown `type` first, with the list of types, so it never gets the size check's detail (`whiteboard-backend.md`, section 7). No change to `sync` or the change format: `refused` already lists each refused change with its `code`, `detail` and `ref`.
+- **Skill doc.** `SKILL.md` changes three places:
+  - Rule 8 becomes "Check `refused`, then answer in chat": `"ok": true` covers the call, not each change; after every `sync`, read `refused`; fix your own `bad_input` mistakes and send only those again, with the same refs, in one more `sync` (an arrow refused because its end was refused goes with it); never resend `held` or `locked` refusals; never say a request is done while anything is still refused; then answer with what landed and what was still refused, and why. The rule keeps number 8, so rule 10 (the reading calls) keeps its number and its test.
+  - The arrow type adds `from_anchor` and `to_anchor` (`top`, `right`, `bottom`, `left`; left out, the side facing the other end), says the label is drawn half way along, and that an elbow arrow steers round its own two elements only, so an arrow back past other elements needs its anchors.
+  - "Draw the onboarding flow" names the types (`ellipse` for start and end, `rect` per step, `diamond` per decision), puts the steps 280 apart at one `y`, straight arrows along the row with a `label` on "yes", and a branch back as `style: "elbow"`, `from_anchor: "bottom"`, `to_anchor: "bottom"` with its `label`. It ends with a ```json block of the whole flow on an empty board (Start, Collect input, Validate, Valid?, Save, Done, and a "No" back to Collect input), which the existing JSON-block test then runs.
+- **Front end.** No change. The elbow route already runs below a row with bottom anchors (`whiteboard-frontend.md`, section 9).
+- **Product features.** Pana from chat (6.9): "Done" means done, and flows read left to right; Straight or elbow (6.4).
+- **Done when.**
+  - `test_skill_doc.py`: the flow example lands in one `sync` with nothing refused, in English and in Spanish, on an empty board and beside existing content; its shapes are in one row; the branch back is stored as an elbow arrow with bottom anchors and its label.
+  - `test_skill_doc.py`: a create of an unknown type and an arrow to it are both refused, with their refs, `bad_input` and a detail naming the shape types; the other creates in the call land.
+  - `test_skill_doc.py`: rule 8 names `refused`, says never to call a request done while anything is still refused, and not to resend `held`.
+  - `gui/arrows.test.js`: in a row of three (rectangles, a diamond, a shorter last element), an elbow arrow from the bottom of the last to the bottom of the first crosses none of them and its label's point is below the row; without anchors it runs through the middle one.
+  - On the `.beta`, scenario B9 of `docs/uat/pana-from-chat-scenarios.md` passes: one answer in chat with no correction afterwards, every Element on the board, the "No" branch below the row.
+- **Out of scope.** Making `sync` fail as a whole when a change is refused, or adding a field to its answer (a short English `note` when anything was refused is a follow-up if B9 still fails after the doc change); Whiteboard choosing anchors for a Pana; elbow routes that steer round elements other than their two ends.
+
 ### Step 12. Export, phone and finishing (0.12.0, M)
 
 - **Front end.** `png.js`, `ui/export.js`; `phone.js`; `ui/help.js` (shortcuts panel), `ui/tips.js`, the hint on an empty board; `ui/mirror.js` (the hidden list); keyboard use of the toolbar and every dialog; the contrast check of every preset colour.
@@ -323,6 +342,22 @@ Added on 7 Dec 2026, after the FigJam design review moved voting into the MVP (`
 - **0.12.8** (8 Dec 2026), follow-up to 0.12.7 from its review. A click outside an element never takes a vote back, and the extra 5 pixels around a dot apply only on an element at least three dots wide and tall, so a click on a small element (zoomed out) adds a vote. On a very small element the dot itself spills past the edge, and a click on it still takes the vote back. The Vote button says "Click to vote" only while I am not voting. Product 6.14 names the "You have no votes left." message. Tests in `tests/gui/vote.test.js`.
 - **Issue #36** (8 Dec 2026) from the UAT on the host. After a click on a button (a tool, a zoom button, the options bar, a tip's "Got it" or "Next") the board's keys did nothing until the board was clicked again. The board now listens for keys on the document; `ui/keys.js` gives it the keys of the board area, of the page when nothing has the focus, and of its own chrome buttons (not Enter, Space or Tab), never those of text fields, the editor, dialogs, menus or the hidden list, and the focus goes back to the board area. Tests: `tests/gui/keys.test.js` and flow 23 in `tests/e2e/flows.mjs`. Still to check on the host: the same inside Pana's frame.
 - **Issue #45** (8 Dec 2026), six usability ideas from the UAT on the host; Juan accepted all six. One Escape in a sticky's editor also leaves the sticky tool. Duplicate and Copy are in the element's right-click and "More" menus, with their keys; a right-click on empty board offers Paste. "All boards" in the board menu goes back to the list (no back button: product section 5 stays). Dragging a locked element says "Locked. Unlock it to move it." Key caps are bigger and bold, so the hint's capital S no longer reads as "s", and the first tip shows S in a key cap too. A table's first row is drawn as a header (drawing only; the off switch goes to Phase 2). Product 6.1, 6.2, 6.5, 6.6, 6.7, 6.13, 7.8 and `whiteboard-frontend.md`, sections 9, 10, 15 and 19, say so. Tests in `tests/gui/usability.test.js`.
+- **Merged:** not yet.
+
+#### Canvas behaviour (spec #178, part B, 10 Dec 2026)
+
+From Camila's FigJam review and Milton's beta test (#148, #149, #158, #159). One branch merged into PR #182 with parts A, C, D and E; a patch version from CI.
+
+- **Front end.**
+  - Nearest plus: the overlay draws only the Quick-add plus of the side nearest the pointer, and only that plus takes a press (`nearestSide` and `plusHit` in `canvas/overlay.js`, used by `tools/select.js`). Same reach as before, in screen pixels; none on an element someone else holds. Table pluses unchanged.
+  - Preview: `tools/quickadd.js` (`quickAddParts`) gives the click and its see-through preview the same new element and arrow; the preview draws the arrow with `drawArrow`, and the plus gives way to the preview. The arrow was not missing before: the old preview drew its own short line exactly under the plus button, which hid it at 50% and showed only its ends at 100% (`whiteboard-frontend.md`, section 9, "Arrows").
+  - Alt-drag: Alt is read at the start of the drag; the originals stay, a see-through copy (the items Duplicate will create) follows the pointer on the overlay, nothing is sent; release creates it through Duplicate; Escape cancels. The element drawing keeps the caller's alpha, so the copy stays see-through.
+  - Alt + resize: `resizeBox` takes `fromCentre`; shapes and sections only; with Shift too; Alt read on every move; one `set` on release. A row in the shortcuts panel (`resizeCentre`, "Option" on a Mac), in English, Spanish and Portuguese.
+- **Back end.** No change.
+- **Product features.** Quick-add (6.2, now also on shapes, joined by an arrow: moved from Phase 2 into the MVP as built), Resize (6.1), Copy, paste and duplicate (6.1), shortcuts panel (6.13).
+- **Done when.**
+  - `tests/gui/canvasbehaviour.test.js`: the nearest side and the plus a press takes, at 50%, 100% and 200%; Quick-add makes the same kind joined by a bound arrow, and the preview's arrow always has a route; Alt keeps the centre on every handle, with and without Shift, and keeps the minimum size; without Alt the opposite edge stays; the shortcuts row in three languages, "Option" on a Mac; a see-through shape stays see-through.
+  - `tests/e2e/canvas.mjs` (its own file: `flows.mjs` stops at its flow 2 since step 15): only the nearest plus shows and takes a click at 50%, 100% and 200%, on a sticky and a rectangle; the preview shows the arrow; a shape's plus adds the same shape joined by an arrow; Alt-drag keeps the original, creates one copy on release, which a second session sees only then, Undo removes it in one step, Escape cancels, and an arrow between two copied elements is copied; Alt + resize keeps a rectangle's and a section's centre, with and without Shift, and letting go of Alt returns to the opposite edge.
 - **Merged:** not yet.
 
 ### Step 14. Voting timer (0.13.0, S)
@@ -493,12 +528,12 @@ From `whiteboard-product.md`, section 6. A feature added there needs a row here.
 | Product section | Feature | Step |
 |---|---|---|
 | 6.1 | Infinite canvas; pan; zoom and zoom to fit; back to content | 2 |
-| 6.1 | Select; move and nudge; resize; delete; layer order | 3 |
-| 6.1 | Copy, paste and duplicate; undo and redo | 8 |
-| 6.1 | Toolbar and shortcuts | 2 (shell), each step adds its tool, 12 (shortcuts panel) |
-| 6.2 | Sticky note; colours; two widths and growing height; author name; quick-add | 3 |
-| 6.3 | Shapes; text inside a shape; fill; text box; bold, lists and links | 4 |
-| 6.4 | Arrow tool; straight or elbow; label | 5 |
+| 6.1 | Select; move and nudge; resize; delete; layer order | 3; Alt + resize from the centre, spec #178 part B |
+| 6.1 | Copy, paste and duplicate; undo and redo | 8; Alt-drag keeps the original and shows its copy, spec #178 part B |
+| 6.1 | Toolbar and shortcuts | 2 (shell), each step adds its tool, 12 (shortcuts panel); small, quiet controls, spec #178 part C |
+| 6.2 | Sticky note; colours; two widths and growing height; author name; Quick-add | 3; joined by an arrow and on shapes too (as built since 0.13.x), the nearest plus only and its preview, spec #178 part B |
+| 6.3 | Shapes; text inside a shape; fill; text box; bold, lists and links | 4; text size in the formatting bar too, spec #178 part C |
+| 6.4 | Arrow tool; straight or elbow; label | 5; open head and style as icon buttons, spec #178 part C |
 | 6.5 | Basic table | 7 |
 | 6.6 | Section; section colour; lock and unlock | 6 |
 | 6.7 | Live changes; who is here; selection lock; autosave | 3 |
@@ -511,12 +546,12 @@ From `whiteboard-product.md`, section 6. A feature added there needs a row here.
 | 6.7 | Board cards (thumbnail, Member row, Refresh thumbnail; the grid, big Thumbnails that stay fresh, spec #171) | 16 |
 | 6.7 | Trash | 9 |
 | 6.8 | PNG export | 12 |
-| 6.9 | Pana from chat | 11 |
+| 6.9 | Pana from chat | 11; refused changes and branches back, spec #183 |
 | 6.10 | Smooth to use | 3 (gate), checked again in 12 |
 | 6.11 | Phones | 12 |
 | 6.12 | Languages and themes | 2, then every step; each person's saved language and Portuguese in #135 (0.15.5) |
 | 6.12 | Keyboard and contrast | 12 |
-| 6.13 | Hint on an empty board; shortcuts panel; first-use tips | 12 |
+| 6.13 | Hint on an empty board; shortcuts panel; first-use tips | 12; each tip once, seen when it shows, spec #178 part D |
 | 6.14 | Voting round; voting mode; results | 10 |
 | 6.14 | Voting time limit (countdown, ends by itself) | 14 |
 | 6.14 | Winners in green; closing when everyone has voted; X on my dots | #135 (0.15.5) |

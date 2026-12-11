@@ -9,10 +9,10 @@ import { SHORTCUTS, shortcutsFor, toolForKey, keyOfTool } from '../../gui/ui/hel
 import { TOOLS } from '../../gui/ui/toolbar.js';
 import { exportBounds, exportScale, fileName } from '../../gui/png.js';
 import { mirrorOrder, mirrorName } from '../../gui/ui/mirror.js';
-import { tipsFor, tipsSeen, TIPS_KEY, OLD_TIPS_KEY } from '../../gui/ui/tips.js';
+import { TIPS, tipsFor, tipText, seenTips, markTipsSeen, showTips, TIPS_KEY, OLD_TIPS_KEY } from '../../gui/ui/tips.js';
 import { exportChoices } from '../../gui/ui/export.js';
 import { boardMenuItems } from '../../gui/ui/menu.js';
-import { pinch, toBoard } from '../../gui/canvas/camera.js';
+import { pinch, toBoard, wheel } from '../../gui/canvas/camera.js';
 import {
   EXPORT_MARGIN, EXPORT_MAX_SIDE, EXPORT_MAX_PIXELS, MIRROR_MAX, ZOOM_MAX,
 } from '../../gui/limits.js';
@@ -140,35 +140,177 @@ test('each item says the type, the text, the author and the section', () => {
 
 // ---- the tips ----
 
+const memStore = (entries = []) => {
+  const mem = new Map(entries);
+  return { mem, getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+};
+const tip = (id) => TIPS.find((x) => x.id === id);
+
 test('three tips for those who can edit, "move around" for a viewer, none once seen', () => {
-  assert.deepEqual(tipsFor('editor', false).map((x) => x.id), ['sticky', 'move', 'pana']);
-  assert.deepEqual(tipsFor('admin', false).map((x) => x.id), ['sticky', 'move', 'pana']);
-  assert.deepEqual(tipsFor('viewer', false).map((x) => x.id), ['move']);
-  assert.deepEqual(tipsFor('host', false).map((x) => x.id), ['sticky', 'move', 'pana']);
+  assert.deepEqual(tipsFor('editor').map((x) => x.id), ['sticky', 'move', 'pana']);
+  assert.deepEqual(tipsFor('admin', new Set()).map((x) => x.id), ['sticky', 'move', 'pana']);
+  assert.deepEqual(tipsFor('viewer').map((x) => x.id), ['move']);
+  assert.deepEqual(tipsFor('host').map((x) => x.id), ['sticky', 'move', 'pana']);
   assert.equal(toolForKey('s', 'host'), 'sticky');
-  assert.deepEqual(tipsFor('editor', true), []);
-  const mem = new Map();
-  const store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
-  assert.equal(tipsSeen(store), false);
-  store.setItem(TIPS_KEY, 'done');
-  assert.equal(tipsSeen(store), true);
-  assert.equal(tipsSeen({ getItem() { throw new Error('closed'); } }), false);
+  assert.deepEqual(tipsFor('editor', new Set(['sticky', 'move', 'pana'])), []);
+  assert.deepEqual(tipsFor('editor', ['move']).map((x) => x.id), ['sticky', 'pana']);
   assert.equal(TIPS_KEY, 'whiteboard.tips.v1');
 });
 
+test('the two new tips in the three languages: ⌘ or Ctrl by platform, the board named (spec #178)', () => {
+  const name = 'Sprint 14 retro';
+  assert.equal(tipText(t, tip('move'), { mac: true }), 'Hold Space and drag to move. Pinch or ⌘ + scroll to zoom.');
+  assert.equal(tipText(t, tip('move'), { mac: false }), 'Hold Space and drag to move. Pinch or Ctrl + scroll to zoom.');
+  assert.equal(tipText(t, tip('pana'), { board: name }),
+    'Ask your Pana in chat to change this board. Name it, for example: "Add retro columns to Sprint 14 retro."');
+  for (const lang of ['en', 'es', 'pt']) {
+    const tl = makeT(lang);
+    const mac = tipText(tl, tip('move'), { mac: true });
+    const pc = tipText(tl, tip('move'), { mac: false });
+    assert.match(mac, /⌘/, lang);
+    assert.doesNotMatch(mac, /Ctrl/, lang);
+    assert.match(pc, /Ctrl/, lang);
+    assert.doesNotMatch(pc, /⌘/, lang);
+    const pana = tipText(tl, tip('pana'), { board: name });
+    assert.ok(pana.includes(name), lang);
+    assert.doesNotMatch(mac + pana, /\{\w+\}/, `${lang}: nothing left unfilled`);
+    if (lang !== 'en') {
+      assert.notEqual(mac, tipText(t, tip('move'), { mac: true }), `${lang} is translated`);
+      assert.notEqual(pana, tipText(t, tip('pana'), { board: name }), `${lang} is translated`);
+    }
+  }
+});
+
+test('⌘ + wheel zooms, the same as Ctrl + wheel (issue #131)', () => {
+  const cam = { x: 0, y: 0, zoom: 1 };
+  assert.deepEqual(wheel(cam, { deltaY: -100, metaKey: true }, 50, 50), wheel(cam, { deltaY: -100, ctrlKey: true }, 50, 50));
+  assert.ok(wheel(cam, { deltaY: -100, metaKey: true }, 50, 50).zoom > 1);
+});
+
+test('seen tips are kept one by one, as a list of ids', () => {
+  const store = memStore();
+  assert.deepEqual([...seenTips(store)], []);
+  markTipsSeen(['move'], store);
+  assert.equal(store.mem.get(TIPS_KEY), '["move"]');
+  markTipsSeen(['pana', 'sticky'], store);
+  assert.equal(store.mem.get(TIPS_KEY), '["sticky","move","pana"]');
+  assert.deepEqual([...seenTips(store)].sort(), ['move', 'pana', 'sticky']);
+  // A broken value counts as nothing seen; unknown ids are dropped.
+  assert.deepEqual([...seenTips(memStore([[TIPS_KEY, '{oops']]))], []);
+  assert.deepEqual([...seenTips(memStore([[TIPS_KEY, '["move","later"]']]))], ['move']);
+  // Closed storage: nothing seen, nothing thrown.
+  assert.deepEqual([...seenTips({ getItem() { throw new Error('closed'); } })], []);
+  assert.doesNotThrow(() => markTipsSeen(['move'], { getItem: () => null, setItem() { throw new Error('full'); } }));
+});
+
+test('the old value "done" means every tip was seen', () => {
+  const store = memStore([[TIPS_KEY, 'done']]);
+  assert.deepEqual(tipsFor('admin', seenTips(store)), []);
+});
+
 test('tips closed under the old Pizarra key stay closed, and the key moves', () => {
-  const mem = new Map([[OLD_TIPS_KEY, 'done']]);
-  const store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v), removeItem: (k) => mem.delete(k) };
-  assert.equal(tipsSeen(store), true);
-  assert.equal(mem.get(TIPS_KEY), 'done');
-  assert.equal(mem.has(OLD_TIPS_KEY), false);
+  const store = memStore([[OLD_TIPS_KEY, 'done']]);
+  assert.deepEqual(tipsFor('editor', seenTips(store)), []);
+  assert.equal(store.mem.get(TIPS_KEY), '["sticky","move","pana"]');
+  assert.equal(store.mem.has(OLD_TIPS_KEY), false);
 });
 
 test('tips closed under the old key stay closed when the store is full', () => {
-  const mem = new Map([[OLD_TIPS_KEY, 'done']]);
-  const store = { getItem: (k) => mem.get(k) ?? null, setItem() { throw new Error('full'); }, removeItem: (k) => mem.delete(k) };
-  assert.equal(tipsSeen(store), true);
-  assert.equal(mem.get(OLD_TIPS_KEY), 'done');
+  const store = memStore([[OLD_TIPS_KEY, 'done']]);
+  store.setItem = () => { throw new Error('full'); };
+  assert.deepEqual(tipsFor('editor', seenTips(store)), []);
+  assert.equal(store.mem.get(OLD_TIPS_KEY), 'done');
+});
+
+// showTips with a small stand-in for the DOM: enough for h(), the Popover
+// calls and the buttons' clicks.
+function fakeDom() {
+  const made = [];
+  class El {
+    constructor(tag) { this.tag = tag; this.children = []; this.attrs = {}; this.on = {}; this.dataset = {}; made.push(this); }
+    append(...c) { this.children.push(...c); }
+    replaceChildren(...c) { this.children = c; }
+    setAttribute(k, v) { this.attrs[k] = v; if (k.startsWith('data-')) this.dataset[k.slice(5)] = v; }
+    addEventListener(type, fn) { this.on[type] = fn; }
+    removeEventListener() {}
+    remove() { this.removed = true; }
+    showPopover() {} hidePopover() {} blur() {}
+    get textContent() { return this.children.map((c) => (typeof c === 'string' ? c : c.textContent)).join(''); }
+  }
+  const doc = {
+    createElement: (tag) => new El(tag),
+    createTextNode: (s) => s,
+    body: new El('body'),
+  };
+  return { doc, made, El };
+}
+function withDom(fn) {
+  const { doc, made } = fakeDom();
+  const saved = { document: globalThis.document, window: globalThis.window };
+  globalThis.document = doc;
+  globalThis.window = { addEventListener() {}, removeEventListener() {} };
+  try { return fn({ made, body: doc.body }); } finally {
+    globalThis.document = saved.document;
+    globalThis.window = saved.window;
+  }
+}
+const shownTip = (body) => body.children.filter((p) => !p.removed).map((p) => p.dataset.tip ?? p.attrs['data-tip']).pop();
+const anchor = () => ({});
+
+test('a tip counts as seen as soon as it shows, without "Got it"; seen tips do not come back', () => {
+  withDom(({ body }) => {
+    const store = memStore();
+    const tips = showTips({ t, role: 'editor', board: 'Retro', anchor, store, mac: true });
+    assert.equal(shownTip(body), 'sticky');
+    assert.equal(store.mem.get(TIPS_KEY), '["sticky"]');
+    tips.close(); // left the board with the tip open
+    assert.equal(store.mem.get(TIPS_KEY), '["sticky"]');
+    const again = showTips({ t, role: 'editor', board: 'Retro', anchor, store, mac: true });
+    assert.equal(shownTip(body), 'move', 'the first tip does not come back');
+    assert.equal(store.mem.get(TIPS_KEY), '["sticky","move"]');
+    again.close();
+  });
+});
+
+test('"Got it" closes the rest and marks them seen', () => {
+  withDom(({ body, made }) => {
+    const store = memStore();
+    showTips({ t, role: 'editor', board: 'Retro', anchor, store, mac: false });
+    const got = made.find((el) => el.tag === 'button' && el.textContent === 'Got it');
+    got.on.click();
+    assert.equal(store.mem.get(TIPS_KEY), '["sticky","move","pana"]');
+    showTips({ t, role: 'admin', anchor, store });
+    assert.equal(shownTip(body), undefined, 'no tips once closed');
+  });
+});
+
+test('Escape closes the rest and marks them seen', () => {
+  withDom(({ body }) => {
+    const store = memStore();
+    showTips({ t, role: 'editor', anchor, store, mac: false });
+    const pop = body.children.find((p) => !p.removed);
+    pop.on.keydown({ key: 'Escape', preventDefault() {} });
+    assert.equal(store.mem.get(TIPS_KEY), '["sticky","move","pana"]');
+  });
+});
+
+test('a Viewer who saw only "move" later gets the two editor tips, once', () => {
+  withDom(({ body, made }) => {
+    const store = memStore();
+    showTips({ t, role: 'viewer', anchor, store }).close();
+    assert.equal(store.mem.get(TIPS_KEY), '["move"]');
+    const second = showTips({ t, role: 'editor', board: 'Sprint 14', anchor, store, mac: false });
+    assert.equal(shownTip(body), 'sticky');
+    const count = made.filter((el) => el.tag === 'p' && /^Tip 1 of/.test(el.textContent)).pop();
+    assert.equal(count.textContent, 'Tip 1 of 2');
+    made.filter((el) => el.tag === 'button' && el.textContent === 'Next').pop().on.click();
+    assert.equal(shownTip(body), 'pana');
+    assert.ok(body.children.filter((p) => !p.removed).pop().textContent.includes('"Add retro columns to Sprint 14."'));
+    assert.equal(store.mem.get(TIPS_KEY), '["sticky","move","pana"]');
+    second.close();
+    showTips({ t, role: 'editor', anchor, store });
+    assert.equal(shownTip(body), undefined);
+  });
 });
 
 // ---- pinch ----

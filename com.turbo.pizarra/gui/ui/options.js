@@ -2,7 +2,7 @@
 // menu (whiteboard-frontend.md, section 15; mockup Board.dc.html). For stickies:
 // the nine colour swatches and Show author; for shapes: the nine swatches and
 // "No fill"; for text boxes: Small, Medium and Large; for arrows: Straight and
-// Elbow (and, in "More", Edit label for one arrow); for sections: the nine
+// Elbow (both as small icon buttons, ui/choice.js, spec #178 part C) (and, in "More", Edit label for one arrow); for sections: the nine
 // swatches; for all: "More" with Bring to front, Send to back, Lock or Unlock,
 // Create section and Delete, with Duplicate and Copy first (issue #45). A
 // selection with a locked element shows "More" only, and when all of it is
@@ -19,6 +19,7 @@ import { boundsOf } from '../canvas/camera.js';
 import { plusReach } from '../canvas/overlay.js';
 import { isShape } from '../canvas/draw/frame.js';
 import { isMac } from './help.js';
+import { makeChoice } from './choice.js';
 
 // `els` are the selected elements: arrows add their own entries first. When
 // all of them are locked, only Unlock is left. "Create section" shows when no
@@ -89,15 +90,9 @@ export function makeOptions({ t, view, onColor, onAuthor, onFill, onSize, onStyl
     return button;
   }
 
-  function segmented(label, values, current, strings, pick) {
-    const group = h('div', { className: 'pana-segmented pana-segmented--sm', role: 'radiogroup', 'aria-label': label },
-      values.map((v) => h('button', {
-        type: 'button', role: 'radio', className: 'pana-segmented__item', 'data-value': v,
-        'aria-checked': String(v === current), tabindex: v === (current || values[0]) ? '0' : '-1',
-      }, h('span', { className: 'pana-segmented__label' }, t(`${strings}.${v}`)))));
-    group.addEventListener('change', (e) => pick(e.detail.value));
-    requestAnimationFrame(() => window.PanaSegmented?.bind(group));
-    return group;
+  // Text size and arrow style: the shared choice control (ui/choice.js).
+  function choice(kind, current, pick) {
+    return makeChoice({ t, kind, current, pick, tip: (b, text) => popups.tip(b, text) }).el;
   }
 
   function render() {
@@ -119,13 +114,13 @@ export function makeOptions({ t, view, onColor, onAuthor, onFill, onSize, onStyl
         'aria-pressed': String(fill === 'none'), onClick: () => onFill('none') }), t('options.noFill'));
       parts.push(swatchGroup(t('options.fill'), fill, onFill, [none]));
     } else if (els.every((e) => e.type === 'text')) {
-      parts.push(segmented(t('options.size'), ['small', 'medium', 'large'], same('size'), 'size', onSize));
+      parts.push(choice('size', same('size'), onSize));
     } else if (els.every((e) => e.type === 'arrow')) {
-      parts.push(segmented(t('options.style'), ['straight', 'elbow'], same('style'), 'style', onStyle));
+      parts.push(choice('style', same('style'), onStyle));
     } else if (els.every((e) => e.type === 'section')) {
       parts.push(swatchGroup(t('options.color'), same('color'), onSectionColor));
     }
-    const more = h('button', { type: 'button', className: 'pana-button pana-button--ghost pana-icon-button',
+    const more = h('button', { type: 'button', className: 'pana-button pana-button--ghost pana-icon-button pana-button--sm',
       'aria-label': t('options.more') }, icon('more-horizontal', 'pana-icon'));
     popups.tip(more, t('options.more'));
     popups.menu(more, menuItems(t, els), (value) => onMenu(value));

@@ -426,6 +426,8 @@ export default {
   'help.edit': "Editar el texto",
   'help.stickyRight': "Nota a la derecha",
   'help.thisPanel': "Este panel",
+  // Issue #178, part B: Alt u Option al cambiar el tamaño
+  'help.resizeCentre': "Mantener al cambiar el tamaño de una forma o sección: crece desde el centro",
   // Los consejos de la primera vez (ui/tips.js)
   'tips.count': "Consejo {n} de {of}",
   'tips.next': "Siguiente",
@@ -433,9 +435,9 @@ export default {
   'tips.stickyTitle': "Agrega una nota",
   'tips.stickyText': "Haz clic en la herramienta de nota, o pulsa {key}, luego haz clic en el tablero y escribe.",
   'tips.moveTitle': "Muévete por el tablero",
-  'tips.moveText': "Mantén Espacio y arrastra, o usa la mano. Pellizca o usa Ctrl y la rueda para hacer zoom.",
+  'tips.moveText': "Mantén Espacio y arrastra para moverte. Pellizca o usa {mod} + la rueda para hacer zoom.",
   'tips.panaTitle': "Pídeselo a tu Pana",
-  'tips.panaText': "Dile a tu Pana lo que necesitas, con el nombre de este tablero: \"agrega las columnas de la retro a Sprint 14\".",
+  'tips.panaText': "Pídele a tu Pana en el chat que cambie este tablero. Nómbralo, por ejemplo: \"Agrega columnas de retro a {board}.\"",
   // La pista en un tablero vacío
   'empty.title': "Este tablero está vacío",
   'empty.press': "Pulsa",

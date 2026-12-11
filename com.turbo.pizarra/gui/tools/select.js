@@ -10,12 +10,15 @@
 // is hit on its border or its name only; dragging or nudging it carries what
 // is inside its frame (tools/section.js), and a double-click renames it.
 // Ctrl/Cmd+Shift+L locks or unlocks the selection (step 6). Alt-drag drags out
-// a copy (step 8).
+// a copy (step 8): Alt is read when the drag starts, the originals stay, a
+// see-through copy follows the pointer, Escape drops it (issue #178). Alt while
+// resizing a shape or section grows it from its centre (issue #178). Only the
+// quick-add plus of the side nearest the pointer shows and takes a click.
 import { HANDLE_PX, NUDGE_PX, NUDGE_BIG_PX, MAX_SELECT, ARROW_MIN_PX, NUDGE_JOIN_MS } from '../limits.js';
 import { toBoard, toScreen } from '../canvas/camera.js';
 import { byZ, drawOrder } from '../canvas/scene.js';
 import { PLUS_TYPES } from './sticky.js';
-import { plusPoints, handlePoint, nearPluses, PLUS_R, sides, resizeHandles, handleScreen } from '../canvas/overlay.js';
+import { handlePoint, nearPluses, nearestSide, plusHit, resizeHandles, handleScreen } from '../canvas/overlay.js';
 import { isShape } from '../canvas/draw/frame.js';
 import { onBorder } from '../canvas/draw/section.js';
 import { endFields } from './arrow.js';
@@ -67,12 +70,9 @@ export function attachSelect(b) {
     if (!b.showPlus() || !b.state.hover) return null;
     const s = b.store.get(b.state.hover);
     if (!s || !PLUS_TYPES.has(s.type) || b.held.has(s.id)) return null;
-    const pts = plusPoints(s, b.view.camera.zoom);
-    for (const side of sides) {
-      const [px, py] = toScreen(b.view.camera, ...pts[side]);
-      if (Math.hypot(px - sx, py - sy) <= PLUS_R + 2) return { el: s, side };
-    }
-    return null;
+    // Only the plus of the side nearest the pointer, the one the overlay draws.
+    const side = plusHit(s, b.view.camera, sx, sy);
+    return side ? { el: s, side } : null;
   }
 
   function onHandle(sx, sy) {
@@ -158,6 +158,8 @@ export function attachSelect(b) {
       press = { id: e.pointerId, sx, sy, bx, by, plus, moved: false };
       return;
     }
+    // Not on a plus: no Quick-add preview stays up during what follows.
+    b.setPlusHover(null);
     const handle = onHandle(sx, sy);
     if (handle) { e.preventDefault(); b.setWidth(handle, !handle.wide); return; }
     const hit = b.hit(bx, by, HANDLE_PX / b.view.camera.zoom);
@@ -205,6 +207,9 @@ export function attachSelect(b) {
         else if (cur && PLUS_TYPES.has(cur.type) && nearPluses(cur, b.view.camera, sx, sy)) next = cur.id;
       }
       if (next !== b.state.hover) { b.state.hover = next; b.markOverlay(); }
+      // Only the plus of the side nearest the pointer shows.
+      const hv = next && b.store.get(next);
+      b.setPlusSide(hv && PLUS_TYPES.has(hv.type) ? nearestSide(hv, b.view.camera, sx, sy) : null);
       return;
     }
     if (e.pointerId !== press.id) return;
@@ -248,16 +253,18 @@ export function attachSelect(b) {
       const { el: r, key } = press.resize;
       const dx = bx - press.bx;
       const dy = by - press.by;
-      b.state.resize = { el: b.resized(r, key, press.box, dx, dy, e.shiftKey) };
+      // Alt is read on every move: let go of it and the opposite edge stays put again.
+      b.state.resize = { el: b.resized(r, key, press.box, dx, dy, e.shiftKey, e.altKey) };
       b.markScene();
       b.markOverlay();
       return;
     }
     if (press.hit && b.canEdit() && !press.hit.locked) {
       // What moves is fixed when the drag starts: a section takes what is
-      // inside its frame at that moment.
-      if (!press.carry) press.carry = b.carried(b.selection);
-      b.state.drag = { ...press.carry, dx: bx - press.bx, dy: by - press.by };
+      // inside its frame at that moment. So is Alt (Option): held then, the
+      // drag drags out a copy and the originals stay (issue #178).
+      if (!press.carry) { press.carry = b.carried(b.selection); press.copy = e.altKey; }
+      b.state.drag = { ...press.carry, dx: bx - press.bx, dy: by - press.by, copy: press.copy };
       b.markScene();
     } else if (press.hit && b.canEdit()) {
       // A locked element stays put: say why, once per drag (issue #45).
@@ -321,16 +328,18 @@ export function attachSelect(b) {
       return;
     }
     if (b.state.drag) {
-      const { ids, ends, dx, dy } = b.state.drag;
+      const { ids, ends, dx, dy, copy } = b.state.drag;
       b.state.drag = null;
       // What was dragged lands on top of what it was dropped on, and stays there.
-      const zs = (dx || dy) && !e.altKey && b.frontZ ? b.frontZ(ids) : new Map();
+      const zs = (dx || dy) && !copy && b.frontZ ? b.frontZ(ids) : new Map();
       const changes = [...ids].map((id) => b.store.get(id)).filter(Boolean)
         .map((x) => ({ op: 'set', id: x.id, fields: { ...b.moved(x, dx, dy, true, ends.get(x.id)), ...(zs.has(x.id) ? { z: zs.get(x.id) } : {}) } }))
         .filter((c) => Object.keys(c.fields).length);
-      // Alt-drag drags out a copy: the originals stay, the copy lands at the drop point.
-      if ((dx || dy) && e.altKey && b.duplicate) b.duplicate(dx, dy, new Set(ids));
-      else if (changes.length && (dx || dy)) b.apply(changes);
+      // Alt-drag drags out a copy: the originals stay, and the copy is created
+      // at the drop point the way Duplicate does it (one change set, one undo
+      // step), and becomes the selection.
+      if ((dx || dy) && copy && b.duplicate) b.duplicate(dx, dy, new Set(ids));
+      else if (!copy && changes.length && (dx || dy)) b.apply(changes);
       b.markScene();
     } else if (b.state.box) {
       b.state.box = null;
@@ -378,6 +387,15 @@ export function attachSelect(b) {
 
   // Keys on the board area. Answers true when it used the key.
   function key(e) {
+    // Escape during an Alt-drag drops the copy: nothing is created or sent.
+    // Before the Alt test below: Alt is usually still held.
+    if (e.key === 'Escape' && press && b.state.drag && b.state.drag.copy) {
+      press = null;
+      b.state.drag = null;
+      b.markScene();
+      b.markOverlay();
+      return true;
+    }
     const mod = e.ctrlKey || e.metaKey;
     if (mod && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'l') {
       if (b.canEdit() && b.selection.size) b.toggleLock();

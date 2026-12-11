@@ -36,7 +36,8 @@ export function paintText(ctx, frame, laid, ink, bottom = Infinity) {
 export function paintFarLines(ctx, frame, laid, ink, bottom = Infinity) {
   const top = textTop(frame, laid);
   ctx.fillStyle = ink;
-  ctx.globalAlpha = 0.35;
+  const base = ctx.globalAlpha;
+  ctx.globalAlpha = base * 0.35;
   laid.lines.forEach((line, i) => {
     const w = line.w - line.x;
     if (w <= 0) return;
@@ -44,7 +45,7 @@ export function paintFarLines(ctx, frame, laid, ink, bottom = Infinity) {
     if (y + frame.lineH * 0.4 > bottom) return;
     ctx.fillRect(lineLeft(frame, line) + line.x, y, w, frame.lineH * 0.4);
   });
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = base;
 }
 
 // The box a text box is drawn in: its measured size, not the stored one.

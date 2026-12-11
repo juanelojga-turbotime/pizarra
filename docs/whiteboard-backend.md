@@ -473,6 +473,7 @@ As built in step 11 (`core/place.py`, 8 Dec 2026), where it differs from or adds
 - A create with no `id` is **not** safe to repeat: each send makes a new element. A Pana that wants a safe retry sends its own id. `SKILL.md` says so.
 - A ref used twice in one call refuses the second create, and the refusal names the ref (0.11.1). A `set` with `in_section` and no fields, for an element that does not exist, is refused as `not_found` (0.11.1; it was `bad_input`).
 - The `sync` answer also has `created`, the ids this call created (or brought back), in order, so a Pana can undo its last change. Each `refused` entry also carries the English `detail`, and the `ref` of a create that had one.
+- **A create of a type Whiteboard does not know** (spec #183, found on the host on 10 Dec 2026, built the same day). Before, such a create with no `x` and `y` reached grid placement before `model.check` saw it, and was refused with "w and h must be above 0 and at most 100000.": a detail a Pana cannot act on. On the host, a Pana's flowchart lost every step box this way (and the arrows to them, refused because their end was refused), and the Pana read the call's `"ok": true` as success. Now filling in a create (`place.fill`) refuses an unknown `type` first, with the same detail `model.check` gives ("type must be one of: arrow, diamond, ellipse, rect, section, sticky, table, text."; both use `model.bad_type`). Code `bad_input`, with the create's `ref`. The rest of the call still lands. A test in `test_skill_doc.py` sends a create of an unknown type and an arrow to it, with and without `x` and `y`, and checks that both are refused with their refs, the detail names the types, and the other creates land; another resends the two, fixed, with the same refs.
 
 ### Grid placement
 
@@ -581,7 +582,7 @@ After a successful event, the platform tells every open copy of the trick that d
 7. Check the board limits (section 13) against the result. If the call would pass one, roll back and refuse the whole call (`limit_reached`).
 8. If anything changed, set `boards.version = version + 1` and update `element_count`. Commit.
 9. If the call has `via: "pana"`, write the Pana's hold (section 9) with the ids that changed.
-10. Read the elements changed since `since_version` (this includes the caller's own accepted changes, with their new version) and answer like `pull`, plus `refused`, `ids` and `created` (step 11).
+10. Read the elements changed since `since_version` (this includes the caller's own accepted changes, with their new version) and answer like `pull`, plus `refused`, `ids` and `created` (step 11). `"ok": true` covers the call, not each change: a caller must read `refused` to know what landed. `SKILL.md` tells a Pana to read it before answering its person (spec #183).
 
 ```json
 {"ok": true, "version": 413, "role": "editor", "changes": [...], "presence": [...],

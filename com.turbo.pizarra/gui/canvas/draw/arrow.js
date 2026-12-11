@@ -1,6 +1,6 @@
 // Drawing an arrow (whiteboard-frontend.md, section 9): a line in the secondary
-// text colour (the strong border colour was too faint in the dark theme) along its route (canvas/route.js), an arrowhead at the `to`
-// end, and its label in the middle on a small surface-coloured box. Below
+// text colour (the strong border colour was too faint in the dark theme) along its route (canvas/route.js), an open arrowhead at the `to`
+// end (two lines of the arrow's stroke width, spec #178 part C), and its label in the middle on a small surface-coloured box. Below
 // FAR_ZOOM the line stays and the label is left out.
 import { ARROW_WIDTH, ARROW_HEAD, LABEL_FONT, LABEL_PAD, FAR_ZOOM } from '../../limits.js';
 import { fontsFor } from '../../text/layout.js';
@@ -42,7 +42,8 @@ export function arrowGeometry(el, boxOf, layout, tokens, { editing = false } = {
 }
 
 // The arrowhead at the end of the route: [tip, left, right], or null for a
-// route of no length.
+// route of no length. The head is open: two lines, left to tip and tip to
+// right (spec #178, part C).
 export function headOf(points, size = ARROW_HEAD) {
   const tip = points[points.length - 1];
   for (let i = points.length - 2; i >= 0; i--) {
@@ -60,14 +61,18 @@ export function headOf(points, size = ARROW_HEAD) {
   return null;
 }
 
-// The route as a path, stopped at the base of the arrowhead so the line does
-// not poke out of its tip.
-export function tracePath(ctx, points, head) {
+// The open head's two lines, [[left, tip], [tip, right]], or [] without a head.
+// The canvas, the Quick-add preview and PNG export all draw these, through
+// drawArrow.
+export function headSegments(head) {
+  return head ? [[head[1], head[0]], [head[0], head[2]]] : [];
+}
+
+// The route as a path, all the way to the tip: the open head's lines meet there.
+export function tracePath(ctx, points) {
   ctx.beginPath();
   ctx.moveTo(points[0][0], points[0][1]);
-  for (let i = 1; i < points.length - 1; i++) ctx.lineTo(points[i][0], points[i][1]);
-  const last = head ? [(head[1][0] + head[2][0]) / 2, (head[1][1] + head[2][1]) / 2] : points[points.length - 1];
-  ctx.lineTo(last[0], last[1]);
+  for (let i = 1; i < points.length; i++) ctx.lineTo(points[i][0], points[i][1]);
 }
 
 // ctx is in board units. geo comes from arrowGeometry.
@@ -79,16 +84,16 @@ export function drawArrow(ctx, el, zoom, tokens, geo, { hideText = false } = {})
   ctx.lineWidth = Math.max(ARROW_WIDTH, 1 / zoom);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  tracePath(ctx, geo.points, head);
+  tracePath(ctx, geo.points);
   ctx.stroke();
-  if (head) {
-    ctx.fillStyle = ink;
+  // The open head: its two lines in one stroke, same ink and width as the line.
+  const [a, b] = headSegments(head);
+  if (a) {
     ctx.beginPath();
-    ctx.moveTo(...head[0]);
-    ctx.lineTo(...head[1]);
-    ctx.lineTo(...head[2]);
-    ctx.closePath();
-    ctx.fill();
+    ctx.moveTo(...a[0]);
+    ctx.lineTo(...a[1]);
+    ctx.lineTo(...b[1]);
+    ctx.stroke();
   }
   if (!geo.label || zoom < FAR_ZOOM) return;
   const { frame, laid, box } = geo.label;

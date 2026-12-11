@@ -50,6 +50,7 @@ What only the host can show is **the Pana's behaviour**: does it read the skill 
 | B6 ×3 | "Draw the onboarding flow: sign up, confirm email, if confirmed go to the welcome tour, otherwise send a reminder." | An ellipse for the start and the end, rectangles for steps, a diamond for the decision, arrows between them with "yes" and "no" labels, to the right of the content. | |
 | B7 | "Group the stickies on PANA 03 by theme." | It tells the themes in a line first, makes one section per theme and moves the stickies into them. Nothing is deleted. | |
 | B8 | "Add a table of owners: Ana API, Ben tests, Cy docs." | A table with a header row and three rows. | |
+| B9 ×3 | "Draw a flow on PANA 04: start, collect input, validate, then a decision: valid? Yes goes to save, then done. No goes back to collect input." | One answer in chat, and no correction after it: the summary says everything landed, or names what was refused and why. On the board: an ellipse for start and done, rectangles for the steps, a diamond for "Valid?", all in one row, straight arrows along the row with "Yes" on the branch to Save, and the "No" branch running **below the row** from the bottom of the diamond to the bottom of "Collect input", with its label below the row, crossing no step. Spec #183. | 8 |
 
 ### C. Labels and presence
 

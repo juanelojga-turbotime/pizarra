@@ -195,10 +195,12 @@ def _rows_as_stored(rows, stored):
 
 
 def fill(el):
-    """Fills in what a create left out, except the id, z, x and y."""
+    """Fills in what a create left out, except the id, z, x and y. An unknown
+    type is refused first, with model.check's detail, so it is never refused
+    for a size it was not given (spec #178, part E)."""
     kind = el.get("type")
     if kind not in model.TYPES:
-        return  # model.check refuses it with the list of types
+        raise model.bad_type()
     for key, value in DEFAULTS.get(kind, {}).items():
         el.setdefault(key, json.loads(json.dumps(value)))
     el.setdefault("locked", False)
