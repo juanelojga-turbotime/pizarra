@@ -69,7 +69,9 @@ export function openEditor({
     linkBtn);
   // Text size, for the whole text box: one control with the options bar.
   const sizeChoice = onSize ? makeChoice({ t, kind: 'size', current: el.size, keepFocus: true,
-    pick: (size) => { flush(); onSize(size); } }) : null;
+    // Afterwards the control shows the box's size: unchanged if the change was
+    // not made (a locked box), and update() sets it when the change lands.
+    pick: (size) => { flush(); onSize(size); sizeChoice.set(current.size); } }) : null;
   if (sizeChoice) buttons.append(h('hr', { className: 'pana-hr--vertical', 'aria-orientation': 'vertical' }), sizeChoice.el);
   const linkInput = h('input', { type: 'text', inputmode: 'url', className: 'pana-text-input__input', 'aria-label': t('format.linkAddress'),
     placeholder: 'https://', autocomplete: 'off', spellcheck: 'false' });

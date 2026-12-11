@@ -198,7 +198,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   const liveStore = { get: (id) => live(store.get(id)) };
   // The spatial index, placed as stored: an Element still waiting for its turn
   // in a reveal is placed, only not drawn (issue #178, part A).
-  const placing = makePlacing({ grid, get: store.get, edited, shown: live, layout, tokens: () => tokens });
+  const placing = makePlacing({ grid, get: store.get, edited, shown: live,
+    editing: (id) => !!editor && editor.id === id, layout, tokens: () => tokens });
   const { attached } = placing;
   const skip = new Set();
   let clearance = null; // set just below, once the canvas is there

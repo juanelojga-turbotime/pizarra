@@ -19,7 +19,9 @@ export function boxOf(el) {
 // element as it is drawn now, or null while it waits for its turn in a reveal.
 // Placing never reads `shown`: an empty view there threw inside the store's
 // listener, so the rest of the index was never updated (issue #178, part A).
-export function makePlacing({ grid, get, edited = (el) => el, shown = edited, layout, tokens }) {
+// editing(id): whether the editor is open on arrow `id`, so its label keeps a
+// box while it is still empty.
+export function makePlacing({ grid, get, edited = (el) => el, shown = edited, editing: isEditing = () => false, layout, tokens }) {
   const looks = typeof tokens === 'function' ? tokens : () => tokens; // the theme may change
   const attached = new Map(); // element id -> Set of arrow ids
   const ends = new Map();     // arrow id -> [element ids]
@@ -56,7 +58,7 @@ export function makePlacing({ grid, get, edited = (el) => el, shown = edited, la
     }
     for (const id of place) {
       const el = get(id);
-      const box = el && (el.type === 'arrow' ? arrowGeo(el)?.box : boxOf(el));
+      const box = el && (el.type === 'arrow' ? arrowGeo(el, { editing: isEditing(id) })?.box : boxOf(el));
       if (box) grid.set(id, box); else grid.delete(id);
     }
   }
