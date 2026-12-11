@@ -8,8 +8,8 @@
 // each input; Enter, Backspace at the start of a list line, Tab, Ctrl/Cmd+B and
 // paste go through text/model.js. The formatting bar sits above the editor:
 // bold, bullet list, numbered list, indent, outdent and link, and in a text box
-// the text size after a divider (spec #178, part C: the options bar's control,
-// ui/choice.js).
+// the text size after a divider (spec #178, part C: ui/choice.js). It is the
+// only place to change a text box's size (10 Dec 2026).
 //
 // While the text changes, it is sent about once a second, and once more when
 // the editor closes.
@@ -67,7 +67,7 @@ export function openEditor({
     tool('format.outdent', 'text-indent-less', () => command('outdent')),
     tool('format.indent', 'text-indent-more', () => command('indent')),
     linkBtn);
-  // Text size, for the whole text box: one control with the options bar.
+  // Text size, for the whole text box: the only size control (ui/choice.js).
   const sizeChoice = onSize ? makeChoice({ t, kind: 'size', current: el.size, keepFocus: true,
     // Afterwards the control shows the box's size: unchanged if the change was
     // not made (a locked box), and update() sets it when the change lands.

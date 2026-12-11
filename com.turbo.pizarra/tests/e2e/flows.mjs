@@ -1177,7 +1177,7 @@ try {
   // only "More" (10 Dec 2026). The size is in the formatting bar alone.
   const sized = `whiteboardDebug.elements().find(e => e.type === 'text' && e.text.s === 'Size me')`;
   evalJs(pressOn(sized));
-  await until(`${q('.board-options')} && !${q('.board-options')}.hidden && whiteboardDebug.selection().length === 1`);
+  await until(`${q('.board-options')} && !${q('.board-options')}.hidden && whiteboardDebug.selection().length === 1 && whiteboardDebug.selection()[0] === ${sized}?.id`);
   assert.equal(evalJs(`!!${q('.board-options [data-choice]')}`), false, 'no size in the options bar of a selected text box');
   assert.equal(evalJs(`!!${q('.board-options button[aria-label="More"]')}`), true, 'More stays');
   evalJs(key('Escape'));
