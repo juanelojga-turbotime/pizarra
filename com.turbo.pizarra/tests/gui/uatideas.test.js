@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeT } from '../../gui/i18n.js';
-import { addedMessage, groupPeopleShown, groupPersonLine } from '../../gui/ui/members.js';
+import { addedMessage } from '../../gui/ui/members.js';
 import { cardMenuItems } from '../../gui/ui/list.js';
 import { removeText } from '../../gui/ui/people.js';
 import { addLabel, boardCount, groupCountLine } from '../../gui/ui/groups.js';
@@ -26,14 +26,6 @@ const data = {
     { id: GUS, display_name: 'Gus', joined: false, own_row: false },
   ] },
 };
-
-test('1. a Group member with an own row stays in the Group list, with "own row: …"', () => {
-  const [ed, gus] = groupPeopleShown(data);
-  assert.equal(groupPersonLine(en, ed, 'editor'), 'own row: can view');
-  assert.equal(groupPersonLine(en, gus, 'editor'), "can edit · Hasn't opened Whiteboard");
-  assert.equal(groupPersonLine(es, ed, 'editor'), 'fila propia: puede ver');
-  assert.equal(groupPersonLine(pt, ed, 'editor'), 'linha própria: pode ver');
-});
 
 test('1. adding a person in the board\'s Group says their own Role replaces the Group\'s', () => {
   assert.equal(addedMessage(en, data, { id: GUS }, 'Gus'), "Gus was added. Their own Role replaces the Group's.");

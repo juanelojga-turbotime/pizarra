@@ -107,7 +107,7 @@ class BoardCase(TrickCase):
                                                     "role": "viewer"}),
             "remove_member": lambda: ev("remove_member", {"board_id": b, "person_id": self.pid("ben@example.com")}),
             "set_board_group": lambda: ev("set_board_group", {"board_id": b, "group_id": self.design,
-                                                              "group_role": "viewer"}),
+                                                              "group_role": ""}),
             "add_circle_member": lambda: ev("add_circle_member", {"board_id": b, "circle_key": "0" * 16,
                                                                   "role": "viewer"}),
             "add_person": lambda: ev("add_person", {"email": "zed@example.com", "display_name": "Zed"}),
@@ -150,12 +150,12 @@ class BoardCase(TrickCase):
 
 class MinimumRoleTest(BoardCase):
     """Every row of the rights table (whiteboard-product.md, section 3) as each
-    actor. Gus is in Design, the board's Group, which gives it "can view"; Ada is
-    an Admin the Host marked."""
+    actor. Gus is in Design, the board's Group, which always gets "can edit"; Ada
+    is an Admin the Host marked."""
 
     HOST_ONLY = ("host_only",) * 6
     OWNER = (None, None, None, "role_refused", "role_refused", "role_refused", "not_member")
-    EDITOR = (None, None, None, None, "role_refused", "role_refused", "not_member")
+    EDITOR = (None, None, None, None, "role_refused", None, "not_member")
     VIEWER = (None,) * 6 + ("not_member",)
     ANYONE = (None,) * 7
     GONE = ("unknown_call",) * 7
@@ -225,7 +225,7 @@ class MinimumRoleTest(BoardCase):
         self.design = self.group("Design")
         self.join("gus@example.com", self.design)
         self.ok(self.ev("set_board_group", {"board_id": self.board, "group_id": self.design,
-                                            "group_role": "viewer"}, MIA))
+                                            "group_role": ""}, MIA))
 
     def test_every_row_of_the_role_table(self):
         people = ({}, ADA, MIA, ANA, BEN, GUS, EVE)

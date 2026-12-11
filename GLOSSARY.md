@@ -63,7 +63,7 @@ The people Whiteboard knows on the **Host**'s Pana: every **Collaborator** who h
 _Avoid_: Users, contacts, directory, team
 
 **Group**:
-A named set of people from **People** on the **Host**'s Pana, for example "Design" or "Client X workshop". Only the Host creates, renames and deletes Groups and decides who is in them. A person can be in several Groups, or in none. A **Board** belongs to one Group at most. Everyone in that Group has access to the Board while they stay in it, with the **Role** the Board gives the Group ("can view" unless changed). A Group has no powers of its own and no managers. Redefined 10 Dec 2026: Group managers and Access requests are gone.
+A named set of people from **People** on the **Host**'s Pana, for example "Design" or "Client X workshop". Only the Host creates, renames and deletes Groups and decides who is in them. A person can be in several Groups, or in none. A **Board** belongs to one Group at most. Everyone in that Group has access to the Board while they stay in it, always as **Editor** ("can edit"; since 11 Dec 2026, Juan decided: there is no "can view" for a Group). A Group has no powers of its own and no managers. Redefined 10 Dec 2026: Group managers and Access requests are gone.
 _Avoid_: Team, space, workspace, folder, list, Section, and "group" for elements that move together (FigJam's "Group and ungroup", Phase 2: say "grouping elements")
 
 **Member**:
@@ -71,7 +71,7 @@ A person from **People** who has access to one given **Board**, with a **Role**:
 _Avoid_: Participant, collaborator (which means a person the Host shared Whiteboard with), user
 
 **Role**:
-What a **Member** may do on one **Board**: **Owner**, **Editor** ("can edit") or **Viewer** ("can view"). The Owner can always edit. A Board also gives its **Group** one Role, Viewer unless the Owner changes it. The same person can hold different Roles on different Boards.
+What a **Member** may do on one **Board**: **Owner**, **Editor** ("can edit") or **Viewer** ("can view"). The Owner can always edit. A Board gives its **Group** Editor, always. The same person can hold different Roles on different Boards.
 _Avoid_: Permission, access level
 
 **Owner**:

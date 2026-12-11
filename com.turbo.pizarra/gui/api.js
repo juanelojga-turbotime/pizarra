@@ -91,7 +91,7 @@ export function makeApi(trick, { setTimer = setTimeout, clearTimer = clearTimeou
     // The copy has "No group" (step 17): no group_id is sent.
     duplicateBoard: (boardId, name) => call('event', 'duplicate_board', { board_id: boardId, name }),
     // The board's Group and the Role it gives the Group (step 17). groupId empty:
-    // "No group". groupRole 'viewer' or 'editor'; empty keeps the stored one.
+    // "No group". A Group always gets "can edit", so groupRole is left empty.
     setBoardGroup: (boardId, groupId, groupRole = '') =>
       call('event', 'set_board_group', { board_id: boardId, group_id: str(groupId), group_role: str(groupRole) }),
     deleteBoard: (boardId) => call('event', 'delete_board', { board_id: boardId }),

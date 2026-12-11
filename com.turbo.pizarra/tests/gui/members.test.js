@@ -78,7 +78,7 @@ test('a typed name picks the only match, or the one whose whole name it is', () 
 import { makeT } from '../../gui/i18n.js';
 import { makeApi } from '../../gui/api.js';
 import {
-  accessRows, addHint, canChangeAccess, groupChange, groupLine, groupOptions, groupPeopleShown, groupRoleOptions,
+  accessRows, addHint, canChangeAccess, groupChange, groupLine, groupOptions, groupRoleOptions,
 } from '../../gui/ui/members.js';
 
 const en = makeT('en');
@@ -139,12 +139,6 @@ test('the Host is "you" when list_members says me: "admin"; a Host-owned board h
   assert.equal(rows[0].you, true);
 });
 
-test('the Group\'s people shown read-only leave out the Owner and the Host, and keep own rows marked (issue #185)', () => {
-  const shown = groupPeopleShown(reply(OLGA));
-  assert.deepEqual(shown.map((p) => [p.display_name, p.ownRole]), [['Ed', 'editor'], ['Gus', null]]);
-  assert.deepEqual(groupPeopleShown({ ...reply(OLGA), group: null }), []);
-});
-
 test('the Group picker: "No group" first, then every Group; the Role: can view or can edit', () => {
   const opts = groupOptions(en, [{ id: 'g2', name: 'ops' }, { id: 'g1', name: 'Design' }]);
   assert.deepEqual(opts.map((o) => o.label), ['No group', 'Design', 'ops']);
@@ -157,7 +151,7 @@ test('the Group picker: "No group" first, then every Group; the Role: can view o
 });
 
 test('read-only, the top says the Group and its Role in plain text', () => {
-  assert.equal(groupLine(en, { id: 'g1', name: 'Design', role: 'viewer' }), 'Group: Design · can view');
+  assert.equal(groupLine(en, { id: 'g1', name: 'Design', role: 'editor' }), 'Group: Design · can edit');
   assert.equal(groupLine(es, { id: 'g1', name: 'Design', role: 'editor' }), 'Grupo: Design · puede editar');
   assert.equal(groupLine(pt, null), 'Sem grupo');
   assert.equal(groupLine(en, null), 'No group');
@@ -165,11 +159,15 @@ test('read-only, the top says the Group and its Role in plain text', () => {
 
 test('the hint names the Host for everyone but the Host', () => {
   assert.equal(addHint(en, { isHost: false, hostName: 'Juan' }),
-    'Not here? Ask Juan to connect with them in Pana and share Whiteboard with them.');
-  assert.match(addHint(en, { isHost: false, hostName: '' }), /^Not here\? Ask the Host/);
-  assert.match(addHint(en, { isHost: true, hostName: 'Juan' }), /share button of this frame/);
-  assert.match(addHint(es, { isHost: false, hostName: 'Juan' }), /^¿No está\? Pide a Juan/);
-  assert.match(addHint(pt, { isHost: false, hostName: 'Juan' }), /^Não está aqui\? Peça a Juan/);
+    "Not here? Only people in Juan's Circle can be added. Ask Juan to connect with them in Pana and share Whiteboard with them.");
+  assert.equal(addHint(en, { isHost: false, hostName: '' }),
+    "Not here? Only people in the Host's Circle can be added. Ask the Host to connect with them in Pana and share Whiteboard with them.");
+  assert.equal(addHint(en, { isHost: true, hostName: 'Juan' }),
+    'Not here? Only people in your Circle can be added. Connect with them in Pana and share Whiteboard with them, then pick them here.');
+  assert.match(addHint(es, { isHost: true, hostName: 'Juan' }), /^¿No está\? Solo se puede agregar a personas de tu Círculo/);
+  assert.match(addHint(pt, { isHost: true, hostName: 'Juan' }), /^Não está aqui\? Só é possível adicionar pessoas do seu Círculo/);
+  assert.match(addHint(es, { isHost: false, hostName: 'Juan' }), /^¿No está\? Solo se puede agregar a personas del Círculo de Juan\. Pide a Juan/);
+  assert.match(addHint(pt, { isHost: false, hostName: 'Juan' }), /^Não está aqui\? Só é possível adicionar pessoas do Círculo de Juan\. Peça a Juan/);
 });
 
 test('the panel is "Who has access" in three languages, with no "Make owner"', () => {
@@ -185,34 +183,27 @@ test('the picker leaves out the Host, the Owner and own rows, but offers a Group
   assert.deepEqual(candidates(people, reply(OLGA).members, '').map((p) => p.display_name), ['Gus', 'Noa']);
 });
 
-test('set_board_group sends the board, the Group ("" for No group) and the Group\'s Role', async () => {
+test('set_board_group sends the board and the Group ("" for No group), with no Role', async () => {
   const sent = [];
   const trick = { query: async () => ({ ok: true }), sendEvent: async (name, input) => { sent.push([name, input]); return { ok: true, board: {} }; } };
   const api = makeApi(trick, { log: {} });
-  await api.setBoardGroup('B'.repeat(16), 'g1', 'editor');
-  await api.setBoardGroup('B'.repeat(16), '', 'viewer');
+  await api.setBoardGroup('B'.repeat(16), 'g1');
+  await api.setBoardGroup('B'.repeat(16), '');
   assert.deepEqual(sent, [
-    ['set_board_group', { board_id: 'B'.repeat(16), group_id: 'g1', group_role: 'editor' }],
-    ['set_board_group', { board_id: 'B'.repeat(16), group_id: '', group_role: 'viewer' }],
+    ['set_board_group', { board_id: 'B'.repeat(16), group_id: 'g1', group_role: '' }],
+    ['set_board_group', { board_id: 'B'.repeat(16), group_id: '', group_role: '' }],
   ]);
   assert.equal(typeof api.setOwner, 'undefined', 'no handover since 0.16.0');
 });
 
-// Issue #184, bug 3: another Group always starts at "can view", even when the
-// last Group had "can edit"; only the Role Selector gives "can edit".
-test('groupChange: another Group starts at can view', () => {
+// A Group always gets "can edit" (11 Dec 2026): a pick sends the Group only.
+test('groupChange: a new Group or No group, with its Toast; the same Group sends nothing', () => {
   const a = { id: 'GA', name: 'A', role: 'editor' };
-  assert.deepEqual(groupChange(a, { group: 'GB' }), { groupId: 'GB', groupRole: 'viewer', toast: 'members.groupSaved' });
-  assert.deepEqual(groupChange(null, { group: 'GB' }), { groupId: 'GB', groupRole: 'viewer', toast: 'members.groupSaved' });
-  assert.deepEqual(groupChange(a, { group: '' }), { groupId: '', groupRole: 'viewer', toast: 'members.groupSaved' });
+  assert.deepEqual(groupChange(a, { group: 'GB' }), { groupId: 'GB', toast: 'members.groupSaved' });
+  assert.deepEqual(groupChange(null, { group: 'GB' }), { groupId: 'GB', toast: 'members.groupSaved' });
+  assert.deepEqual(groupChange(a, { group: '' }), { groupId: '', toast: 'members.groupSaved' });
   assert.equal(groupChange(a, { group: 'GA' }), null);
   assert.equal(groupChange(null, { group: '' }), null);
-});
-
-test('groupChange: the Role Selector changes only the Role, with its own Toast', () => {
-  const a = { id: 'GA', name: 'A', role: 'viewer' };
-  assert.deepEqual(groupChange(a, { role: 'editor' }), { groupId: 'GA', groupRole: 'editor', toast: 'members.groupRoleSaved' });
-  assert.equal(groupChange(a, { role: 'viewer' }), null);
-  assert.equal(groupChange(null, { role: 'editor' }), null);
-  for (const t of [en, es, pt]) assert.notEqual(t('members.groupRoleSaved'), t('members.groupSaved'));
+  assert.equal(groupChange(a, { role: 'viewer' }), null, 'no Role pick any more');
+  for (const t of [en, es, pt]) assert.equal(t('members.groupRoleSaved'), 'members.groupRoleSaved');
 });

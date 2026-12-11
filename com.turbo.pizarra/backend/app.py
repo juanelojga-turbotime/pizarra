@@ -438,38 +438,36 @@ def create_board(caller):
                 group_exists(conn, group_id)
             board_id = db.new_id()
             # owner_email stays in step with owner_id, so 0.2.1 can still read it.
-            conn.execute("INSERT INTO boards (id, name, created_at, owner_id, owner_email, group_id) "
-                         "VALUES (?, ?, ?, ?, ?, ?)", (board_id, name, now, owner and owner["id"],
-                                                       owner and owner["email"], group_id))
+            conn.execute("INSERT INTO boards (id, name, created_at, owner_id, owner_email, group_id, "
+                         "group_role) VALUES (?, ?, ?, ?, ?, ?, 'editor')",
+                         (board_id, name, now, owner and owner["id"], owner and owner["email"], group_id))
         board = one_board(conn, caller, board_id)
     return {"board": board}
 
 
 def group_role_param():
-    """group_role as sent: "viewer", "editor", or None (empty: keep the stored one)."""
+    """group_role as sent: "" or "editor". A Group always gets "can edit" since
+    11 Dec 2026, so "viewer" is refused."""
     value = payload("group_role")
-    if value == "" or value is None:
-        return None
-    if value not in ("viewer", "editor"):
-        raise Fail("bad_input", "group_role must be viewer or editor.")
-    return value
+    if value not in ("", None, "editor"):
+        raise Fail("bad_input", "A Group always gets can edit: group_role must be editor or empty.")
 
 
 def set_board_group(caller):
-    """Sets the board's Group ("No group" when empty) and the Role it gives the
-    Group. Owner of the board. Applies on everyone's next call. Safe to repeat."""
+    """Sets the board's Group ("No group" when empty). The Group always gets
+    "can edit". Owner of the board. Applies on everyone's next call. Safe to repeat."""
     board_id = board_id_of(payload("board_id"))
     if os.environ.get("TRICK_PAYLOAD_GROUP_ID") is None:
         raise Fail("bad_input", "group_id is missing.")
     group_id = group_id_param() or None
-    group_role = group_role_param()
+    group_role_param()
     with db.Opened() as conn:
         need(board_role(conn, caller, board_id), "owner")
         with db.Write(conn):
             if group_id is not None:
                 group_exists(conn, group_id)
-            conn.execute("UPDATE boards SET group_id = ?, group_role = COALESCE(?, group_role) WHERE id = ?",
-                         (group_id, group_role, board_id))
+            conn.execute("UPDATE boards SET group_id = ?, group_role = 'editor' WHERE id = ?",
+                         (group_id, board_id))
         board = one_board(conn, caller, board_id)
     return {"board": board}
 
@@ -596,8 +594,9 @@ def duplicate_board(caller):
             new_id = db.new_id()
             count = conn.execute("SELECT COUNT(*) FROM elements WHERE board_id = ? AND deleted = 0",
                                  (board_id,)).fetchone()[0]
-            conn.execute("INSERT INTO boards (id, name, created_at, version, element_count, owner_id, owner_email) "
-                         "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            # A Group always gets "can edit", so the copy stores editor too.
+            conn.execute("INSERT INTO boards (id, name, created_at, version, element_count, owner_id, owner_email, "
+                         "group_role) VALUES (?, ?, ?, ?, ?, ?, ?, 'editor')",
                          (new_id, name, now, 1 if count else 0, count, owner and owner["id"],
                           owner and owner["email"]))
             conn.execute("INSERT INTO elements (board_id, id, type, data, z, version, updated_by, via, "
