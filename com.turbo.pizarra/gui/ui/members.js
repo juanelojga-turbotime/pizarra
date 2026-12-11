@@ -220,8 +220,11 @@ export function openMembers({ t, api, board, role, phone = false, onLeave, onRol
   const isHost = () => data?.me === 'admin';
   const body = h('div', { className: 'members' });
   let changed = false;
+  let closed = false;
+  // Closed by an error (leave or fail), onLeave or onRoleChanged already
+  // reloads, so onClose is not called a second time.
   const panel = openPanel({ title: t('members.title'), body, t, form: false, width: 560,
-    onClose: () => onClose?.(changed) });
+    onClose: () => { closed = true; if (!gone) onClose?.(changed); } });
   let data = null;
   let groups = [];
   let people = [];
@@ -296,8 +299,13 @@ export function openMembers({ t, api, board, role, phone = false, onLeave, onRol
             await api.setMember(board.id, m.id, m.role);
           } catch (err) {
             fail(err);
+            if (!closed) await load();
+            return;
           }
-          await load();
+          // Undo after the panel closed: tell the board list, which would
+          // still show the row as removed.
+          if (closed) onClose?.(true);
+          else await load();
         } });
         await load();
       } catch (err) {
