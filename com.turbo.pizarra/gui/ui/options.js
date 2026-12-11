@@ -97,7 +97,19 @@ export function cellPicks({ t, popups, el, keys, onCellStyle, scope = { kind: 'c
       'aria-label': label },
     h('span', { className: `board-options__dot board-swatch--${current || 'none'} board-cell--${current || 'none'}` }), label);
     popups.tip(b, label);
-    popups.menu(b, colorEntries(t, kind, current), (v) => onCellStyle(kind === 'fill' ? { fill: v } : { color: v === 'auto' ? null : v }, scope));
+    // A palette of round swatches, like the sticky colours (Juan, 11 Dec 2026):
+    // the names live in the tooltip and aria-label, the current one is ringed.
+    const values = kind === 'fill' ? ['none', ...CELL_FILLS] : ['auto', ...CELL_INKS];
+    const panel = h('div', { className: 'board-swatches board-cell-palette', role: 'group', 'aria-label': label, popover: 'auto' });
+    const apply = (v) => { panel.hidePopover?.(); onCellStyle(kind === 'fill' ? { fill: v } : { color: v === 'auto' ? null : v }, scope); };
+    for (const v of values) {
+      const name = t(`cell.${kind}.${v}`);
+      const sw = h('button', { type: 'button', className: `board-swatch board-swatch--${v} board-cell--${v}`, 'aria-label': name,
+        'aria-pressed': String(v === current), onClick: () => apply(v) });
+      panel.append(sw);
+      popups.tip(sw, name);
+    }
+    popups.panel(b, panel);
     return b;
   };
   return [pick('fill', sharedStyle(el, keys, 'fill', 'none'), t('cell.fillLabel')),

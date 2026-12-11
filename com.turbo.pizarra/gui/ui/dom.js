@@ -51,6 +51,22 @@ export function popupBag() {
       if (api && api.el) { items.push(api.el); holdTipWhileMenuHides(el, api.el); }
       return api;
     },
+    // A popover of custom content under a trigger (the table colour palettes).
+    panel(el, layer) {
+      document.body.append(layer); items.push(layer);
+      el.setAttribute('aria-haspopup', 'true');
+      layer.addEventListener('toggle', (e) => el.setAttribute('aria-expanded', String(e.newState === 'open')));
+      el.addEventListener('click', () => {
+        if (layer.matches(':popover-open')) { layer.hidePopover(); return; }
+        layer.showPopover();
+        const r = el.getBoundingClientRect();
+        const w = layer.offsetWidth;
+        layer.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, r.left))}px`;
+        layer.style.top = `${r.bottom + 6}px`;
+        layer.querySelector('[aria-pressed="true"]')?.focus();
+      });
+      return layer;
+    },
     clear() { for (const el of items) el.remove(); items = []; },
   };
 }

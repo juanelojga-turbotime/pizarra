@@ -476,3 +476,13 @@ html:not(:has(body.screen-board)) { scrollbar-gutter: stable; }
 /* Votar: keep its grey fill, one clean border, no stacked shadows. */
 .board-bottom .board-vote-button { box-shadow: none; }
 .board-bottom .board-vote-button .pana-button, .board-bottom .board-vote-button > button { box-shadow: none; border: none; background: transparent; }
+
+/* Table Fill and Text colour palettes (Juan, 11 Dec 2026): round swatches in
+   a popover card, like the sticky colours; "none" crossed, "auto" split. */
+.board-cell-palette[popover] {
+  position: fixed; inset: auto; margin: 0; flex-wrap: wrap; gap: 4px; max-width: 176px;
+  padding: var(--pana-space-2); background: var(--pana-color-background-surface);
+  border: 1px solid var(--pana-color-border); border-radius: var(--pana-radius-12); box-shadow: var(--pana-shadow-high);
+}
+.board-cell-palette:popover-open { display: flex; }
+.board-cell-palette .board-cell--auto { background: linear-gradient(135deg, var(--pana-color-text-primary) 50%, var(--pana-color-background-surface) 50%); }
