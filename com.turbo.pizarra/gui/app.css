@@ -424,3 +424,49 @@ html:not(:has(body.screen-board)) { scrollbar-gutter: stable; }
 .board-cell--paper { --_tint: var(--pana-color-background-surface); }
 .board-cell--muted { --_tint: var(--pana-color-background-secondary); }
 .board-cell--auto { --_tint: linear-gradient(135deg, var(--pana-color-text-primary) 50%, var(--pana-color-background-surface) 50%); background: var(--_tint); }
+
+/* ---- Juan's solid toolbar (2026-12-10, restored on 0.16.6) ---------------- */
+/* Every floating control bar is an opaque surface card, so a section passing
+   behind never shows through (toolbar, undo, Votar, zoom, help). */
+.board-bottom .pana-button-group, .board-bottom .board-vote-button {
+  background: var(--pana-color-background-surface); border: 1px solid var(--pana-color-border);
+  border-radius: var(--pana-radius-control); box-shadow: var(--pana-shadow-low);
+  opacity: 1; backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+/* No floating UI is translucent: header, options bars, tips, menus. */
+.board-top .pana-button, .board-top button, .board-top .pana-selector,
+.board-options, .board-section-name, .board-tip, .board-vote-bar__main > .pana-banner,
+.board-zoom.pana-button-group, .pana-popover, .pana-menu, .pana-infotip__content, [role="menu"], [role="listbox"] {
+  background: var(--pana-color-background-surface); opacity: 1;
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+.board-top .pana-button, .board-top button, .board-options, .board-section-name, .board-tip,
+.pana-popover, .pana-menu, [role="menu"], [role="listbox"] {
+  border: 1px solid var(--pana-color-border); box-shadow: var(--pana-shadow-low);
+}
+.board-top .board-who .board-who__avatar, .board-top button.board-who__avatar { border: none; box-shadow: none; }
+/* Votar, zoom and the header buttons keep their grey but solid.
+   #E3E3E0 = the neutral 10% tint flattened over the board background. */
+.board-bottom .board-vote-button, .board-zoom, .board-zoom .pana-button,
+.board-top .pana-button, .board-top button {
+  --pana-button-secondary-bg: light-dark(#E3E3E0, #3A3631);
+  --pana-color-neutral: light-dark(#E3E3E0, #3A3631);
+}
+.board-bottom .board-vote-button, .board-bottom .board-zoom.pana-button-group { background: light-dark(#E3E3E0, #3A3631); }
+/* Tools and undo/redo are solid WHITE. */
+.board-tools > .pana-button-group { background-color: var(--pana-color-background-surface); }
+.board-tools > .pana-button-group > * {
+  --pana-button-ghost-bg: var(--pana-color-background-surface);
+  --pana-button-secondary-bg: var(--pana-color-background-surface);
+  --pana-color-neutral: var(--pana-color-background-surface);
+}
+/* Controls never fade when a section edge passes under them. */
+.board-yield { opacity: 1; pointer-events: auto !important; }
+/* Tools as centred as possible: when zoom no longer fits in its half, the
+   tools slide left only as much as needed; zoom goes up a row only at
+   phone width (rule above). */
+@media (min-width: 601px) {
+  .board-bottom__row { grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr); column-gap: var(--pana-space-2); }
+  .board-bottom__row > span:first-child { display: block; }
+  .board-bottom__row > .board-tools { justify-self: center; }
+}
