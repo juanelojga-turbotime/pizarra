@@ -750,6 +750,7 @@ As built in step 11 (`core/readtext.py`, 8 Dec 2026): the answer is `board` (`id
 | `delete_group` | `group_id` | the Host only | In one write transaction: sets `group_id` to null on every board of the Group, Trash included (their `group_role` is left as it was, proposed), deletes its `group_people` rows and the Group. Allowed at any time. The boards keep their Owner and their own rows; the Group's people lose the access that came only through it, on their next call. Answers `ok` and `boards`, how many boards lost the Group (the GUI shows that count before it asks, from `list_groups`). `not_found` for an unknown id. |
 | `add_group_person` | `group_id`, `person_ids` (a JSON list), `circle_keys` (a JSON list) | the Host only | Puts people in the Group: each person id must be in `people` (`not_in_people`, and nothing is added); each Circle key is found in the Host's Circle as `add_circle_member` does it (`not_in_circle`, `circle_unavailable`) and the person is added to `people` first (`source: circle`). Either list may be empty (`[]` or an empty string). Someone already in it is left as they are, so it is safe to repeat. They get the board's `group_role` on every board of the Group on their next call. At most 200 people per Group (`limit_reached`). Answers `group`. |
 | `remove_group_person` | `group_id`, `person_id` | the Host only | Takes the person out of the Group (`not_in_group` when they are not in it). Only the access that came through the Group goes: the boards they own (in that Group or not) stay theirs, and their own `members` rows stay. Answers `group`. Before 0.16.0 the boards they owned in the Group went to the Host; not any more. |
+| `update_timer` | `board_id`, `action`, `revision` (integer), `minutes` (integer) | viewer | Controls the shared board timer. |
 | `start_vote` | `board_id`, `prompt`, `votes_each` (integer), `minutes` (integer; 0 for no time limit) | editor | Starts a round (section 10, "Voting"). |
 | `end_vote` | `board_id` | the round's starter, or owner | Ends the running round. |
 | `vote` | `board_id`, `element_id`, `delta` (integer, 1 or -1), `via` | viewer | Adds or takes back one of the caller's votes. |
@@ -761,6 +762,12 @@ As built in step 11 (`core/readtext.py`, 8 Dec 2026): the answer is `board` (`id
 - Board names and prompts are trimmed and must not be empty.
 - PNG export happens in the browser. It has no call.
 - There are no template calls in the MVP. A Pana makes a retro or a brainstorm through `sync`, following the recipes in `SKILL.md`.
+
+### Shared board timer (#200)
+
+Migration 012 adds one `board_timers` row per board that has used a timer. A running timer stores a deadline in Unix seconds, a paused timer stores the remaining seconds and an ended timer keeps only its revision. Expiry needs no write. Deleting the board permanently removes the row. A duplicate starts idle.
+
+Every `pull`, `sync` and `update_timer` returns `timer` with `revision` (initially 0), `status` (idle, running, paused or finished) and `seconds` remaining. A Member can send `start` (1 to 60 minutes), `pause`, `resume`, `add` (one minute, capped at 60 remaining) or `end`. Send 0 minutes for actions other than start. Inside one write transaction the server checks access, status and revision. A successful action advances only the timer revision and returns `applied: true`. A stale or inapplicable action returns the current timer and `applied: false`. Voting and editing run independently.
 
 ### Voting
 

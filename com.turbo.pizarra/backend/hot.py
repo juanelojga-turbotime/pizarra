@@ -13,7 +13,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from core import changes, db, limits, pananame, place, presence, votes  # noqa: E402
+from core import changes, db, limits, pananame, place, presence, timers, votes  # noqa: E402
 from core.caller import admin_name, board_role, is_host, me, need, read_caller  # noqa: E402
 from core.errors import Fail, internal  # noqa: E402
 from core.inputs import board_id_of, loads, param, payload, version_of  # noqa: E402
@@ -60,7 +60,7 @@ def read_changes(conn, board_id, since, version, floor):
     return out, False
 
 
-def answer(role, version, changed, reload_, files, caller, vote=None):
+def answer(role, version, changed, reload_, files, caller, vote, timer):
     """`me` and `holding` are the caller's own id and fresh holds, with their
     first-held times, so the browser can tell whose hold came first."""
     return {"version": version, "role": role, "changes": changed,
@@ -68,7 +68,7 @@ def answer(role, version, changed, reload_, files, caller, vote=None):
             "me": caller["id"], "holding": presence.own(files, caller["id"]),
             "my_color": presence.color_for(files, caller["id"]),
             "pana_names": presence.pana_names(files),
-            "vote": vote, "reload": reload_}
+            "vote": vote, "timer": timer, "reload": reload_}
 
 
 def pull(caller):
@@ -86,9 +86,10 @@ def pull(caller):
             version, floor = board_versions(conn, board_id)
             changed, reload_ = read_changes(conn, board_id, since, version, floor)
             vote = votes.state(conn, board_id, caller, role)
+            timer = timers.state(conn, board_id)
         finally:
             conn.execute("COMMIT")
-    return answer(role, version, changed, reload_, presence.read_mine(board_id, caller["id"]), caller, vote)
+    return answer(role, version, changed, reload_, presence.read_mine(board_id, caller["id"]), caller, vote, timer)
 
 
 def parse_changes(raw):
@@ -157,12 +158,13 @@ def sync(caller):
                              (version, count, board_id))
             changed, reload_ = read_changes(conn, board_id, since, version, floor)
             vote = votes.state(conn, board_id, caller, role)
+            timer = timers.state(conn, board_id)
         if given is not None and given["via"] == "pana":
             # A Pana holds what it changed for HOLD_SECONDS, so others see it working.
             presence.write(board_id, caller["id"], name, given,
                            holding_override=list(dict.fromkeys(board.changed)),
                            pana_name=pananame.own(caller), email=email_of(conn, caller))
-    out = answer(role, version, changed, reload_, presence.read_mine(board_id, caller["id"]), caller, vote)
+    out = answer(role, version, changed, reload_, presence.read_mine(board_id, caller["id"]), caller, vote, timer)
     written = set(board.created)
     out.update({"refused": refused,
                 "ids": {ref: eid for ref, eid in ready.refs.items() if eid in written},

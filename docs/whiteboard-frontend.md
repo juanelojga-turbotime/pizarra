@@ -400,6 +400,12 @@ Elements that arrive in a pull with `via: "pana"`, and that this browser had not
 - Lock and unlock: Ctrl or Cmd plus Shift plus L. Duplicate: Ctrl or Cmd plus D. Undo: Ctrl or Cmd plus Z. Redo: Ctrl or Cmd plus Shift plus Z, or Ctrl plus Y. Copy and paste: Ctrl or Cmd plus C and V. Fit: Shift plus 1. Shortcuts panel: "?".
 - As built in step 12: the table (`SHORTCUTS` in `ui/help.js`) gives the toolbar its tool letters and fills the panel. The other keys stay bound where steps 3 to 8 put them (`ui/board.js`, `tools/select.js`, `tools/table.js`); a test (`tests/gui/finishing.test.js`) checks that each of them is a row of the table.
 
+### Shared board timer (#200)
+
+The Timer button beside Members opens a Pana Popover with a minutes field (default 3). During a countdown, the button shows the time and opens Pause or Resume, +1 min and End. Phone users and Viewers have the same controls. The timer stays in the header during a vote. The voting clock has its own deadline below it.
+
+`ui/timer.js` uses the remaining seconds from each board reply and a local monotonic deadline. Older revisions are ignored. The last ten seconds use the warning colour. At zero the button says “Time is up” and opens the start form again. Closing the board clears local updates.
+
 ### Voting mode
 
 - **Starting.** The Vote button opens a Dialog (BottomSheet when narrow): a TextInput for the prompt, a NumberInput for votes each (3, from 1 to 20), a Switch "Time limit", on by default, with a NumberInput for the minutes beside it (3, from 1 to 60). Turning the Switch off hides the minutes; turning it on again brings back the last value (#169; before, a "No time limit" Switch left the minutes editable). "Start" sends `start_vote` with `minutes` (0 when the Switch is off). Shown to everyone who can edit.

@@ -760,7 +760,7 @@ These are planned after the MVP. Each is described briefly. Details will be sett
 
 | Feature | What it will do |
 |---|---|
-| Shared timer | One countdown that everyone on the board sees, not tied to a vote, with pause and "add a minute". A voting round's time limit moved to the MVP on 8 Dec 2026 (6.14). |
+| Shared timer | One countdown per board (#200). Any Member, including Viewers and people on phones, can start it for 1 to 60 minutes (default 3), pause, resume, add a minute up to 60 minutes left, or end it. The header shows the time left, then “Time is up” until the next start. A voting round has its own independent time limit (6.14). |
 | Stamps | Small marks on anything: thumbs up, thumbs down, star, question mark, check, your initial. |
 | Emoji stamps | Any emoji as a stamp, plus recent ones. |
 | Vote with any stamp | Voters choose which stamp marks their votes. |

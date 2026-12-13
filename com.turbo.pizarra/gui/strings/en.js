@@ -422,6 +422,17 @@ export default {
   'table.lastCol': "A table needs at least one column.",
 
   // Voting (step 10)
+  'timer.button': "Timer",
+  'timer.title': "Board timer",
+  'timer.minutes': "Minutes",
+  'timer.start': "Start timer",
+  'timer.pause': "Pause",
+  'timer.resume': "Resume",
+  'timer.add': "+1 min",
+  'timer.end': "End",
+  'timer.paused': "{time} · Paused",
+  'timer.changed': "The timer changed. Check the latest time and try again.",
+
   'vote.button': "Vote",
   'vote.running': "A vote is running. Click to vote.",
   'vote.title': "Start a vote",

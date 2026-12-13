@@ -132,6 +132,9 @@ export function makeApi(trick, { setTimer = setTimeout, clearTimer = clearTimeou
     removeGroupPerson: (groupId, personId) =>
       call('event', 'remove_group_person', { group_id: groupId, person_id: personId }),
 
+    updateTimer: (boardId, action, revision, minutes = 0) =>
+      call('event', 'update_timer', { board_id: boardId, action, revision, minutes }),
+
     // Voting (backend section 10, "Voting"). Each answers the caller's `vote` object.
     // A person's click never sends via "pana": Panas do not vote.
     startVote: (boardId, prompt, votesEach, minutes) =>
