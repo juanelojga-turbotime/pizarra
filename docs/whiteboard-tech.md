@@ -309,7 +309,7 @@ The full rights table is in `whiteboard-product.md`, section 3.
 | `add_person` | email, display_name | the person; adds someone from the Circle (the email comes from `read_circle`); safe to repeat; the Host only |
 | `set_person` | person_id, display_name | the person; updates the name (an empty name keeps the stored one); the Host only |
 | `set_admin` | person_id, admin | the person; marks or unmarks an Admin; the Host only |
-| `list_groups` (query) | none | every Group: id, name, people count, boards count (Trash included, for the delete warning) and its people (person id, name), for the avatar group and the Group's people in "Who has access"; anyone |
+| `list_groups` (query) | none | every Group: id, name, people count, boards count (Trash included, for the delete warning) and its people (person id, name), for the Group menu and the preview of changes to Group access; anyone |
 | `create_group` | name | the Group; the Host only |
 | `rename_group` | group_id, name | the Group; the Host only |
 | `delete_group` | group_id | ok, and how many boards lost the Group; their `group_id` becomes null, Trash included; the Host only |
@@ -321,6 +321,7 @@ The full rights table is in `whiteboard-product.md`, section 3.
 | `get_language` (query) | none | lang, or null when none is saved (0.15.5, #135) |
 | `housekeeping` | none | what it removed; the Host only, called by a weekly routine |
 
+- In Share (#199), the client groups `list_members` by person id. The Owner comes first. Skip the separate Host row. Direct rows precede Group members and take precedence over them. Search covers all rows. Direct access starts open, Group access closed, with five people per preview. Group rows omit the individual Role control. Using Add for a Group member creates a direct row with `set_member`. Removing it with `remove_member` restores any inherited access. The panel compares Group membership before confirming `set_board_group` inline. The server still decides access on every call.
 - Every call except `pull` and the read-only queries is an event; `list_boards`, `get_board`, `read_board_text`, `list_members`, `list_people`, `read_circle`, `list_trash` and `overview` are queries, and so are `list_groups`, `get_thumbnails` and `get_language`. `list_boards` also writes a little: it adds a Collaborator to `people` on their first visit.
 - `read_circle` calls the Circle trick's `get_circle` query on the host, over HTTP on the same machine (`pana-platform.md`, section 3). It is not documented for tricks, so a failure answers `circle_unavailable` and People still fills on first visits. `list_people` reads the Circle the same way for everyone's picker, and shows emails only to the Host.
 - Lists and objects as inputs (`changes`, `presence`) are one `string` field holding JSON. Query inputs are strings; numbers are parsed in the handler. See section 5, "Field types".

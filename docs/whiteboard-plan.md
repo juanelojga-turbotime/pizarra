@@ -500,10 +500,10 @@ Added on 10 Dec 2026, after the second FigJam design review with Camila, Adolfo 
 Added on 10 Dec 2026 from the UAT of 0.16.0 on the staging host (issue #185; report `docs/uat/uat-2026-12-10.md`, "Usability ideas"). Seven small changes that make people, access and Groups clearer. It comes after the UAT bug fixes (issue #184), which touch the same files, and before the pilot. It does not open a new minor version: CI raises the patch number after the merge, as for any pull request (proposed).
 
 - **Back end.** `list_people` gives the Host each person's `owned`, the boards they own, Trash included (`whiteboard-backend.md`, section 10; `whiteboard-tech.md`, section 7). `list_groups` already answers each Group's `boards`. No new call.
-- **Front end.** `ui/members.js`: a Group member with a row of their own stays in the Group's list with "own row: can edit"; the Add Toast says their own Role replaces the Group's; removing a row has Undo in the Toast, with no AlertDialog; `openMembers` also opens from the board card. `ui/list.js`: "Who has access" in the card's menu for the Owner, the Host and Admins, not on a phone. `ui/people.js`: "Remove from Whiteboard" says how many boards move to the Host. `ui/groups.js`: "2 people · 4 boards" per Group, "Add 2" in "Add people", and a new Group opens at once with "Add people" focused. Strings in English, Spanish and Portuguese (`whiteboard-frontend.md`, sections 15 and 18).
+- **Front end.** `ui/members.js`: the direct Role takes precedence (see #199 below). Removing a row has Undo in the Toast, with no AlertDialog; `openMembers` also opens from the board card. `ui/list.js`: "Who has access" in the card's menu for the Owner, the Host and Admins, not on a phone. `ui/people.js`: "Remove from Whiteboard" says how many boards move to the Host. `ui/groups.js`: "2 people · 4 boards" per Group, "Add 2" in "Add people", and a new Group opens at once with "Add people" focused. Strings in English, Spanish and Portuguese (`whiteboard-frontend.md`, sections 15 and 18).
 - **Product features.** Who has access, People, Groups and the board list (6.7).
 - **Done when.**
-  - In "Who has access", a Group member who gets a row of their own still shows in the Group's list with "own row: …", and the Toast says their own Role replaces the Group's.
+  - A person with both a direct Role and Group access appears once under Direct access. The row explains which Role applies (#199).
   - Removing a person's row shows a Toast with Undo; Undo gives the row back with the same Role. No Dialog opens on top of "Who has access".
   - "Remove from Whiteboard" says "They own 3 boards; you become their Owner." (and the forms for 1 and 0), and the number equals what `remove_person` answers, Trash included. A back-end test covers `owned`, and that only the Host gets it.
   - The Groups list shows "{n} people · {b} boards" per Group, with the same b as the delete warning.
@@ -514,6 +514,11 @@ Added on 10 Dec 2026 from the UAT of 0.16.0 on the staging host (issue #185; rep
   - The product, frontend, backend and tech docs agree with what was built.
 - **Rollback.** Nothing is stored: `owned` is a count, and older GUIs ignore the field.
 - **Merged:** not yet.
+
+### Board sharing (#199, 0.16.x)
+
+- **Scope.** Update “Who has access” (6.7) in all three languages. This replaces step 17's avatar preview and step 17b's proposed duplicate row. Keep the existing access rules and events.
+- **Done when.** The Owner comes first. Direct access starts open and Group access starts closed. Each section can collapse, preview five people or show all. Search finds people in a closed section. Adding a person, changing a Role and confirming a Group change all stay in one panel. A direct Role wins and Undo restores it after removal. Check large and small boards, a narrow screen and read-only access.
 
 ### Voting review fixes (#169, 0.16.x, S)
 
@@ -556,7 +561,7 @@ From `whiteboard-product.md`, section 6. A feature added there needs a row here.
 | 6.6 | Section; section colour; lock and unlock | 6 |
 | 6.7 | Live changes; who is here; selection lock; autosave | 3 |
 | 6.7 | People colours (ten colours from the email, one per person on a board; a Pana's light shade) | #135 (0.15.5) |
-| 6.7 | Board list; Who has access (the members panel) | 2, roles and the People picker brought in line in 3, Groups added in 15, redesigned in 17 (filter, New board Group picker, the board's Group and its Role); 17b (own row shown in the Group's list, Undo on remove, "Who has access" from the card menu) |
+| 6.7 | Board list and Who has access | 2, 3, 15, 17 (roles and Groups), 17b (Undo and card menu), #199 (inline sharing, direct and Group access, search and previews) |
 | 6.7 | People (the Host's dialog: Admins, Remove from Whiteboard) | 3; Groups in 15; Host only in 17; the board count in Remove from Whiteboard in 17b |
 | 3, 6.7 | Admins (marked by the Host; manage every board) | 15, part 7; narrowed in 17 |
 | 3 | Host, Collaborators, one Owner for good, removing a person gives their boards to the Host | 17 |

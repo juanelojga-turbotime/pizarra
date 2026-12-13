@@ -57,11 +57,10 @@ const clickJs = (js) => evalJs(`(${js}).click(), true`);
 const byText = (sel, text) => `[...document.querySelectorAll(${JSON.stringify(sel)})].find(e => e.textContent.trim() === ${JSON.stringify(text)})`;
 const fill = (sel, value) => evalJs(`(() => { const i = ${q(sel)}; i.value = ${JSON.stringify(value)}; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
 const submit = (sel) => evalJs(`(${q(sel)}).requestSubmit(), true`);
-// Picks `label` in the Selector whose combobox is `combo` (JS): opens it, then
-// clicks the visible option, until the combobox shows the label.
+// Pick a filter in the board list Dropdown.
 const pick = (combo, label) => until(`(() => { const c = ${combo};
   if (c.textContent.trim() === ${JSON.stringify(label)}) return true;
-  const o = [...document.querySelectorAll('[role=option]')].find(e => e.textContent.trim() === ${JSON.stringify(label)} && e.checkVisibility());
+  const o = [...document.querySelectorAll('[role=menuitemradio]')].find(e => e.textContent.trim() === ${JSON.stringify(label)} && e.checkVisibility());
   if (o) o.click(); else c.click();
   return false; })()`);
 const newButton = q('.list-actions .pana-button--primary');
@@ -123,12 +122,9 @@ try {
   click('dialog[open] .people-groups');
   await until(q('dialog[open] .groups-new'));
   click('dialog[open] .groups-new');
-  await until(q('dialog[open] .groups-name-form input'));
-  fill('dialog[open] .groups-name-form input', 'Design');
-  submit('dialog[open] .groups-name-form');
-  const designRow = `[...document.querySelectorAll('dialog[open] .groups-row')].find(r => r.querySelector('.pana-list__title').textContent === 'Design')`;
-  await until(designRow);
-  clickJs(designRow);
+  await until(q('dialog[open] .steps-name-form input'));
+  fill('dialog[open] .steps-name-form input', 'Design');
+  submit('dialog[open] .steps-name-form');
   await until(q('dialog[open] .groups-add'));
   click('dialog[open] .groups-add');
   const tick = (name) => `[...document.querySelectorAll('dialog[open] .pana-checkbox-input')].find(r => r.querySelector('.pana-checkbox-input__label').textContent === ${JSON.stringify(name)})?.querySelector('input')`;
@@ -137,9 +133,9 @@ try {
   click('dialog[open] .groups-add-picked');
   await until(`${rowWith(ana)} && ${rowWith(ben)} && ${q('dialog[open] .groups-add')}`);
   assert.equal(evalJs(`!!${rowWith(cy)}`), false, 'only Ana and Ben are in Design');
-  clickJs(byText('dialog[open] .people-back', 'Groups'));
+  click('dialog[open] .panel-back');
   await until(q('dialog[open] .groups-new'));
-  clickJs(byText('dialog[open] .people-back', 'People'));
+  click('dialog[open] .panel-back');
   await until(`${rowWith(cy)} && ${q('dialog[open] .people-groups')}`);
   // Every row has its own menu: take the one Cy's button controls.
   clickJs(`[...document.getElementById(${rowWith(cy)}.querySelector('button[aria-label^="More for"]').getAttribute('aria-controls'))
@@ -167,14 +163,28 @@ try {
   assert.equal((await boardOf(ANA, "Ana's plan")).group_id, null, 'a new board has no Group');
   assert.equal(await boardOf(BEN, "Ana's plan"), undefined, 'Ben does not see it yet');
   clickJs(membersButton());
-  await until(q('dialog[open] .members-group__pickers [role=combobox]'));
-  assert.equal(evalJs(`${q('dialog[open] .members-group__pickers [role=combobox]')}.textContent.trim()`), 'No group');
-  await pick(q('dialog[open] .members-group__pickers [role=combobox]'), 'Design');
-  // The Group's avatars appear beside it; no Group's Role picker and no list of its people.
-  await until(q('dialog[open] .members-group__avatars'));
-  assert.equal(evalJs(`document.querySelectorAll('dialog[open] .members-group__pickers [role=combobox]').length`), 1,
-    'no Group\'s Role picker: a Group always gets can edit');
-  assert.equal(evalJs(`!!${q('dialog[open] .members-group__people')}`), false, 'no list of the Group\'s people');
+  const groupButton = 'dialog[open] .members-group';
+  const groupToggle = 'dialog[open] [data-section=group] .members-toggle';
+  const directToggle = 'dialog[open] [data-section=direct] .members-toggle';
+  await until(q(groupButton));
+  click(groupButton);
+  await until(menuItem('Design'));
+  clickJs(menuItem('Design'));
+  await until(q('dialog[open] .members-confirm .pana-button--primary'));
+  assert.equal(evalJs("document.querySelectorAll('dialog[open]').length"), 1);
+  click('dialog[open] .members-confirm .pana-button--primary');
+  await until(`${q(groupButton)}?.textContent.trim() === 'Design'`);
+  assert.equal(evalJs(`${q(directToggle)}.ariaExpanded`), 'true');
+  assert.equal(evalJs(`${q(groupToggle)}.ariaExpanded`), 'false');
+  assert.equal(evalJs(`!!${rowWith(ben)}`), false);
+  fill('dialog[open] .members > .pana-typeahead input', ben);
+  await until(rowWith(ben));
+  assert.equal(evalJs(`!!${rowWith(ben)}.querySelector('button, .members-fixed')`), false, 'no per-person Group role in search');
+  fill('dialog[open] .members > .pana-typeahead input', '');
+  assert.equal(evalJs(`${q(groupToggle)}.ariaExpanded`), 'false');
+  click(groupToggle);
+  await until(rowWith(ben));
+  assert.equal(evalJs("document.querySelectorAll('dialog[open] .members-row').length"), 2, 'Owner appears only once');
   ab('press', 'Escape');
   const shared = await boardOf(ANA, "Ana's plan");
   assert.deepEqual([shared.group_name, shared.group_role], ['Design', 'editor']);
@@ -200,7 +210,7 @@ try {
     assert.equal(evalJs(undoHidden), false, `${lang}: an editor has undo`);
     clickJs(membersButton(lang));
     await until(q('dialog[open] .members-group__line'));
-    assert.equal(evalJs(`${q('dialog[open] h2')}.textContent`), T(lang, 'members.title'));
+    assert.equal(evalJs(`${q('dialog[open] h2')}.textContent`), T(lang, 'members.title', { board: "Ana's plan" }));
     assert.equal(evalJs(`${q('dialog[open] .members-group__line')}.textContent`),
       T(lang, 'members.groupLine', { group: 'Design', role: T(lang, 'members.groupEdit') }), `${lang}: the Group line`);
     assert.equal(evalJs(`!!${q('dialog[open] .members-add')} || !!${q('dialog[open] [role=combobox]')}`), false, `${lang}: read-only`);
@@ -215,13 +225,21 @@ try {
   clickJs(membersButton());
   await until(q('dialog[open] .members-add'));
   fill('dialog[open] .members-pick input', ben);
-  const addRole = q('dialog[open] .members-add .members-role [role=combobox]');
+  const addRole = q('dialog[open] .members-add [aria-checked=true]');
   assert.equal(evalJs(`${addRole}.textContent.trim()`), T('en', 'members.groupEdit'), '"can edit" by default');
-  await pick(addRole, T('en', 'members.groupView'));
+  click('dialog[open] .members-add [data-value=viewer]');
   submit('dialog[open] .members-add');
-  // Ben's row among the own rows, with a Role Selector.
-  await until(`${rowWith(ben)}?.querySelector('[role=combobox]')`);
-  assert.equal(evalJs(`${rowWith(ben)}.querySelector('[role=combobox]').textContent.trim()`), T('en', 'members.groupView'));
+  await until(`${rowWith(ben)}?.querySelector('.members-role')`);
+  assert.equal(evalJs(`${rowWith(ben)}.querySelector('.members-role').textContent.trim()`), T('en', 'members.groupView'));
+  assert.ok(evalJs(`${rowWith(ben)}.textContent.includes("Also in Design")`));
+  click(groupToggle);
+  assert.equal(evalJs("document.querySelectorAll('dialog[open] .members-row').length"), 2, 'no duplicate in the Group');
+  clickJs(`${rowWith(ben)}.querySelector('.members-role')`);
+  clickJs(menuItem('Use Design access (can edit)'));
+  await until(`${rowWith(ben)} && !${rowWith(ben)}.querySelector('button, .members-fixed')`);
+  assert.equal((await boardOf(BEN, "Ana's plan")).via, 'group');
+  clickJs(byText('dialog[open] .pana-banner button', 'Undo'));
+  await until(`${rowWith(ben)}?.querySelector('.members-role')?.textContent.trim() === 'can view'`);
   ab('press', 'Escape');
   const ownRow = await boardOf(BEN, "Ana's plan");
   assert.deepEqual([ownRow.role, ownRow.via], ['viewer', 'row']);
@@ -254,9 +272,9 @@ try {
   assert.equal(evalJs(undoHidden), false, 'an Admin edits');
   clickJs(membersButton());
   await until(q('dialog[open] .members-add'));
-  assert.equal(evalJs(`${q('dialog[open] .members-group__pickers [role=combobox]')}.textContent.trim()`), 'Design', 'an Admin can change the Group');
+  assert.equal(evalJs(`${q(groupButton)}.textContent.trim()`), 'Design', 'an Admin can change the Group');
   assert.equal(evalJs(`!!${rowWith(`${cy} (you)`)}`), false, 'Cy is not added to the board');
-  assert.equal(evalJs(`${rowWith(ben)}.querySelector('[role=combobox]')?.textContent.trim()`), T('en', 'members.groupView'), 'an Admin can change rows');
+  assert.equal(evalJs(`${rowWith(ben)}.querySelector('.members-role')?.textContent.trim()`), T('en', 'members.groupView'), 'an Admin can change rows');
   ab('press', 'Escape');
   console.log('ok 5: an Admin sees the board without being added, gets an editable "Who has access", and has no People');
 
@@ -279,7 +297,7 @@ try {
   evalJs(`${card("Ana's plan")}.querySelector('.pana-card__target').click(), true`);
   await until(`${q('.board-loading')}.hidden && ${q('.board-name--phone')}`);
   assert.equal(evalJs(`${q('.board-title .pana-badge')}.textContent`), T('pt', 'phone.viewOnly'));
-  assert.equal(evalJs(`!!${q('.board-tools')} || !!${q('.board-top__end button.pana-button')}`), false, 'no tools and no Members on a phone');
+  assert.equal(evalJs(`!!${q('.board-tools')} || !!${membersButton('pt')}`), false, 'no tools and no Members on a phone');
   assert.equal(evalJs(`!!${q('.board-phone-hint')}`), true);
   await as(BEN, 'event', 'set_language', { lang: '' });
   ab('set', 'viewport', '1280', '800');
