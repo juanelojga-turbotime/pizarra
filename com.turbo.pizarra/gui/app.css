@@ -115,6 +115,11 @@ body {
   gap: var(--pana-space-2); padding-bottom: var(--pana-space-4); border-bottom: var(--pana-border-width) solid var(--pana-color-border);
 }
 .members-add .pana-segmented { background-color: var(--pana-color-background-secondary); }
+.members-add .members-selected { grid-column: 1/-1; margin: 0; overflow-wrap: anywhere; }
+.members-pick .pana-typeahead__option { flex-shrink: 0; }
+.members-pick .pana-typeahead__option-text > *,
+.members-pick .pana-typeahead__empty,
+.members-panel .pana-banner__description { white-space: normal; overflow-wrap: anywhere; }
 .members :is(.pana-typeahead, .members-controls) { flex-shrink: 0; min-width: 0; }
 .members > .pana-typeahead { margin-block: var(--pana-space-3) var(--pana-space-1); }
 .members:not(:has(.members-add)) > .pana-typeahead { margin-top: 0; }

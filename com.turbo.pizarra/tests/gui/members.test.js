@@ -1,5 +1,4 @@
-// The members picker (whiteboard-frontend.md, section 15): people are found by
-// name and named by their person id; the email plays no part.
+// Share identifies people by email. Events still target person ids or Circle keys.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { candidates, circleRow, fold, typedPick } from '../../gui/ui/members.js';
@@ -22,9 +21,24 @@ test('the search is by name, any case', () => {
   assert.deepEqual(candidates(people, members, '  moRE ').map((p) => p.id), ['CyAAAAAAAAAAAAAA']);
 });
 
-test('an email is not searched', () => {
-  const withEmail = people.map((p) => ({ ...p, email: `${p.display_name.split(' ')[0].toLowerCase()}@example.com` }));
-  assert.deepEqual(candidates(withEmail, members, 'example.com'), []);
+test('same name in People and the Circle needs a choice, a unique match or an exact address', () => {
+  const person = { ...people[0], email: 'dana@example.com' };
+  const other = { key: '0123456789abcdef', display_name: person.display_name, email: 'ana@example.com' };
+  const find = (q) => candidates([person], members, q, [other]);
+  assert.deepEqual(find('ANA TORRES').map((p) => p.email), [person.email, other.email]);
+  assert.equal(typedPick(find('Ana Torres'), 'Ana Torres'), null);
+  assert.equal(typedPick(find('example.com'), 'example.com'), null);
+  assert.equal(typedPick(find(' DaNa@ '), ' DaNa@ '), person);
+  assert.deepEqual(typedPick(find(' ANA@example.COM '), ' ANA@example.COM '), circleRow(other));
+  assert.deepEqual(candidates([person], [{ id: 'other', email: other.email }], other.email), [],
+    'an exact address already on the board cannot select a longer address');
+  assert.equal(typedPick([person], '  '), null);
+});
+
+test('an address keeps its accents and plus tag, even when the Circle has no name', () => {
+  const entry = { key: '0123456789abcdef', email: 'josé+work@example.com', display_name: '' };
+  assert.equal(candidates([], [], 'jose+', [entry]).length, 0);
+  assert.equal(candidates([], [], 'JOSÉ+WORK', [entry])[0].key, entry.key);
 });
 
 test('the search ignores accents, both ways (issue #18)', () => {
@@ -158,6 +172,18 @@ test('five people per preview, independent toggles and search across hidden rows
   assert.equal(group().rows.length, 5);
   state.reveal('direct', 9);
   assert.equal(direct().open, true);
+});
+
+test('access search distinguishes identical names by address even inside a closed Group', () => {
+  const rows = [{ member: { display_name: 'José', email: 'one@example.com' } },
+    { member: { display_name: 'José', email: 'two@example.com' } }];
+  const state = listState();
+  state.search('jose');
+  assert.equal(state.section('group', rows).count, 2);
+  state.search(' TWO@ ');
+  assert.deepEqual(state.section('group', rows).rows, [rows[1]]);
+  state.search('');
+  assert.equal(state.section('group', rows).open, false);
 });
 
 test('changing or unlinking a Group counts only people who depend on that Group', () => {

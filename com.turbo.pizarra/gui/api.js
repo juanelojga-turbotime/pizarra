@@ -83,6 +83,7 @@ export function makeApi(trick, { setTimer = setTimeout, clearTimer = clearTimeou
     // For Panas (SKILL.md); the GUI does not use it, but every call has a wrapper.
     readBoardText: (boardId) => call('query', 'read_board_text', { board_id: str(boardId) }),
     listMembers: (boardId) => call('query', 'list_members', { board_id: str(boardId) }),
+    listShareCandidates: (boardId) => call('query', 'list_share_candidates', { board_id: str(boardId) }),
     listPeople: () => call('query', 'list_people', {}),
     readCircle: () => call('query', 'read_circle', {}),
     // group_id empty: "No group" (step 17). Any Group may be picked.
@@ -107,10 +108,9 @@ export function makeApi(trick, { setTimer = setTimeout, clearTimer = clearTimeou
     setMyName: (displayName) => call('event', 'set_my_name', { display_name: displayName }),
     getLanguage: () => call('query', 'get_language', {}),
     setLanguage: (lang) => call('event', 'set_language', { lang: str(lang) }),
-    // People are named by their Whiteboard person id. The email travels only in
-    // add_person, from the Circle to the handler: nobody types it.
+    // Share displays emails. Access events still use person ids and Circle keys.
     setMember: (boardId, personId, role) => call('event', 'set_member', { board_id: boardId, person_id: personId, role }),
-    // A Circle person named by the opaque key list_people gave: joins People and the board at once.
+    // A Circle key from list_share_candidates adds someone to People and the board at once.
     addCircleMember: (boardId, circleKey, role) =>
       call('event', 'add_circle_member', { board_id: boardId, circle_key: circleKey, role }),
     removeMember: (boardId, personId) => call('event', 'remove_member', { board_id: boardId, person_id: personId }),

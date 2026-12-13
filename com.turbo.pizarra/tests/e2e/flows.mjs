@@ -159,22 +159,14 @@ try {
   }
   async function openMembers() {
     await until(`${q('.board-loading')}.hidden && ${q('.board-top__end button')}`);
-    click('.board-top__end button');
+    await clickWhen(byText('.board-top__end button', 'Members'));
     await until(q('dialog[open] .members-list'));
   }
-  // Pick a person by name: the members panel shows and searches names only.
-  async function addPerson(name, role) {
-    fill('dialog[open] .members-pick input', name);
-    if (role === 'Viewer') {
-      // Open the role Selector and pick Viewer, trying again while its list renders.
-      await until(`(() => { const c = ${q('dialog[open] .members-add .members-role [role=combobox]')};
-        if (c.textContent.trim() === 'Viewer') return true;
-        const o = ${byText('dialog[open] [role=option]', 'Viewer')};
-        if (o) o.click(); else c.click();
-        return false; })()`);
-    }
+  async function addPerson(email, role) {
+    fill('dialog[open] .members-pick input', email);
+    if (role === 'Viewer') click('dialog[open] .members-add [data-value=viewer]');
     submit('dialog[open] .members-add');
-    await until(rowWith(name));
+    await until(rowWith(email));
   }
 
   // 1. Boot, empty list, the admin's name, create a board, open it. English strings.
@@ -236,23 +228,18 @@ try {
   await until(`${q('.board-name')} && ${q('.board-name')}.textContent === 'Retro draft'`);
   const boardId = evalJs("new URLSearchParams(location.search).get('board')");
   await openMembers();
-  assert.equal(evalJs(`[...document.querySelectorAll('dialog[open] .members-row .pana-badge')].map(e => e.textContent).join(',')`), 'Admin,Owner');
-  await addPerson('Ana', 'Editor');
-  await addPerson('Ben', 'Viewer');
-  // Dana is only in the host's Circle: offered as such, and added in one step.
+  assert.equal(evalJs(`${q('dialog[open] .members-fixed')}.textContent`), 'Owner');
+  await addPerson('ana@example.com', 'Editor');
+  await addPerson('ben@example.com', 'Viewer');
+  // Dana is only in the Host's Circle. Search by name and verify her email.
   fill('dialog[open] .members-pick input', 'dana velez');
-  await until(`(${q('dialog[open] .pana-typeahead__list')}?.textContent || '').includes("Dana Vélez")
-    && ${q('dialog[open] .pana-typeahead__list')}.textContent.includes("From the admin's Circle")`);
-  await addPerson('Dana Vélez', 'Editor');
-  const rows = `[...document.querySelectorAll('dialog[open] .members-row')].map(r => r.querySelector('.pana-list__title').textContent + ':' + (r.querySelector('[role=combobox]')?.textContent.trim() || r.querySelector('.pana-badge').textContent)).join(',')`;
-  try {
-    await until(`${rows} === 'Juan:Admin,Mia (you):Owner,Ana:Editor,Ben:Viewer,Dana Vélez:Editor'`, 5000);
-    assert.equal(evalJs(`document.querySelector('dialog[open]').textContent.includes('@')`), false,
-      'the members panel shows no email');
-  } catch (err) {
-    console.log('members rows:', evalJs(rows), evalJs(`[...document.querySelectorAll('.pana-toast')].map(t => t.textContent).join('|')`));
-    throw err;
-  }
+  await until(`${q('dialog[open] .pana-typeahead__list')}?.textContent.includes("From the Host's Circle")`);
+  assert.equal(evalJs(`${q('dialog[open] .pana-typeahead__option-text > :first-child')}.textContent`), 'dana@example.com');
+  await addPerson('dana@example.com', 'Editor');
+  const rows = `[...document.querySelectorAll('dialog[open] .members-row')].map(r => [
+    r.querySelector('.pana-list__title').textContent, r.querySelector('.members-role, .members-fixed').textContent.trim()])`;
+  assert.deepEqual(evalJs(rows), [['mia@example.com (you)', 'Owner'], ['ana@example.com', 'can edit'],
+    ['ben@example.com', 'can view'], ['dana@example.com', 'can edit']]);
   click('dialog[open] [data-dialog-close]');
   await until(`!${q('dialog[open]')}`);
   click('.board-menu');
@@ -292,8 +279,9 @@ try {
   // 7. Mia removes Ben; his link stops working.
   ab('open', `${base}?as=mia@example.com&board=${boardId}`);
   await openMembers();
-  await clickWhen(`${rowWith('Ben')}?.querySelector('button[aria-label^="Remove"]')`);
-  await toastSeen('Ben was removed.');
+  await clickWhen(`${rowWith('ben@example.com')}?.querySelector('.members-role')`);
+  await clickWhen(`[...document.querySelectorAll('[role=menuitem]')].find(e => e.checkVisibility() && e.textContent.trim() === 'Remove access')`);
+  await until(`${q('dialog[open] .pana-banner')}?.textContent.includes('ben@example.com was removed.')`);
   ab('open', `${base}?as=ben@example.com&board=${boardId}`);
   await toastSeen('This board is not available to you.');
   console.log('ok flow 7: a removed member can no longer open the board');
@@ -548,7 +536,7 @@ try {
   await untilIn(ab2, `JSON.stringify(${textBox}?.text) === ${JSON.stringify(JSON.stringify(want))}`, 5000);
   // Ben, as a viewer, opens the link with a click.
   await openMembers();
-  await addPerson('Ben', 'Viewer');
+  await addPerson('ben@example.com', 'Viewer');
   click('dialog[open] [data-dialog-close]');
   ab2('open', `${base}?as=ben@example.com&board=${boardId}`);
   await untilIn(ab2, `${boardReady} && whiteboardDebug.role() === 'viewer' && ${textBox}`);

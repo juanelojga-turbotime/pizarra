@@ -28,10 +28,11 @@ const data = {
 };
 
 test('1. adding a person in the board\'s Group says their own Role replaces the Group\'s', () => {
-  assert.equal(addedMessage(en, data, { id: GUS }, 'Gus'), "Gus was added. Their own Role replaces the Group's.");
-  assert.equal(addedMessage(en, data, { id: NEW }, 'Nia'), 'Nia was added.');
-  assert.equal(addedMessage(en, { ...data, group: null }, { id: GUS }, 'Gus'), 'Gus was added.');
-  assert.equal(addedMessage(en, data, { key: 'abc', fromCircle: true }, 'Cy'), 'Cy was added.');
+  const gus = { id: GUS, display_name: 'Gus', email: 'gus@example.com' };
+  assert.equal(addedMessage(en, data, gus), "gus@example.com was added. Their own Role replaces the Group's.");
+  assert.equal(addedMessage(en, data, { id: NEW, display_name: 'Nia' }), 'Nia was added.');
+  assert.equal(addedMessage(en, { ...data, group: null }, gus), 'gus@example.com was added.');
+  assert.equal(addedMessage(en, data, { key: 'abc', fromCircle: true, email: 'cy@example.com' }), 'cy@example.com was added.');
 });
 
 test('3. "Remove from Whiteboard" says how many boards move to the Host', () => {

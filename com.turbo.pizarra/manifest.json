@@ -267,6 +267,13 @@
       "handler": "scripts/run.sh",
       "returns": "object"
     },
+    "list_share_candidates": {
+      "params": {
+        "board_id": "string"
+      },
+      "handler": "scripts/run.sh",
+      "returns": "object"
+    },
     "list_people": {
       "params": {},
       "handler": "scripts/run.sh",
