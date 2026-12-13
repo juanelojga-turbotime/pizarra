@@ -97,24 +97,66 @@ body {
 /* ---- Panels ---- */
 .panel-form > * + * { margin-top: var(--pana-space-4); }
 
-/* ---- Members (mockup Members.dc.html) ---- */
-.members > * + * { margin-top: var(--pana-space-5); }
+/* ---- Members, People and Groups ---- */
 .members-loading { display: flex; justify-content: center; padding: var(--pana-space-6); }
 .members-heading { display: flex; align-items: center; gap: var(--pana-space-2); margin: 0 0 var(--pana-space-3); font-size: var(--pana-font-size-body); }
-.members-add { display: grid; grid-template-columns: 1fr auto auto; gap: var(--pana-space-3); align-items: end; }
-/* Both labels on one line, both controls on one baseline (issue #184, item 12). */
-.members-add > .pana-field { align-self: stretch; justify-content: space-between; }
-@media (max-width: 600px) { .members-add { grid-template-columns: 1fr; } }
 .members-row .pana-list__content { min-width: 0; }
 .members-row__end { display: flex; align-items: center; gap: var(--pana-space-2); }
-.members-role .pana-selector { min-width: 112px; }
-.members-pick { width: 100%; }
 .members-hint { margin: var(--pana-space-2) 0 0; color: var(--pana-color-text-secondary); font-size: var(--pana-font-size-secondary); }
 .members-hint--top { margin: 0 0 var(--pana-space-3); }
-/* "Who has access": the board's Group, under "Add a person" (step 17; no Role since 11 Dec 2026). */
-.members-group__pickers { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pana-space-3); }
-.members-group__line { margin: 0; color: var(--pana-color-text-secondary); }
-.members-group__avatars { margin-left: auto; }
+/* The fields stay above a single scrollable list, including on a phone. */
+.pana-dialog.panel-fixed.members-panel { --pana-dialog-max-height: 90dvh; height: min(90dvh, 900px); }
+.members-panel :is(.pana-dialog__content, .pana-bottom-sheet__body) { display: flex; flex-direction: column; overflow: hidden; }
+.members-panel .pana-dialog__content { padding-bottom: var(--pana-space-4); }
+.members-panel .pana-dialog__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.members { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.members-add {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center;
+  gap: var(--pana-space-2); padding-bottom: var(--pana-space-4); border-bottom: var(--pana-border-width) solid var(--pana-color-border);
+}
+.members-add .pana-segmented { background-color: var(--pana-color-background-secondary); }
+.members :is(.pana-typeahead, .members-controls) { flex-shrink: 0; min-width: 0; }
+.members > .pana-typeahead { margin-block: var(--pana-space-3) var(--pana-space-1); }
+.members:not(:has(.members-add)) > .pana-typeahead { margin-top: 0; }
+.members .pana-typeahead__input { width: 0; }
+.members .pana-typeahead__input::-webkit-search-cancel-button { display: none; }
+.members-roster { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scroll-padding-top: 52px; scrollbar-width: thin; }
+.members-roster > .pana-card { margin-top: var(--pana-space-2); }
+.members-section {
+  display: flex; align-items: center; gap: var(--pana-space-2); justify-content: space-between;
+  position: sticky; top: 0; z-index: 1; padding-block: var(--pana-space-2); background-color: var(--pana-color-background-muted);
+}
+.members-section h3 { margin: 0; }
+.members-section .members-toggle { padding-inline: var(--pana-space-1); font-weight: var(--pana-font-weight-semibold); }
+.members-toggle[aria-expanded=false] > svg { transform: rotate(-90deg); }
+.members-group, .members-group__line { min-width: 0; max-width: 50%; overflow-wrap: anywhere; }
+.members-group span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.members-group__line, .members-fixed { color: var(--pana-color-text-secondary); }
+.members-fixed { padding-inline-end: var(--pana-space-3); font-size: var(--pana-font-size-body); }
+.members-roster .members-row {
+  min-height: 42px; padding: var(--pana-space-1) var(--pana-space-3); gap: var(--pana-space-3);
+}
+.members-roster .pana-avatar { --pana-avatar-size: var(--pana-space-7); }
+.members-roster .members-row:has(.pana-list__description) { padding-block: var(--pana-space-2); }
+.members-roster :is(.pana-list__title, .pana-list__description) { white-space: normal; overflow-wrap: anywhere; }
+.members-roster .members-more { padding: var(--pana-space-1); }
+.members-more button { width: 100%; }
+.members-more button[aria-expanded=true] svg { transform: rotate(180deg); }
+.members-recent { background: var(--pana-tint-green); }
+.members-confirm { margin-bottom: var(--pana-space-2); overflow-wrap: anywhere; }
+.members-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: var(--pana-space-2); margin-top: var(--pana-space-4); }
+@media (max-width: 599px) {
+  .members-add { grid-template-columns: minmax(0, 1fr) auto; }
+  .members-pick { grid-column: 1/-1; }
+  .members-section { flex-wrap: wrap; }
+  .members-group, .members-group__line { max-width: 100%; }
+  .members-roster .members-row { padding-inline: var(--pana-space-1); gap: var(--pana-space-2); }
+  .members-row .members-role { padding-inline: var(--pana-space-1); }
+}
+@media (max-height: 480px) {
+  .members-panel :is(.pana-dialog__content, .pana-bottom-sheet__body) { display: block; overflow: auto; }
+  .members-roster { overflow: visible; }
+}
 .groups-row__people { display: flex; align-items: center; gap: var(--pana-space-2); }
 .panel-text { margin: 0; color: var(--pana-color-text-secondary); }
 .list-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; align-self: center; }

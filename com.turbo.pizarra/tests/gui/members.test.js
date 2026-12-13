@@ -2,7 +2,7 @@
 // name and named by their person id; the email plays no part.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { candidates, circleRow, fold, pickMessage, typedPick } from '../../gui/ui/members.js';
+import { candidates, circleRow, fold, typedPick } from '../../gui/ui/members.js';
 
 const people = [
   { id: 'AnaAAAAAAAAAAAAA', display_name: 'Ana Torres', joined: true },
@@ -35,13 +35,6 @@ test('the search ignores accents, both ways (issue #18)', () => {
   assert.equal(fold('Łukasz Søren Straße'), 'lukasz soren strasse');
 });
 
-test('"no one matches" only when nobody in the People list matches, members included', () => {
-  assert.equal(pickMessage(people, 'Ben Ruiz'), 'members.pickSomeone', 'Ben is on the board, but in the list');
-  assert.equal(pickMessage(people, 'Zoe'), 'members.noMatch');
-  assert.equal(pickMessage(people, '  '), 'members.pickSomeone');
-  assert.equal(pickMessage(people, 'ana'), 'members.pickSomeone');
-});
-
 const circle = [{ key: '0123456789abcdef', display_name: 'Camila Vargas' }, { key: 'fedcba9876543210', display_name: 'Carla Araújo' }];
 
 test('Circle people come after the People list, marked and keyed', () => {
@@ -58,11 +51,6 @@ test('Circle people are searched by name, ignoring accents', () => {
   assert.deepEqual(candidates(people, members, 'Camila', []), [], 'without the Circle, nobody');
 });
 
-test('"no one matches" looks in the Circle too', () => {
-  assert.equal(pickMessage(people, 'Camila', circle), 'members.pickSomeone');
-  assert.equal(pickMessage(people, 'Camila'), 'members.noMatch');
-});
-
 test('a typed name picks the only match, or the one whose whole name it is', () => {
   const list = [...people, circleRow({ key: 'aaaaaaaaaaaaaaaa', display_name: 'Dana Vélez' })];
   const find = (q) => typedPick(candidates(list, members, q), q)?.display_name ?? null;
@@ -71,6 +59,9 @@ test('a typed name picks the only match, or the one whose whole name it is', () 
   assert.equal(find('ana'), null, 'Ana Torres and Dana Vélez both match, neither exactly');
   assert.equal(find('dana velez'), 'Dana Vélez');
   assert.equal(find(''), null);
+  assert.equal(find('Ben Ruiz'), null, 'already on the board');
+  assert.equal(find('Zoe'), null, 'absent from People and the Circle');
+  assert.equal(typedPick(circle, 'Camila Vargas').key, circle[0].key);
 });
 
 // ---- "Who has access" (step 17), from fake list_members replies ----
@@ -78,7 +69,7 @@ test('a typed name picks the only match, or the one whose whole name it is', () 
 import { makeT } from '../../gui/i18n.js';
 import { makeApi } from '../../gui/api.js';
 import {
-  accessRows, addHint, canChangeAccess, groupChange, groupLine, groupOptions, groupRoleOptions,
+  accessRows, listState, groupImpact, addHint, canChangeAccess, groupChange, groupLine, groupOptions, groupRoleOptions,
 } from '../../gui/ui/members.js';
 
 const en = makeT('en');
@@ -99,7 +90,7 @@ const reply = (me) => ({
     { host: false, owner: false, id: ED, display_name: 'Ed', role: 'editor', joined: true, color: 'green' },
     { host: false, owner: false, id: VI, display_name: 'Vi', role: 'viewer', joined: false, color: 'teal' },
   ],
-  group: { id: 'g1', name: 'Design', role: 'viewer', people: [
+  group: { id: 'g1', name: 'Design', role: 'editor', people: [
     { id: OLGA, display_name: 'Olga', joined: true, own_row: false, color: 'red' },
     { id: ED, display_name: 'Ed', joined: true, own_row: true, color: 'green' },
     { id: GUS, display_name: 'Gus', joined: false, own_row: false, color: 'olive' },
@@ -114,29 +105,67 @@ test('who may change access: the Owner, the Host and Admins, never on a phone', 
   for (const role of ['editor', 'viewer', 'group_manager', undefined]) assert.equal(canChangeAccess(role), false, role);
 });
 
-test('for the Owner: the Host row, the Owner row, then own rows with a Selector and remove', () => {
-  const rows = accessRows(reply(OLGA), { canChange: canChangeAccess('owner') });
-  assert.deepEqual(rows.map((r) => r.kind), ['host', 'owner', 'row', 'row']);
-  assert.deepEqual(rows.map((r) => [r.selector, r.remove]), [[false, false], [false, false], [true, true], [true, true]]);
-  assert.equal(rows[1].you, true, 'the Owner is "you"');
+test('the Owner comes first, direct roles override the Group, and each person appears once', () => {
+  const rows = accessRows(reply(OLGA), { canChange: true });
+  assert.deepEqual(Object.values(rows).flat().map((r) => r.member.id), [OLGA, ED, VI, GUS]);
+  assert.equal(rows.owner[0].you, true);
+  assert.equal(rows.owner[0].editable, false);
+  assert.deepEqual(rows.direct.map((r) => [r.inGroup, r.remove]), [[true, true], [false, true]]);
+  assert.equal(rows.group[0].member.role, 'editor');
+  assert.equal(rows.group[0].editable, false);
+  assert.ok(rows.direct.every((r) => r.editable));
+  assert.equal(rows.group[0].remove, false);
 });
 
-test('for an Editor: the same rows, read-only, and never a remove button on their own row', () => {
-  const rows = accessRows(reply(ED), { canChange: canChangeAccess('editor') });
-  assert.deepEqual(rows.map((r) => r.kind), ['host', 'owner', 'row', 'row']);
-  assert.ok(rows.every((r) => !r.selector && !r.remove));
-  assert.equal(rows[2].you, true);
-  // Even someone who can change it never removes themself.
-  const own = accessRows({ ...reply(ED) }, { canChange: true })[2];
-  assert.deepEqual([own.selector, own.remove], [true, false]);
+test('an Editor sees read-only rows and nobody can remove their own access', () => {
+  const rows = accessRows(reply(ED));
+  assert.ok(Object.values(rows).flat().every((r) => !r.editable && !r.remove));
+  assert.equal(rows.direct[0].you, true);
+  const own = accessRows(reply(ED), { canChange: true }).direct[0];
+  assert.deepEqual([own.editable, own.remove], [true, false]);
 });
 
-test('the Host is "you" when list_members says me: "admin"; a Host-owned board has no second row', () => {
+test('a Host who owns the board appears once as Owner', () => {
   const data = reply('admin');
   data.members = [{ ...data.members[0], owner: true }, ...data.members.slice(2)];
-  const rows = accessRows(data, { canChange: true });
-  assert.deepEqual(rows.map((r) => r.kind), ['host', 'row', 'row']);
-  assert.equal(rows[0].you, true);
+  const rows = accessRows({ ...data, group: null }, { canChange: true });
+  assert.deepEqual(rows.owner.map((r) => [r.member.display_name, r.you]), [['Juan', true]]);
+  assert.equal(rows.group.length, 0);
+});
+
+test('five people per preview, independent toggles and search across hidden rows', () => {
+  const entries = Array.from({ length: 65 }, (_, i) => ({ member: { display_name: 'García ' + i } }));
+  const state = listState();
+  const direct = () => state.section('direct', entries.slice(0, 13));
+  const group = () => state.section('group', entries);
+  assert.deepEqual([direct().open, direct().rows.length, direct().count], [true, 5, 13]);
+  assert.equal(group().open, false);
+  assert.equal(state.section('direct', entries.slice(0, 5)).more, false);
+  state.toggle('direct', 'all');
+  assert.equal(direct().rows.length, 13);
+  state.toggle('direct', 'open');
+  state.search('  garcia 64  ');
+  assert.equal(direct().hidden, true);
+  assert.equal(group().open, true);
+  assert.deepEqual(group().rows, [entries[64]]);
+  state.search('');
+  assert.deepEqual([direct().open, direct().all, group().open], [false, true, false]);
+  state.toggle('group', 'open');
+  assert.equal(group().rows.length, 5);
+  state.toggle('group', 'all');
+  assert.equal(group().rows.length, 65);
+  state.toggle('group', 'all');
+  assert.equal(group().rows.length, 5);
+  state.reveal('direct', 9);
+  assert.equal(direct().open, true);
+});
+
+test('changing or unlinking a Group counts only people who depend on that Group', () => {
+  const data = reply(OLGA);
+  const next = { people: [{ id: OLGA }, { id: VI }, { id: 'new' }] };
+  assert.deepEqual(groupImpact(data, next), { gain: [{ id: 'new' }], lose: [data.group.people[2]] });
+  assert.deepEqual(groupImpact(data, null), { gain: [], lose: [data.group.people[2]] });
+  assert.deepEqual(groupImpact(data, data.group), { gain: [], lose: [] });
 });
 
 test('the Group picker: "No group" first, then every Group; the Role: can view or can edit', () => {
@@ -170,10 +199,10 @@ test('the hint names the Host for everyone but the Host', () => {
   assert.match(addHint(pt, { isHost: false, hostName: 'Juan' }), /^Não está aqui\? Só é possível adicionar pessoas do Círculo de Juan\. Peça a Juan/);
 });
 
-test('the panel is "Who has access to this board" in three languages, with no "Make owner"', () => {
-  assert.equal(en('members.title'), 'Who has access to this board');
-  assert.equal(es('members.title'), 'Quién tiene acceso a este tablero');
-  assert.equal(pt('members.title'), 'Quem tem acesso a este quadro');
+test('Share names the board in all three languages', () => {
+  assert.equal(en('members.title', { board: 'Plan' }), 'Share “Plan”');
+  assert.equal(es('members.title', { board: 'Plan' }), 'Compartir «Plan»');
+  assert.equal(pt('members.title', { board: 'Plan' }), 'Compartilhar “Plan”');
   for (const tr of [en, es, pt]) assert.equal(tr('members.makeOwner'), 'members.makeOwner');
 });
 
