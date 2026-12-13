@@ -288,13 +288,18 @@ class WhoHasAccessTest(AccessCase):
         self.assertEqual([(m["display_name"], m["role"], m["host"], m["owner"]) for m in r["members"]],
                          [("", "host", True, False), ("Mia", "owner", False, True),
                           ("Ben", "editor", False, False), ("Eve", "editor", False, False)])
-        self.assertEqual(set(r["members"][1]), {"host", "owner", "id", "display_name", "role", "joined", "color"})
+        self.assertEqual(set(r["members"][1]), {"host", "owner", "id", "email", "display_name", "role", "joined", "color"})
         self.assertEqual((r["group"]["id"], r["group"]["name"], r["group"]["role"]), (self.design, "Design", "editor"))
         self.assertEqual([(p["display_name"], p["own_row"]) for p in r["group"]["people"]],
                          [("Ana", False), ("Ben", True)])
-        self.assertEqual(set(r["group"]["people"][0]), {"id", "display_name", "joined", "own_row", "color"})
+        self.assertEqual(set(r["group"]["people"][0]), {"id", "email", "display_name", "joined", "own_row", "color"})
         self.assertEqual(r["me"], self.pid("ana"))
-        self.assertNotIn("@example.com", json.dumps(r), "no email")
+        for who in (ANA, ADA):
+            reply = self.members(who)
+            self.assertEqual([m.get("email") for m in reply["members"]],
+                             [None, "mia@example.com", "ben@example.com", "eve@example.com"])
+            self.assertEqual([p["email"] for p in reply["group"]["people"]], ["ana@example.com", "ben@example.com"])
+            self.assertNotIn("ada@example.com", json.dumps(reply), "no row from Admin powers alone")
 
     def test_no_group_and_a_host_owned_board(self):
         self.ok(self.set_group(""))

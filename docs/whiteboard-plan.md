@@ -520,6 +520,11 @@ Added on 10 Dec 2026 from the UAT of 0.16.0 on the staging host (issue #185; rep
 - **Scope.** Update “Who has access” (6.7) in all three languages. This replaces step 17's avatar preview and step 17b's proposed duplicate row. Keep the existing access rules and events.
 - **Done when.** The Owner comes first. Direct access starts open and Group access starts closed. Each section can collapse, preview five people or show all. Search finds people in a closed section. Adding a person, changing a Role and confirming a Group change all stay in one panel. A direct Role wins and Undo restores it after removal. Check large and small boards, a narrow screen and read-only access.
 
+### Email in Share (#198, 0.16.x)
+
+- **Scope.** Share (6.7) shows Member emails with names underneath. The Host, Admins and the board Owner also see People and Circle emails through `list_share_candidates`. This replaces the names-only display from #14 and #21. Pana identity and access events stay the same.
+- **Done when.** Two people with the same name can be found and selected by email from either entry point. Check Roles, Group previews, removal and Undo, long addresses, a missing Circle, read-only access and the Host without an email. Verify the permission table and all three languages.
+
 ### Voting review fixes (#169, 0.16.x, S)
 
 Agreed on 10 Dec 2026, from Camila's second design review ("FigJam Take 2") and Juan's decisions in a question-by-question session. One pull request. Not a numbered step: it changes features of steps 10 and 14 and of #135.
@@ -561,7 +566,7 @@ From `whiteboard-product.md`, section 6. A feature added there needs a row here.
 | 6.6 | Section; section colour; lock and unlock | 6 |
 | 6.7 | Live changes; who is here; selection lock; autosave | 3 |
 | 6.7 | People colours (ten colours from the email, one per person on a board; a Pana's light shade) | #135 (0.15.5) |
-| 6.7 | Board list and Who has access | 2, 3, 15, 17 (roles and Groups), 17b (Undo and card menu), #199 (inline sharing, direct and Group access, search and previews) |
+| 6.7 | Board list and Who has access | 2, 3, 15, 17 (roles and Groups), 17b (Undo and card menu), #199 (inline sharing, direct and Group access, search and previews), #198 (email in Share) |
 | 6.7 | People (the Host's dialog: Admins, Remove from Whiteboard) | 3; Groups in 15; Host only in 17; the board count in Remove from Whiteboard in 17b |
 | 3, 6.7 | Admins (marked by the Host; manage every board) | 15, part 7; narrowed in 17 |
 | 3 | Host, Collaborators, one Owner for good, removing a person gives their boards to the Host | 17 |

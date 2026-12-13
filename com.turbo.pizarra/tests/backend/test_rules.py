@@ -96,6 +96,7 @@ class BoardCase(TrickCase):
             "sync": lambda: ev("sync", {"board_id": b, "since_version": 0, "changes": "[]",
                                         "presence": ""}),
             "list_members": lambda: self.call("list_members", params={"board_id": b}, **who),
+            "list_share_candidates": lambda: self.call("list_share_candidates", params={"board_id": b}, **who),
             "list_people": lambda: self.call("list_people", **who),
             "read_circle": lambda: self.call("read_circle", **who),
             "overview": lambda: self.call("overview", **who),
@@ -176,6 +177,7 @@ class MinimumRoleTest(BoardCase):
         "read_board_text": VIEWER,
         "pull":           VIEWER,
         "list_members":   VIEWER,
+        "list_share_candidates": OWNER,
         "sync":           EDITOR,
         "save_thumbnail": EDITOR,
         "update_timer":   VIEWER,
@@ -572,7 +574,7 @@ class TrashAndMissingTest(BoardCase):
         with self.db() as conn:
             conn.execute("UPDATE boards SET deleted_at = 1")
         for who in ({}, MIA, ANA, BEN):
-            for name in ("get_board", "list_members", "rename_board", "set_member", "remove_member",
+            for name in ("get_board", "list_members", "list_share_candidates", "rename_board", "set_member", "remove_member",
                          "set_board_group"):
                 if name not in ("get_board", "list_members") and who in (ANA, BEN):
                     continue
@@ -693,6 +695,30 @@ class CircleInPickerTest(BoardCase):
     def people(self, who):
         return self.ok(self.call("list_people", extra_env=self.env, **who))
 
+    def test_share_directory_is_scoped_to_the_board_and_omits_host_fields(self):
+        self.person("cy@example.com", "Camila Vargas", False)
+        self.ok(self.call("list_boards", **ADA))
+        self.ok(self.ev("set_admin", {"person_id": self.pid("ada@example.com"), "admin": True}))
+        for who in ({}, ADA, MIA):
+            reply = self.ok(self.call("list_share_candidates", params={"board_id": self.board},
+                                      extra_env=self.env, **who))
+            self.assertTrue(reply["circle_ok"])
+            by_email = {p["email"]: p for p in reply["people"]}
+            self.assertEqual(by_email["cy@example.com"], {"id": self.pid("cy@example.com"),
+                             "display_name": "Camila Vargas", "email": "cy@example.com", "joined": False})
+            self.assertEqual(reply["circle"][0], {"key": self.key("Camila Vargas"),
+                             "display_name": "Camila Vargas", "email": "camila@example.com"})
+            self.assertTrue(by_email.keys().isdisjoint(c["email"] for c in reply["circle"]))
+        other = self.ok(self.ev("create_board", {"name": "Other"}, ANA))["board"]["id"]
+        self.assertEqual(self.call("list_share_candidates", params={"board_id": other}, **MIA)["error"],
+                         "not_member")
+
+    def test_share_directory_keeps_people_when_circle_fails(self):
+        reply = self.ok(self.call("list_share_candidates", params={"board_id": self.board},
+                                  extra_env={"WHITEBOARD_CIRCLE_URL": "http://127.0.0.1:9/x"}, **MIA))
+        self.assertEqual((reply["circle"], reply["circle_ok"]), ([], False))
+        self.assertIn("cy@example.com", [p["email"] for p in reply["people"]])
+
     def key(self, name, who=None):
         return [c["key"] for c in self.people(who or {})["circle"] if c["display_name"] == name][0]
 
@@ -718,6 +744,7 @@ class CircleInPickerTest(BoardCase):
     def test_adding_from_the_circle_joins_people_and_the_board(self):
         key = self.key("Camila Vargas", MIA)
         m = self.ok(self.add_from_circle(key, "viewer"))["member"]
+        self.assertNotIn("email", m, "member event replies stay unchanged")
         self.assertEqual((m["display_name"], m["role"], m["joined"]), ("Camila Vargas", "viewer", False))
         self.assertEqual(self.people_row("camila@example.com")[:4], (None, "Camila Vargas", 0, "circle"))
         self.assertNotIn("Camila Vargas", [c["display_name"] for c in self.people(MIA)["circle"]])

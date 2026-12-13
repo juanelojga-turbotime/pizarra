@@ -76,8 +76,9 @@ class MembersTest(BoardCase):
                           (self.pid("ana@example.com"), "Ana", "editor", False, False, True),
                           (self.pid("ben@example.com"), "Ben", "viewer", False, False, True)])
         self.assertIsNone(r["group"], "No group")
-        for m in r["members"]:
-            self.assertNotIn("email", m, "no call shows a member's email")
+        for who in ({}, MIA, ANA, BEN):
+            self.assertEqual([m.get("email") for m in self.members(who)["members"]],
+                             [None, "mia@example.com", "ana@example.com", "ben@example.com"])
         self.assertEqual(self.members(ANA)["me"], self.pid("ana@example.com"))
         self.assertEqual(len(self.members(BEN)["members"]), 4, "a viewer can open the list")
 

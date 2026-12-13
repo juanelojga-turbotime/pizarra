@@ -27,28 +27,45 @@ export function fold(text) {
 
 // A Circle entry not yet in People, as a pickable row. Its id is never a
 // person id (those have no colon), so the two kinds cannot be mixed up.
-export const circleRow = (c) => ({ id: `circle:${c.key}`, key: c.key, display_name: c.display_name, fromCircle: true });
+export const circleRow = (c) => ({ ...c, id: `circle:${c.key}`, fromCircle: true });
+
+const emailKey = (email) => (email || '').trim().toLowerCase();
+
+// Keep accents and punctuation in addresses. Only names ignore accents.
+function matchesPerson(query) {
+  const email = emailKey(query);
+  const name = fold(email);
+  return (p) => emailKey(p.email).includes(email) || fold(p.display_name).includes(name);
+}
+
+function identity(t, person) {
+  return person.email || person.display_name || t(person.host ? 'members.adminNoName' : 'members.noName');
+}
 
 // The people who can still be added: the People list first, then the Circle
 // people who are not in it yet, minus who is on the board.
-// The search is by name only, ignoring case and accents.
 // list_members gives the Host, the Owner and own rows only, so someone with
 // access only through the board's Group can still get a row of their own,
 // which then decides their Role.
 export function candidates(people, members, query, circle = []) {
   const on = new Set(members.map((m) => m.id).filter(Boolean));
-  const q = fold(query).trim();
+  const q = emailKey(query);
+  // An existing address must never select a longer address containing it.
+  if (q && members.some((m) => emailKey(m.email) === q)) return [];
   return [...people.filter((p) => !on.has(p.id)), ...circle.map(circleRow)]
-    .filter((p) => !q || fold(p.display_name).includes(q));
+    .filter(matchesPerson(query));
 }
 
-// Add pressed with a typed name and nothing picked: the one match, or the one
-// whose whole name is what was typed ("Ana" beside "Dana Vélez"). Else null.
+// Resolve across all matches before the Typeahead limits the visible list.
 export function typedPick(found, query) {
+  const q = emailKey(query);
+  if (!q) return null;
   if (found.length === 1) return found[0];
-  const q = fold(query).trim();
-  const exact = found.filter((p) => fold(p.display_name).trim() === q);
-  return q && exact.length === 1 ? exact[0] : null;
+  const addresses = found.filter((p) => emailKey(p.email) === q);
+  if (addresses.length) return addresses.length === 1 ? addresses[0] : null;
+  const name = fold(q);
+  const exact = found.filter((p) => fold(p.display_name).trim() === name);
+  return exact.length === 1 ? exact[0] : null;
 }
 
 // Whether the caller may change who has access: the Owner, the Host and
@@ -96,9 +113,9 @@ export function groupLine(t, group) {
 
 // The announcement after adding a person: it says their own Role beats the Group's
 // when they are in the board's Group (issue #185). No DOM.
-export function addedMessage(t, data, person, name) {
+export function addedMessage(t, data, person) {
   const inGroup = !!person?.id && (data?.group?.people || []).some((p) => p.id === person.id);
-  return t(inGroup ? 'members.addedOverGroup' : 'members.added', { name });
+  return t(inGroup ? 'members.addedOverGroup' : 'members.added', { name: identity(t, person) });
 }
 
 // The Host and Admins can open boards independently of this list. A Host
@@ -129,14 +146,16 @@ export function listState() {
   const defaults = () => ({ direct: { open: true, all: false }, group: { open: false, all: false } });
   const normal = defaults();
   let query = '';
+  let matchesQuery = matchesPerson('');
   let state = normal;
   return {
     search(text) {
-      query = fold(text).trim();
+      query = text.trim();
+      matchesQuery = matchesPerson(query);
       state = query ? defaults() : normal;
       if (query) state.group.open = true;
     },
-    matches(entry) { return fold(entry.member.display_name).includes(query); },
+    matches(entry) { return matchesQuery(entry.member); },
     toggle(key, field) { state[key][field] = !state[key][field]; },
     reveal(key, index) {
       state[key].open = true;
@@ -195,32 +214,38 @@ function addForm(t, data, directory, onAdd) {
       'aria-checked': String(value === 'editor'), tabindex: value === 'editor' ? '0' : '-1',
     }, label)));
   const add = h('button', { type: 'submit', disabled: true, className: 'pana-button pana-button--primary' }, t('members.add'));
-  const form = h('form', { className: 'members-add' }, box, roles, add);
+  const selected = h('span', { className: 'members-selected members-hint', hidden: true, role: 'status' });
+  const form = h('form', { className: 'members-add' }, box, roles, add, selected);
   const via = new Set((data.group?.people || []).map((p) => p.id));
   let picked = null;
-  // The Typeahead asks for suggestions synchronously on non-empty input.
-  // An exact name can also be submitted without clicking an option.
+  function select(person) {
+    picked = person;
+    add.disabled = !person;
+    // A single-line input can hide the domain. Keep the full selection visible
+    // when it overflows or a partial search has already enabled Add.
+    selected.textContent = person ? identity(t, person) : '';
+    selected.hidden = !person || (input.value === selected.textContent && input.scrollWidth <= input.clientWidth);
+  }
   const search = window.PanaTypeahead.attach(box, (q) => {
     const found = candidates(people, data.members, q, circle);
-    picked = typedPick(found, q);
-    add.disabled = !picked;
+    select(typedPick(found, q));
     return found.slice(0, 50).map((p) => ({
-      label: p.display_name || t('members.noName'), value: p,
-      description: p.fromCircle ? t(isHost ? 'members.fromYourCircle' : 'members.fromHostCircle')
-        : via.has(p.id) ? t('members.via', { group: data.group.name }) : p.joined ? '' : t('members.notJoined'),
+      label: identity(t, p), value: p,
+      description: [p.email && p.display_name, p.fromCircle ? t(isHost ? 'members.fromYourCircle' : 'members.fromHostCircle')
+        : via.has(p.id) ? t('members.via', { group: data.group.name }) : p.joined ? '' : t('members.notJoined')]
+        .filter(Boolean).join(' · '),
     }));
-  }, (item) => { picked = item.value; add.disabled = false; });
+  }, (item) => select(item.value));
   input.addEventListener('input', () => {
     const q = input.value.trim();
     if (!q) {
-      picked = null;
-      add.disabled = true;
+      select(null);
       return;
     }
     const empty = list.querySelector('.pana-typeahead__empty');
     if (empty) {
-      const query = fold(q);
-      const assigned = data.members.some((m) => (!m.host || m.owner) && fold(m.display_name).includes(query));
+      const matches = matchesPerson(q);
+      const assigned = data.members.some((m) => (!m.host || m.owner) && matches(m));
       empty.textContent = assigned ? t('members.alreadyAdded')
         : t('members.noMatch', { q }) + ' ' + addHint(t, { isHost, hostName: host?.display_name });
     }
@@ -259,7 +284,7 @@ function accessList({ t, panel, canManage, onRole, onGroup }) {
   const roster = h('div', { className: 'members-roster', role: 'region', 'aria-label': t('members.menu') });
   const status = h('span', { className: 'pana-selector-label', role: 'status' });
   const filter = accessSearch(t, search);
-  let rows, data, groups;
+  let rows, data, groups, emails;
   let searching = false;
   let savedScroll = 0;
   const menus = [];
@@ -294,13 +319,13 @@ function accessList({ t, panel, canManage, onRole, onGroup }) {
 
   function row(entry) {
     const { member, kind, you, inGroup, editable } = entry;
-    const name = member.display_name || t(member.host ? 'members.adminNoName' : 'members.noName');
-    const description = [];
+    const name = identity(t, member);
+    const description = member.display_name && member.display_name !== name ? [member.display_name] : [];
     if (kind === 'direct' && inGroup) description.push(t('members.override', { group: data.group.name }));
     if (!member.host && !member.joined) description.push(t('members.notJoined'));
     const label = kind === 'owner' ? t('role.owner') : roleText(member.role);
     return h('li', { className: 'pana-list__item members-row', 'data-person': member.id, tabindex: editable ? null : '-1' },
-      avatar(name, member.host ? 'admin' : null, member.color),
+      avatar(member.display_name || name, member.host ? 'admin' : null, member.color),
       h('span', { className: 'pana-list__content' },
         h('span', { className: 'pana-list__title' }, you ? t('members.you', { name }) : name),
         description.length ? h('span', { className: 'pana-list__description' }, description.join(' · ')) : null),
@@ -320,7 +345,8 @@ function accessList({ t, panel, canManage, onRole, onGroup }) {
       if (!change) return;
       const next = groups.find((g) => g.id === id);
       const { gain, lose } = groupImpact(data, next);
-      const summary = (list) => list.length > 4 ? String(list.length) : list.map((p) => p.display_name).join(', ');
+      const summary = (list) => list.length > 4 ? String(list.length)
+        : list.map((p) => emails.get(p.id) || identity(t, p)).join(', ');
       const cancel = () => { confirmation.remove(); panel.setEscape(null); trigger.focus(); };
       const confirm = button(t(next ? 'members.link' : 'members.unlink'), () => onGroup(change), 'primary');
       const confirmation = h('div', { className: 'members-confirm pana-card' },
@@ -407,9 +433,11 @@ function accessList({ t, panel, canManage, onRole, onGroup }) {
     roster.scrollTop = searching ? 0 : savedScroll;
   }
 
-  function update(reply, options, revealId) {
+  function update(reply, options, people, revealId) {
     data = reply;
     groups = options;
+    // list_groups omits emails. Look up future Group members by person id.
+    emails = new Map(people.map((p) => [p.id, p.email]));
     rows = accessRows(data, { canChange: canManage });
     const count = rows.owner.length + rows.direct.length + rows.group.length;
     filter.input.placeholder = t(count === 1 ? 'members.searchOne' : 'members.search', { count });
@@ -467,7 +495,7 @@ export function openMembers({ t, api, board, role, phone = false, onLeave, onRol
     try {
       const [members, directory, groupList] = await Promise.all([
         api.listMembers(board.id),
-        canManage ? api.listPeople() : {},
+        canManage ? api.listShareCandidates(board.id) : {},
         canManage ? api.listGroups().catch(() => ({ groups: [] })) : {},
       ]);
       if (gone || closed) return;
@@ -479,7 +507,7 @@ export function openMembers({ t, api, board, role, phone = false, onLeave, onRol
       }
       controls.replaceChildren(...parts);
       if (!body.contains(live)) body.replaceChildren(live, controls, ...list.elements);
-      list.update(data, groupList.groups || [], revealId);
+      list.update(data, groupList.groups || [], directory.people || [], revealId);
     } catch (err) {
       fail(err);
       if (!closed && !gone && !data) {
@@ -514,13 +542,13 @@ export function openMembers({ t, api, board, role, phone = false, onLeave, onRol
   }
 
   function add(person, value) {
-    const message = addedMessage(t, data, person, person.display_name || t('members.noName'));
+    const message = addedMessage(t, data, person);
     return save(() => person.fromCircle ? api.addCircleMember(board.id, person.key, value)
       : api.setMember(board.id, person.id, value), message, { reveal: true });
   }
 
   function onRole({ member, inGroup, remove }, value) {
-    const name = member.display_name || t('members.noName');
+    const name = identity(t, member);
     if (value === 'remove' && remove) {
       const message = inGroup ? t('members.restored', { name, group: data.group.name }) : t('members.removed', { name });
       return save(() => api.removeMember(board.id, member.id), message, {

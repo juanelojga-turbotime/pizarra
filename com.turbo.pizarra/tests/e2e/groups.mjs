@@ -107,7 +107,7 @@ try {
     opened = true;
   }
   const ANA = 'ana@example.com', BEN = 'ben@example.com', CY = 'cy@example.com', DANA = 'dana@example.com';
-  for (const who of ['admin', ANA, BEN, CY, DANA]) await as(who, 'query', 'list_boards');
+  for (const who of ['admin', ANA, BEN, CY]) await as(who, 'query', 'list_boards');
   await as('admin', 'event', 'set_admin_name', { display_name: 'Juan' });
   const people = (await as('admin', 'query', 'list_people')).people;
   const nameOf = (email) => people.find((p) => p.email === email).display_name;
@@ -172,18 +172,20 @@ try {
   clickJs(menuItem('Design'));
   await until(q('dialog[open] .members-confirm .pana-button--primary'));
   assert.equal(evalJs("document.querySelectorAll('dialog[open]').length"), 1);
+  assert.ok(evalJs(`${q('dialog[open] .members-confirm')}.textContent.includes("${BEN}")`), 'Group preview uses email');
   click('dialog[open] .members-confirm .pana-button--primary');
   await until(`${q(groupButton)}?.textContent.trim() === 'Design'`);
   assert.equal(evalJs(`${q(directToggle)}.ariaExpanded`), 'true');
   assert.equal(evalJs(`${q(groupToggle)}.ariaExpanded`), 'false');
-  assert.equal(evalJs(`!!${rowWith(ben)}`), false);
+  assert.equal(evalJs(`!!${rowWith(BEN)}`), false);
   fill('dialog[open] .members > .pana-typeahead input', ben);
-  await until(rowWith(ben));
-  assert.equal(evalJs(`!!${rowWith(ben)}.querySelector('button, .members-fixed')`), false, 'no per-person Group role in search');
+  await until(rowWith(BEN));
+  assert.equal(evalJs(`${rowWith(BEN)}.querySelector('.pana-list__description').textContent`), ben);
+  assert.equal(evalJs(`!!${rowWith(BEN)}.querySelector('button, .members-fixed')`), false, 'no per-person Group role in search');
   fill('dialog[open] .members > .pana-typeahead input', '');
   assert.equal(evalJs(`${q(groupToggle)}.ariaExpanded`), 'false');
   click(groupToggle);
-  await until(rowWith(ben));
+  await until(rowWith(BEN));
   assert.equal(evalJs("document.querySelectorAll('dialog[open] .members-row').length"), 2, 'Owner appears only once');
   ab('press', 'Escape');
   const shared = await boardOf(ANA, "Ana's plan");
@@ -213,6 +215,9 @@ try {
     assert.equal(evalJs(`${q('dialog[open] h2')}.textContent`), T(lang, 'members.title', { board: "Ana's plan" }));
     assert.equal(evalJs(`${q('dialog[open] .members-group__line')}.textContent`),
       T(lang, 'members.groupLine', { group: 'Design', role: T(lang, 'members.groupEdit') }), `${lang}: the Group line`);
+    assert.ok(evalJs(`!!${rowWith(ANA)}`), `${lang}: Owner email`);
+    fill('dialog[open] .members > .pana-typeahead input', 'BEN@');
+    await until(rowWith(T(lang, 'members.you', { name: BEN })));
     assert.equal(evalJs(`!!${q('dialog[open] .members-add')} || !!${q('dialog[open] [role=combobox]')}`), false, `${lang}: read-only`);
     ab('press', 'Escape');
   }
@@ -229,17 +234,18 @@ try {
   assert.equal(evalJs(`${addRole}.textContent.trim()`), T('en', 'members.groupEdit'), '"can edit" by default');
   click('dialog[open] .members-add [data-value=viewer]');
   submit('dialog[open] .members-add');
-  await until(`${rowWith(ben)}?.querySelector('.members-role')`);
-  assert.equal(evalJs(`${rowWith(ben)}.querySelector('.members-role').textContent.trim()`), T('en', 'members.groupView'));
-  assert.ok(evalJs(`${rowWith(ben)}.textContent.includes("Also in Design")`));
+  await until(`${rowWith(BEN)}?.querySelector('.members-role')`);
+  assert.equal(evalJs(`${rowWith(BEN)}.querySelector('.members-role').textContent.trim()`), T('en', 'members.groupView'));
+  assert.ok(evalJs(`${rowWith(BEN)}.textContent.includes("Also in Design")`));
   click(groupToggle);
   assert.equal(evalJs("document.querySelectorAll('dialog[open] .members-row').length"), 2, 'no duplicate in the Group');
-  clickJs(`${rowWith(ben)}.querySelector('.members-role')`);
+  clickJs(`${rowWith(BEN)}.querySelector('.members-role')`);
   clickJs(menuItem('Use Design access (can edit)'));
-  await until(`${rowWith(ben)} && !${rowWith(ben)}.querySelector('button, .members-fixed')`);
+  await until(`${rowWith(BEN)} && !${rowWith(BEN)}.querySelector('button, .members-fixed')`);
   assert.equal((await boardOf(BEN, "Ana's plan")).via, 'group');
+  assert.ok(evalJs(`${q('dialog[open] .pana-banner')}.textContent.includes("${BEN}")`));
   clickJs(byText('dialog[open] .pana-banner button', 'Undo'));
-  await until(`${rowWith(ben)}?.querySelector('.members-role')?.textContent.trim() === 'can view'`);
+  await until(`${rowWith(BEN)}?.querySelector('.members-role')?.textContent.trim() === 'can view'`);
   ab('press', 'Escape');
   const ownRow = await boardOf(BEN, "Ana's plan");
   assert.deepEqual([ownRow.role, ownRow.via], ['viewer', 'row']);
@@ -259,6 +265,12 @@ try {
     assert.deepEqual(evalJs(moreItems), [T(lang, 'list.trash')], `${lang}: an Admin's More menu has Trash, not People`);
     assert.equal(evalJs(badgeOf("Ana's plan")), '', `${lang}: no Badge on a board an Admin reaches by the mark`);
     assert.equal(evalJs(`!!${card("Ana's plan")}.querySelector('.list-more')`), true, `${lang}: an Admin has the card menu`);
+    clickJs(`${card("Ana's plan")}.querySelector('.list-more')`);
+    clickJs(menuItem(T(lang, 'members.menu')));
+    await until(q('dialog[open] .members-pick input'));
+    assert.equal(evalJs(`${q('dialog[open] .members-pick input')}.placeholder`), T(lang, 'members.find'));
+    assert.equal(evalJs(`${rowWith(BEN)}.querySelector('.pana-list__description').textContent.startsWith("${ben}")`), true);
+    ab('press', 'Escape');
   }
   await as(CY, 'event', 'set_language', { lang: '' });
   openAs(CY);
@@ -273,10 +285,62 @@ try {
   clickJs(membersButton());
   await until(q('dialog[open] .members-add'));
   assert.equal(evalJs(`${q(groupButton)}.textContent.trim()`), 'Design', 'an Admin can change the Group');
-  assert.equal(evalJs(`!!${rowWith(`${cy} (you)`)}`), false, 'Cy is not added to the board');
-  assert.equal(evalJs(`${rowWith(ben)}.querySelector('.members-role')?.textContent.trim()`), T('en', 'members.groupView'), 'an Admin can change rows');
+  assert.equal(evalJs(`!!${rowWith(`${CY} (you)`)}`), false, 'Cy is not added to the board');
+  assert.equal(evalJs(`${rowWith(BEN)}.querySelector('.members-role')?.textContent.trim()`), T('en', 'members.groupView'), 'an Admin can change rows');
   ab('press', 'Escape');
   console.log('ok 5: an Admin sees the board without being added, gets an editable "Who has access", and has no People');
+
+  // #198. Two people named Dana Vélez, one in People and one in the Circle.
+  // Open Share from the board card on a narrow desktop.
+  const twin = 'dana.velez.with.a.long.address.to.check.wrapping@another.example.com';
+  await as('admin', 'event', 'add_person', { email: twin, display_name: 'Dana Vélez' });
+  ab('set', 'viewport', '390', '844');
+  openAs(ANA);
+  await until(`${listReady} && ${card("Ana's plan")}`);
+  clickJs(`${card("Ana's plan")}.querySelector('.list-more')`);
+  clickJs(menuItem('Who has access'));
+  const picker = 'dialog[open] .members-pick input';
+  const form = 'dialog[open] .members-add';
+  const options = 'dialog[open] .members-pick .pana-typeahead__option-text > :first-child';
+  await until(q(picker));
+  fill(picker, 'dana velez');
+  assert.deepEqual(evalJs(`[...document.querySelectorAll('${options}')].map(el => el.textContent)`), [twin, DANA]);
+  assert.ok(evalJs(`${q(form + ' [type=submit]')}.disabled`), 'a repeated name needs a choice');
+  assert.ok(evalJs(`${q(options)}.scrollWidth <= ${q(options)}.clientWidth`), 'long suggestion wraps');
+  evalJs(`document.querySelectorAll('${options}')[1].dispatchEvent(new MouseEvent('mousedown', { bubbles: true })), true`);
+  assert.equal(evalJs(`${q(picker)}.value`), DANA, 'selection shows the Circle address');
+  submit(form);
+  await until(rowWith(DANA));
+  assert.equal(evalJs(`!!${rowWith(twin)}`), false);
+  fill(picker, twin);
+  assert.equal(evalJs(`${q('dialog[open] .members-selected:not([hidden])')}.textContent`), twin, 'full selection below a short input');
+  submit(form);
+  await until(rowWith(twin));
+  assert.ok(evalJs(`${q('dialog[open] .members > [role=status]')}.textContent.includes("${twin}")`), 'Add announces the email');
+  fill(picker, DANA);
+  assert.equal(evalJs(`${q('dialog[open] .pana-typeahead__empty')}.textContent`), T('en', 'members.alreadyAdded'));
+  fill(picker, '');
+  assert.ok(evalJs(`${rowWith(twin)}.scrollWidth <= ${rowWith(twin)}.clientWidth`), 'long address fits with Role menu');
+  const roleButton = (email) => `${rowWith(email)}.querySelector('.members-role')`;
+  assert.ok(evalJs(`${roleButton(DANA)}.ariaLabel.includes("${DANA}")`));
+  clickJs(roleButton(DANA));
+  clickJs(`[...document.querySelectorAll('[role=menuitemradio]')].find(e => e.checkVisibility() && e.textContent.trim() === 'can view')`);
+  await until(`${roleButton(DANA)}.textContent.trim() === 'can view'`);
+  assert.equal(evalJs(`${roleButton(twin)}.textContent.trim()`), 'can edit');
+  assert.equal(evalJs(`${q('dialog[open] .members > [role=status]')}.textContent`), T('en', 'members.nowViewer', { name: DANA }));
+  const removeDana = async () => {
+    clickJs(roleButton(DANA));
+    clickJs(`[...document.querySelectorAll('[role=menuitem]')].find(e => e.checkVisibility() && e.textContent.trim() === 'Remove access')`);
+    await until(`!${rowWith(DANA)} && ${rowWith(twin)} && ${q('dialog[open] .pana-banner')}?.textContent.includes("${DANA}")`);
+  };
+  await removeDana();
+  clickJs(byText('dialog[open] .pana-banner button', 'Undo'));
+  await until(`${roleButton(DANA)}.textContent.trim() === 'can view'`);
+  assert.equal(evalJs(`${roleButton(twin)}.textContent.trim()`), 'can edit');
+  await removeDana();
+  ab('press', 'Escape');
+  ab('set', 'viewport', '1280', '900');
+  console.log('ok #198: Share from the card distinguishes two Danas through Add, Role, Remove and Undo');
 
   // 6. Dana, with no access: nothing.
   openAs(DANA);

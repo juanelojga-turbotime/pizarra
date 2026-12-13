@@ -364,13 +364,15 @@ def person_color(person_id, email):
     return presence.color_of(presence.color_key(person_id, email))
 
 
-def member_out(person_id, name, role, joined, owner_id, email=None):
-    """One row in "Who has access". No email: the screen names people, it never
-    shows an email; `color` comes from it."""
+def member_out(person_id, name, role, joined, owner_id, email, *, share=False):
+    """Only Share includes the email. Member events keep their existing reply."""
     owner = person_id == owner_id
-    return {"host": False, "owner": owner, "id": person_id, "display_name": name,
-            "role": "owner" if owner else role, "joined": bool(joined),
-            "color": person_color(person_id, email)}
+    member = {"host": False, "owner": owner, "id": person_id, "display_name": name,
+              "role": "owner" if owner else role, "joined": bool(joined),
+              "color": person_color(person_id, email)}
+    if share:
+        member["email"] = email
+    return member
 
 
 GROUP_PEOPLE = ("SELECT p.id, p.display_name, p.caller_id IS NOT NULL, p.email, "
@@ -401,13 +403,13 @@ def list_members(caller):
             name = conn.execute("SELECT name FROM groups WHERE id = ?", (group_id,)).fetchone()
             people = conn.execute(GROUP_PEOPLE, (board_id, group_id)).fetchall()
             group = {"id": group_id, "name": name[0] if name else "", "role": group_role,
-                     "people": [{"id": pid, "display_name": n, "joined": bool(j), "own_row": bool(own),
+                     "people": [{"id": pid, "display_name": n, "email": email, "joined": bool(j), "own_row": bool(own),
                                  "color": person_color(pid, email)} for pid, n, j, email, own in people]}
         mine = None if is_host(caller) else me(conn, caller)["id"]
     by_name = lambda m: (m["display_name"].lower(), m["id"])  # noqa: E731
-    rest = sorted((member_out(pid, n, r, j, owner_id, email=e) for pid, n, r, j, e in rows if pid != owner_id),
+    rest = sorted((member_out(pid, n, r, j, owner_id, e, share=True) for pid, n, r, j, e in rows if pid != owner_id),
                   key=by_name)
-    owner = [member_out(*owner_row[:4], owner_id, email=owner_row[4])] if owner_row else []
+    owner = [member_out(*owner_row[:4], owner_id, owner_row[4], share=True)] if owner_row else []
     host_row = {"host": True, "owner": owner_id is None, "id": None, "display_name": name_of_admin,
                 "role": "host", "joined": True, "color": presence.color_of(ADMIN_ID)}
     return {"members": [host_row] + owner + rest, "group": group, "me": "admin" if mine is None else mine}
@@ -770,7 +772,7 @@ def set_member(caller):
 def add_circle_member(caller):
     """Adds a person from the host's Circle to a board in one step: into the
     People list first (not yet bound, as add_person does), then as a member.
-    The picker names them by circle_key, so only the Host ever sees an email."""
+    The picker sends the Circle key. Resolve it against the current Circle."""
     board_id = board_id_of(payload("board_id"))
     key = circle_key_of(payload("circle_key"))
     role = role_of(payload("role"))
@@ -863,26 +865,42 @@ PEOPLE = ("SELECT p.id, p.email, p.display_name, p.caller_id IS NOT NULL, p.sour
           "p.admin, (SELECT COUNT(*) FROM boards b WHERE b.owner_id = p.id) FROM people p")
 
 
+def unlisted_circle(listed):
+    """Both directories still offer People when the Circle is unavailable."""
+    try:
+        return [c for c in fetch_circle(LIST_CIRCLE_TIMEOUT) if c[1] not in listed], True
+    except Fail:
+        return [], False
+
+
 def list_people(caller):
-    """Every person, by display name, for anyone: the picker in "Who has access",
-    and for the Host, People and "Add people" to a Group. Plus the Host's
-    Circle people not yet in People."""
+    """The general directory. Only the Host gets emails and management fields."""
     with db.Opened() as conn:
         rows = conn.execute(PEOPLE + " ORDER BY p.display_name COLLATE NOCASE, p.id").fetchall()
     full = is_host(caller)
-    listed = {r[1] for r in rows}
-    try:
-        circle = [c for c in fetch_circle(LIST_CIRCLE_TIMEOUT) if c[1] not in listed]
-        circle_ok = True
-    except Fail:
-        circle, circle_ok = [], False
+    circle, circle_ok = unlisted_circle({r[1] for r in rows})
     return {"people": [person_out(r, full) for r in rows],
             "circle": [circle_out(n, e, full) for n, e in circle],
             "circle_ok": circle_ok}
 
 
+def list_share_candidates(caller):
+    """Share also needs People already on the board for Group change previews."""
+    board_id = board_id_of(param("board_id"))
+    with db.Opened() as conn:
+        need(board_role(conn, caller, board_id), "owner")
+        rows = conn.execute("SELECT id, email, display_name, caller_id IS NOT NULL FROM people "
+                            "ORDER BY display_name COLLATE NOCASE, id").fetchall()
+    circle, circle_ok = unlisted_circle({r[1] for r in rows})
+    return {"people": [{"id": pid, "email": email, "display_name": name, "joined": bool(joined)}
+                       for pid, email, name, joined in rows],
+            "circle": [{"key": circle_key(email), "display_name": name, "email": email}
+                       for name, email in circle],
+            "circle_ok": circle_ok}
+
+
 def circle_key(email):
-    """An opaque key for a Circle entry, so the picker never needs the email."""
+    """An opaque key for a Circle entry used by the board and Group events."""
     return hashlib.sha256(norm_email(email).encode("utf-8")).hexdigest()[:16]
 
 
@@ -1310,6 +1328,7 @@ CALLS = {
     "get_board": (get_board, "query"),
     "read_board_text": (read_board_text, "query"),
     "list_members": (list_members, "query"),
+    "list_share_candidates": (list_share_candidates, "query"),
     "list_people": (list_people, "query"),
     "read_circle": (read_circle, "query"),
     "create_board": (create_board, "event"),
