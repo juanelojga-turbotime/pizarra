@@ -10,6 +10,7 @@ Opens Pana in the browser pane and leaves it signed in and ready. It does not se
 ## 1. Open the page
 
 - Use the Claude app's built-in browser pane (`mcp__Claude_Browser__*`), never Claude in Chrome.
+- Other agents (Codex and others): use your own browser tool for the same steps, with Juan's signed-in session. With no browser tool, stop here and tell Juan; `ask-pana` then gives him the questions to paste.
 - First call `tabs_context`. If a tab is already on `stage.dontfuckwithsancho.com`, select it with `tabs_select` and reload it with `navigate` to the same URL. Otherwise call `preview_start` with `url: https://stage.dontfuckwithsancho.com`.
 - If `tabs_context` says the pane is hidden, show it with `mcp__ccd_view__show_pane` (pane `"preview"`), so Juan can see it.
 

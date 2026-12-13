@@ -1,0 +1,3 @@
+interface:
+  display_name: "Ask Pana"
+  short_description: "Ask Pana a platform question in its chat"

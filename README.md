@@ -71,6 +71,10 @@ The full loop is in `docs/whiteboard-plan.md`, section 3.
 
 If the product document and the technical design disagree about behaviour, the product document wins.
 
+## Working with coding agents
+
+`AGENTS.md` holds the instructions for every coding agent: Codex, ChatGPT, Cursor, Copilot, Gemini and Claude Code. `CLAUDE.md` imports it. The project's skills are in `.claude/skills/`, and `.agents/skills` links to the same folder for Codex.
+
 ## Rules worth knowing
 
 - The interface uses the Pana design system and its components only.

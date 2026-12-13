@@ -20,6 +20,7 @@ Pana is a personal AI agent. Whiteboard is a trick that runs on it. Pana knows t
 ## 2. Open Pana
 
 - Follow the `open-pana` skill (`.claude/skills/open-pana/SKILL.md`): it opens the built-in browser pane on `https://stage.dontfuckwithsancho.com` and makes sure Juan is signed in. Never type credentials yourself.
+- No browser tool (some agents have none): give Juan the questions, ready to paste after `/new`, and write the answers Juan pastes back into the docs as section 6 says.
 - Read the page with `read_page` / `find` / `get_page_text`; take screenshots only when the layout is unclear.
 
 ## 3. Always start with `/new`
