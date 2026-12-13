@@ -72,6 +72,7 @@ import { openMembers } from './members.js';
 import { makeBoardMenu } from './menu.js';
 import { openRename } from './newboard.js';
 import { banner, loadFailure, toast, toastError } from './notices.js';
+import { makeBoardTimer } from './timer.js';
 import { makeVoting } from './vote.js';
 import { onHeart, topIds } from '../canvas/draw/vote.js';
 import { boardReadOnly, makeGraceSend, voteCursor } from '../votemode.js';
@@ -184,6 +185,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   const nameTag = (p) => (p.via === 'pana' ? p.pana_name || t('who.pana', { name: p.name || t('who.someone') }) : (p.name || t('who.someone')));
 
   const title = h('div', { className: 'board-title' });
+  const boardTimer = makeBoardTimer({ api, boardId, t, refresh: () => sync?.hint() });
+  cleanups.push(() => boardTimer.destroy());
   const topEnd = h('div', { className: 'board-top__end' });
   const notices = h('div', { className: 'board-notices' });
   const area = h('div', { className: 'board-area', tabindex: '0', 'aria-label': t('board.canvas') });
@@ -1884,7 +1887,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       // The phone view (mockup Phone.dc.html): the name and "View only", who is here.
       title.replaceChildren(h('h1', { className: 'board-name board-name--phone' }, board.name),
         h('span', { className: 'pana-badge' }, t('phone.viewOnly')));
-      topEnd.replaceChildren(who.el);
+      topEnd.replaceChildren(who.el, boardTimer.trigger);
       renderNotices();
       return;
     }
@@ -1893,7 +1896,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     // Small, like every control on the board (spec #178, part C).
     const membersButton = h('button', { type: 'button', className: 'pana-button pana-button--secondary pana-button--sm', onClick: members },
       icon('user-group', 'pana-icon pana-icon--sm'), t('board.members'));
-    topEnd.replaceChildren(who.el, membersButton);
+    topEnd.replaceChildren(who.el, boardTimer.trigger, membersButton);
     renderNotices();
   }
 
@@ -1951,6 +1954,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     lastReply = reply;
     if (reply.role) setRole(reply.role);
     who.update(reply.presence || []);
+    boardTimer.receive(reply.timer);
     voting.fromReply(reply);
     held = heldByOthers(reply);
     // Someone held first: drop it from my selection, and from the editor.

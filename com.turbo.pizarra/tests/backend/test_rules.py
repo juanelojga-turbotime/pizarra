@@ -139,6 +139,8 @@ class BoardCase(TrickCase):
             "save_thumbnail": lambda: ev("save_thumbnail", {"board_id": b, "board_version": 0, "image": ""}),
             "get_thumbnails": lambda: self.call("get_thumbnails", params={"board_ids": b}, **who),
             "housekeeping": lambda: ev("housekeeping", {}),
+            "update_timer": lambda: ev("update_timer", {"board_id": b, "action": "start",
+                                                        "minutes": 3, "revision": 0}),
             "start_vote": lambda: ev("start_vote", {"board_id": b, "prompt": "Which first?", "votes_each": 3,
                                                  "minutes": 0}),
             "end_vote": lambda: ev("end_vote", {"board_id": b}),
@@ -176,6 +178,7 @@ class MinimumRoleTest(BoardCase):
         "list_members":   VIEWER,
         "sync":           EDITOR,
         "save_thumbnail": EDITOR,
+        "update_timer":   VIEWER,
         "start_vote":     EDITOR,
         "clear_vote_results": EDITOR,
         "rename_board":   OWNER,
@@ -252,6 +255,7 @@ class MinimumRoleTest(BoardCase):
                         with self.db() as conn:
                             conn.execute("UPDATE boards SET deleted_at = NULL")
                             conn.execute("DELETE FROM vote_rounds")
+                            conn.execute("DELETE FROM board_timers")
                     r = self.run_call(name, who)
                     if want is None:
                         self.assertTrue(r["ok"], r)

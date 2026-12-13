@@ -485,7 +485,7 @@ class Migration011Test(TrickCase):
                          [("B000000000000001", "Viewers", "GDESIGN000000000", "viewer"),
                           ("B000000000000002", "Editors", "GDESIGN000000000", "editor"),
                           ("B000000000000003", "No group", None, "viewer")])
-        self.assertEqual(db.migrate(conn), 11)
+        self.assertEqual(db.migrate(conn), db.SCHEMA_VERSION)
         self.assertEqual(conn.execute("SELECT id, group_id, group_role FROM boards ORDER BY id").fetchall(),
                          [("B000000000000001", "GDESIGN000000000", "editor"),
                           ("B000000000000002", "GDESIGN000000000", "editor"),

@@ -16,12 +16,14 @@ export function makeWho({ t }) {
     destroy: () => popups.clear(),
     update(people) {
       const list = [...people].sort((a, b) => (a.name || '').localeCompare(b.name || '') || a.caller.localeCompare(b.caller));
-      const next = JSON.stringify(list.map((p) => [p.caller, p.name, p.pana_name, p.color, p.via, p.note]));
+      // Reserve space for the shared timer on narrow boards. Keep all names in +N.
+      const limit = window.innerWidth <= 520 ? 1 : MAX_SHOWN;
+      const next = limit + JSON.stringify(list.map((p) => [p.caller, p.name, p.pana_name, p.color, p.via, p.note]));
       if (next === key) return;
       key = next;
       popups.clear();
       root.hidden = list.length === 0;
-      const shown = list.slice(0, MAX_SHOWN).map((p) => {
+      const shown = list.slice(0, limit).map((p) => {
         const name = p.name || t('who.someone');
         const label = p.via === 'pana' ? p.pana_name || t('who.pana', { name }) : name;
         const full = p.via === 'pana' && p.note ? `${label}: ${p.note}` : label;
@@ -33,7 +35,7 @@ export function makeWho({ t }) {
       const rest = list.length - shown.length;
       if (rest > 0) {
         const more = h('span', { className: 'pana-avatar-group__more', role: 'img', 'aria-label': t('who.more', { n: rest }) }, `+${rest}`);
-        popups.tip(more, list.slice(MAX_SHOWN).map((p) => p.name || t('who.someone')).join(', '));
+        popups.tip(more, list.slice(limit).map((p) => p.name || t('who.someone')).join(', '));
         shown.push(more);
       }
       root.replaceChildren(...shown);

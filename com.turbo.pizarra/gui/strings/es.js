@@ -422,6 +422,17 @@ export default {
   'table.lastCol': "Una tabla necesita al menos una columna.",
 
   // Votación (paso 10)
+  'timer.button': "Temporizador",
+  'timer.title': "Temporizador del tablero",
+  'timer.minutes': "Minutos",
+  'timer.start': "Iniciar",
+  'timer.pause': "Pausar",
+  'timer.resume': "Reanudar",
+  'timer.add': "+1 min",
+  'timer.end': "Finalizar",
+  'timer.paused': "{time} · En pausa",
+  'timer.changed': "El temporizador cambió. Revisa el tiempo y vuelve a intentarlo.",
+
   'vote.button': "Votar",
   'vote.running': "Hay una votación en curso. Haz clic para votar.",
   'vote.title': "Empezar una votación",

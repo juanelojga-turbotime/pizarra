@@ -259,7 +259,7 @@ The full rights table is in `whiteboard-product.md`, section 3.
 
 | Call | Who |
 |---|---|
-| `pull`, `get_board`, `read_board_text`, `list_members`, `vote` | viewer |
+| `pull`, `get_board`, `read_board_text`, `list_members`, `vote`, `update_timer` | viewer |
 | `list_boards`, `list_people`, `list_groups`, `create_board`, `set_my_name`, `get_language`, `set_language`, `get_thumbnails`, `list_trash` | anyone who can reach the trick (`get_thumbnails` and `list_trash` answer only boards the caller may see or restore; the language is the caller's own) |
 | `sync` element changes, `start_vote`, `clear_vote_results`, `save_thumbnail` | editor |
 | `end_vote` | the round's starter, or owner |
@@ -297,6 +297,7 @@ The full rights table is in `whiteboard-product.md`, section 3.
 | `set_board_group` | board_id, group_id, group_role | ok; sets the board's Group (empty for "No group"); any Group. The Group always gets `editor`: `group_role` empty or `editor`, `viewer` is `bad_input` |
 | `list_members` | board_id | the Host first, then the Owner, then each person with their own row (person id, name, role, joined; no email), then the board's Group (id, name, Role) with its people (person id, name), marked `own_row` when they also have a row |
 | `read_board_text` (query) | board_id | the board as plain text grouped by section, for Panas, with vote totals once a round has ended |
+| `update_timer` | board_id, action, revision, minutes | shared board timer and whether the action applied |
 | `start_vote` | board_id, prompt, votes_each | the round |
 | `vote` | board_id, element_id, delta, via | the caller's votes and votes left |
 | `end_vote` | board_id | the totals |
@@ -389,7 +390,7 @@ Kept in mind now so the MVP does not block it. None of this is built in the MVP.
 | Phase 2 feature | What it will need |
 |---|---|
 | Cursors, presenting, follow, laser | Cursor and viewport points in presence, interpolation, a `presenter` field, faster polling while following. |
-| Timer, stamps, more voting | A shared timer stored as an end time, as the voting round's time limit already is (`vote_rounds.ends_at`, step 14, 8 Dec 2026), with pause and "add a minute"; a `stamp` element type, voting with stamps and past rounds (the MVP keeps only the last round); perhaps a facilitator role. |
+| Timer, stamps, more voting | The shared timer (#200) uses `board_timers` and travels with every pull and sync. It runs independently of votes. Also planned are a `stamp` element type, voting with stamps and past rounds (the MVP keeps only the last round); perhaps a facilitator role. |
 | Templates | The `templates` table kept from migration 001, built-in template files and the template calls. |
 | Hide and reveal sections | A `hidden` flag on sections and stored section membership, so hidden contents are left out of the response. |
 | Sections that remember contents, nested sections | A `section_id` on elements. |

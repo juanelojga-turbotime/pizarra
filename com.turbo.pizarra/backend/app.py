@@ -19,7 +19,7 @@ import traceback
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from core import clock, db, housekeeping as hk, limits, presence, readtext, votes  # noqa: E402
+from core import clock, db, housekeeping as hk, limits, presence, readtext, timers, votes  # noqa: E402
 from core.caller import (ADMIN_ID, admin_name, board_role, host_only, is_admin, is_host,  # noqa: E402
                          look_up_admin, me, need, norm_email, read_caller)
 from core.errors import Fail, check_text, internal  # noqa: E402
@@ -1250,7 +1250,15 @@ def read_circle(caller):
     return {"people": [{"display_name": circle_name(n, e), "email": e, "listed": e in listed} for n, e in circle]}
 
 
-# ---- voting (whiteboard-backend.md, section 10, "Voting") ----
+# ---- shared timer and voting (whiteboard-backend.md, section 10) ----
+
+def update_timer(caller):
+    board_id = board_id_of(payload("board_id"))
+    with db.Opened() as conn:
+        with db.Write(conn):
+            board_role(conn, caller, board_id)
+            return timers.update(conn, board_id, payload("action"), payload("revision"), payload("minutes"))
+
 
 def vote_call(caller, act):
     """Runs one voting act in a write transaction on a live board the caller is
@@ -1331,6 +1339,7 @@ CALLS = {
     "delete_group": (delete_group, "event"),
     "add_group_person": (add_group_person, "event"),
     "remove_group_person": (remove_group_person, "event"),
+    "update_timer": (update_timer, "event"),
     "start_vote": (start_vote, "event"),
     "end_vote": (end_vote, "event"),
     "vote": (vote, "event"),

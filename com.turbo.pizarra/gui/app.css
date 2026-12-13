@@ -492,3 +492,33 @@ html:not(:has(body.screen-board)) { scrollbar-gutter: stable; }
 .board-cell-palette.pana-popover { flex-wrap: wrap; gap: var(--pana-space-1); max-width: 176px; --pana-popover-padding: var(--pana-space-2); }
 .board-cell-palette:popover-open { display: flex; }
 .board-cell-palette .board-cell--auto { background: linear-gradient(135deg, var(--pana-color-text-primary) 50%, var(--pana-color-background-surface) 50%); }
+
+/* Shared board timer, independent of the voting clock below the header. */
+.board-top .board-timer { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.board-top .board-timer--active { color: var(--pana-color-accent); border-color: currentColor; font-weight: 600; }
+.board-top .board-timer--warn { color: var(--pana-color-status-warning); border-color: currentColor; }
+.board-timer-panel { width: 300px; }
+.board-timer-heading, .board-timer-row:not([hidden]) {
+  display: flex; justify-content: space-between; align-items: center; gap: var(--pana-space-2);
+}
+.board-timer-heading { font-weight: 600; margin-bottom: var(--pana-space-2); }
+.board-timer-panel form.board-timer-row { align-items: end; }
+.board-timer-row .pana-field { min-width: 0; }
+.board-timer-row:not(form) { flex-wrap: wrap; }
+.board-timer-time { font-size: 24px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; margin-bottom: var(--pana-space-3); }
+@media (max-width: 520px) {
+  .board-top__end { gap: var(--pana-space-1); }
+  .board--phone .board-title { flex-wrap: wrap; gap: 0 var(--pana-space-2); }
+}
+@media (max-width: 420px) {
+  .board--phone .board-top {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--pana-space-1);
+  }
+  .board--phone .board-title, .board--phone .board-top__end { display: contents; }
+  .board--phone .board-name { grid-area: 1 / 1; }
+  .board--phone .board-who { grid-area: 1 / 2; justify-self: end; }
+  .board--phone .pana-badge { grid-area: 2 / 1; justify-self: start; }
+  .board--phone .board-timer { grid-area: 2 / 2; justify-self: end; }
+  .board--phone .board-notices, .board--phone .board-vote-clock { top: 80px; }
+  .board-timer-panel .board-timer-row:not(form) { justify-content: center; }
+}

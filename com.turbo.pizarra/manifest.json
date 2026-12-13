@@ -162,6 +162,15 @@
       },
       "handler": "scripts/run.sh"
     },
+    "update_timer": {
+      "schema": {
+        "board_id": "string",
+        "action": "string",
+        "revision": "integer",
+        "minutes": "integer"
+      },
+      "handler": "scripts/run.sh"
+    },
     "start_vote": {
       "schema": {
         "board_id": "string",
