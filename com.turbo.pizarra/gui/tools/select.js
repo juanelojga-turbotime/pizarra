@@ -14,7 +14,8 @@
 // see-through copy follows the pointer, Escape drops it (issue #178). Alt while
 // resizing a shape or section grows it from its centre (issue #178). Only the
 // quick-add plus of the side nearest the pointer shows and takes a click.
-import { HANDLE_PX, NUDGE_PX, NUDGE_BIG_PX, MAX_SELECT, ARROW_MIN_PX, NUDGE_JOIN_MS } from '../limits.js';
+import { HANDLE_PX, NUDGE_PX, NUDGE_BIG_PX, MAX_SELECT, ARROW_MIN_PX, NUDGE_JOIN_MS, SNAP_PX, SNAP_TOUCH_PX, SNAP_STICK_PX } from '../limits.js';
+import { snapMove, snapResize } from '../canvas/snap.js';
 import { toBoard, toScreen } from '../canvas/camera.js';
 import { byZ, drawOrder } from '../canvas/scene.js';
 import { PLUS_TYPES } from './sticky.js';
@@ -261,7 +262,20 @@ export function attachSelect(b) {
       const dx = bx - press.bx;
       const dy = by - press.by;
       // Alt is read on every move: let go of it and the opposite edge stays put again.
-      b.state.resize = { el: b.resized(r, key, press.box, dx, dy, e.shiftKey, e.altKey) };
+      let next = b.resized(r, key, press.box, dx, dy, e.shiftKey, e.altKey);
+      let guides = null;
+      // The dragged edges snap to nearby edges and sizes (Ctrl/Cmd: off; not with
+      // Shift or Alt, which already decide where the other edges go).
+      if (!(e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && b.snapTargets) {
+        if (!press.snapCands) press.snapCands = b.snapTargets(new Set([r.id]))?.cands || [];
+        const edges = { x: key.includes('w') ? 'start' : key.includes('e') ? 'end' : null, y: key.includes('n') ? 'start' : key.includes('s') ? 'end' : null };
+        if (r.type === 'text') edges.y = null;
+        const s = snapResize({ x: next.x, y: next.y, w: next.w, h: next.h }, press.snapCands, snapTol(e), edges, press.snapKeep, SNAP_STICK_PX / b.view.camera.zoom);
+        press.snapKeep = s.keep;
+        if (s.dx || s.dy) next = b.resized(r, key, press.box, dx + s.dx, dy + s.dy, false, false);
+        guides = s.guides.length ? s.guides : null;
+      } else press.snapKeep = null;
+      b.state.resize = { el: next, guides };
       b.markScene();
       b.markOverlay();
       return;
@@ -270,8 +284,21 @@ export function attachSelect(b) {
       // What moves is fixed when the drag starts: a section takes what is
       // inside its frame at that moment. So is Alt (Option): held then, the
       // drag drags out a copy and the originals stay (issue #178).
-      if (!press.carry) { press.carry = b.carried(b.selection); press.copy = e.altKey; }
-      b.state.drag = { ...press.carry, dx: bx - press.bx, dy: by - press.by, copy: press.copy };
+      if (!press.carry) {
+        press.carry = b.carried(b.selection); press.copy = e.altKey;
+        // What it may line up with is read once, at the start (canvas/snap.js).
+        press.snap = b.snapTargets ? b.snapTargets(press.carry.ids) : null;
+      }
+      let dx = bx - press.bx, dy = by - press.by, guides = null;
+      // Ctrl/Cmd held: no snapping, read on every move.
+      if (press.snap?.box && !(e.ctrlKey || e.metaKey)) {
+        const { box } = press.snap;
+        const s = snapMove({ x: box.x + dx, y: box.y + dy, w: box.w, h: box.h }, press.snap.cands, snapTol(e), press.snapKeep, SNAP_STICK_PX / b.view.camera.zoom);
+        press.snapKeep = s.keep;
+        dx += s.dx; dy += s.dy;
+        guides = s.guides.length ? s.guides : null;
+      } else press.snapKeep = null;
+      b.state.drag = { ...press.carry, dx, dy, copy: press.copy, guides };
       b.markScene();
     } else if (press.hit && b.canEdit()) {
       // A locked element stays put: say why, once per drag (issue #45).
@@ -286,6 +313,11 @@ export function attachSelect(b) {
       b.setSelection(new Set([...press.base, ...inside]), true);
     }
     b.markOverlay();
+  }
+
+  // Snap distance in board units: the same few screen pixels at every zoom.
+  function snapTol(e) {
+    return (e.pointerType === 'touch' ? SNAP_TOUCH_PX : SNAP_PX) / b.view.camera.zoom;
   }
 
   function up(e) {
