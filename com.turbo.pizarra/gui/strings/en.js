@@ -193,6 +193,7 @@ export default {
   'members.added': "{name} was added.",
   'members.nameSaved': "Your name was saved.",
   'members.you': "{name} (you)",
+  'members.hostAccess': "Can view and edit every board",
   'members.roleOf': "Role of {name}",
   'members.nowEditor': '{name} is now an editor.',
   'members.nowViewer': '{name} is now a viewer.',

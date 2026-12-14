@@ -178,6 +178,7 @@ export default {
   'members.added': "{name} foi adicionado.",
   'members.nameSaved': "Seu nome foi salvo.",
   'members.you': "{name} (você)",
+  'members.hostAccess': "Pode ver e editar todos os quadros",
   'members.roleOf': "Papel de {name}",
   'members.nowEditor': "{name} agora é editor.",
   'members.nowViewer': "{name} agora é leitor.",
