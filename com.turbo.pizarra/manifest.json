@@ -299,5 +299,9 @@
       "handler": "scripts/run.sh",
       "returns": "object"
     }
-  }
+  },
+  "cp_id": "fdaa03fa-1b84-44d5-80a3-1f7ca1e26f9d",
+  "cp_version": 1,
+  "description": "Whiteboard, a shared whiteboard trick meant to replace FigJam for the team. It lets a Pana work on boards from chat or a routine, as its person: read a board as text, add stickies, shapes, text, tables, sections and arrows that Whiteboard lays out by itself, group stickies, draw flows, run votes (wi",
+  "author": "Juan"
 }
