@@ -107,7 +107,7 @@ test('who may change access: the Owner, the Host and Admins, never on a phone', 
 
 test('the Owner comes first, direct roles override the Group, and each person appears once', () => {
   const rows = accessRows(reply(OLGA), { canChange: true });
-  assert.deepEqual(Object.values(rows).flat().map((r) => r.member.id), [OLGA, ED, VI, GUS]);
+  assert.deepEqual(Object.values(rows).flat().map((r) => r.member.id), [OLGA, null, ED, VI, GUS]);
   assert.equal(rows.owner[0].you, true);
   assert.equal(rows.owner[0].editable, false);
   assert.deepEqual(rows.direct.map((r) => [r.inGroup, r.remove]), [[true, true], [false, true]]);
@@ -125,11 +125,20 @@ test('an Editor sees read-only rows and nobody can remove their own access', () 
   assert.deepEqual([own.editable, own.remove], [true, false]);
 });
 
+test('the Host always has a fixed row under the Owner (issue #205)', () => {
+  const rows = accessRows(reply(OLGA), { canChange: true });
+  assert.deepEqual(rows.host.map((r) => [r.member.display_name, r.kind, r.you, r.editable, r.remove]),
+    [['Juan', 'host', false, false, false]]);
+  assert.equal(accessRows(reply('admin')).host[0].you, true);
+  assert.equal(en('members.hostAccess'), 'Can view and edit every board');
+});
+
 test('a Host who owns the board appears once as Owner', () => {
   const data = reply('admin');
   data.members = [{ ...data.members[0], owner: true }, ...data.members.slice(2)];
   const rows = accessRows({ ...data, group: null }, { canChange: true });
   assert.deepEqual(rows.owner.map((r) => [r.member.display_name, r.you]), [['Juan', true]]);
+  assert.equal(rows.host.length, 0);
   assert.equal(rows.group.length, 0);
 });
 

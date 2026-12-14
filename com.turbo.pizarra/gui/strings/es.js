@@ -193,6 +193,7 @@ export default {
   'members.added': "Se agregó a {name}.",
   'members.nameSaved': "Se guardó tu nombre.",
   'members.you': "{name} (tú)",
+  'members.hostAccess': "Puede ver y editar todos los tableros",
   'members.roleOf': "Rol de {name}",
   'members.nowEditor': '{name} ahora es editor.',
   'members.nowViewer': '{name} ahora es lector.',

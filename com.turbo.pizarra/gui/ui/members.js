@@ -101,8 +101,9 @@ export function addedMessage(t, data, person, name) {
   return t(inGroup ? 'members.addedOverGroup' : 'members.added', { name });
 }
 
-// The Host and Admins can open boards independently of this list. A Host
-// who owns the board appears once as Owner. A direct Role wins over a Group.
+// The Host always has a row under the Owner, since they can view and edit
+// every board (issue #205). A Host who owns the board appears once as Owner.
+// Admins with no row of their own add none. A direct Role wins over a Group.
 export function accessRows(data, { canChange = false } = {}) {
   const members = data.members || [];
   const group = data.group?.people || [];
@@ -116,6 +117,7 @@ export function accessRows(data, { canChange = false } = {}) {
   }
   return {
     owner: members.filter((m) => m.owner).map((m) => entry(m, 'owner')),
+    host: members.filter((m) => m.host && !m.owner).map((m) => entry(m, 'host')),
     direct: members.filter((m) => !m.host && !m.owner).map((m) => entry(m, 'direct')),
     group: group.filter((p) => !assigned.has(p.id)).map((p) => entry({ ...p, role: data.group.role }, 'group')),
   };
@@ -297,8 +299,9 @@ function accessList({ t, panel, canManage, onRole, onGroup }) {
     const name = member.display_name || t(member.host ? 'members.adminNoName' : 'members.noName');
     const description = [];
     if (kind === 'direct' && inGroup) description.push(t('members.override', { group: data.group.name }));
+    if (kind === 'host') description.push(t('members.hostAccess'));
     if (!member.host && !member.joined) description.push(t('members.notJoined'));
-    const label = kind === 'owner' ? t('role.owner') : roleText(member.role);
+    const label = kind === 'owner' ? t('role.owner') : kind === 'host' ? t('role.host') : roleText(member.role);
     return h('li', { className: 'pana-list__item members-row', 'data-person': member.id, tabindex: editable ? null : '-1' },
       avatar(name, member.host ? 'admin' : null, member.color),
       h('span', { className: 'pana-list__content' },
@@ -387,7 +390,7 @@ function accessList({ t, panel, canManage, onRole, onGroup }) {
     const top = roster.scrollTop;
     panel.setEscape(null);
     for (const el of menus.splice(0)) el.remove();
-    const owner = rows.owner.filter((r) => state.matches(r));
+    const owner = [...rows.owner, ...rows.host].filter((r) => state.matches(r));
     const direct = state.section('direct', rows.direct);
     const group = state.section('group', rows.group);
     const count = owner.length + direct.count + group.count;
@@ -411,7 +414,7 @@ function accessList({ t, panel, canManage, onRole, onGroup }) {
     data = reply;
     groups = options;
     rows = accessRows(data, { canChange: canManage });
-    const count = rows.owner.length + rows.direct.length + rows.group.length;
+    const count = rows.owner.length + rows.host.length + rows.direct.length + rows.group.length;
     filter.input.placeholder = t(count === 1 ? 'members.searchOne' : 'members.search', { count });
     if (revealId) {
       const index = rows.direct.findIndex((r) => r.member.id === revealId);
