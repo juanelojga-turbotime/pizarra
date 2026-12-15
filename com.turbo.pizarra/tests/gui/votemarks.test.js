@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  heartPoints, onHeart, onHeartMiddle, heartPath, drawVotes, makeHeartMotion, popScale, popTurn, burstDots, dropLook, HEART_OUTLINE,
+  heartPoints, onHeart, onHeartMiddle, heartCover, HEART_COVER_MAX, voteTarget, heartPath, drawVotes, makeHeartMotion, popScale, popTurn, burstDots, dropLook, HEART_OUTLINE,
 } from '../../gui/canvas/draw/vote.js';
 import { heartCursor } from '../../gui/ui/votecursor.js';
 import { PEOPLE } from '../../gui/colors.js';
@@ -70,6 +70,55 @@ test('the middle of the corner heart is found, its rim is not', () => {
   assert.ok(onHeartMiddle(box, 1, p.x + 5, p.y - 5));
   assert.ok(!onHeartMiddle(box, 1, p.x + VOTE_HEART_R - 2, p.y));
   assert.ok(!onHeartMiddle(box, 0, p.x, p.y));
+});
+
+test('a short element crowded with hearts keeps most of itself for adding votes', () => {
+  const box = { x: 0, y: 0, w: 70, h: 25 };
+  assert.ok(heartCover(box, 3) > HEART_COVER_MAX);
+  const pts = heartPoints(box, 3);
+  // Below the middle of the middle heart: once a take-back, now a fourth vote.
+  assert.ok(!onHeart(box, 3, pts[1].x, pts[1].y + 12));
+  assert.ok(onHeart(box, 3, pts[1].x, pts[1].y + 3), 'the middle of each heart still takes it back');
+  // One heart on a 59x59 element covers little of it: the whole heart counts.
+  const one = { x: 0, y: 0, w: 59, h: 59 };
+  assert.ok(heartCover(one, 1) <= HEART_COVER_MAX);
+  const [p] = heartPoints(one, 1);
+  assert.ok(onHeart(one, 1, p.x - 12, p.y + 6));
+});
+
+test('voteTarget: the last-drawn heart wins, a neighbour keeps its click, a zone behind does not', () => {
+  const A = { x: 0, y: 100, w: 200, h: 200 };
+  const B = { x: 210, y: 100, w: 200, h: 200 };
+  const boxes = { a: A, b: B };
+  const boxOf = (id) => boxes[id] || null;
+  const [pa] = heartPoints(A, 1);
+  // On my heart, nothing else under it: take back.
+  assert.deepEqual(voteTarget({ a: 1 }, boxOf, null, pa.x, pa.y, 3), { id: 'a', delta: -1 });
+  // Nothing of mine there: add to what is under the pointer.
+  assert.deepEqual(voteTarget({ a: 1 }, boxOf, { id: 'b', type: 'sticky', box: B }, 300, 200, 3), { id: 'b', delta: 1 });
+  // The rim of A's corner heart over neighbour B: B gets the vote.
+  const rim = [pa.x + 13, pa.y];
+  assert.ok(rim[0] > A.x + A.w);
+  const underB = { id: 'b', type: 'sticky', box: B };
+  assert.deepEqual(voteTarget({ a: 1 }, boxOf, underB, ...rim, 3), { id: 'b', delta: 1 });
+  // ...but not with no votes left, nor on the heart's middle.
+  assert.deepEqual(voteTarget({ a: 1 }, boxOf, underB, ...rim, 0), { id: 'a', delta: -1 });
+  assert.deepEqual(voteTarget({ a: 1 }, boxOf, underB, pa.x + 6, pa.y, 3), { id: 'a', delta: -1 });
+  // ...nor over a zone that holds A whole, nor over a section.
+  const zone = { id: 'z', type: 'rect', box: { x: -50, y: 50, w: 600, h: 400 } };
+  assert.deepEqual(voteTarget({ a: 1 }, boxOf, zone, ...rim, 3), { id: 'a', delta: -1 });
+  assert.deepEqual(voteTarget({ a: 1 }, boxOf, { id: 's', type: 'section', box: null }, ...rim, 3), { id: 'a', delta: -1 });
+  // B's own heart under A's overhang: B's vote is taken back, not a new one added.
+  const N = { x: 100, y: 85, w: 110, h: 15 }; // a flat idea just above A's top-right corner
+  const both = { a: A, n: N };
+  const at = [205, 95]; // outside A, inside N, on A's corner heart rim and on N's own heart
+  assert.ok(onHeart(A, 1, ...at) && !onHeartMiddle(A, 1, ...at) && onHeart(N, 1, ...at));
+  assert.deepEqual(voteTarget({ n: 1, a: 1 }, (id) => both[id], { id: 'n', type: 'text', box: N }, ...at, 3), { id: 'n', delta: -1 });
+  // Overlapping hearts of two elements: the one drawn last (on top) wins.
+  const D = { x: 0, y: 100, w: 200, h: 200 };
+  const E = { x: 0, y: 100, w: 200, h: 200 };
+  const [pd] = heartPoints(D, 1);
+  assert.deepEqual(voteTarget({ d: 1, e: 1 }, (id) => ({ d: D, e: E })[id], null, pd.x, pd.y, 3), { id: 'e', delta: -1 });
 });
 
 test('outside the box only the corner heart counts: the fan never takes a neighbour\'s click', () => {

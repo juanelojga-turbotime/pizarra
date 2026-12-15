@@ -56,19 +56,29 @@ export function heartPoints(box, n) {
 // corner heart counts, the part that hangs past the corner: the fan along the
 // top edge never takes a click from a neighbour (and voteAt lets an element
 // under the pointer win there, but for the corner heart's middle). Inside the
-// box, the extra distance counts only on an element at least three hearts wide
-// and tall; on one smaller than that both ways only the middle of a heart (half
-// its size, the old dot's) counts, so most of a small element (zoomed out)
-// still adds a vote; in between, the heart itself.
+// box, when my hearts would cover more than HEART_COVER_MAX of it (a small
+// element zoomed out, or a short one with several hearts), only the middle of
+// a heart (half its size, the old dot's) counts, so most of it still adds a
+// vote. Otherwise the heart itself counts, and on an element at least three
+// hearts wide and tall also the extra distance.
+export const HEART_COVER_MAX = 1 / 3;
+export function heartCover(box, n) {
+  const pts = heartPoints(box, n);
+  if (!pts.length || box.w <= 0 || box.h <= 0) return 0;
+  const cols = new Set(pts.map((p) => p.x)).size;
+  const rows = new Set(pts.map((p) => p.y)).size;
+  const w = Math.min(box.w, (cols - 1) * VOTE_HEART_STEP + VOTE_HEART_IN + VOTE_HEART_R);
+  const h = Math.min(box.h, (rows - 1) * VOTE_HEART_STEP + VOTE_HEART_IN + VOTE_HEART_R);
+  return (w * h) / (box.w * box.h);
+}
 export function onHeart(box, n, px, py) {
   const pts = heartPoints(box, n);
   if (n <= 0 || !pts.length) return false;
   const inBox = px >= box.x && px <= box.x + box.w && py >= box.y && py <= box.y + box.h;
   if (!inBox) return Math.hypot(pts[0].x - px, pts[0].y - py) <= VOTE_HEART_R;
   const big = Math.min(box.w, box.h) >= 3 * VOTE_HEART_STEP;
-  // Small in both directions (zoomed out): one heart covers most of it.
-  const small = Math.max(box.w, box.h) < 3 * VOTE_HEART_STEP;
-  const reach = big ? VOTE_HEART_R + VOTE_HEART_HIT : small ? VOTE_HEART_R / 2 : VOTE_HEART_R;
+  const crowded = heartCover(box, n) > HEART_COVER_MAX;
+  const reach = crowded ? VOTE_HEART_R / 2 : big ? VOTE_HEART_R + VOTE_HEART_HIT : VOTE_HEART_R;
   return pts.some((p) => Math.hypot(p.x - px, p.y - py) <= reach);
 }
 
@@ -77,6 +87,29 @@ export function onHeart(box, n, px, py) {
 export function onHeartMiddle(box, n, px, py) {
   const [p] = n > 0 ? heartPoints(box, n) : [];
   return !!p && Math.hypot(p.x - px, p.y - py) <= VOTE_HEART_R / 2;
+}
+
+const inside = (b, px, py) => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h;
+const holds = (outer, inner) => !!outer && outer.x <= inner.x && outer.y <= inner.y
+  && outer.x + outer.w >= inner.x + inner.w && outer.y + outer.h >= inner.y + inner.h;
+
+// What a click at screen point (px, py) does in voting mode: {id, delta} or null.
+// mine: my counts {id: n}, drawn in that order (the last on top); boxOf(id) ->
+// an element's screen box or null; under: {id, type, box} of the element under
+// the pointer, or null; left: my votes left. On one of my hearts it takes that
+// vote back, the last-drawn element first. A heart hanging past its corner over
+// a neighbouring idea leaves the click to that idea's own hearts and then to
+// the idea itself, but not on the heart's middle, not over a shape the voted
+// idea sits on whole (a zone behind it), and not with no votes left.
+export function voteTarget(mine, boxOf, under, px, py, left) {
+  for (const [id, n] of Object.entries(mine || {}).reverse()) {
+    const box = boxOf(id);
+    if (!box || !onHeart(box, n, px, py)) continue;
+    if (!inside(box, px, py) && under && under.id !== id && VOTABLE.has(under.type) && (left || 0) > 0
+      && !onHeartMiddle(box, n, px, py) && !holds(under.box, box)) continue;
+    return { id, delta: -1 };
+  }
+  return under ? { id: under.id, delta: 1 } : null;
 }
 
 // The ids whose total is among the VOTE_TOP highest, ties included: with totals
