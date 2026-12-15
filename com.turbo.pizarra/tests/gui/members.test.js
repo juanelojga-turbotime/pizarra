@@ -114,7 +114,7 @@ test('the Owner comes first, direct roles override the Group, and each person ap
   assert.equal(rows.group[0].member.role, 'editor');
   assert.equal(rows.group[0].editable, false);
   assert.ok(rows.direct.every((r) => r.editable));
-  assert.equal(rows.group[0].remove, false);
+  assert.equal(rows.group[0].remove, true); // local: a Group person can be removed alone (board_excluded)
 });
 
 test('an Editor sees read-only rows and nobody can remove their own access', () => {

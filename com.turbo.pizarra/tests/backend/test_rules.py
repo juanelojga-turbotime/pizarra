@@ -359,12 +359,12 @@ class PeopleTest(BoardCase):
         self.assertEqual(ana["id"], self.pid("ana@example.com"))
         self.assertRegex(ana["id"], r"^[A-Za-z0-9]{16}$")
         mia = self.ok(self.call("list_people", **MIA))["people"]
-        self.assertEqual(set(mia[0]), {"id", "display_name", "joined", "color"},
-                         "an owner sees the picker fields only: no email")
+        self.assertEqual(set(mia[0]), {"id", "display_name", "email", "joined", "color"},
+                         "an owner sees the picker fields, email included (14 Dec 2026)")
         self.assertEqual(len(admin), len(mia))
         eve = self.ok(self.call("list_people", **EVE))["people"]
         self.assertEqual([p["id"] for p in eve], [p["id"] for p in mia], "anyone may pick people (step 17)")
-        self.assertEqual(set(eve[0]), {"id", "display_name", "joined", "color"})
+        self.assertEqual(set(eve[0]), {"id", "display_name", "email", "joined", "color"})
         cy = [p for p in mia if p["id"] == self.pid("cy@example.com")][0]
         self.assertFalse(cy["joined"])
 
@@ -711,7 +711,7 @@ class CircleInPickerTest(BoardCase):
         self.assertEqual([c["display_name"] for c in r["circle"]], ["Camila Vargas", "Carla Araújo"])
         self.assertEqual(r["circle"][0]["email"], "camila@example.com", "the admin sees the email")
         mia = self.people(MIA)
-        self.assertEqual(sorted(mia["circle"][0]), ["display_name", "key"], "an Owner never sees the email")
+        self.assertEqual(sorted(mia["circle"][0]), ["display_name", "email", "key"], "the picker matches by email (14 Dec 2026)")
         self.assertEqual(mia["circle"][0]["key"], r["circle"][0]["key"])
         self.assertRegex(mia["circle"][0]["key"], r"^[0-9a-f]{16}$")
 

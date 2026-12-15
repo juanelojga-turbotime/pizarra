@@ -50,12 +50,13 @@ class AdminsTest(AccessCase):
         self.refused(self.ev("set_admin", {"person_id": self.pid("zoe"), "admin": False}, ADA), "host_only")
         self.refused(self.ev("set_admin", {"person_id": self.pid("ada"), "admin": False}, ADA), "host_only")
 
-    def test_list_people_gives_emails_to_the_host_only(self):
+    def test_list_people_gives_people_details_to_the_host_only(self):
         host = {p["id"]: p for p in self.ok(self.call("list_people"))["people"]}
         self.assertTrue(host[self.pid("ada")]["admin"])
         self.assertFalse(host[self.pid("mia")]["admin"])
         ada = {p["id"]: p for p in self.ok(self.call("list_people", **ADA))["people"]}
-        self.assertNotIn("email", ada[self.pid("mia")], "an Admin does not keep People")
+        self.assertNotIn("source", ada[self.pid("mia")], "an Admin does not keep People")
+        self.assertEqual(ada[self.pid("mia")]["email"], "mia@example.com", "a person is their email (14 Dec 2026)")
 
     def test_an_admin_sees_and_manages_every_board_and_all_of_trash(self):
         eve = self.ok(self.ev("create_board", {"name": "Eve's"}, EVE))["board"]["id"]

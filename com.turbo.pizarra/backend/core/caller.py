@@ -208,6 +208,7 @@ ROLE_OF = ("SELECT b.deleted_at, b.owner_id, m.role, b.group_role, gp.person_id 
            "FROM boards b "
            "LEFT JOIN members m ON m.board_id = b.id AND m.person_id = ? "
            "LEFT JOIN group_people gp ON gp.group_id = b.group_id AND gp.person_id = ? "
+           "AND NOT EXISTS (SELECT 1 FROM board_excluded x WHERE x.board_id = b.id AND x.person_id = gp.person_id) "
            "WHERE b.id = ?")
 
 

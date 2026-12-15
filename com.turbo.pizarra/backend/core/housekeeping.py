@@ -103,6 +103,7 @@ def _old_trash(conn, now, out, more):
                 conn.execute("DELETE FROM votes WHERE round_id = ?", (round_id,))
             conn.execute("DELETE FROM vote_rounds WHERE board_id = ?", (board_id,))
             conn.execute("DELETE FROM members WHERE board_id = ?", (board_id,))
+            conn.execute("DELETE FROM board_excluded WHERE board_id = ?", (board_id,))
             conn.execute("DELETE FROM elements WHERE board_id = ?", (board_id,))
             conn.execute("DELETE FROM boards WHERE id = ?", (board_id,))
         _remove_folder(board_id)

@@ -181,20 +181,22 @@ BOARD_ROW = ("SELECT b.id, b.name, %s, %s, " + UPDATED_AT + ", b.element_count, 
 # Group (:p is their person id). The same rule as the joins below, as one condition.
 SEES = ("(b.owner_id = :p "
         "OR EXISTS (SELECT 1 FROM members sm WHERE sm.board_id = b.id AND sm.person_id = :p) "
-        "OR EXISTS (SELECT 1 FROM group_people sg WHERE sg.group_id = b.group_id AND sg.person_id = :p))")
+        "OR EXISTS (SELECT 1 FROM group_people sg WHERE sg.group_id = b.group_id AND sg.person_id = :p "
+        "AND NOT EXISTS (SELECT 1 FROM board_excluded bx WHERE bx.board_id = b.id AND bx.person_id = :p)))")
 
 # A Collaborator's Role and via, as board_role gives the Role (core/caller.py).
 GUEST_ROLE = ("CASE WHEN b.owner_id = :p THEN 'owner' WHEN m.role IS NOT NULL THEN m.role "
               "ELSE b.group_role END")
 GUEST_VIA = "CASE WHEN b.owner_id = :p THEN 'owner' WHEN m.role IS NOT NULL THEN 'row' ELSE 'group' END"
 GUEST_JOINS = ("LEFT JOIN members m ON m.board_id = b.id AND m.person_id = :p "
-               "LEFT JOIN group_people gp ON gp.group_id = b.group_id AND gp.person_id = :p ")
+               "LEFT JOIN group_people gp ON gp.group_id = b.group_id AND gp.person_id = :p "
+               "AND NOT EXISTS (SELECT 1 FROM board_excluded bx WHERE bx.board_id = b.id AND bx.person_id = :p) ")
 GUEST_WHERE = "WHERE b.deleted_at IS NULL AND (b.owner_id = :p OR m.person_id IS NOT NULL OR gp.person_id IS NOT NULL)"
 # An Admin reaches every board; via still says whether it is theirs, a row's or a Group's.
 ADMIN_VIA = ("CASE WHEN b.owner_id = :p THEN 'owner' "
              "WHEN EXISTS (SELECT 1 FROM members sm WHERE sm.board_id = b.id AND sm.person_id = :p) THEN 'row' "
              "WHEN EXISTS (SELECT 1 FROM group_people sg WHERE sg.group_id = b.group_id "
-             "AND sg.person_id = :p) THEN 'group' ELSE 'all' END")
+             "AND sg.person_id = :p AND NOT EXISTS (SELECT 1 FROM board_excluded bx WHERE bx.board_id = b.id AND bx.person_id = :p)) THEN 'group' ELSE 'all' END")
 # The Host has no row and is in no Group: their own boards have no owner_id.
 HOST_VIA = "CASE WHEN b.owner_id IS NULL THEN 'owner' ELSE 'all' END"
 
@@ -229,7 +231,8 @@ CARD_MEMBERS = (
     "SELECT b.id, p.id, p.display_name, b.group_role, p.caller_id, p.email FROM boards b "
     "JOIN group_people gp ON gp.group_id = b.group_id JOIN people p ON p.id = gp.person_id "
     "WHERE b.deleted_at IS NULL AND p.id IS NOT b.owner_id AND NOT EXISTS "
-    "(SELECT 1 FROM members om WHERE om.board_id = b.id AND om.person_id = p.id)"
+    "(SELECT 1 FROM members om WHERE om.board_id = b.id AND om.person_id = p.id) "
+    "AND NOT EXISTS (SELECT 1 FROM board_excluded bx WHERE bx.board_id = b.id AND bx.person_id = p.id)"
     ") x")
 
 ROLE_ORDER = {"owner": 0, "editor": 1, "viewer": 2}
@@ -364,18 +367,20 @@ def person_color(person_id, email):
     return presence.color_of(presence.color_key(person_id, email))
 
 
-def member_out(person_id, name, role, joined, owner_id, email=None):
-    """One row in "Who has access". No email: the screen names people, it never
-    shows an email; `color` comes from it."""
+def member_out(person_id, name, role, joined, owner_id, email=None, via_group=None):
+    """One row in "Who has access". A person is who their email says (Camila,
+    14 Dec 2026): the row shows the email first, the name second. `via_group`:
+    the Group's name when the person has access through the board's Group."""
     owner = person_id == owner_id
     return {"host": False, "owner": owner, "id": person_id, "display_name": name,
-            "role": "owner" if owner else role, "joined": bool(joined),
-            "color": person_color(person_id, email)}
+            "email": email or "", "role": "owner" if owner else role, "joined": bool(joined),
+            "via_group": via_group, "color": person_color(person_id, email)}
 
 
 GROUP_PEOPLE = ("SELECT p.id, p.display_name, p.caller_id IS NOT NULL, p.email, "
                 "EXISTS (SELECT 1 FROM members m WHERE m.board_id = ? AND m.person_id = p.id) "
                 "FROM group_people gp JOIN people p ON p.id = gp.person_id WHERE gp.group_id = ? "
+                "AND NOT EXISTS (SELECT 1 FROM board_excluded bx WHERE bx.board_id = ? AND bx.person_id = p.id) "
                 "ORDER BY p.display_name COLLATE NOCASE, p.id")
 
 
@@ -399,10 +404,11 @@ def list_members(caller):
         group = None
         if group_id is not None:
             name = conn.execute("SELECT name FROM groups WHERE id = ?", (group_id,)).fetchone()
-            people = conn.execute(GROUP_PEOPLE, (board_id, group_id)).fetchall()
+            people = conn.execute(GROUP_PEOPLE, (board_id, group_id, board_id)).fetchall()
             group = {"id": group_id, "name": name[0] if name else "", "role": group_role,
-                     "people": [{"id": pid, "display_name": n, "joined": bool(j), "own_row": bool(own),
-                                 "color": person_color(pid, email)} for pid, n, j, email, own in people]}
+                     "people": [{"id": pid, "display_name": n, "email": email, "joined": bool(j),
+                                 "own_row": bool(own), "color": person_color(pid, email)}
+                                for pid, n, j, email, own in people]}
         mine = None if is_host(caller) else me(conn, caller)["id"]
     by_name = lambda m: (m["display_name"].lower(), m["id"])  # noqa: E731
     rest = sorted((member_out(pid, n, r, j, owner_id, email=e) for pid, n, r, j, e in rows if pid != owner_id),
@@ -469,6 +475,8 @@ def set_board_group(caller):
                 group_exists(conn, group_id)
             conn.execute("UPDATE boards SET group_id = ?, group_role = 'editor' WHERE id = ?",
                          (group_id, board_id))
+            # A new Group starts with everyone in it; removals were for the old one.
+            conn.execute("DELETE FROM board_excluded WHERE board_id = ?", (board_id,))
         board = one_board(conn, caller, board_id)
     return {"board": board}
 
@@ -798,6 +806,7 @@ def put_member(conn, board_id, person_id, role):
     email, name, joined = found
     if person_id == board_owner(conn, board_id):
         raise Fail("owner_fixed", "The board's Owner always edits; their Role does not change.")
+    conn.execute("DELETE FROM board_excluded WHERE board_id = ? AND person_id = ?", (board_id, person_id))
     row = conn.execute("SELECT role FROM members WHERE board_id = ? AND person_id = ?",
                        (board_id, person_id)).fetchone()
     if row is None:
@@ -820,8 +829,9 @@ def caller_id_of(conn, person_id):
 
 
 def remove_member(caller):
-    """Deletes the person's own row and, unless the board's Group still gives
-    them access, their presence file. The Host is not a row and the Owner is
+    """Takes the person's own row off the board (they keep the Group's access, if
+    any); a Group person with no own row loses the Group's access to this board
+    alone (a board_excluded row). Then their presence file. The Host is not a row and the Owner is
     refused, so neither can be removed. No row: nothing changes, still ok."""
     board_id = board_id_of(payload("board_id"))
     person_id = person_id_of(payload("person_id"))
@@ -831,14 +841,18 @@ def remove_member(caller):
             votes.refuse_change(conn, board_id)
             if person_id == board_owner(conn, board_id):
                 raise Fail("owner_fixed", "The board's Owner can't be removed from it.")
-            conn.execute("DELETE FROM members WHERE board_id = ? AND person_id = ?",
-                         (board_id, person_id))
-            in_group = conn.execute(
+            had_row = conn.execute("DELETE FROM members WHERE board_id = ? AND person_id = ?",
+                                   (board_id, person_id)).rowcount
+            # An own row removed: they fall back to the Group's access ("Use group
+            # access"). No own row: a Group person removed alone is excluded.
+            in_group = not had_row and conn.execute(
                 "SELECT 1 FROM boards b JOIN group_people gp ON gp.group_id = b.group_id "
                 "WHERE b.id = ? AND gp.person_id = ?", (board_id, person_id)).fetchone()
+            if in_group:
+                conn.execute("INSERT OR IGNORE INTO board_excluded (board_id, person_id) VALUES (?, ?)",
+                             (board_id, person_id))
             gone = caller_id_of(conn, person_id)
-    if not in_group:
-        presence.remove(board_id, gone)
+    presence.remove(board_id, gone)
     return {"removed": person_id}
 
 
@@ -850,10 +864,10 @@ def person_out(row, full):
     person's Group ids, and how many boards they own, Trash included: the count
     remove_person would answer (issue #185)."""
     person_id, email, name, joined, source, seen, in_groups, admin, owned = row
-    p = {"id": person_id, "display_name": name, "joined": bool(joined),
+    p = {"id": person_id, "display_name": name, "email": email, "joined": bool(joined),
          "color": person_color(person_id, email)}
     if full:
-        p.update({"email": email, "source": source, "seen_at": seen, "admin": bool(admin),
+        p.update({"source": source, "seen_at": seen, "admin": bool(admin),
                   "groups": json.loads(in_groups or "[]"), "owned": owned})
     return p
 
@@ -893,10 +907,9 @@ def circle_key_of(value):
 
 
 def circle_out(name, email, full):
-    c = {"key": circle_key(email), "display_name": name}
+    c = {"key": circle_key(email), "display_name": name, "email": email}
     if full:
         c["display_name"] = circle_name(name, email)
-        c["email"] = email
     return c
 
 
@@ -984,6 +997,7 @@ def remove_person(caller):
                 "WHERE gp.person_id = ? UNION SELECT id FROM boards WHERE owner_id = ?",
                 (person_id, person_id, person_id))]
             conn.execute("DELETE FROM members WHERE person_id = ?", (person_id,))
+            conn.execute("DELETE FROM board_excluded WHERE person_id = ?", (person_id,))
             conn.execute("DELETE FROM group_people WHERE person_id = ?", (person_id,))
             owned = conn.execute("UPDATE boards SET owner_id = NULL, owner_email = NULL WHERE owner_id = ?",
                                  (person_id,)).rowcount

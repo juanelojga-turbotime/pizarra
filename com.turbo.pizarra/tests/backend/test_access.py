@@ -97,7 +97,16 @@ class GroupRoleTest(AccessCase):
         self.ok(self.ev("set_member", {"board_id": self.board, "person_id": self.pid("ben"), "role": "viewer"}, MIA))
         self.assertEqual((self.role(BEN), self.can_edit(BEN)), ("viewer", "role_refused"), "down")
         self.ok(self.ev("remove_member", {"board_id": self.board, "person_id": self.pid("ben")}, MIA))
-        self.assertEqual(self.role(BEN), "editor", "removing the row leaves the Group's access")
+        self.assertEqual(self.role(BEN), "editor", "removing the own row falls back to the Group (Use Design access)")
+        self.ok(self.ev("remove_member", {"board_id": self.board, "person_id": self.pid("ben")}, MIA))
+        self.assertEqual(self.role(BEN),
+                         "not_member", "removing a Group person alone takes the Group's access away (Camila, 14 Dec 2026)")
+        self.ok(self.ev("set_member", {"board_id": self.board, "person_id": self.pid("ben"), "role": "editor"}, MIA))
+        self.assertEqual(self.role(BEN), "editor", "adding back clears the removal")
+        self.ok(self.set_group(""))
+        self.ok(self.ev("remove_member", {"board_id": self.board, "person_id": self.pid("ben")}, MIA))
+        self.ok(self.set_group(self.design, "editor"))
+        self.assertEqual(self.role(BEN), "editor", "a new Group starts with everyone in it")
 
     def test_the_owner_always_edits(self):
         self.join(self.design, "mia")
@@ -288,13 +297,16 @@ class WhoHasAccessTest(AccessCase):
         self.assertEqual([(m["display_name"], m["role"], m["host"], m["owner"]) for m in r["members"]],
                          [("", "host", True, False), ("Mia", "owner", False, True),
                           ("Ben", "editor", False, False), ("Eve", "editor", False, False)])
-        self.assertEqual(set(r["members"][1]), {"host", "owner", "id", "display_name", "role", "joined", "color"})
+        # Upstream's dialog shows the Group's people in their own section
+        # (group.people), so own rows only here.
+        self.assertEqual(set(r["members"][1]), {"host", "owner", "id", "display_name", "email", "role", "joined",
+                                                "via_group", "color"})
         self.assertEqual((r["group"]["id"], r["group"]["name"], r["group"]["role"]), (self.design, "Design", "editor"))
         self.assertEqual([(p["display_name"], p["own_row"]) for p in r["group"]["people"]],
                          [("Ana", False), ("Ben", True)])
-        self.assertEqual(set(r["group"]["people"][0]), {"id", "display_name", "joined", "own_row", "color"})
+        self.assertEqual(set(r["group"]["people"][0]), {"id", "display_name", "email", "joined", "own_row", "color"})
         self.assertEqual(r["me"], self.pid("ana"))
-        self.assertNotIn("@example.com", json.dumps(r), "no email")
+        self.assertIn("@example.com", json.dumps(r), "a person is shown by email")
 
     def test_no_group_and_a_host_owned_board(self):
         self.ok(self.set_group(""))
@@ -310,7 +322,7 @@ class WhoHasAccessTest(AccessCase):
         self.ok(self.ev("set_member", {"board_id": self.board, "person_id": self.pid("ada"), "role": "viewer"}, MIA))
         self.assertIn("Ada", [m["display_name"] for m in self.members()["members"]])
 
-    def test_removing_a_row_keeps_the_presence_of_a_group_person(self):
+    def test_removing_a_group_person_drops_their_presence(self):
         self.ok(self.ev("set_member", {"board_id": self.board, "person_id": self.pid("ana"), "role": "editor"}, MIA))
         self.ok(self.ev("set_member", {"board_id": self.board, "person_id": self.pid("eve"), "role": "editor"}, MIA))
         folder = os.path.join(self.data, "presence", self.board)
@@ -319,5 +331,5 @@ class WhoHasAccessTest(AccessCase):
             open(os.path.join(folder, caller + ".json"), "w").close()
         for name in ("ana", "eve"):
             self.ok(self.ev("remove_member", {"board_id": self.board, "person_id": self.pid(name)}, MIA))
-        self.assertTrue(os.path.exists(os.path.join(folder, "user_ana.json")), "Ana still has the Group's access")
+        self.assertFalse(os.path.exists(os.path.join(folder, "user_ana.json")), "removing takes Group access too")
         self.assertFalse(os.path.exists(os.path.join(folder, "user_eve.json")))

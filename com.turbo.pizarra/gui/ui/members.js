@@ -112,8 +112,9 @@ export function accessRows(data, { canChange = false } = {}) {
   function entry(member, kind) {
     const you = member.host ? data.me === 'admin' : !!member.id && member.id === data.me;
     const editable = canChange && kind === 'direct';
+    // A Group person can be removed alone (Camila, 14 Dec 2026): a board_excluded row.
     return { member, kind, you, editable, inGroup: inGroup.has(member.id),
-      remove: editable && !you };
+      remove: kind === 'group' ? canChange && !you : editable && !you };
   }
   return {
     owner: members.filter((m) => m.owner).map((m) => entry(m, 'owner')),
@@ -124,6 +125,8 @@ export function accessRows(data, { canChange = false } = {}) {
 }
 
 const PREVIEW = 5;
+// Fewer people than this with access: no search field in "Who has access".
+const SEARCH_FROM = 6;
 
 // Search starts with both sections open. Clearing it restores the previous
 // choices. Show all and opening a section are independent.
@@ -307,8 +310,18 @@ function accessList({ t, panel, canManage, onRole, onGroup }) {
       h('span', { className: 'pana-list__content' },
         h('span', { className: 'pana-list__title' }, you ? t('members.you', { name }) : name),
         description.length ? h('span', { className: 'pana-list__description' }, description.join(' · ')) : null),
-      kind === 'group' ? null : h('span', { className: 'pana-list__end' }, editable ? roleMenu(entry, name)
+      kind === 'group' ? (entry.remove ? h('span', { className: 'pana-list__end' }, groupRemove(entry, name)) : null)
+        : h('span', { className: 'pana-list__end' }, editable ? roleMenu(entry, name)
         : h('span', { className: 'members-fixed' }, label)));
+  }
+
+  function groupRemove(entry, name) {
+    const what = t('members.removeFromGroup', { name, group: data.group.name });
+    const b = button('', () => onRole(entry, 'remove'), 'ghost', 'delete-02');
+    b.classList.add('members-remove');
+    b.setAttribute('aria-label', what);
+    window.PanaTooltip?.attach(b, what);
+    return b;
   }
 
   function groupPicker() {
@@ -400,6 +413,9 @@ function accessList({ t, panel, canManage, onRole, onGroup }) {
     roster.replaceChildren(...parts);
     roster.scrollTop = top;
     status.textContent = t('members.resultCount', { count });
+    // Local (Camila, 15 Dec 2026): a short list needs no search field.
+    const total = rows.owner.length + rows.host.length + rows.direct.length + rows.group.length;
+    filter.el.hidden = total <= SEARCH_FROM && !filter.input.value;
   }
 
   function search(text) {
@@ -522,10 +538,11 @@ export function openMembers({ t, api, board, role, phone = false, onLeave, onRol
       : api.setMember(board.id, person.id, value), message, { reveal: true });
   }
 
-  function onRole({ member, inGroup, remove }, value) {
+  function onRole({ member, inGroup, remove, kind }, value) {
     const name = member.display_name || t('members.noName');
     if (value === 'remove' && remove) {
-      const message = inGroup ? t('members.restored', { name, group: data.group.name }) : t('members.removed', { name });
+      const message = kind === 'group' ? t('members.removedFromGroup', { name, group: data.group.name })
+        : inGroup ? t('members.restored', { name, group: data.group.name }) : t('members.removed', { name });
       return save(() => api.removeMember(board.id, member.id), message, {
         undo: () => add(member, member.role),
       });
