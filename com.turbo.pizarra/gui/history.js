@@ -17,8 +17,11 @@ import { tableAction, splitKey } from './tools/table.js';
 import { MAX_UNDO } from './limits.js';
 
 export const MAX_STEPS = MAX_UNDO;
-// Fields the server sets: never sent back, never compared.
-const SERVER = new Set(['version', 'updated_by', 'updated_at', 'via', 'deleted', 'author', 'author_name', 'author_via']);
+// Fields the server sets: never sent back, never compared. Keep in step with
+// SERVER_SET in backend/core/model.py and element_out: a field the host adds
+// and this list misses makes every create look changed by someone (#219).
+const SERVER = new Set(['version', 'updated_by', 'updated_at', 'via', 'deleted', 'author', 'author_name', 'author_via',
+  'author_pana']);
 // Fields undo puts back in its own way, not as plain fields.
 const OWN = new Set(['id', 'type', 'row_ids', 'col_ids', 'cells', 'col_widths', 'cell_styles', 'font_size']);
 // A table's structure, per kind of change.

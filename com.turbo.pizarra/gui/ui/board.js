@@ -1177,9 +1177,10 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     }
     if (tool === 'section') {
       const el = newSection(store, drag ? sectionBox(drag.x0, drag.y0, drag.x1, drag.y1) : sectionBox(bx, by, null, null), lastSection);
-      apply([{ op: 'create', el }]);
+      const group = `section:${el.id}`;
+      apply([{ op: 'create', el }], { group });
       setSelection(new Set([el.id]));
-      renameSection(el.id);
+      renameSection(el.id, group);
       return;
     }
     const box = drag ? shapeBox(drag.x0, drag.y0, drag.x1, drag.y1, drag.square) : shapeBox(bx, by, null, null);
@@ -1235,8 +1236,9 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     return { box, cands: snapCandidates(boxes, box, SNAP_MAX_CANDIDATES) };
   }
 
-  // Open the name field of a section.
-  function renameSection(id) {
+  // Open the name field of a section. `group`: a new section's, so the name
+  // typed right away joins its create in one undo step (#218).
+  function renameSection(id, group = null) {
     const el = store.get(id);
     if (!el || el.type !== 'section' || !canChange() || held.has(id) || el.locked) return;
     closeEditor(true);
@@ -1247,7 +1249,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       onDone: (name) => {
         naming = null;
         const cur = store.get(id);
-        if (name !== null && cur && !cur.locked) apply([{ op: 'set', id, fields: { name } }]);
+        if (name !== null && cur && !cur.locked) apply([{ op: 'set', id, fields: { name } }], { group });
         canvas.markScene();
         refreshOptions();
         sync?.presenceChanged();
@@ -1265,9 +1267,10 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       .map((el) => grid.boxes.get(el.id)).filter(Boolean);
     if (!boxes.length) return;
     const el = newSection(store, sectionAround(boxes), lastSection);
-    apply([{ op: 'create', el }]);
+    const group = `section:${el.id}`;
+    apply([{ op: 'create', el }], { group });
     setSelection(new Set([el.id]));
-    renameSection(el.id);
+    renameSection(el.id, group);
   }
 
   // Lock the selection, or unlock it when all of it is locked already.
