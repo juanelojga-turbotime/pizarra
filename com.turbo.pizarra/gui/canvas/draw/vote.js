@@ -90,8 +90,9 @@ export function onHeartMiddle(box, n, px, py) {
 }
 
 const inside = (b, px, py) => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h;
-const holds = (outer, inner) => !!outer && outer.x <= inner.x && outer.y <= inner.y
-  && outer.x + outer.w >= inner.x + inner.w && outer.y + outer.h >= inner.y + inner.h;
+// Whether a shape lies behind the voted idea's top-right corner, where the
+// corner heart sits: a zone the idea is on, even when the idea pokes past it.
+const behindCorner = (shape, box) => !!shape && inside(shape, box.x + box.w, box.y);
 
 // What a click at screen point (px, py) does in voting mode: {id, delta} or null.
 // mine: my counts {id: n}, drawn in that order (the last on top); boxOf(id) ->
@@ -99,14 +100,14 @@ const holds = (outer, inner) => !!outer && outer.x <= inner.x && outer.y <= inne
 // the pointer, or null; left: my votes left. On one of my hearts it takes that
 // vote back, the last-drawn element first. A heart hanging past its corner over
 // a neighbouring idea leaves the click to that idea's own hearts and then to
-// the idea itself, but not on the heart's middle, not over a shape the voted
-// idea sits on whole (a zone behind it), and not with no votes left.
+// the idea itself, but not on the heart's middle, not over a shape behind the
+// voted idea's top-right corner (a zone it sits on), and not with no votes left.
 export function voteTarget(mine, boxOf, under, px, py, left) {
   for (const [id, n] of Object.entries(mine || {}).reverse()) {
     const box = boxOf(id);
     if (!box || !onHeart(box, n, px, py)) continue;
     if (!inside(box, px, py) && under && under.id !== id && VOTABLE.has(under.type) && (left || 0) > 0
-      && !onHeartMiddle(box, n, px, py) && !holds(under.box, box)) continue;
+      && !onHeartMiddle(box, n, px, py) && !behindCorner(under.box, box)) continue;
     return { id, delta: -1 };
   }
   return under ? { id: under.id, delta: 1 } : null;

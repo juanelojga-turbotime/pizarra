@@ -104,12 +104,14 @@ test('voteTarget: the last-drawn heart wins, a neighbour keeps its click, a zone
   // ...but not with no votes left, nor on the heart's middle.
   assert.deepEqual(voteTarget({ a: 1 }, boxOf, underB, ...rim, 0), { id: 'a', delta: -1 });
   assert.deepEqual(voteTarget({ a: 1 }, boxOf, underB, pa.x + 6, pa.y, 3), { id: 'a', delta: -1 });
-  // ...nor over a zone that holds A whole, nor over a section.
+  // ...nor over a zone behind A's corner (also when A pokes past its edge), nor over a section.
   const zone = { id: 'z', type: 'rect', box: { x: -50, y: 50, w: 600, h: 400 } };
   assert.deepEqual(voteTarget({ a: 1 }, boxOf, zone, ...rim, 3), { id: 'a', delta: -1 });
+  const partZone = { id: 'z', type: 'rect', box: { x: 3, y: 50, w: 600, h: 400 } };
+  assert.deepEqual(voteTarget({ a: 1 }, boxOf, partZone, ...rim, 3), { id: 'a', delta: -1 });
   assert.deepEqual(voteTarget({ a: 1 }, boxOf, { id: 's', type: 'section', box: null }, ...rim, 3), { id: 'a', delta: -1 });
   // B's own heart under A's overhang: B's vote is taken back, not a new one added.
-  const N = { x: 100, y: 85, w: 110, h: 15 }; // a flat idea just above A's top-right corner
+  const N = { x: 100, y: 84, w: 110, h: 14 }; // a flat idea just above A's top-right corner, clear of it
   const both = { a: A, n: N };
   const at = [205, 95]; // outside A, inside N, on A's corner heart rim and on N's own heart
   assert.ok(onHeart(A, 1, ...at) && !onHeartMiddle(A, 1, ...at) && onHeart(N, 1, ...at));
