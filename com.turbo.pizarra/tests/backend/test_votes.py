@@ -141,6 +141,14 @@ class RoundTest(VoteCase):
         self.assertEqual(self.end(cy)["error"], "role_refused")
         self.assertEqual(self.end(EVE)["error"], "not_member")
 
+    def test_a_starter_on_the_phone_view_only_counts_as_away(self):
+        # The phone view cannot end a round, so it must not keep others from it.
+        self.ok(self.start(ANA, minutes=0))
+        self.leave("user_ana")
+        self.ok(self.pull(0, who=ANA, presence={"holding": [], "phone": True}))
+        self.assertTrue(self.state(MIA)["can_end"])
+        self.ok(self.end(MIA))
+
     def test_ending_twice_is_no_vote(self):
         self.ok(self.start(ANA))
         self.ok(self.end(ANA))

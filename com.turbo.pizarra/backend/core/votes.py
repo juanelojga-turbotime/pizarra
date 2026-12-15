@@ -101,23 +101,18 @@ def _name_of(conn, caller_id):
     return row[0] or row[1].split("@")[0]
 
 
-_starter_name = _name_of
-
-
 def _here(board_id):
-    """Caller ids on the board now (presence files of the last seconds), phone
-    view included, and those who can vote (phone view left out)."""
-    files = presence.read_all(board_id)
-    every = {d.get("caller", "") for d in files}
-    voting = {d.get("caller", "") for d in files if not d.get("phone")}
-    every.discard("")
+    """Caller ids on the board now (presence files of the last seconds) who
+    can vote or end a round: the phone view is left out, as it can do neither."""
+    voting = {d.get("caller", "") for d in presence.read_all(board_id) if not d.get("phone")}
     voting.discard("")
-    return every, voting
+    return voting
 
 
 def can_end(r, caller, role, here=None):
     """The starter ends a round; the Owner, an Admin or the Host only while
-    the starter is not on the board, so a round never gets stuck (#210)."""
+    the starter is not on the board, so a round never gets stuck (#210). A
+    starter on the phone view only counts as away: the phone view cannot end."""
     if caller["id"] == r["started_by"]:
         return True
     if role not in ("owner", "admin", "host"):
@@ -173,12 +168,12 @@ def state(conn, board_id, caller, role):
            "closing_in": None if r["closing_at"] is None else max(0, int(r["closing_at"] - clock.now()))}
     # Presence is read only when it can matter: for the starter (the confirm
     # names who has votes left) and for a role that may end in their place.
-    here = voting = None
+    here = None
     if caller["id"] == r["started_by"] or role in ("owner", "admin", "host"):
-        here, voting = _here(board_id)
+        here = _here(board_id)
     out["can_end"] = can_end(r, caller, role, here)
     if out["can_end"]:
-        voting = set(voting) | {caller["id"]}
+        voting = set(here) | {caller["id"]}
         out["here"] = len(voting)
         out["waiting"] = _waiting(conn, board_id, r, voting)
     return out
@@ -283,7 +278,7 @@ def end(conn, board_id, caller, role):
     r = _running(conn, board_id)
     here = None
     if caller["id"] != r["started_by"]:
-        here, _ = _here(board_id)
+        here = _here(board_id)
     if not can_end(r, caller, role, here):
         raise Fail("role_refused", "Only the person who started the vote can end it. The owner, an admin "
                    "or the host can end it once that person has left the board.")
