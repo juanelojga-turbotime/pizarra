@@ -17,8 +17,11 @@ import { tableAction, splitKey } from './tools/table.js';
 import { MAX_UNDO } from './limits.js';
 
 export const MAX_STEPS = MAX_UNDO;
-// Fields the server sets: never sent back, never compared.
-const SERVER = new Set(['version', 'updated_by', 'updated_at', 'via', 'deleted', 'author', 'author_name', 'author_via']);
+// Fields the server sets: never sent back, never compared. Keep in step with
+// SERVER_SET in backend/core/model.py and element_out: a field the host adds
+// and this list misses makes every create look changed by someone (#219).
+const SERVER = new Set(['version', 'updated_by', 'updated_at', 'via', 'deleted', 'author', 'author_name', 'author_via',
+  'author_pana']);
 // Fields undo puts back in its own way, not as plain fields.
 const OWN = new Set(['id', 'type', 'row_ids', 'col_ids', 'cells', 'col_widths', 'cell_styles', 'font_size']);
 // A table's structure, per kind of change.
@@ -117,31 +120,36 @@ function undoMap(before = {}, after = {}, cur = {}) {
 
 // The changes that undo one step, against the board as it is now. `get(id)`
 // answers the live element as drawn here; `blocked(id)` answers true for an
-// element someone else holds. Answers { changes, skipped }.
+// element someone else holds. Answers { changes, skipped, skippedIds }, with
+// `skippedIds` the elements left, in step order, to name in the Toast.
 export function inverse(step, get, blocked = () => false) {
   const changes = [];
   let skipped = false;
+  const skippedIds = [];
+  const skip = (id) => { skipped = true; if (!skippedIds.includes(id)) skippedIds.unshift(id); };
   // Backwards, so an element comes back before the arrows that point at it,
   // and an arrow goes before the element it points at.
   for (const entry of [...step.entries].reverse()) {
     const { id, before, after } = entry;
     const cur = get(id) || null;
     if (!before && !after) continue;
-    if (cur && blocked(id)) { skipped = true; continue; }
+    if (cur && blocked(id)) { skip(id); continue; }
     if (!before) {
       // Created: delete it, if it is still as I left it.
       if (!cur) continue;
-      if (changedSince(cur, after)) { skipped = true; continue; }
+      if (changedSince(cur, after)) { skip(id); continue; }
       changes.push({ op: 'delete', id });
       continue;
     }
     if (!after) {
       // Deleted: bring it back as it was, unless it is live again.
-      if (cur) { skipped = true; continue; }
+      if (cur) { skip(id); continue; }
       changes.push({ op: 'create', el: clientFields(before) });
       continue;
     }
-    if (!cur) { skipped = true; continue; }
+    if (!cur) { skip(id); continue; }
+    const was = skipped;
+    skipped = false;
     let table = cur;
     if (entry.ops && entry.ops.length && cur.type === 'table') {
       const t = undoTable(id, entry.ops, before, after, cur);
@@ -183,14 +191,72 @@ export function inverse(step, get, blocked = () => false) {
         fields.col_widths = w;
       }
     }
-    if (!Object.keys(fields).length) continue;
     // A locked element takes only its unlocking.
-    if (cur.locked && !(Object.keys(fields).length === 1 && fields.locked === false)) { skipped = true; continue; }
-    changes.push({ op: 'set', id, fields });
+    if (Object.keys(fields).length && cur.locked && !(Object.keys(fields).length === 1 && fields.locked === false)) {
+      skipped = true;
+    } else if (Object.keys(fields).length) changes.push({ op: 'set', id, fields });
+    if (skipped) skip(id);
+    skipped = skipped || was;
   }
   // Creates first, so the sets and arrows that refer to them find them.
   changes.sort((a, b) => (a.op === 'create' ? 0 : 1) - (b.op === 'create' ? 0 : 1));
-  return { changes, skipped };
+  return { changes, skipped, skippedIds };
+}
+
+// Fields that only place an element: a change of only these is a move.
+const PLACE = new Set(['x', 'y', 'z', 'from_point', 'to_point', 'from_anchor', 'to_anchor', 'from_id', 'to_id']);
+const TEXT = new Set(['text', 'label', 'cells', 'name']);
+
+// What a step did, for the hint after undo and redo (#218): { what, n, type }.
+// `what` is the step's `label` (paste, duplicate) or worked out from its
+// copies: new, delete, move, resize, rename, text, lock, unlock or edit. `n`
+// counts the elements made, removed or changed; `type` is the element type
+// when there is one element.
+export function describe(step) {
+  const entries = step.entries;
+  const made = entries.filter((e) => !e.before && e.after);
+  const gone = entries.filter((e) => e.before && !e.after);
+  const first = (list) => (list.length === 1 ? (list[0].after || list[0].before).type : null);
+  if (step.label) return { what: step.label, n: made.length || entries.length, type: first(made) };
+  // A new element, with the arrow ends that moved to it (a quick-add plus).
+  if (made.length && !gone.length) return { what: 'new', n: made.length, type: first(made) };
+  if (gone.length) return { what: 'delete', n: gone.length, type: first(gone) };
+  const keys = new Set();
+  for (const e of entries) {
+    for (const k of new Set([...Object.keys(e.before), ...Object.keys(e.after)])) {
+      if (!SERVER.has(k) && !same(e.before[k], e.after[k])) keys.add(k);
+    }
+    if (e.ops && e.ops.length) keys.add('cells');
+  }
+  const only = (set) => keys.size > 0 && [...keys].every((k) => set.has(k));
+  const n = entries.length;
+  const type = first(entries);
+  if (keys.size === 1 && keys.has('locked')) {
+    return { what: entries.some((e) => e.after.locked) ? 'lock' : 'unlock', n, type };
+  }
+  if (keys.size === 1 && keys.has('name')) return { what: 'rename', n, type };
+  if ([...keys].some((k) => TEXT.has(k))) return { what: 'text', n, type };
+  if (only(PLACE)) return { what: 'move', n, type };
+  // A resize changes the size of one element (and moves what is attached).
+  const sized = entries.filter((e) => e.before.type !== 'arrow' && (e.before.w !== e.after.w || e.before.h !== e.after.h));
+  if (sized.length === 1 && only(new Set([...PLACE, 'w', 'h', 'fixed_width', 'wide']))) {
+    return { what: 'resize', n: 1, type: sized[0].before.type };
+  }
+  if (only(new Set([...PLACE, 'w', 'h']))) return { what: 'move', n, type };
+  return { what: 'edit', n, type };
+}
+
+// The hint after undo or redo: "Undo: paste, 3 elements", "Undo: new section".
+// `did` is what describe() answered; null when there is nothing to say.
+export function didText(t, did, redo = false) {
+  if (!did) return null;
+  const { what, n, type } = did;
+  let w;
+  if (what === 'paste' || what === 'duplicate') w = n === 1 ? t(`undo.what.${what}One`) : t(`undo.what.${what}`, { n });
+  else if (what === 'new') w = n === 1 && type ? t(`undo.what.new.${type}`) : t('undo.what.new', { n });
+  else if (what === 'delete') w = n === 1 ? t('undo.what.deleteOne') : t('undo.what.delete', { n });
+  else w = t(`undo.what.${what}`);
+  return t(redo ? 'undo.redid' : 'undo.did', { what: w });
 }
 
 // The history of one open board. `get(id)` answers the live element as drawn;
@@ -239,24 +305,29 @@ export function makeHistory({ get, send, blocked = () => false, max = MAX_STEPS,
     // `group` one after another (typing in one editor) join one step.
     // With `within`, only while each comes less than that many ms after the
     // last (nudges with the arrow keys). Answers the step, for the delete Toast.
-    apply(changes, { group = null, within = Infinity } = {}) {
+    // `label` names the step for the hint after undo (paste, duplicate).
+    apply(changes, { group = null, within = Infinity, label = null } = {}) {
       if (!changes.length) return null;
       const step = run(changes);
       if (!step) return null;
       redos = [];
       step.group = group;
       step.at = now();
+      step.label = label;
       const last = undos[undos.length - 1];
       if (group && last && last.group === group && step.at - last.at < within) {
         fold(last, step);
         last.at = step.at;
+        last.did = describe(last);
         return last;
       }
+      step.did = describe(step);
       push(undos, step);
       return step;
     },
     // Undo the last step. Answers null when there was nothing to undo, else
-    // { skipped } (whether some of it was left, as someone changed it since).
+    // { skipped, skippedIds, did }: whether some of it was left, as someone
+    // changed it since, which elements, and what the step did (describe).
     undo() { return replay(undos, redos); },
     // Undo one given step, wherever it is in the list (the delete Toast's
     // Undo, after other steps came on top of it). Null if it is gone.
@@ -295,12 +366,13 @@ export function makeHistory({ get, send, blocked = () => false, max = MAX_STEPS,
   function replay(from, to) {
     while (from.length) {
       const step = from.pop();
-      const { changes, skipped } = inverse(step, get, blocked);
+      const { changes, skipped, skippedIds } = inverse(step, get, blocked);
       const done = changes.length ? run(changes) : null;
-      if (done) { done.group = null; done.at = now(); push(to, done); }
+      // Redo says what the first action did, not what its undo did.
+      if (done) { done.group = null; done.at = now(); done.did = step.did || describe(step); push(to, done); }
       // A step with nothing left to undo (someone else undid it all) does not
       // cost a key press: go on to the one before, but say so.
-      if (done || skipped) return { skipped };
+      if (done || skipped) return { skipped, skippedIds, did: done ? done.did : null };
     }
     return null;
   }
