@@ -1,12 +1,14 @@
 """Voting rounds, votes and results (whiteboard-backend.md, section 10, "Voting").
 
-A board keeps at most one round: the running one, or the last ended one with
-its results. Votes are stored with their voter (the caller id, or "admin") so
+A board keeps its running round and its last MAX_PAST_VOTES ended rounds, the
+past votes (#216); at most one ended round is on the board (cleared = 0). Votes are stored with their voter (the caller id, or "admin") so
 votes left can be counted, but nothing here ever returns a voter: a running
 round answers the caller's own votes only, an ended round answers totals only.
 A round may have a time limit (ends_at): once it has passed, the round counts
 as ended everywhere, without anything being written, so pull stays read-only.
-Votes on deleted elements do not count, so a deleted element gives its votes
+Only the starter ends a round early; the Owner, an Admin or the Host only while
+the starter is not on the board (#210). Votes on deleted elements do not count,
+so a deleted element gives its votes
 back; sync also drops them while the round runs (forget), so an undo of the
 delete does not bring them back over the voter's number.
 While a round runs the board is read-only for everyone (#169): refuse_change
@@ -15,32 +17,51 @@ is the one check the changing calls ask, with a short grace window for sync.
 hot.py imports this module for the `vote` object in pull and sync, so it
 imports only what hot.py may (section 3).
 """
-from core import clock, db, limits
+from core import clock, db, limits, presence
 from core.caller import admin_name, need
 from core.errors import Fail, check_text
 from core.inputs import is_element_id
 
 VOTABLE = frozenset(("sticky", "rect", "ellipse", "diamond", "text"))
 
-ROUND = ("SELECT id, prompt, votes_each, started_by, ended_at, cleared, ends_at, all_voted_at, started_at FROM vote_rounds "
-         "WHERE board_id = ? ORDER BY started_at DESC, id DESC LIMIT 1")
+COLS = "id, prompt, votes_each, started_by, ended_at, cleared, ends_at, all_voted_at, started_at, end_reason"
+ROUND = ("SELECT " + COLS + " FROM vote_rounds WHERE board_id = ? ORDER BY started_at DESC, rowid DESC LIMIT 1")
 # Votes of a round on live elements only.
 LIVE = ("FROM votes v JOIN elements e ON e.board_id = ? AND e.id = v.element_id AND e.deleted = 0 "
         "WHERE v.round_id = ?")
 
 
-def _round(conn, board_id):
-    row = conn.execute(ROUND, (board_id,)).fetchone()
-    if row is None:
-        return None
+def _of(row):
+    """A vote_rounds row as a dict, with when and how it ended worked out: a
+    round that ended by itself has nothing written until the next start."""
     ends_at = row[6]
     # Everyone here has used all their votes: the round ends a little later.
     closing_at = None if row[7] is None else row[7] + limits.VOTE_GRACE_SECONDS
-    now = clock.now()
-    timed_out = (ends_at is not None and now >= ends_at) or (closing_at is not None and now >= closing_at)
+    ended_at, reason = row[4], row[9]
+    if ended_at is None:
+        now = clock.now()
+        passed = [(at, why) for at, why in ((ends_at, "time"), (closing_at, "all_voted"))
+                  if at is not None and now >= at]
+        if passed:
+            ended_at, reason = min(passed)
     return {"id": row[0], "prompt": row[1], "votes_each": row[2], "started_by": row[3],
-            "ended": row[4] is not None or timed_out, "cleared": bool(row[5]), "ends_at": ends_at,
-            "closing_at": closing_at, "started_at": row[8]}
+            "ended": ended_at is not None, "cleared": bool(row[5]), "ends_at": ends_at,
+            "closing_at": closing_at, "started_at": row[8], "ended_at": ended_at,
+            "end_reason": reason, "written": row[4] is not None}
+
+
+def _round(conn, board_id):
+    """The board's newest round: the running one, if any."""
+    row = conn.execute(ROUND, (board_id,)).fetchone()
+    return None if row is None else _of(row)
+
+
+def _shown(conn, board_id):
+    """The ended round whose results are on the board, or None."""
+    row = conn.execute("SELECT " + COLS + " FROM vote_rounds WHERE board_id = ? AND cleared = 0 "
+                       "ORDER BY started_at DESC, rowid DESC LIMIT 1", (board_id,)).fetchone()
+    r = None if row is None else _of(row)
+    return r if r is not None and r["ended"] else None
 
 
 def _running(conn, board_id):
@@ -69,37 +90,104 @@ def _mine(conn, board_id, round_id, voter):
         "SELECT v.element_id, v.count " + LIVE + " AND v.voter = ?", (board_id, round_id, voter))}
 
 
-def _starter_name(conn, started_by):
-    if started_by == "admin":
+def _name_of(conn, caller_id):
+    """A person's display name from their caller id ("admin": the Host)."""
+    if caller_id == "admin":
         return admin_name(conn)
     row = conn.execute("SELECT display_name, email FROM people WHERE caller_id = ?",
-                       (started_by,)).fetchone()
+                       (caller_id,)).fetchone()
     if row is None:
         return ""
     return row[0] or row[1].split("@")[0]
 
 
-def can_end(r, caller, role):
-    return caller["id"] == r["started_by"] or role in ("owner", "admin", "host")
+def _here(board_id):
+    """Caller ids on the board now (presence files of the last seconds) who
+    can vote or end a round: the phone view is left out, as it can do neither."""
+    voting = {d.get("caller", "") for d in presence.read_all(board_id) if not d.get("phone")}
+    voting.discard("")
+    return voting
+
+
+def can_end(r, caller, role, here=None):
+    """The starter ends a round; the Owner, an Admin or the Host only while
+    the starter is not on the board, so a round never gets stuck (#210). A
+    starter on the phone view only counts as away: the phone view cannot end."""
+    if caller["id"] == r["started_by"]:
+        return True
+    if role not in ("owner", "admin", "host"):
+        return False
+    if here is None:
+        return False
+    return r["started_by"] not in here
+
+
+def _totals(conn, board_id, round_id):
+    return {el: n for el, n in conn.execute(
+        "SELECT v.element_id, SUM(v.count) " + LIVE + " GROUP BY v.element_id", (board_id, round_id))}
+
+
+def _people(conn, board_id, round_id):
+    """How many voters have a vote on a live element."""
+    return conn.execute("SELECT COUNT(DISTINCT v.voter) " + LIVE, (board_id, round_id)).fetchone()[0]
+
+
+def _ended(conn, board_id, r, shown):
+    """An ended round's results: totals only, never a voter."""
+    totals = _totals(conn, board_id, r["id"])
+    return {"id": r["id"], "prompt": r["prompt"], "ended": True, "totals": totals,
+            "votes_each": r["votes_each"], "people": _people(conn, board_id, r["id"]),
+            "votes": sum(totals.values()), "started_at": r["started_at"],
+            "ended_at": None if r["ended_at"] is None else int(r["ended_at"]),
+            "end_reason": r["end_reason"], "shown": shown}
+
+
+def _waiting(conn, board_id, r, voting):
+    """Names of the people here (not on the phone view) with votes left."""
+    used = {v: n for v, n in conn.execute(
+        "SELECT v.voter, SUM(v.count) " + LIVE + " GROUP BY v.voter", (board_id, r["id"]))}
+    names = [_name_of(conn, p) for p in voting if used.get(p, 0) < r["votes_each"]]
+    return sorted(n for n in names if n)
 
 
 def state(conn, board_id, caller, role):
     """The `vote` object of pull, sync and every vote call, for this caller."""
     r = _round(conn, board_id)
-    if r is None or r["cleared"]:
-        return None
-    if r["ended"]:
-        totals = {el: n for el, n in conn.execute(
-            "SELECT v.element_id, SUM(v.count) " + LIVE + " GROUP BY v.element_id",
-            (board_id, r["id"]))}
-        return {"id": r["id"], "prompt": r["prompt"], "ended": True, "totals": totals}
+    if r is None or r["ended"]:
+        shown = _shown(conn, board_id)
+        if shown is None:
+            return None
+        out = _ended(conn, board_id, shown, True)
+        del out["shown"]
+        return out
     mine = _mine(conn, board_id, r["id"], caller["id"])
-    return {"id": r["id"], "prompt": r["prompt"], "votes_each": r["votes_each"],
-            "started_by_name": _starter_name(conn, r["started_by"]),
-            "can_end": can_end(r, caller, role), "mine": mine,
-            "left": max(0, r["votes_each"] - sum(mine.values())),
-            "ends_in": None if r["ends_at"] is None else max(0, int(r["ends_at"] - clock.now())),
-            "closing_in": None if r["closing_at"] is None else max(0, int(r["closing_at"] - clock.now()))}
+    out = {"id": r["id"], "prompt": r["prompt"], "votes_each": r["votes_each"],
+           "started_by_name": _name_of(conn, r["started_by"]), "mine": mine,
+           "left": max(0, r["votes_each"] - sum(mine.values())),
+           "ends_in": None if r["ends_at"] is None else max(0, int(r["ends_at"] - clock.now())),
+           "closing_in": None if r["closing_at"] is None else max(0, int(r["closing_at"] - clock.now()))}
+    # Presence is read only when it can matter: for the starter (the confirm
+    # names who has votes left) and for a role that may end in their place.
+    here = None
+    if caller["id"] == r["started_by"] or role in ("owner", "admin", "host"):
+        here = _here(board_id)
+    out["can_end"] = can_end(r, caller, role, here)
+    if out["can_end"]:
+        voting = set(here) | {caller["id"]}
+        out["here"] = len(voting)
+        out["waiting"] = _waiting(conn, board_id, r, voting)
+    return out
+
+
+def history(conn, board_id):
+    """list_votes: every ended round of the board, newest first, totals only.
+    Read-only: a round that ended by itself shows its worked-out end."""
+    rows = conn.execute("SELECT " + COLS + " FROM vote_rounds WHERE board_id = ? "
+                        "ORDER BY started_at DESC, rowid DESC", (board_id,)).fetchall()
+    rounds = [_of(row) for row in rows]
+    shown = _shown(conn, board_id)
+    shown_id = shown["id"] if shown else None
+    return [_ended(conn, board_id, r, r["id"] == shown_id) for r in rounds if r["ended"]]
 
 
 def note_all_voted(conn, board_id, present):
@@ -155,17 +243,28 @@ def minutes_of(value):
 
 
 def start(conn, board_id, caller, role, prompt, votes_each, minutes):
-    """Starts a round. Inside a write transaction. Older rounds and their votes go."""
+    """Starts a round. Inside a write transaction. Older rounds stay as past
+    votes, off the board; beyond MAX_PAST_VOTES the oldest go with their votes."""
     need(role, "editor")
-    prompt = check_text(prompt, "prompt", limits.MAX_PROMPT)
+    prompt = check_text(prompt, "prompt", limits.MAX_PROMPT, empty_ok=True)
     votes_each = votes_each_of(votes_each)
     minutes = minutes_of(minutes)
     r = _round(conn, board_id)
     if r is not None and not r["ended"]:
         raise Fail("vote_running", "A vote is already running on this board.")
-    conn.execute("DELETE FROM votes WHERE round_id IN (SELECT id FROM vote_rounds WHERE board_id = ?)",
-                 (board_id,))
-    conn.execute("DELETE FROM vote_rounds WHERE board_id = ?", (board_id,))
+    if r is not None and not r["written"]:
+        # It ended by itself: write how, so one_open_round holds for the new one.
+        conn.execute("UPDATE vote_rounds SET ended_at = ?, end_reason = ? WHERE id = ?",
+                     (int(r["ended_at"]), r["end_reason"], r["id"]))
+    conn.execute("UPDATE vote_rounds SET cleared = 1 WHERE board_id = ?", (board_id,))
+    old = [row[0] for row in conn.execute(
+        "SELECT id FROM vote_rounds WHERE board_id = ? ORDER BY started_at DESC, rowid DESC LIMIT -1 OFFSET ?",
+        (board_id, limits.MAX_PAST_VOTES - 1))]
+    for i in range(0, len(old), 500):
+        part = old[i:i + 500]
+        marks = ",".join("?" * len(part))
+        conn.execute("DELETE FROM votes WHERE round_id IN (%s)" % marks, part)
+        conn.execute("DELETE FROM vote_rounds WHERE id IN (%s)" % marks, part)
     now = int(clock.now())
     conn.execute("INSERT INTO vote_rounds (id, board_id, prompt, votes_each, started_by, started_at, ends_at) "
                  "VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -174,11 +273,17 @@ def start(conn, board_id, caller, role, prompt, votes_each, minutes):
 
 
 def end(conn, board_id, caller, role):
-    """Ends the running round: its starter, the board's owner or the admin."""
+    """Ends the running round: its starter, or the board's Owner, an Admin or
+    the Host while the starter is not on the board (#210)."""
     r = _running(conn, board_id)
-    if not can_end(r, caller, role):
-        raise Fail("role_refused", "Only the person who started the vote, the owner or the admin can end it.")
-    conn.execute("UPDATE vote_rounds SET ended_at = ? WHERE id = ?", (int(clock.now()), r["id"]))
+    here = None
+    if caller["id"] != r["started_by"]:
+        here = _here(board_id)
+    if not can_end(r, caller, role, here):
+        raise Fail("role_refused", "Only the person who started the vote can end it. The owner, an admin "
+                   "or the host can end it once that person has left the board.")
+    conn.execute("UPDATE vote_rounds SET ended_at = ?, end_reason = 'person' WHERE id = ?",
+                 (int(clock.now()), r["id"]))
 
 
 def cast(conn, board_id, caller, element_id, delta, via):
@@ -218,9 +323,26 @@ def cast(conn, board_id, caller, element_id, delta, via):
 
 
 def clear(conn, board_id, role):
-    """Removes the results of the last ended round from the board. A running
-    round, or none, is left as it is."""
+    """Takes the results off the board; the rounds stay as past votes. A
+    running round is left as it is."""
     need(role, "editor")
     r = _round(conn, board_id)
-    if r is not None and r["ended"] and not r["cleared"]:
-        conn.execute("UPDATE vote_rounds SET cleared = 1 WHERE id = ?", (r["id"],))
+    if r is not None and not r["ended"]:
+        return
+    conn.execute("UPDATE vote_rounds SET cleared = 1 WHERE board_id = ? AND cleared = 0", (board_id,))
+
+
+def show(conn, board_id, role, round_id):
+    """Puts a past round's results back on the board, in place of any other."""
+    need(role, "editor")
+    if not isinstance(round_id, str) or not round_id:
+        raise Fail("bad_input", "round_id must be a round id.")
+    r = _round(conn, board_id)
+    if r is not None and not r["ended"]:
+        raise Fail("vote_running", "A vote is running on this board; past results can show once it ends.")
+    row = conn.execute("SELECT " + COLS + " FROM vote_rounds WHERE board_id = ? AND id = ?",
+                       (board_id, round_id)).fetchone()
+    if row is None or not _of(row)["ended"]:
+        raise Fail("not_found", "This board has no such past vote.")
+    conn.execute("UPDATE vote_rounds SET cleared = 1 WHERE board_id = ?", (board_id,))
+    conn.execute("UPDATE vote_rounds SET cleared = 0 WHERE id = ?", (round_id,))

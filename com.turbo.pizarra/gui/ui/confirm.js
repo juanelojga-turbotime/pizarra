@@ -5,11 +5,13 @@
 import { h, newId } from './dom.js';
 import { releaseNotices } from './notices.js';
 
-export function confirmAction({ t, title, text, confirmLabel, destructive = false }) {
+// `text` may be a string or an element (the vote's "End for all" names people);
+// `cancelLabel` replaces "Cancel" ("Keep voting").
+export function confirmAction({ t, title, text, confirmLabel, destructive = false, cancelLabel = null }) {
   const titleId = newId('alert-title');
   const textId = newId('alert-text');
   const cancel = h('button', { className: 'pana-button pana-button--secondary', value: 'cancel' },
-    t('common.cancel'));
+    cancelLabel || t('common.cancel'));
   const ok = h('button', { className: `pana-button ${destructive ? 'pana-button--destructive' : 'pana-button--primary'}`,
     value: 'confirm' }, confirmLabel);
   const dialog = h('dialog', { className: 'pana-dialog pana-dialog--alert', role: 'alertdialog',

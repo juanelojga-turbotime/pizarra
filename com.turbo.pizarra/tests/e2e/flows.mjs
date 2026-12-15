@@ -829,15 +829,17 @@ try {
   click('.board-vote-button');
   await until(q('dialog[open] .vote-form'));
   fill('dialog[open] .vote-form input[type=text]', 'Which first?');
-  fill('dialog[open] .vote-form input[type=number]', '2');
+  fill('dialog[open] .vote-form .stepper input', '2');
   submit('dialog[open] .vote-form');
   await until(`!${q('dialog[open]')} && whiteboardDebug.voting() && ${myVote}.left === 2`);
-  // Mia enters voting mode with her next pull. The bar holds only the prompt,
-  // the votes left and "End vote"; the time is in the clock pill (#169).
+  // Mia enters voting mode with her next pull. One bar holds the round (#215):
+  // the question, her votes left, the clock and "Started by …"; only the
+  // starter gets "End for all" (#210).
   await untilIn(ab2, `whiteboardDebug.voting() && ${myVote}.left === 2 && ${q('.board-vote-bar')}`, 5000);
-  assert.equal(evalIn(ab2, `${q('.board-vote-bar')}.textContent`), 'Which first?You have 2 of 2 votes left');
-  assert.match(evalIn(ab2, `${q('.board-vote-clock')}.textContent`), /^[23]:\d\d$/);
-  assert.equal(evalIn(ab2, `!!${byText('.board-vote-bar button', 'End vote')}`), false, 'only the starter, the owner or the admin ends it');
+  assert.match(evalIn(ab2, `${q('.board-vote-bar')}.textContent`), /^Which first\?2 left[23]:\d\dStarted by /);
+  assert.match(evalIn(ab2, `${q('.board-vote-bar .board-vote-clock')}.textContent`), /^[23]:\d\d$/);
+  assert.equal(evalIn(ab2, `!!${byText('.board-vote-bar button', 'End for all')}`), false, 'only the starter ends it');
+  assert.equal(evalJs(`!!${byText('.board-vote-bar button', 'End for all')}`), true);
   // The label stays "Vote" so the toolbar does not move (issue #42); a dot shows the running round.
   // Ana is already voting, so the button does not invite her to click to vote.
   assert.equal(evalJs(`${q('.board-vote-button')}.textContent.trim()`), 'Vote');
@@ -884,39 +886,58 @@ try {
   evalIn(ab2, pressOn(stickyWith('Vote A')));
   await untilIn(ab2, `${myVote}.left === 0 && !whiteboardDebug.voteBusy()`);
   assert.deepEqual(mine(ab2), [2, 0, 0, false]);
-  // Ana ends it: everyone sees the same totals, A highest. No names anywhere.
-  evalJs(`${byText('.board-vote-bar button', 'End vote')}.click(), true`);
+  // Ana ends it for all, after the confirm: everyone sees the same totals, A
+  // highest, and the results dialog. No names anywhere.
+  evalJs(`${byText('.board-vote-bar button', 'End for all')}.click(), true`);
+  await until(`[...document.querySelectorAll('dialog[open] button')].some(b => b.textContent === 'Keep voting')`);
+  evalJs(`[...document.querySelectorAll('dialog[open] button')].find(b => b.textContent === 'End for all').click(), true`);
   const totals = (run) => evalIn(run, `JSON.stringify((() => { const v = ${myVote}; return v && v.ended ? [v.totals[${voteA}], v.totals[${voteB}]] : null; })())`);
   await until(`${myVote} && ${myVote}.ended`);
   await untilIn(ab2, `${myVote} && ${myVote}.ended && !whiteboardDebug.voting()`, 5000);
   assert.equal(totals(ab), '[3,2]');
   assert.equal(totals(ab2), '[3,2]');
+  const doneResults = `[...document.querySelectorAll('dialog[open] button')].find(b => b.textContent === 'Done')`;
+  await until(`!!${doneResults}`);
+  await untilIn(ab2, `!!${doneResults}`, 5000);
   for (const run of [ab, ab2]) {
-    const seen = evalIn(run, `JSON.stringify(${myVote}) + ${q('.board-vote-bar')}.textContent`);
+    const seen = evalIn(run, `JSON.stringify(${myVote}) + ${q('.board-vote-bar')}.textContent + ${q('dialog[open]')}.textContent`);
+    assert.match(evalIn(run, `${q('dialog[open] .vote-results__row--winner')}.textContent`), /Vote A/);
     for (const name of ['Ana', 'Mia', 'Ben', 'user_', '@']) assert.ok(!seen.includes(name), `${name} in ${seen}`);
   }
+  evalJs(`${doneResults}.click(), true`);
+  evalIn(ab2, `${doneResults}.click(), true`);
+  await until(`!${q('dialog[open]')}`);
   assert.match(evalIn(ab2, `${q('.board-vote-bar')}.textContent`), /^Which first\?Vote ended\. Most votes: Vote A \(3\)/);
-  assert.equal(evalIn(ab2, `!!${byText('.board-vote-bar button', 'Clear results')}`), false, 'a viewer cannot clear');
-  assert.equal(evalJs(`!!${byText('.board-vote-bar button', 'Clear results')}`), true);
-  evalJs(`${byText('.board-vote-bar button', 'Clear results')}.click(), true`);
+  assert.equal(evalIn(ab2, `!!${byText('.board-vote-bar button', 'Clear from board')}`), false, 'a viewer cannot clear');
+  assert.equal(evalJs(`!!${byText('.board-vote-bar button', 'Clear from board')}`), true);
+  evalJs(`${byText('.board-vote-bar button', 'Clear from board')}.click(), true`);
   await until(`${myVote} === null && !${q('.board-vote-bar')}`);
   await untilIn(ab2, `${myVote} === null && !${q('.board-vote-bar')}`, 5000);
   // Step 14: a 1-minute round counts down and ends by itself.
   click('.board-vote-button');
   await until(q('dialog[open] .vote-form'));
   fill('dialog[open] .vote-form input[type=text]', 'Quick one?');
-  assert.equal(evalJs(`document.querySelectorAll('dialog[open] .vote-form input[type=number]')[1].value`), '3', '3 minutes unless changed');
-  evalJs(`(() => { const i = document.querySelectorAll('dialog[open] .vote-form input[type=number]')[1]; i.value = '1'; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+  assert.equal(evalJs(`${q('dialog[open] .time-picker__clock')}.textContent`), '3:00', '3 minutes unless changed');
+  evalJs(`${q('dialog[open] .time-picker__preset[data-minutes="1"]')}.click(), true`);
   submit('dialog[open] .vote-form');
   await until(`${myVote} && !${myVote}.ended && ${myVote}.ends_in !== null`);
-  await untilIn(ab2, `${myVote} && /^[01]:\\d\\d$/.test(${q('.board-vote-clock')}.textContent)`, 5000);
+  await untilIn(ab2, `${myVote} && /^[01]:\\d\\d$/.test(${q('.board-vote-bar .board-vote-clock')}.textContent)`, 5000);
   assert.equal(evalIn(ab2, `!!${q('.board-vote-clock--running')}`), true);
   // The round's end comes closer: 8 seconds from now.
   execFileSync('python3', ['-c', `import sqlite3, time; c = sqlite3.connect(${JSON.stringify(path.join(data, 'whiteboard.db'))}); c.execute("UPDATE vote_rounds SET ends_at = ? WHERE ended_at IS NULL", (int(time.time()) + 8,)); c.commit()`]);
   await untilIn(ab2, `!!${q('.board-vote-clock--warn')}`, 8000);
   await until(`${myVote} && ${myVote}.ended`, 15000);
   await untilIn(ab2, `${myVote} && ${myVote}.ended && ${q('.board-vote-bar')}.textContent.includes('Nobody voted')`, 8000);
-  evalJs(`${byText('.board-vote-bar button', 'Clear results')}.click(), true`);
+  // The round that ended by itself opens the results for both, and is now
+  // the newest of two past votes (#216).
+  await until(`!!${doneResults}`);
+  evalJs(`${q('dialog[open] .pana-segmented__item[data-value="past"]')}.click(), true`);
+  await until(`document.querySelectorAll('dialog[open] .vote-past__item').length === 2`);
+  evalJs(`${doneResults}.click(), true`);
+  await untilIn(ab2, `!!${doneResults}`, 5000);
+  evalIn(ab2, `${doneResults}.click(), true`);
+  await until(`!${q('dialog[open]')}`);
+  evalJs(`${byText('.board-vote-bar button', 'Clear from board')}.click(), true`);
   await until(`${myVote} === null && !${q('.board-vote-bar')}`);
   console.log('ok flow 19: a round runs for Ana, Mia and Ben (a viewer, late), votes stay private, and the same totals show for all after the end; a 1-minute round ends by itself');
 

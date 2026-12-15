@@ -1301,6 +1301,20 @@ def clear_vote_results(caller):
     return vote_call(caller, lambda conn, b, role: votes.clear(conn, b, role))
 
 
+def show_vote_results(caller):
+    round_id = payload("round_id")
+    return vote_call(caller, lambda conn, b, role: votes.show(conn, b, role, round_id))
+
+
+def list_votes(caller):
+    """Past votes (#216): every ended round of the board, newest first, with
+    totals only. A query: nothing is written."""
+    board_id = board_id_of(param("board_id"))
+    with db.Opened() as conn:
+        board_role(conn, caller, board_id)
+        return {"votes": votes.history(conn, board_id)}
+
+
 # name -> (function, "query" or "event")
 CALLS = {
     "overview": (overview, "query"),
@@ -1309,6 +1323,7 @@ CALLS = {
     "list_boards": (list_boards, "query"),
     "get_board": (get_board, "query"),
     "read_board_text": (read_board_text, "query"),
+    "list_votes": (list_votes, "query"),
     "list_members": (list_members, "query"),
     "list_people": (list_people, "query"),
     "read_circle": (read_circle, "query"),
@@ -1344,6 +1359,7 @@ CALLS = {
     "end_vote": (end_vote, "event"),
     "vote": (vote, "event"),
     "clear_vote_results": (clear_vote_results, "event"),
+    "show_vote_results": (show_vote_results, "event"),
 }
 
 # Calls that do not find the caller in the People list first: the probe must

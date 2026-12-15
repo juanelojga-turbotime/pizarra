@@ -491,3 +491,30 @@ class Migration011Test(TrickCase):
                           ("B000000000000002", "GDESIGN000000000", "editor"),
                           ("B000000000000003", None, "editor")])
         conn.close()
+
+
+class Migration013Test(TrickCase):
+    """A 0.16.12 database (schema 12) with one ended round: migration 013 adds
+    end_reason (null for old rounds) and the past-votes index; the round stays
+    on the board and becomes the first past vote (#216, 15 Dec 2026)."""
+    install = False
+
+    def setUp(self):
+        super().setUp()
+        os.environ["TRICK_APP_SUPPORT"] = self.data
+        self.addCleanup(os.environ.pop, "TRICK_APP_SUPPORT", None)
+
+    def test_old_rounds_keep_their_results(self):
+        conn = db.open_db()
+        twelve = db.migration_files()[:12]
+        with mock.patch.object(db, "migration_files", lambda: twelve):
+            self.assertEqual(db.migrate(conn), 12)
+        conn.execute("INSERT INTO boards (id, name, created_at) VALUES ('B000000000000001', 'Retro', 1)")
+        conn.execute("INSERT INTO vote_rounds (id, board_id, prompt, votes_each, started_by, started_at, ended_at) "
+                     "VALUES ('R1', 'B000000000000001', 'Which first?', 3, 'admin', 10, 20)")
+        self.assertEqual(db.migrate(conn), db.SCHEMA_VERSION)
+        self.assertEqual(conn.execute("SELECT id, ended_at, cleared, end_reason FROM vote_rounds").fetchall(),
+                         [("R1", 20, 0, None)])
+        names = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'index'")}
+        self.assertIn("vote_rounds_board", names)
+        conn.close()
