@@ -148,7 +148,8 @@ export function makeHeartMotion() {
         for (const id of new Set([...Object.keys(last), ...Object.keys(mine)])) {
           const was = last[id] || 0;
           const is = mine[id] || 0;
-          for (let i = was; i < is; i += 1) { pops = pops.filter(not(id, i)); pops.push({ id, i, start: now }); }
+          // A heart added back while it still drops: the drop stops, the pop starts.
+          for (let i = was; i < is; i += 1) { pops = pops.filter(not(id, i)); drops = drops.filter(not(id, i)); pops.push({ id, i, start: now }); }
           for (let i = is; i < was; i += 1) { pops = pops.filter(not(id, i)); drops.push({ id, i, n: was, start: now }); }
         }
       }

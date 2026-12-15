@@ -110,6 +110,16 @@ test('motion: a heart added pops, one taken back drops; the first look and reduc
   assert.equal(r.busy(), false);
 });
 
+test('motion: a heart added back while it still drops stops the drop and pops', () => {
+  const m = makeHeartMotion();
+  m.see({ a: 1 }, 0);
+  m.see({}, 10);
+  assert.equal(m.drops().length, 1);
+  m.see({ a: 1 }, 20);
+  assert.equal(m.drops().length, 0, 'no ghost under the new heart');
+  assert.equal(m.popAge('a', 0, 30), 10);
+});
+
 function recorder() {
   const calls = [];
   const ctx = new Proxy({}, {

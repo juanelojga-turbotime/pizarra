@@ -328,17 +328,15 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   }
 
   // My hearts pop in and drop out (#213): the motion sees my counts at each
-  // overlay frame, and asks for the next frame while a heart still moves.
+  // overlay frame, and asks for the next frame while a heart still moves. The
+  // view clears its frame before it draws, so markOverlay here asks for the
+  // very next frame, not the one after.
   const heartMotion = makeHeartMotion();
-  let heartFrame = 0;
-  cleanups.push(() => { if (heartFrame) cancelAnimationFrame(heartFrame); });
   function voteMarks() {
     const v = voting.draw();
     const now = performance.now();
     heartMotion.see(v && v.mine, now, reducedMotion());
-    if (heartMotion.busy() && !heartFrame) {
-      heartFrame = requestAnimationFrame(() => { heartFrame = 0; canvas.markOverlay(); });
-    }
+    if (heartMotion.busy()) canvas.markOverlay();
     return v && v.mine ? { ...v, motion: heartMotion, now } : v;
   }
 
@@ -355,7 +353,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   // when it hit nothing, so the press pans.
   function voteAt(sx, sy) {
     const v = voting.state();
-    for (const [id, n] of Object.entries((v && v.mine) || {})) {
+    // Last drawn first: where hearts of two elements overlap, the one on top wins.
+    for (const [id, n] of Object.entries((v && v.mine) || {}).reverse()) {
       const box = voteBox(id);
       if (box && onHeart(box, n, sx, sy)) return { el: store.get(id), delta: -1 };
     }
