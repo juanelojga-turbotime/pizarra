@@ -110,6 +110,10 @@ export const ATTACH_PX = 12;        // an end dropped this close to an element a
 export const DOT_PX = 4;            // the radius of an anchor dot, screen pixels
 export const DOT_SNAP_PX = 16;      // an end let go this close to a dot takes its side, screen pixels
 export const ARROW_MIN_PX = 8;      // a shorter drag with the arrow tool makes no arrow, screen pixels
+export const SNAP_PX = 6;           // a moved or resized box snaps to a line this close, screen pixels
+export const SNAP_TOUCH_PX = 8;     // the same with a finger, screen pixels
+export const SNAP_STICK_PX = 2;     // a snap holds this much longer before letting go (no jitter), screen pixels
+export const SNAP_MAX_CANDIDATES = 300; // nearest elements a drag snaps to
 
 // Sections (section 9; step 6, proposed)
 export const SECTION_NAME_PX = 13;  // the name's text size, screen pixels at every zoom

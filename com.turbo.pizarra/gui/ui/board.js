@@ -24,6 +24,7 @@ import { makeClearance } from './clear.js';
 import { readTokens, watchTheme } from '../canvas/tokens.js';
 import { SpatialGrid } from '../canvas/grid.js';
 import { makePlacing, boxOf } from '../canvas/placing.js';
+import { snapCandidates, unionBox } from '../canvas/snap.js';
 import { fit, fitReadable, stepZoom, zoomAt, viewRect, toBoard, toScreen } from '../canvas/camera.js';
 import { stickyHeight, stickyLines, stickyWidth } from '../canvas/draw/sticky.js';
 import { shapeHeight, shapeInk } from '../canvas/draw/shape.js';
@@ -61,7 +62,7 @@ import { THUMB_IDLE_MS } from '../limits.js';
 import { heldByOthers, tintOf } from '../presence.js';
 import { zAbove, zBelow, newId } from '../ids.js';
 import {
-  MAX_SELECT, MAX_HOLDING, GLOW_MS, GHOST_MS, SHAPE_MIN, SECTION_MIN, HANDLE_PX, ATTACH_PX, DOT_SNAP_PX, LABEL_FONT,
+  MAX_SELECT, MAX_HOLDING, GLOW_MS, GHOST_MS, SHAPE_MIN, SECTION_MIN, HANDLE_PX, ATTACH_PX, DOT_SNAP_PX, SNAP_MAX_CANDIDATES, LABEL_FONT,
   STRIP_PX, STRIP_GAP_PX, TABLE_PLUS_R, DOT_SPACING, MAX_ELEMENTS, PASTE_WAIT_MS, TABLE_FONT,
 } from '../limits.js';
 import { makeToolbar } from './toolbar.js';
@@ -1213,6 +1214,27 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     return c;
   }
 
+  // What a drag of `ids` may snap to (canvas/snap.js): the drawn boxes of the
+  // elements in view (plus a screen of margin), less the moving ones, arrows
+  // and what others hold; and the moving union box. Read once per drag.
+  // `keepMoving`: an Alt-drag copy, whose originals stay and may be lined up with.
+  function snapTargets(ids, keepMoving = false) {
+    const cam = canvas.camera;
+    const v = viewRect(cam, canvas.width, canvas.height);
+    const wide = { x: v.x - v.w, y: v.y - v.h, w: v.w * 3, h: v.h * 3 };
+    const mine = [...ids].map((id) => store.get(id)).filter((el) => el && el.type !== 'arrow').map((el) => grid.boxes.get(el.id));
+    const box = unionBox(mine);
+    if (!box) return null;
+    const boxes = [];
+    for (const id of grid.query(wide)) {
+      if ((ids.has(id) && !keepMoving) || held.has(id)) continue;
+      const el = store.get(id);
+      const g = grid.boxes.get(id);
+      if (el && g && el.type !== 'arrow') boxes.push(g);
+    }
+    return { box, cands: snapCandidates(boxes, box, SNAP_MAX_CANDIDATES) };
+  }
+
   // Open the name field of a section.
   function renameSection(id) {
     const el = store.get(id);
@@ -1595,7 +1617,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     tool: () => toolbar.tool(), isSpace: () => hand.isSpace(), canEdit: canChange,
     showPlus: () => canChange() && !editor,
     setSelection, apply, edit, quickAdd, frontZ, quickLink, setPlusHover, setPlusSide, place, placeAt, showHeld, deleteSelection, resized,
-    hit, carried, rename: renameSection, toggleLock, say: (key) => toast(t(key)), duplicate: (dx, dy, ids) => duplicate([Math.round(dx), Math.round(dy)], ids),
+    hit, carried, snapTargets, rename: renameSection, toggleLock, say: (key) => toast(t(key)), duplicate: (dx, dy, ids) => duplicate([Math.round(dx), Math.round(dy)], ids),
     drawnBox: (el) => drawnBox(el, layout, tokens),
     near: nearArrow, reach: arrowReach, arrowGeo: (el) => arrowGeo(el), endAt, finishArrow, moved,
     draftArrow: (from, to) => ({ ...newArrow(store, from, to, lastStyle), id: draftId }),

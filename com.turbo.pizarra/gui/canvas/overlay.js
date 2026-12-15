@@ -600,5 +600,66 @@ export function drawOverlay(ctx, cam, width, height, tokens, s) {
       ctx.fillText(text, x + 6, y + 9);
     }
   }
+  // Alignment guides while a drag or resize snaps (canvas/snap.js). Drawn last,
+  // above everything, and only while the pointer is down.
+  const guides = (s.drag && s.drag.guides) || (s.resize && s.resize.guides);
+  if (guides) drawGuides(ctx, cam, guides, tokens);
   return handles;
+}
+
+export const GUIDE_COLOR = '#0D99FF';
+
+function drawGuides(ctx, cam, guides, tokens) {
+  const z = cam.zoom;
+  const sx = (x) => Math.round((x - cam.x) * z) + 0.5;
+  const sy = (y) => Math.round((y - cam.y) * z) + 0.5;
+  const pt = (axis, along, at) => (axis === 'x' ? [sx(at), sy(along)] : [sx(along), sy(at)]);
+  ctx.save();
+  ctx.strokeStyle = GUIDE_COLOR;
+  ctx.fillStyle = GUIDE_COLOR;
+  ctx.lineWidth = 1;
+  const line = (a, b) => { ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); };
+  const cross = ([x, y]) => { line([x - 3, y - 3], [x + 3, y + 3]); line([x - 3, y + 3], [x + 3, y - 3]); };
+  const label = (text, x, y) => {
+    ctx.font = `600 10px ${tokens.font}`;
+    const w = Math.ceil(ctx.measureText(text).width) + 10;
+    const h = 16;
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(x - w / 2, y - h / 2, w, h, 4) : ctx.rect(x - w / 2, y - h / 2, w, h);
+    ctx.fillStyle = GUIDE_COLOR;
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, x, y + 0.5);
+    ctx.fillStyle = GUIDE_COLOR;
+  };
+  for (const g of guides) {
+    if (g.kind === 'line') {
+      // A vertical line for 'x', from the moving box to the farthest match.
+      line(pt(g.axis, g.from, g.at), pt(g.axis, g.to, g.at));
+      for (const m of new Set(g.marks)) cross(pt(g.axis, m, g.at));
+    } else if (g.kind === 'gap') {
+      for (const sg of g.segs) {
+        // Measured along the axis: from a's end to b's start, across the middle.
+        const a = g.axis === 'x' ? [sx(sg.a), sy(sg.at)] : [sx(sg.at), sy(sg.a)];
+        const b = g.axis === 'x' ? [sx(sg.b), sy(sg.at)] : [sx(sg.at), sy(sg.b)];
+        line(a, b);
+        const tick = (p) => (g.axis === 'x' ? line([p[0], p[1] - 4], [p[0], p[1] + 4]) : line([p[0] - 4, p[1]], [p[0] + 4, p[1]]));
+        tick(a); tick(b);
+        label(String(Math.round(g.size)), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+      }
+    } else if (g.kind === 'size') {
+      // Same width (or height) as a neighbour: a measure under each box.
+      for (const bx of g.boxes) {
+        const y = g.axis === 'x' ? sy(bx.y + bx.h) + 8 : null;
+        const x = g.axis === 'y' ? sx(bx.x + bx.w) + 8 : null;
+        const a = g.axis === 'x' ? [sx(bx.x), y] : [x, sy(bx.y)];
+        const b = g.axis === 'x' ? [sx(bx.x + bx.w), y] : [x, sy(bx.y + bx.h)];
+        line(a, b);
+        label(String(Math.round(g.size)), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+      }
+    }
+  }
+  ctx.restore();
 }

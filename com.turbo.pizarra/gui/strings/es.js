@@ -502,6 +502,7 @@ export default {
   'help.thisPanel': "Este panel",
   // Issue #178, part B: Alt u Option al cambiar el tamaño
   'help.resizeCentre': "Mantener al cambiar el tamaño de una forma o sección: crece desde el centro",
+  'help.snapOff': "Mantener al mover o cambiar el tamaño: sin ajustar a otros elementos",
   // Los consejos de la primera vez (ui/tips.js)
   'tips.count': "Consejo {n} de {of}",
   'tips.next': "Siguiente",
