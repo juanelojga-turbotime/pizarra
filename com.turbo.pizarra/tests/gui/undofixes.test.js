@@ -5,7 +5,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeStore } from '../../gui/store.js';
 import { readFileSync } from 'node:fs';
-import { makeHistory, clientFields } from '../../gui/history.js';
+import { makeHistory, clientFields, didText } from '../../gui/history.js';
+import { makeT } from '../../gui/i18n.js';
 import { pasteChanges, copyItems } from '../../gui/clipboard.js';
 
 const text = (s) => ({ s, marks: [] });
@@ -60,7 +61,7 @@ test('#219: undo of a create after the host echoed it is not skipped', () => {
   const { store, history, sync } = alone();
   history.apply([{ op: 'create', el: sticky('s1') }]);
   sync();
-  assert.deepEqual(history.undo(), { skipped: false });
+  assert.equal(history.undo().skipped, false);
   assert.ok(!store.has('s1'));
 });
 
@@ -68,11 +69,11 @@ test('#219: redo of a deleted create after the echo is not skipped', () => {
   const { store, history, sync } = alone(sticky('s1'));
   history.apply([{ op: 'delete', id: 's1' }]);
   sync();
-  assert.deepEqual(history.undo(), { skipped: false });
+  assert.equal(history.undo().skipped, false);
   sync();
   assert.ok(store.has('s1'));
   assert.deepEqual(history.undo(), null);
-  assert.deepEqual(history.redo(), { skipped: false });
+  assert.equal(history.redo().skipped, false);
   sync();
   assert.ok(!store.has('s1'));
 });
@@ -85,7 +86,7 @@ test('#219: a move, a text edit and a create, each echoed, all undo without a wa
   sync();
   history.apply([{ op: 'set', id: 's2', fields: { text: text('Hello') } }]);
   sync();
-  for (let i = 0; i < 3; i++) { assert.deepEqual(history.undo(), { skipped: false }); sync(); }
+  for (let i = 0; i < 3; i++) { assert.equal(history.undo().skipped, false); sync(); }
   assert.equal(store.get('s1').x, 0);
   assert.ok(!store.has('s2'));
 });
@@ -114,11 +115,11 @@ test('#218: paste of three stickies and an arrow, echoed, is one undo step that 
   assert.ok(ids.every((id) => store.has(id)));
   assert.equal(store.get(ids[3]).from_id, ids[0]);
   assert.equal(history.size, 1);
-  assert.deepEqual(history.undo(), { skipped: false });
+  assert.equal(history.undo().skipped, false);
   sync();
   assert.ok(ids.every((id) => !store.has(id)));
   assert.ok(els.every((el) => store.has(el.id)), 'the originals stay');
-  assert.deepEqual(history.redo(), { skipped: false });
+  assert.equal(history.redo().skipped, false);
   sync();
   assert.ok(ids.every((id) => store.has(id)));
 });
@@ -130,7 +131,7 @@ test('#218: duplicate of a section with its contents, echoed, undoes in one step
   const { changes, ids } = pasteChanges(items, { top: store.zRange().top, dx: 24, dy: 24, newId: fresh() });
   history.apply(changes);
   sync();
-  assert.deepEqual(history.undo(), { skipped: false });
+  assert.equal(history.undo().skipped, false);
   sync();
   assert.ok(ids.every((id) => !store.has(id)));
   assert.equal(store.size, 2);
@@ -146,7 +147,7 @@ test('#218: a new section and the name typed right away are one step', () => {
   history.apply([{ op: 'set', id: 'f', fields: { name: 'Ideas' } }], { group });
   sync();
   assert.equal(history.size, 1);
-  assert.deepEqual(history.undo(), { skipped: false });
+  assert.equal(history.undo().skipped, false);
   sync();
   assert.ok(!store.has('f'));
   assert.ok(store.has('s'), 'what was in it stays');
@@ -161,13 +162,13 @@ test('#218: rename, resize and move with contents of a section, each echoed, und
   // A drag of the section moves what is in it, in the same call (tools/select.js).
   history.apply([{ op: 'set', id: 'f', fields: { x: 180, y: 80 } }, { op: 'set', id: 's', fields: { x: 240, y: 140 } }]);
   sync();
-  assert.deepEqual(history.undo(), { skipped: false });
+  assert.equal(history.undo().skipped, false);
   sync();
   assert.deepEqual([store.get('f').x, store.get('s').x], [-20, 40]);
-  assert.deepEqual(history.undo(), { skipped: false });
+  assert.equal(history.undo().skipped, false);
   sync();
   assert.deepEqual([store.get('f').x, store.get('f').w], [0, 600]);
-  assert.deepEqual(history.undo(), { skipped: false });
+  assert.equal(history.undo().skipped, false);
   sync();
   assert.equal(store.get('f').name, 'Ideas');
 });
@@ -178,7 +179,7 @@ test('#218: undo of a section delete brings the frame back; its contents never l
   sync();
   assert.ok(!store.has('f'));
   assert.ok(store.has('s'));
-  assert.deepEqual(history.undo(), { skipped: false });
+  assert.equal(history.undo().skipped, false);
   sync();
   assert.equal(store.get('f').name, 'Ideas');
   assert.equal(store.get('f').author, 'u-me', 'the host keeps who made it');
@@ -193,7 +194,7 @@ test('#99: someone else moving another element does not stop my undo', () => {
   sync();
   // Another person's change comes in a reply.
   store.merge([{ ...store.server('theirs'), x: 900, version: 99, updated_by: 'u-ana' }]);
-  assert.deepEqual(history.undo(), { skipped: false });
+  assert.equal(history.undo().skipped, false);
   assert.ok(!store.has('new'));
 });
 
@@ -202,6 +203,66 @@ test('#99: someone else editing my new sticky keeps it, and says so', () => {
   history.apply([{ op: 'create', el: sticky('new') }]);
   sync();
   store.merge([{ ...store.server('new'), text: text('Marta was here'), version: 99, updated_by: 'u-marta' }]);
-  assert.deepEqual(history.undo(), { skipped: true });
+  assert.equal(history.undo().skipped, true);
   assert.ok(store.has('new'));
+});
+
+// ---- the hint after undo (#218) and who changed what was left (#219) ----
+
+test('the hint says what undo and redo did', () => {
+  const t = makeT('en');
+  const { store, history, sync } = alone(sticky('a'), sticky('b', { x: 300 }), section('f', { z: 'Zz' }));
+  const items = copyItems([store.get('a'), store.get('b')], () => null);
+  history.apply(pasteChanges(items, { top: store.zRange().top, dx: 24, newId: fresh() }).changes, { label: 'paste' });
+  sync();
+  const done = history.undo();
+  assert.equal(didText(t, done.did), 'Undo: paste, 2 elements');
+  assert.equal(didText(t, history.redo().did, true), 'Redo: paste, 2 elements');
+  history.apply([{ op: 'create', el: section('g', { z: 'b0' }) }], { group: 'section:g' });
+  history.apply([{ op: 'set', id: 'g', fields: { name: 'Risks' } }], { group: 'section:g' });
+  assert.equal(didText(t, history.undo().did), 'Undo: new section');
+  const cases = [
+    [[{ op: 'set', id: 'f', fields: { name: 'Later' } }], 'Undo: rename'],
+    [[{ op: 'set', id: 'f', fields: { w: 900 } }], 'Undo: resize'],
+    [[{ op: 'set', id: 'f', fields: { x: 50 } }, { op: 'set', id: 'a', fields: { x: 50 } }], 'Undo: move'],
+    [[{ op: 'set', id: 'a', fields: { text: text('Hi') } }], 'Undo: text'],
+    [[{ op: 'set', id: 'a', fields: { locked: true } }], 'Undo: lock'],
+    [[{ op: 'set', id: 'a', fields: { color: 'pink' } }], 'Undo: change'],
+    [[{ op: 'delete', id: 'a' }], 'Undo: delete'],
+    [[{ op: 'delete', id: 'a' }, { op: 'delete', id: 'b' }], 'Undo: delete, 2 elements'],
+    [[{ op: 'create', el: sticky('n') }], 'Undo: new sticky'],
+  ];
+  for (const [changes, want] of cases) {
+    history.apply(changes);
+    sync();
+    assert.equal(didText(t, history.undo().did), want);
+    sync();
+  }
+  history.apply([{ op: 'create', el: sticky('d') }], { label: 'duplicate' });
+  assert.equal(didText(t, history.undo().did), 'Undo: duplicate');
+});
+
+test('undo names the elements it left, and only those', () => {
+  const { store, history, sync } = alone(sticky('a'), sticky('b', { x: 300 }));
+  history.apply([{ op: 'set', id: 'a', fields: { x: 10 } }, { op: 'set', id: 'b', fields: { x: 310 } }]);
+  sync();
+  store.merge([{ ...store.server('b'), x: 999, version: 99, updated_by: 'u-marta' }]);
+  const done = history.undo();
+  assert.equal(done.skipped, true);
+  assert.deepEqual(done.skippedIds, ['b']);
+  assert.equal(store.get('a').x, 0, 'the rest is undone');
+  assert.equal(store.get('b').x, 999);
+});
+
+test('the conflict and hint strings are there in every language', async () => {
+  const keys = ['undo.did', 'undo.redid', 'undo.changedBy', 'undo.changedMany', 'undo.show',
+    ...['sticky', 'rect', 'ellipse', 'diamond', 'text', 'arrow', 'section', 'table'].map((x) => `undo.what.new.${x}`),
+    ...['paste', 'pasteOne', 'duplicate', 'duplicateOne', 'new', 'delete', 'deleteOne', 'move', 'resize', 'rename',
+      'text', 'lock', 'unlock', 'edit'].map((x) => `undo.what.${x}`)];
+  for (const lang of ['en', 'es', 'pt']) {
+    const strings = (await import(`../../gui/strings/${lang}.js`)).default;
+    for (const k of keys) assert.ok(strings[k], `${lang} ${k}`);
+  }
+  assert.equal(makeT('en')('undo.changedBy', { name: 'Marta', what: 'Onboarding' }),
+    'Marta changed “Onboarding” after you, so it was not undone.');
 });
