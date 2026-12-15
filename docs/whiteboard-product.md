@@ -308,7 +308,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 - **What it is.** Stepping back through your own changes, and forward again.
 - **How you use it.** Ctrl or Cmd plus Z to undo, with Shift to redo. Both are also in the toolbar.
-- **Rules.** Undo only touches your own changes, never someone else's. If someone changed the same thing after you, for example moved the sticky you moved, undo leaves their change and says so. The history is kept in your browser and is lost when you close the board. Changes your Pana made are not in it, because they came through chat; to take them back, ask your Pana to undo its last change (see 6.9).
+- **Rules.** Undo only touches your own changes, never someone else's. If someone changed the same thing after you, for example moved the sticky you moved, undo leaves their change and says who and what, for example "Marta changed “Onboarding” after you, so it was not undone.", with Show to find it. When you are alone on the board, undo never says so (issue #219). After each undo or redo a short hint says what it did, for example "Undo: paste, 3 elements" or "Undo: new section" (issue #218). A paste or a duplicate is one step. Every section change is one step: create (with the name you type right away), rename, resize, move with its contents, and delete. The history is kept in your browser and is lost when you close the board. Changes your Pana made are not in it, because they came through chat; to take them back, ask your Pana to undo its last change (see 6.9).
 - **Who.** Editor.
 
 #### Layer order
