@@ -75,6 +75,7 @@ import { openRename } from './newboard.js';
 import { banner, loadFailure, toast, toastError } from './notices.js';
 import { makeBoardTimer } from './timer.js';
 import { makeVoting } from './vote.js';
+import { openResults } from './voteresults.js';
 import { onHeart, topIds } from '../canvas/draw/vote.js';
 import { boardReadOnly, makeGraceSend, voteCursor } from '../votemode.js';
 import { heartCursor } from './votecursor.js';
@@ -314,10 +315,26 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     onChange: () => { renderVoting(); canvas.markOverlay(); },
     // A timed round reached 0:00: pull soon, so its totals show.
     onTimeUp: () => sync?.hint(),
+    // The results dialog (#214): opened when a round I saw running ends, by
+    // "Results" in the bar, and on its "Past votes" tab from "Start a vote".
+    onEnded: () => showResults('this'),
+    onResults: ({ tab }) => showResults(tab),
   });
   cleanups.push(() => voting.destroy());
-  // The clock pill at the top right of the board (#169).
-  root.append(voting.clock());
+  let resultsPanel = null;
+  function showResults(tab) {
+    resultsPanel?.close();
+    const v = voting.state();
+    resultsPanel = openResults({
+      t, api, boardId, tab, canEdit: () => canEdit() && !phone,
+      vote: v && v.ended ? v : null,
+      textOf: (id) => { const el = store.get(id); return el ? plainText([el]) : ''; },
+      running: () => voting.running(),
+      onShown: (next) => voting.set(next),
+      onClear: () => voting.clear(),
+    });
+  }
+  cleanups.push(() => resultsPanel?.close());
 
   // The box the focus ring goes round, in board units: an element's drawn box,
   // or an arrow's route box.

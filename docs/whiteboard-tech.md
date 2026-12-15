@@ -104,7 +104,7 @@ members(board_id, email, caller_id, display_name, role, person_id)
     role: editor | viewer
 elements(board_id, id, type, data, z, version, updated_by, via, updated_at, deleted)
 templates(id, name, data, created_by, created_at)      -- from 001, unused in the MVP
-vote_rounds(id, board_id, prompt, votes_each, started_by, started_at, ended_at, cleared, ends_at, all_voted_at)
+vote_rounds(id, board_id, prompt, votes_each, started_by, started_at, ended_at, cleared, ends_at, all_voted_at, end_reason)
 votes(round_id, voter, element_id, count)
 thumbnails(board_id, image, type, board_version, saved_at)   -- one picture per board (issue #117)
 languages(person_id, lang, set_at)      -- each person's screen language (migration 009, #135)
@@ -123,7 +123,7 @@ languages(person_id, lang, set_at)      -- each person's screen language (migrat
 - **A board's Owner** is `boards.owner_id`, the person id of the person who created it; null means the Host. It changes only in `remove_person`, which sets it to null. `members.role` keeps its two values, `editor` and `viewer`; the Owner's own `members` row, if there is one, is ignored.
 - **Thumbnails** (migration 008, issue #117). One small picture per board (WebP or JPEG, at most 32 KB), drawn in a browser and stored with the Board version it shows. Trash keeps it; the final delete removes it (`ON DELETE CASCADE`). A rollback to 0.15.x ignores the table.
 - **Languages** (migration 009, #135, 9 Dec 2026). One row per person who has a saved screen language. A person's Pana sets it with `set_language`; with no row, the screen follows the browser. `remove_person` deletes the row. A rollback to 0.15.4 or earlier ignores the table.
-- **Votes** are stored with their voter, so votes left can be counted, but no call returns who voted for what. A board keeps at most one round: the running one, or the last ended one with its results. A round ends by itself at `ends_at` (its time limit), or 10 seconds after `all_voted_at`, when everyone on the board had used all their votes (migration 009, 0.15.5); nothing is written when it ends that way.
+- **Votes** are stored with their voter, so votes left can be counted, but no call returns who voted for what. A board keeps its running round and its last 50 ended rounds as past votes (#216, 15 Dec 2026; before, only the last round); at most one ended round is on the board (not `cleared`), and `show_vote_results` picks which. `end_reason` says how a round ended (`person`, `time`, `all_voted`; migration 013). A round ends by itself at `ends_at` (its time limit), or 10 seconds after `all_voted_at`, when everyone on the board had used all their votes (migration 009, 0.15.5); nothing is written when it ends that way.
 - `elements.version` is the board version at which the element last changed.
 - `elements.deleted` is a flag, not a row delete, so a deletion can travel through `sync`. These tombstones are removed after 24 hours; `boards.floor_version` then rises, and a client further behind is told to reload.
 - `elements.z` is a fractional index, so two people inserting between the same neighbours do not collide.
@@ -259,10 +259,10 @@ The full rights table is in `whiteboard-product.md`, section 3.
 
 | Call | Who |
 |---|---|
-| `pull`, `get_board`, `read_board_text`, `list_members`, `vote`, `update_timer` | viewer |
+| `pull`, `get_board`, `read_board_text`, `list_members`, `vote`, `list_votes`, `update_timer` | viewer |
 | `list_boards`, `list_people`, `list_groups`, `create_board`, `set_my_name`, `get_language`, `set_language`, `get_thumbnails`, `list_trash` | anyone who can reach the trick (`get_thumbnails` and `list_trash` answer only boards the caller may see or restore; the language is the caller's own) |
-| `sync` element changes, `start_vote`, `clear_vote_results`, `save_thumbnail` | editor |
-| `end_vote` | the round's starter, or owner |
+| `sync` element changes, `start_vote`, `clear_vote_results`, `show_vote_results`, `save_thumbnail` | editor |
+| `end_vote` | the round's starter; owner only while the starter is not on the board (#210) |
 | `set_member`, `add_circle_member`, `remove_member`, `set_board_group`, `rename_board`, `duplicate_board`, `delete_board`, `restore_board` | owner |
 | `add_person`, `set_person`, `set_admin`, `remove_person`, `read_circle`, `set_admin_name`, `create_group`, `rename_group`, `delete_group`, `add_group_person`, `remove_group_person`, `overview`, `housekeeping` | the Host only |
 | `set_owner`, `set_group_manager`, `request_access`, `dismiss_access_request`, `request_manager`, `dismiss_manager_request` | removed in 0.16.0; an old tab gets `unknown_call` and reloads |
@@ -298,10 +298,12 @@ The full rights table is in `whiteboard-product.md`, section 3.
 | `list_members` | board_id | the Host first, then the Owner, then each person with their own row (person id, name, role, joined; no email), then the board's Group (id, name, Role) with its people (person id, name), marked `own_row` when they also have a row |
 | `read_board_text` (query) | board_id | the board as plain text grouped by section, for Panas, with vote totals once a round has ended |
 | `update_timer` | board_id, action, revision, minutes | shared board timer and whether the action applied |
-| `start_vote` | board_id, prompt, votes_each | the round |
+| `start_vote` | board_id, prompt (may be empty), votes_each, minutes | the round |
 | `vote` | board_id, element_id, delta, via | the caller's votes and votes left |
 | `end_vote` | board_id | the totals |
 | `clear_vote_results` | board_id | ok |
+| `list_votes` (query) | board_id | the board's past votes, newest first, with totals only |
+| `show_vote_results` | board_id, round_id | the round's results back on the board |
 | `set_admin_name` | display_name | ok; the Host's own name; the Host only |
 | `set_my_name` | display_name | ok; a Collaborator's own name in `people`. The GUI no longer asks for it: the back end names every Collaborator (issue #65) |
 | `set_language` | lang (`en`, `es`, `pt`, or empty to clear) | lang; the caller's own screen language, sent by their Pana (0.15.5, #135) |
@@ -391,7 +393,7 @@ Kept in mind now so the MVP does not block it. None of this is built in the MVP.
 | Phase 2 feature | What it will need |
 |---|---|
 | Cursors, presenting, follow, laser | Cursor and viewport points in presence, interpolation, a `presenter` field, faster polling while following. |
-| Timer, stamps, more voting | The shared timer (#200) uses `board_timers` and travels with every pull and sync. It runs independently of votes. Also planned are a `stamp` element type, voting with stamps and past rounds (the MVP keeps only the last round); perhaps a facilitator role. |
+| Timer, stamps, more voting | The shared timer (#200) uses `board_timers` and travels with every pull and sync. It runs independently of votes. Also planned are a `stamp` element type and voting with stamps; perhaps a facilitator role. Past rounds moved into the MVP (#216, 15 Dec 2026). Since #215 the board timer and a vote's clock share one time picker and one clock pill in the GUI; their data stay apart (`board_timers`, `vote_rounds.ends_at`). |
 | Templates | The `templates` table kept from migration 001, built-in template files and the template calls. |
 | Hide and reveal sections | A `hidden` flag on sections and stored section membership, so hidden contents are left out of the response. |
 | Sections that remember contents, nested sections | A `section_id` on elements. |

@@ -133,12 +133,14 @@ def board_text(name, elements, vote):
             loose.append(el)
     lines = ["Board: %s" % name]
     if vote and not vote.get("ended"):
-        line = "A vote is running: \"%s\". Its results show when it ends." % vote["prompt"]
+        line = ("A vote is running: \"%s\". Its results show when it ends." % vote["prompt"] if vote["prompt"]
+                else "A vote is running. Its results show when it ends.")
         if vote.get("ends_in") is not None:
             line += " It ends by itself in about %d min." % max(1, (vote["ends_in"] + 59) // 60)
         lines.append(line)
     elif vote:
-        lines.append("Results of the vote \"%s\" (ended):" % vote["prompt"])
+        lines.append("Results of the vote \"%s\" (ended):" % vote["prompt"] if vote["prompt"]
+                     else "Results of the vote (ended):")
     if not elements:
         lines.append("The board is empty.")
     for sec in sections:

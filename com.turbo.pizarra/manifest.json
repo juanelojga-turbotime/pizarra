@@ -201,6 +201,13 @@
       },
       "handler": "scripts/run.sh"
     },
+    "show_vote_results": {
+      "schema": {
+        "board_id": "string",
+        "round_id": "string"
+      },
+      "handler": "scripts/run.sh"
+    },
     "housekeeping": {
       "schema": {},
       "handler": "scripts/run.sh"
@@ -254,6 +261,13 @@
       "returns": "object"
     },
     "read_board_text": {
+      "params": {
+        "board_id": "string"
+      },
+      "handler": "scripts/run.sh",
+      "returns": "object"
+    },
+    "list_votes": {
       "params": {
         "board_id": "string"
       },

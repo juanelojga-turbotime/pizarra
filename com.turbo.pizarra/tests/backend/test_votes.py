@@ -5,6 +5,7 @@ ever names a voter, and the board read-only while a round runs (#169), with its
 5-second grace window. The minimum role of each call is in test_rules too."""
 import base64
 import json
+import os
 
 from synchelp import SyncCase, arrow, create, delete, set_, shape, sticky, textbox
 from test_rules import ADA, ANA, BEN, CY, EVE, MIA
@@ -34,6 +35,24 @@ class VoteCase(SyncCase):
 
     def state(self, who):
         return self.ok(self.pull(0, who=who))["vote"]
+
+    def here(self, who):
+        """Puts a presence file of who on the board (a pull with presence writes one)."""
+        self.ok(self.pull(0, who=who, presence={"holding": []}))
+
+    def leave(self, caller_id):
+        """Removes caller_id's presence file: they are no longer on the board."""
+        folder = os.path.join(self.data, "presence", self.board)
+        for name in (caller_id + ".json",):
+            path = os.path.join(folder, name)
+            if os.path.exists(path):
+                os.remove(path)
+
+    def past(self, who=ANA):
+        return self.ok(self.call("list_votes", params={"board_id": self.board}, **who))["votes"]
+
+    def show(self, round_id, who=ANA):
+        return self.ev("show_vote_results", {"board_id": self.board, "round_id": round_id}, who)
 
     def in_grace(self):
         """The stubbed clock: the running round started just now, so sync is
@@ -76,10 +95,10 @@ class RoundTest(VoteCase):
         self.assertEqual(self.start(MIA)["error"], "vote_running")
 
     def test_inputs_are_checked(self):
-        for prompt, each, code in (("", 3, "bad_input"), ("   ", 3, "bad_input"), ("x" * 201, 3, "too_large"),
+        for prompt, each, code in (("x" * 201, 3, "too_large"), (None, 3, "bad_input"),
                                    ("Ok", 0, "bad_input"), ("Ok", 21, "bad_input"), ("Ok", True, "bad_input"),
                                    ("Ok", 2.5, "bad_input"), ("Ok", "3", "bad_input")):
-            with self.subTest(prompt=prompt[:10], each=each):
+            with self.subTest(prompt=str(prompt)[:10], each=each):
                 self.assertEqual(self.start(ANA, prompt, each).get("error"), code)
         self.ok(self.start(ANA, "x" * 200, 20))
 
@@ -89,11 +108,27 @@ class RoundTest(VoteCase):
         self.ok(self.end(ANA))
         self.assertEqual(self.clear(BEN)["error"], "role_refused")
 
+    def test_a_question_is_optional(self):
+        r = self.ok(self.start(ANA, "   "))["vote"]
+        self.assertEqual(r["prompt"], "")
+        self.ok(self.end(ANA))
+        self.assertEqual(self.state(BEN)["prompt"], "")
+
     def test_who_may_end_a_round(self):
-        # Ana (an editor) started it: Ana, Mia (the owner) and the admin may end it.
-        for who in (ANA, MIA, ADMIN):
+        # Ana (an editor) started it: only Ana while she is here (#210).
+        self.ok(self.start(ANA))
+        self.here(ANA)
+        for who in (MIA, ADMIN, BEN):
             with self.subTest(who=who.get("email", "admin")):
+                self.assertFalse(self.state(who)["can_end"])
+                self.assertEqual(self.end(who)["error"], "role_refused")
+        self.assertTrue(self.state(ANA)["can_end"])
+        self.ok(self.end(ANA))
+        # Once Ana has left, Mia (the owner) and the admin may end it, Ben not.
+        for who in (MIA, ADMIN):
+            with self.subTest(who=who.get("email", "admin"), left=True):
                 self.ok(self.start(ANA))
+                self.leave("user_ana")
                 self.assertFalse(self.state(BEN)["can_end"])
                 self.assertTrue(self.state(who)["can_end"])
                 self.assertEqual(self.end(BEN)["error"], "role_refused")
@@ -111,16 +146,33 @@ class RoundTest(VoteCase):
         self.ok(self.end(ANA))
         self.assertEqual(self.end(ANA)["error"], "no_vote")
 
-    def test_a_new_round_removes_the_old_one_and_its_votes(self):
+    def test_who_can_end_hears_who_still_has_votes(self):
+        self.ok(self.ev("set_my_name", {"display_name": "Benito"}, BEN))
+        self.ok(self.start(ANA, each=1))
+        for who in (ANA, MIA, BEN):
+            self.here(who)
+        self.ok(self.vote(self.a["id"], MIA))
+        v = self.state(ANA)
+        self.assertEqual(v["here"], 3)
+        self.assertEqual(len(v["waiting"]), 2)
+        self.assertIn("Benito", v["waiting"])
+        # Nobody else hears it: not even who voted.
+        for who in (MIA, BEN):
+            self.assertNotIn("waiting", self.state(who))
+            self.assertNotIn("here", self.state(who))
+
+    def test_a_new_round_keeps_the_old_one_as_a_past_vote(self):
         first = self.ok(self.start(ANA))["vote"]["id"]
         self.ok(self.vote(self.a["id"], BEN))
         self.ok(self.end(ANA))
         second = self.ok(self.start(MIA))["vote"]
         self.assertNotEqual(second["id"], first)
         self.assertEqual(self.state(BEN)["mine"], {})
-        with self.db() as conn:
-            self.assertEqual(conn.execute("SELECT COUNT(*) FROM vote_rounds").fetchone()[0], 1)
-            self.assertEqual(conn.execute("SELECT COUNT(*) FROM votes").fetchone()[0], 0)
+        past = self.past(BEN)
+        self.assertEqual([p["id"] for p in past], [first])
+        self.assertEqual(past[0]["totals"], {self.a["id"]: 1})
+        self.assertEqual((past[0]["people"], past[0]["votes"], past[0]["end_reason"]), (1, 1, "person"))
+        self.assertFalse(past[0]["shown"])
 
     def test_voting_does_not_move_the_board_version(self):
         before = self.version()
@@ -289,7 +341,9 @@ class HiddenTotalsTest(VoteCase):
         self.assertNotIn("totals", self.state(ADMIN))
         v = self.ok(self.end(ANA))["vote"]
         totals = {self.a["id"]: 3, self.b["id"]: 1, self.c["id"]: 1}
-        self.assertEqual(v, {"id": v["id"], "prompt": "Which ideas first?", "ended": True, "totals": totals})
+        self.assertEqual(v, {"id": v["id"], "prompt": "Which ideas first?", "ended": True, "totals": totals,
+                             "votes_each": 3, "people": 3, "votes": 5, "started_at": v["started_at"],
+                             "ended_at": v["ended_at"], "end_reason": "person"})
         for who in (MIA, ANA, BEN, ADMIN):
             self.assertEqual(self.state(who), v)
         self.assertEqual(self.ok(self.sync([], who=ANA))["vote"], v)
@@ -414,6 +468,95 @@ class AutoEndTest(VoteCase):
         self.ok(self.vote(self.a["id"], ANA))
         self.grace_passes()
         self.assertTrue(self.state(ANA)["ended"])
+
+
+class PastVotesTest(VoteCase):
+    """Past votes (#216): a board keeps its ended rounds, totals only."""
+
+    def round_(self, prompt, votes=()):
+        r = self.ok(self.start(ANA, prompt))["vote"]["id"]
+        for el, who in votes:
+            self.ok(self.vote(el["id"], who))
+        self.ok(self.end(ANA))
+        return r
+
+    def test_past_votes_newest_first_with_totals_only(self):
+        first = self.round_("First", ((self.a, BEN), (self.b, MIA)))
+        second = self.round_("Second", ((self.c, BEN),))
+        past = self.past(BEN)
+        self.assertEqual([p["id"] for p in past], [second, first])
+        self.assertEqual(past[1]["totals"], {self.a["id"]: 1, self.b["id"]: 1})
+        self.assertEqual([p["shown"] for p in past], [True, False])
+        self.assertEqual(set(past[0]), {"id", "prompt", "ended", "totals", "votes_each", "people", "votes",
+                                        "started_at", "ended_at", "end_reason", "shown"})
+        self.assertNotIn("user_ben", json.dumps(past))
+
+    def test_a_running_round_is_not_listed(self):
+        self.round_("First")
+        self.ok(self.start(ANA, "Now"))
+        self.assertEqual([p["prompt"] for p in self.past()], ["First"])
+
+    def test_show_puts_a_past_round_back_on_the_board(self):
+        first = self.round_("First", ((self.a, BEN),))
+        self.round_("Second", ((self.b, BEN),))
+        v = self.ok(self.show(first, MIA))["vote"]
+        self.assertEqual((v["id"], v["totals"]), (first, {self.a["id"]: 1}))
+        self.assertEqual(self.state(BEN)["id"], first)
+        self.assertEqual([p["shown"] for p in self.past()], [False, True])
+        # Clearing takes it off the board, but keeps it as a past vote.
+        self.assertIsNone(self.ok(self.clear(ANA))["vote"])
+        self.assertIsNone(self.state(BEN))
+        self.assertEqual(len(self.past()), 2)
+
+    def test_show_is_checked(self):
+        first = self.round_("First")
+        self.assertEqual(self.show(first, BEN)["error"], "role_refused")
+        self.assertEqual(self.show("nope", ANA)["error"], "not_found")
+        self.assertEqual(self.show("", ANA)["error"], "bad_input")
+        self.ok(self.start(ANA, "Now"))
+        self.assertEqual(self.show(first, ANA)["error"], "vote_running")
+
+    def test_how_each_round_ended(self):
+        # By the time limit, before anything is written, then once written.
+        self.ok(self.start(ANA, "Timed", minutes=1))
+        with self.db() as conn:
+            conn.execute("UPDATE vote_rounds SET ends_at = ends_at - 120")
+        self.assertEqual(self.past()[0]["end_reason"], "time")
+        self.assertEqual(self.state(BEN)["end_reason"], "time")
+        with self.db() as conn:
+            self.assertIsNone(conn.execute("SELECT ended_at FROM vote_rounds").fetchone()[0],
+                              "list_votes and pull write nothing")
+        self.ok(self.start(ANA, "Everyone voted", each=1))
+        with self.db() as conn:
+            self.assertEqual(conn.execute("SELECT end_reason FROM vote_rounds WHERE prompt = 'Timed'")
+                             .fetchone()[0], "time")
+        for caller_id in ("user_ben", "user_mia", "admin"):
+            self.leave(caller_id)
+        self.here(ANA)
+        self.ok(self.vote(self.a["id"], ANA))
+        with self.db() as conn:
+            conn.execute("UPDATE vote_rounds SET all_voted_at = all_voted_at - 1000 WHERE all_voted_at IS NOT NULL")
+        self.assertEqual([p["end_reason"] for p in self.past()], ["all_voted", "time"])
+
+    def test_a_board_keeps_its_last_fifty(self):
+        with self.db() as conn:
+            for i in range(55):
+                conn.execute("INSERT INTO vote_rounds (id, board_id, prompt, votes_each, started_by, started_at, "
+                             "ended_at, cleared, end_reason) VALUES (?, ?, ?, 3, 'user_ana', ?, ?, 1, 'person')",
+                             ("old%02d" % i, self.board, "Old %d" % i, 1000 + i, 1001 + i))
+                conn.execute("INSERT INTO votes (round_id, voter, element_id, count) VALUES (?, 'user_ben', ?, 1)",
+                             ("old%02d" % i, self.a["id"]))
+        self.ok(self.start(ANA, "New"))
+        past = self.past()
+        self.assertEqual(len(past), 49, "49 past rounds and the running one make 50")
+        self.assertEqual(past[-1]["id"], "old06")
+        with self.db() as conn:
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM votes").fetchone()[0], 49)
+
+    def test_deleted_ideas_do_not_count_in_past_votes(self):
+        self.round_("First", ((self.a, BEN), (self.b, BEN)))
+        self.ok(self.sync([delete(self.a["id"])], since=1, who=MIA))
+        self.assertEqual(self.past()[0]["totals"], {self.b["id"]: 1})
 
 
 PNG_THUMB = base64.b64encode(b"RIFF\x24\x00\x00\x00WEBPVP8 " + b"\x00" * 24).decode("ascii")
