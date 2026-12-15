@@ -3,9 +3,9 @@
 // the vote calls.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { VOTABLE, tintOf, dotPoints, onDot, topIds } from '../../gui/canvas/draw/vote.js';
+import { VOTABLE, tintOf, topIds } from '../../gui/canvas/draw/vote.js';
 import { makeApi } from '../../gui/api.js';
-import { VOTE_DOT_R, VOTE_DOT_GAP, VOTE_DOT_HIT, VOTE_WARN_S, VOTE_MINUTES, MAX_VOTE_MINUTES } from '../../gui/limits.js';
+import { VOTE_WARN_S, VOTE_MINUTES, MAX_VOTE_MINUTES } from '../../gui/limits.js';
 import { clockText, phaseOf, makeDeadline } from '../../gui/votetimer.js';
 
 test('my tint is the one the server gives my presence', () => {
@@ -19,56 +19,7 @@ test('stickies, shapes and text boxes can get votes; arrows, sections and tables
   for (const type of ['arrow', 'section', 'table']) assert.ok(!VOTABLE.has(type), type);
 });
 
-test('dots start at the top-right corner and wrap on a narrow element', () => {
-  const step = 2 * VOTE_DOT_R + VOTE_DOT_GAP;
-  const inset = VOTE_DOT_GAP + VOTE_DOT_R;
-  const wide = dotPoints({ x: 0, y: 0, w: 200, h: 200 }, 3);
-  assert.deepEqual(wide, [0, 1, 2].map((i) => ({ x: 200 - inset - i * step, y: inset })));
-  const narrow = dotPoints({ x: 10, y: 20, w: 2 * step + VOTE_DOT_GAP, h: 100 }, 5);
-  assert.deepEqual(narrow.map((p) => p.y), [0, 0, 1, 1, 2].map((r) => 20 + inset + r * step));
-  assert.equal(dotPoints({ x: 0, y: 0, w: 1, h: 1 }, 2).length, 1, 'one dot at least, never past the box');
-  // Five dots on a box with room for two rows of two: four are drawn, inside it.
-  const small = dotPoints({ x: 0, y: 0, w: 2 * step + VOTE_DOT_GAP, h: 2 * step + VOTE_DOT_GAP }, 5);
-  assert.equal(small.length, 4);
-  assert.ok(small.every((p) => p.y + VOTE_DOT_R <= 2 * step + VOTE_DOT_GAP));
-});
-
-test('a click on a dot is found, a click beside the dots is not', () => {
-  const box = { x: 100, y: 100, w: 200, h: 200 };
-  const [p] = dotPoints(box, 1);
-  assert.ok(onDot(box, 1, p.x, p.y));
-  assert.ok(onDot(box, 1, p.x + VOTE_DOT_R, p.y));
-  assert.ok(!onDot(box, 1, 150, 200));
-  assert.ok(!onDot(box, 0, p.x, p.y));
-});
-
-test('dots are at least 10 pixels across, with a larger area to take a vote back (issue #42)', () => {
-  assert.ok(2 * VOTE_DOT_R >= 10);
-  assert.ok(2 * (VOTE_DOT_R + VOTE_DOT_HIT) >= 20);
-  const box = { x: 0, y: 0, w: 200, h: 200 };
-  const [p] = dotPoints(box, 1);
-  assert.ok(onDot(box, 1, p.x - VOTE_DOT_R - VOTE_DOT_HIT + 0.5, p.y), 'just outside the dot still counts');
-  assert.ok(!onDot(box, 1, p.x - VOTE_DOT_R - VOTE_DOT_HIT - 1, p.y));
-});
-
-test('a click outside the element, or on a small element away from the dot, never takes a vote back', () => {
-  const box = { x: 0, y: 0, w: 200, h: 200 };
-  const [p] = dotPoints(box, 1);
-  // Just past the right edge, on a neighbour: within reach of the dot, but outside the box.
-  assert.ok(!onDot(box, 1, box.w + 1, p.y));
-  assert.ok(!onDot(box, 1, p.x, -1));
-  // A small element (zoomed out): only the dot itself counts, not the extra distance.
-  const tiny = { x: 0, y: 0, w: 30, h: 30 };
-  const [q] = dotPoints(tiny, 1);
-  assert.ok(onDot(tiny, 1, q.x, q.y));
-  assert.ok(!onDot(tiny, 1, q.x - VOTE_DOT_R - 2, q.y));
-  // A very small element: the dot spills past its edge, and that part still takes the vote back.
-  const speck = { x: 0, y: 0, w: 8, h: 8 };
-  const [s] = dotPoints(speck, 1);
-  assert.ok(s.x < speck.x || s.y > speck.y + speck.h);
-  assert.ok(onDot(speck, 1, s.x, s.y));
-  assert.ok(!onDot(speck, 1, s.x - VOTE_DOT_R - 1, s.y));
-});
+// Where my hearts sit and which one is hit: votemarks.test.js (#213).
 
 test('the three highest totals are highlighted, ties included', () => {
   assert.deepEqual([...topIds({ a: 5, b: 4, c: 4, d: 2 })].sort(), ['a', 'b', 'c']);
@@ -143,7 +94,7 @@ test('the deadline comes from ends_in and does not jump with each poll', () => {
 // #169, the voting review fixes: the read-only gate, the grace send, the clock
 // pill, hearts, the pointer, the winners and the results text, the strings.
 import { boardReadOnly, makeGraceSend, clockPill, voteCursor, ideaName, resultsText } from '../../gui/votemode.js';
-import { heartPoints, onHeart, heartPath, winnerIds, winnerFrame, WINNER_BORDER } from '../../gui/canvas/draw/vote.js';
+import { winnerIds, winnerFrame, WINNER_BORDER } from '../../gui/canvas/draw/vote.js';
 import { heartCursor } from '../../gui/ui/votecursor.js';
 import { boardMenuItems } from '../../gui/ui/menu.js';
 import { VOTE_TIP, voteTipDue, seenTips, markTipsSeen, TIPS_KEY } from '../../gui/ui/tips.js';
@@ -229,23 +180,6 @@ test('the clock pill: hidden, running, warn, up and closing', () => {
   assert.deepEqual(clockPill({ left: null, closing: 10 }), { kind: 'closing', seconds: 10 }, 'untimed: just for those seconds');
   const t = makeT('en');
   assert.equal(t('vote.closing', { time: clockText(10) }), 'Everyone has voted · 0:10');
-});
-
-test('hearts sit where the dots sat, with the same hit area, inside a dot', () => {
-  const box = { x: 100, y: 100, w: 200, h: 200 };
-  assert.deepEqual(heartPoints(box, 4), dotPoints(box, 4));
-  for (const [x, y] of [[0, 0], [VOTE_DOT_R + VOTE_DOT_HIT - 0.5, 0], [VOTE_DOT_R + VOTE_DOT_HIT + 1, 0]]) {
-    const [p] = dotPoints(box, 1);
-    assert.equal(onHeart(box, 1, p.x - x, p.y - y), onDot(box, 1, p.x - x, p.y - y));
-  }
-  const p = { x: 50, y: 50 };
-  const path = heartPath(p, VOTE_DOT_R);
-  assert.equal(path[0][0], 'moveTo');
-  assert.equal(path.at(-1)[0], 'closePath');
-  const pts = path.flatMap(([, ...a]) => a.reduce((out, v, i) => (i % 2 ? [...out.slice(0, -1), [out.at(-1), v]] : [...out, v]), []));
-  for (const [x, y] of pts) assert.ok(Math.abs(x - p.x) <= VOTE_DOT_R + 0.01 && Math.abs(y - p.y) <= VOTE_DOT_R + 0.01, `${x},${y}`);
-  // No X any more.
-  assert.equal(path.filter(([op]) => op === 'lineTo').length, 0);
 });
 
 test('the pointer: a heart over what I can vote on, take back over my heart, else the arrow', () => {

@@ -76,7 +76,7 @@ import { banner, loadFailure, toast, toastError } from './notices.js';
 import { makeBoardTimer } from './timer.js';
 import { makeVoting } from './vote.js';
 import { openResults } from './voteresults.js';
-import { onHeart, topIds } from '../canvas/draw/vote.js';
+import { VOTABLE, voteTarget, topIds, makeHeartMotion } from '../canvas/draw/vote.js';
 import { boardReadOnly, makeGraceSend, voteCursor } from '../votemode.js';
 import { heartCursor } from './votecursor.js';
 import { openHelp } from './help.js';
@@ -244,7 +244,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       arrowGeo: (el) => arrowGeo(el), draft: state.arrow && state.arrow.isNew && !(state.arrow.fromPlus && !state.arrow.hover) ? state.arrow.el : null, dots: dots(),
       unsaved: status === 'ok' ? null : store.unsavedIds(), retryingLabel: t('sync.retrying'),
       glow, now: performance.now(), reducedMotion: reducedMotion(), layout, authorLabel, nameTag, table: tableUi(),
-      votes: voting.draw(), voteBox: (id) => voteBox(id),
+      votes: voteMarks(), voteBox: (id) => voteBox(id),
       focus: focusId ? focusBox(focusId) : null,
     }), drawGhost(ctx, cam), drawPlusGhost(ctx, cam), drawPlusTarget(ctx, cam), drawCopyGhost(ctx, cam)),
   });
@@ -344,6 +344,19 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     return el.type === 'arrow' ? arrowGeo(el)?.box || null : elementBox(id);
   }
 
+  // My hearts pop in and drop out (#213): the motion sees my counts at each
+  // overlay frame, and asks for the next frame while a heart still moves. The
+  // view clears its frame before it draws, so markOverlay here asks for the
+  // very next frame, not the one after.
+  const heartMotion = makeHeartMotion();
+  function voteMarks() {
+    const v = voting.draw();
+    const now = performance.now();
+    heartMotion.see(v && v.mine, now, reducedMotion());
+    if (heartMotion.busy()) canvas.markOverlay();
+    return v && v.mine ? { ...v, motion: heartMotion, now } : v;
+  }
+
   // An element's box on screen, for its hearts and its total.
   function voteBox(id) {
     const b = elementBox(id);
@@ -353,17 +366,16 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   }
 
   // What a click at screen point (sx, sy) does in voting mode: on one of my
-  // hearts it takes that vote back; on an element it adds one. Answers false
-  // when it hit nothing, so the press pans.
+  // hearts it takes that vote back; on an element it adds one (voteTarget has
+  // the rules). Answers null when it hit nothing, so the press pans.
   function voteAt(sx, sy) {
     const v = voting.state();
-    for (const [id, n] of Object.entries((v && v.mine) || {})) {
-      const box = voteBox(id);
-      if (box && onHeart(box, n, sx, sy)) return { el: store.get(id), delta: -1 };
-    }
     const [bx, by] = toBoard(canvas.camera, sx, sy);
     const el = hitTest(store, grid, bx, by, 0, nearArrow, arrowReach());
-    return el ? { el, delta: 1 } : null;
+    const under = el ? { id: el.id, type: el.type, box: VOTABLE.has(el.type) ? voteBox(el.id) : null } : null;
+    const hit = voteTarget(v && v.mine, voteBox, under, sx, sy, v && v.left);
+    if (!hit) return null;
+    return { el: hit.delta > 0 ? el : store.get(hit.id), delta: hit.delta };
   }
 
   let votePress = null;
