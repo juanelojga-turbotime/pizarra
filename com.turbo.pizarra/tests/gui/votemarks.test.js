@@ -86,6 +86,21 @@ test('a short element crowded with hearts keeps most of itself for adding votes'
   assert.ok(onHeart(one, 1, p.x - 12, p.y + 6));
 });
 
+test('one more heart eases the reach of the others, never halves it at once', () => {
+  const box = { x: 0, y: 0, w: 70, h: 40 };
+  const reachOf = (n) => {
+    const [p] = heartPoints(box, n);
+    let r = 0;
+    // Straight down from the corner heart, away from the others in the fan.
+    while (r < 25 && onHeart(box, n, p.x, p.y + r)) r += 0.25;
+    return r;
+  };
+  const two = reachOf(2);
+  const three = reachOf(3);
+  assert.ok(three < two, 'more hearts, less reach');
+  assert.ok(three > two * 0.6, `no sudden halving: ${two} -> ${three}`);
+});
+
 test('voteTarget: the last-drawn heart wins, a neighbour keeps its click, a zone behind does not', () => {
   const A = { x: 0, y: 100, w: 200, h: 200 };
   const B = { x: 210, y: 100, w: 200, h: 200 };

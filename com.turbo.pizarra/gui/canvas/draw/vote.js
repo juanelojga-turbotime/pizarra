@@ -56,11 +56,12 @@ export function heartPoints(box, n) {
 // corner heart counts, the part that hangs past the corner: the fan along the
 // top edge never takes a click from a neighbour (and voteAt lets an element
 // under the pointer win there, but for the corner heart's middle). Inside the
-// box, when my hearts would cover more than HEART_COVER_MAX of it (a small
-// element zoomed out, or a short one with several hearts), only the middle of
-// a heart (half its size, the old dot's) counts, so most of it still adds a
-// vote. Otherwise the heart itself counts, and on an element at least three
-// hearts wide and tall also the extra distance.
+// box, a heart reaches its full size (plus the extra distance on an element at
+// least three hearts wide and tall) while my hearts cover little of the
+// element, and shrinks smoothly to its middle (half its size, the old dot's)
+// as they cover more: from half of HEART_COVER_MAX to one and a half times it.
+// So a small element zoomed out, or a short one with several hearts, still
+// takes new votes, and one more heart never halves the others' reach at once.
 export const HEART_COVER_MAX = 1 / 3;
 export function heartCover(box, n) {
   const pts = heartPoints(box, n);
@@ -77,8 +78,9 @@ export function onHeart(box, n, px, py) {
   const inBox = px >= box.x && px <= box.x + box.w && py >= box.y && py <= box.y + box.h;
   if (!inBox) return Math.hypot(pts[0].x - px, pts[0].y - py) <= VOTE_HEART_R;
   const big = Math.min(box.w, box.h) >= 3 * VOTE_HEART_STEP;
-  const crowded = heartCover(box, n) > HEART_COVER_MAX;
-  const reach = crowded ? VOTE_HEART_R / 2 : big ? VOTE_HEART_R + VOTE_HEART_HIT : VOTE_HEART_R;
+  const full = big ? VOTE_HEART_R + VOTE_HEART_HIT : VOTE_HEART_R;
+  const k = clamp01((heartCover(box, n) - HEART_COVER_MAX / 2) / HEART_COVER_MAX);
+  const reach = full - (full - VOTE_HEART_R / 2) * k;
   return pts.some((p) => Math.hypot(p.x - px, p.y - py) <= reach);
 }
 

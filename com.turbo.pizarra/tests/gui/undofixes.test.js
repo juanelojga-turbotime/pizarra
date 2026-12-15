@@ -266,3 +266,13 @@ test('the conflict and hint strings are there in every language', async () => {
   assert.equal(makeT('en')('undo.changedBy', { name: 'Marta', what: 'Onboarding' }),
     'Marta changed “Onboarding” after you, so it was not undone.');
 });
+
+test('a table row added is a change, not text, in the hint', async () => {
+  const { describe } = await import('../../gui/history.js');
+  const before = { id: 't', type: 'table', row_ids: ['r1'], col_ids: ['c1'], cells: {} };
+  const after = { ...before, row_ids: ['r1', 'r2'] };
+  const step = { entries: [{ id: 't', before, after, ops: [{ action: 'add_row', target: 'r2', after: 'r1' }] }] };
+  assert.equal(describe(step).what, 'edit');
+  const typed = { entries: [{ id: 't', before, after: { ...before, cells: { 'r1:c1': 'hi' } }, ops: [] }] };
+  assert.equal(describe(typed).what, 'text');
+});
