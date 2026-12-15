@@ -129,9 +129,13 @@ export const TABLE_PLUS_R = 11;     // the radius of a row or column plus, scree
 export const TABLE_PLUS_HIT_PX = 5; // a click this far outside a row or column plus still reaches it, screen pixels
 export const COL_EDGE_PX = 5;       // a column line can be dragged this close to it, screen pixels
 // Voting (section 10, "Voting mode"; step 10, proposed)
-export const VOTE_DOT_R = 7;        // the radius of one of my vote dots, screen pixels (14 across at any zoom)
-export const VOTE_DOT_HIT = 5;      // a click this far outside a dot still takes the vote back, screen pixels
-export const VOTE_DOT_GAP = 4;      // space between two dots and from the element's edge, screen pixels
+export const VOTE_HEART_R = 15;     // half the width of one of my hearts, screen pixels: 30 across, 34 with its white outline, at any zoom (#213)
+export const VOTE_HEART_STEP = 20;  // between the centres of two of my hearts on one element: they overlap like a fan, screen pixels
+export const VOTE_HEART_IN = 4;     // the first heart's centre this far inside the element's top-right corner, so it hangs over it like a sticker, screen pixels
+export const VOTE_HEART_HIT = 5;    // a click this far outside a heart, inside the element, still takes the vote back, screen pixels
+export const VOTE_POP_MS = 300;     // adding a vote: the heart pops (0 -> 1.3 -> 0.9 -> 1) and a burst of dots flies out (#213)
+export const VOTE_POP_PEAK_MS = 120; // the pop reaches its biggest size this soon
+export const VOTE_DROP_MS = 160;    // taking a vote back: the heart shrinks, drops a little and fades
 export const VOTE_TOP = 3;          // the elements with the highest totals that are highlighted, ties included
 export const VOTE_WARN_S = 10;      // a timed round's bar turns to the warning style for its last seconds (step 14)
 // Export, phone and helps (sections 16 to 19; step 12, proposed)

@@ -75,7 +75,7 @@ import { openRename } from './newboard.js';
 import { banner, loadFailure, toast, toastError } from './notices.js';
 import { makeBoardTimer } from './timer.js';
 import { makeVoting } from './vote.js';
-import { onHeart, topIds } from '../canvas/draw/vote.js';
+import { onHeart, topIds, makeHeartMotion } from '../canvas/draw/vote.js';
 import { boardReadOnly, makeGraceSend, voteCursor } from '../votemode.js';
 import { heartCursor } from './votecursor.js';
 import { openHelp } from './help.js';
@@ -243,7 +243,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       arrowGeo: (el) => arrowGeo(el), draft: state.arrow && state.arrow.isNew && !(state.arrow.fromPlus && !state.arrow.hover) ? state.arrow.el : null, dots: dots(),
       unsaved: status === 'ok' ? null : store.unsavedIds(), retryingLabel: t('sync.retrying'),
       glow, now: performance.now(), reducedMotion: reducedMotion(), layout, authorLabel, nameTag, table: tableUi(),
-      votes: voting.draw(), voteBox: (id) => voteBox(id),
+      votes: voteMarks(), voteBox: (id) => voteBox(id),
       focus: focusId ? focusBox(focusId) : null,
     }), drawGhost(ctx, cam), drawPlusGhost(ctx, cam), drawPlusTarget(ctx, cam), drawCopyGhost(ctx, cam)),
   });
@@ -325,6 +325,21 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     const el = store.get(id);
     if (!el) return null;
     return el.type === 'arrow' ? arrowGeo(el)?.box || null : elementBox(id);
+  }
+
+  // My hearts pop in and drop out (#213): the motion sees my counts at each
+  // overlay frame, and asks for the next frame while a heart still moves.
+  const heartMotion = makeHeartMotion();
+  let heartFrame = 0;
+  cleanups.push(() => { if (heartFrame) cancelAnimationFrame(heartFrame); });
+  function voteMarks() {
+    const v = voting.draw();
+    const now = performance.now();
+    heartMotion.see(v && v.mine, now, reducedMotion());
+    if (heartMotion.busy() && !heartFrame) {
+      heartFrame = requestAnimationFrame(() => { heartFrame = 0; canvas.markOverlay(); });
+    }
+    return v && v.mine ? { ...v, motion: heartMotion, now } : v;
   }
 
   // An element's box on screen, for its hearts and its total.
