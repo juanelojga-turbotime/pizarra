@@ -235,6 +235,8 @@ export function describe(step) {
     return { what: entries.some((e) => e.after.locked) ? 'lock' : 'unlock', n, type };
   }
   if (keys.size === 1 && keys.has('name')) return { what: 'rename', n, type };
+  // A row or column added, removed or moved is a change, not text.
+  if (keys.has('row_ids') || keys.has('col_ids')) return { what: 'edit', n, type };
   if ([...keys].some((k) => TEXT.has(k))) return { what: 'text', n, type };
   if (only(PLACE)) return { what: 'move', n, type };
   // A resize changes the size of one element (and moves what is attached).

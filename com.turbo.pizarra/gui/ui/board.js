@@ -1439,22 +1439,23 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     if (!el) return t('who.someone');
     const q = (lastReply?.presence || []).find((x) => x.caller === el.updated_by);
     if (q) return nameTag({ ...q, via: el.via === 'pana' ? 'pana' : q.via });
-    if (el.author === el.updated_by && el.author_name) return el.author_name;
+    if (el.author === el.updated_by && el.author_name) return nameTag({ name: el.author_name, via: el.via });
     return t('who.someone');
   }
   // An element as the conflict Toast names it: its text on one line, cut
-  // short, or its type.
+  // short, or its type. A table is named by its type.
   function elementName(el) {
-    const s = plainText([el]).replace(/\s+/g, ' ').trim();
+    const s = el.type === 'table' ? '' : plainText([el]).replace(/\s+/g, ' ').trim();
     if (!s) return t(`mirror.type.${el.type}`);
     return s.length > UNDO_NAME_MAX ? `${s.slice(0, UNDO_NAME_MAX - 1).trimEnd()}…` : s;
   }
   function conflictToast(ids) {
     const found = ids.map((id) => store.get(id) || store.server(id)).filter(Boolean);
     if (!found.length) { toast(t('undo.changedSince')); return; }
-    const text = found.length === 1
+    // Count every element left, found or not, so none goes unmentioned.
+    const text = ids.length === 1
       ? t('undo.changedBy', { name: changedBy(found[0].id), what: elementName(found[0]) })
-      : t('undo.changedMany', { n: found.length });
+      : t('undo.changedMany', { n: ids.length });
     const live = found.map((el) => el.id).filter((id) => store.has(id));
     if (!live.length) { toast(text); return; }
     toast(text, { action: t('undo.show'), duration: UNDO_CONFLICT_MS, onAction: () => showElements(live) });
