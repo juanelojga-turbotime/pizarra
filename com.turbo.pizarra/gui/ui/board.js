@@ -348,6 +348,10 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     return { x, y, w: b.w * canvas.camera.zoom, h: b.h * canvas.camera.zoom };
   }
 
+  // Whether screen box outer holds screen box inner whole.
+  const holds = (outer, inner) => !!outer && outer.x <= inner.x && outer.y <= inner.y
+    && outer.x + outer.w >= inner.x + inner.w && outer.y + outer.h >= inner.y + inner.h;
+
   // What a click at screen point (sx, sy) does in voting mode: on one of my
   // hearts it takes that vote back; on an element it adds one. Answers false
   // when it hit nothing, so the press pans.
@@ -359,10 +363,13 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     for (const [id, n] of Object.entries((v && v.mine) || {}).reverse()) {
       const box = voteBox(id);
       if (!box || !onHeart(box, n, sx, sy)) continue;
-      // A heart hanging past its corner over another idea: that idea's own
-      // hearts come next, then it gets the vote, but for the heart's middle.
+      // A heart hanging past its corner over a neighbouring idea: that idea's
+      // own hearts come next, then it gets the vote, but for the heart's
+      // middle. Not over a shape the idea sits on (a zone behind it), and not
+      // with no votes left: then the click takes my vote back.
       const inBox = sx >= box.x && sx <= box.x + box.w && sy >= box.y && sy <= box.y + box.h;
-      if (!inBox && el && el.id !== id && VOTABLE.has(el.type) && !onHeartMiddle(box, n, sx, sy)) continue;
+      if (!inBox && el && el.id !== id && VOTABLE.has(el.type) && (v.left || 0) > 0
+        && !onHeartMiddle(box, n, sx, sy) && !holds(voteBox(el.id), box)) continue;
       return { el: store.get(id), delta: -1 };
     }
     return el ? { el, delta: 1 } : null;

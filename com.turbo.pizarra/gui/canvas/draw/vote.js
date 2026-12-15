@@ -25,8 +25,8 @@ export function tintOf(callerId) {
   return TINTS[h % TINTS.length];
 }
 
-// The small tilt of each heart in a fan, degrees: a single heart sits straight,
-// two or more lean a little, each its own way, like stickers put on by hand.
+// The small tilt of each heart in a fan, degrees, by its place (a lone heart
+// too): each leans a little its own way, like stickers put on by hand.
 const TILTS = [8, -12, 5, -9, 11, -6];
 
 // Where `n` of my hearts sit on an element's screen box: the first hangs over
