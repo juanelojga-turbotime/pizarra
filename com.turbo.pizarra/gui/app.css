@@ -620,3 +620,35 @@ html:not(:has(body.screen-board)) { scrollbar-gutter: stable; }
   .board--phone .board-notices { top: 80px; }
   .board-timer-panel .board-timer-row:not(form) { justify-content: center; }
 }
+
+/* ---- Local (Camila, 15 Dec 2026): voting setup after Figma, a timer that
+   looks like a timer, a lighter Members dialog with no empty space below. ---- */
+.vote-form__group { display: grid; gap: 0; padding: 0; overflow: hidden; }
+.vote-form__group > .pana-field { padding: var(--pana-space-3) var(--pana-space-4); }
+.vote-form__group > .pana-field + .pana-field { border-top: 1px solid var(--pana-color-border-subtle); }
+.vote-form .stepper.vote-form__row { display: flex; align-items: center; justify-content: space-between; gap: var(--pana-space-3); }
+.vote-form .stepper.vote-form__row .pana-field__labels { margin: 0; }
+.vote-form .stepper__input { width: 3.25em; }
+.vote-form__hint { margin: 0; color: var(--pana-color-text-secondary); }
+.time-picker__face {
+  display: inline-flex; align-items: center; gap: var(--pana-space-2);
+  padding: var(--pana-space-2) var(--pana-space-4); border-radius: var(--pana-radius-full);
+  border: 2px solid var(--pana-color-border-subtle); background: var(--pana-color-background-surface);
+  box-shadow: inset 0 0 0 4px var(--pana-color-background-muted, transparent);
+}
+.time-picker__face .time-picker__clock { font-family: var(--pana-font-family-code); font-size: 30px; font-weight: 600; min-width: 4.6ch; }
+.time-picker__face--none .time-picker__clock { font-family: var(--pana-font-family); font-size: 18px; min-width: 6ch; }
+.time-picker__glyph { --pana-icon-size: 22px; width: 22px; height: 22px; color: var(--pana-color-text-secondary); }
+.time-picker__presets .time-picker__preset { min-width: 0; }
+
+.pana-dialog.panel-fixed.members-panel { height: fit-content; max-height: min(90dvh, 900px); }
+.members-panel :is(.pana-dialog__content, .pana-bottom-sheet__body) { padding-bottom: var(--pana-space-3); }
+.members-roster { flex: 0 1 auto; }
+.members-roster .pana-avatar { --pana-avatar-size: var(--pana-space-6); font-size: 11px; opacity: .9; }
+.members-roster .members-row { min-height: 38px; }
+.members-section { padding-block: var(--pana-space-1); background-color: var(--pana-color-background-surface, transparent); }
+.members-section .members-toggle { font-weight: var(--pana-font-weight-medium, 500); color: var(--pana-color-text-secondary); font-size: var(--pana-font-size-secondary); }
+.members-section .pana-badge { background: transparent; color: var(--pana-color-text-secondary); padding-inline: 2px; }
+.members-roster .members-hint { margin: 0 0 var(--pana-space-2); padding: var(--pana-space-2) var(--pana-space-3);
+  border: 1px dashed var(--pana-color-border-subtle); border-radius: var(--pana-radius-inner); text-align: center; }
+.members-remove { color: var(--pana-color-text-secondary); }

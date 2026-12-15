@@ -44,8 +44,13 @@ export function openVoteDialog({ t, api, boardId, onStarted, onPast = null }) {
   const submit = h('button', { type: 'submit', className: 'pana-button pana-button--primary' }, t('vote.start'));
   const cancel = h('button', { type: 'button', className: 'pana-button pana-button--secondary' }, t('common.cancel'));
   const past = h('button', { type: 'button', className: 'pana-link vote-form__past', hidden: true });
+  // Local (Camila, 15 Dec 2026), after Figma's voting setup: the question on
+  // top, then "Votes per person" as one row (label left, − n + right), then the
+  // timer; one short line of copy.
+  each.field.classList.add('vote-form__row');
+  timeField.classList.add('vote-form__time');
   const form = h('form', { className: 'panel-form vote-form', novalidate: true, id: `vote-form-${boardId}` },
-    prompt.field, each.field, timeField, hint);
+    prompt.field, h('div', { className: 'vote-form__group pana-card' }, each.field, timeField), hint);
   const panel = openPanel({ title: t('vote.title'), body: form, footer: onPast ? [past, cancel, submit] : [cancel, submit], t });
   submit.setAttribute('form', form.id);
   cancel.addEventListener('click', () => panel.close());

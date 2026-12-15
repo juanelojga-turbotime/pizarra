@@ -34,7 +34,10 @@ const iconButton = (name, label, onClick) => h('button', {
 // group for screen readers.
 export function timePicker({ t, minutes = 3, presets = [1, 3, 5, 10], noLimit = false, max = 60, label }) {
   let value = minutes;
+  // Local (Camila, 15 Dec 2026): the clock reads as a timer, a stopwatch face
+  // with mono digits, not a bare number.
   const clock = h('output', { className: 'time-picker__clock', 'aria-live': 'polite' });
+  const face = h('div', { className: 'time-picker__face' }, icon('clock-01', 'pana-icon time-picker__glyph'), clock);
   const less = iconButton('minus-sign', t('timer.less'), () => set(stepMinutes(value, -1, { max, noLimit })));
   const more = iconButton('add-01', t('timer.more'), () => set(stepMinutes(value, 1, { max, noLimit })));
   const chips = presets.map((m) => {
@@ -44,13 +47,14 @@ export function timePicker({ t, minutes = 3, presets = [1, 3, 5, 10], noLimit = 
     return b;
   });
   const el = h('div', { className: 'time-picker', role: 'group', 'aria-label': label || t('vote.timeLimit') },
-    h('div', { className: 'time-picker__row' }, less, clock, more),
+    h('div', { className: 'time-picker__row' }, less, face, more),
     h('div', { className: 'pana-toggle-button-group time-picker__presets' }, chips));
 
   function set(m) {
     value = m;
     clock.textContent = m === 0 ? t('vote.noLimit') : clockText(m * 60);
     clock.classList.toggle('time-picker__clock--none', m === 0);
+    face.classList.toggle('time-picker__face--none', m === 0);
     less.disabled = m <= (noLimit ? 0 : 1);
     more.disabled = m >= max;
     for (const b of chips) b.setAttribute('aria-pressed', String(Number(b.dataset.minutes) === m));

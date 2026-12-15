@@ -20,6 +20,9 @@ def main():
         # No repair step since 0.16.0: a board with no Group is "No group", and
         # putting boards back into "Pana team" would undo migration 010.
         version = db.migrate(conn, folder)
+        healed = db.heal_columns(conn)
+        if healed:
+            print("Whiteboard: added missing columns %s." % ", ".join(healed), file=sys.stderr)
     finally:
         conn.close()
 

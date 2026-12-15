@@ -76,8 +76,8 @@ class MembersTest(BoardCase):
                           (self.pid("ana@example.com"), "Ana", "editor", False, False, True),
                           (self.pid("ben@example.com"), "Ben", "viewer", False, False, True)])
         self.assertIsNone(r["group"], "No group")
-        for m in r["members"]:
-            self.assertNotIn("email", m, "no call shows a member's email")
+        for m in r["members"][1:]:
+            self.assertIn("email", m, "a person is their email (14 Dec 2026)")
         self.assertEqual(self.members(ANA)["me"], self.pid("ana@example.com"))
         self.assertEqual(len(self.members(BEN)["members"]), 4, "a viewer can open the list")
 
@@ -164,9 +164,10 @@ class CardMembersTest(BoardCase):
 
     def test_group_people_count_with_the_groups_role(self):
         self.join("ben@example.com")
+        # Removed before the Group is set: removing a Group person now takes the Group's access too.
+        self.ok(self.ev("remove_member", {"board_id": self.board, "person_id": self.pid("ben@example.com")}, MIA))
         self.ok(self.ev("set_board_group", {"board_id": self.board, "group_id": self.start_group(),
                                             "group_role": ""}, MIA))
-        self.ok(self.ev("remove_member", {"board_id": self.board, "person_id": self.pid("ben@example.com")}, MIA))
         self.assertEqual(self.names(ANA), ["Mia", "Ben", "Eve", "Cy"], "Ben through the Group, as an Editor")
         self.assertEqual(self.names(BEN), ["Mia", "ana", "Eve", "Cy"])
 
