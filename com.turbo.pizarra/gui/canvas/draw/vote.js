@@ -50,16 +50,21 @@ export function heartPoints(box, n) {
 }
 
 // Whether screen point (px, py) is on one of my hearts, or within VOTE_HEART_HIT
-// of one, so a vote is easy to take back. The heart itself always counts, also
-// the part that hangs past the element's corner: that is where it is seen. The
-// extra distance counts only inside the element's box, so a click on a
-// neighbour never takes a vote back, and only on an element at least three
-// hearts wide and tall, so on a small one most of it still adds a vote.
+// of one, so a vote is easy to take back. Outside the element's box only the
+// corner heart counts, the part that hangs past the corner: the fan along the
+// top edge never takes a click from a neighbour (and voteAt lets an element
+// under the pointer win there). Inside the box, the extra distance counts only
+// on an element at least three hearts wide and tall; on a smaller one only the
+// middle of a heart (half its size, the old dot's) counts, so most of a small
+// element (zoomed out) still adds a vote.
 export function onHeart(box, n, px, py) {
+  const pts = heartPoints(box, n);
+  if (n <= 0 || !pts.length) return false;
   const inBox = px >= box.x && px <= box.x + box.w && py >= box.y && py <= box.y + box.h;
+  if (!inBox) return Math.hypot(pts[0].x - px, pts[0].y - py) <= VOTE_HEART_R;
   const big = Math.min(box.w, box.h) >= 3 * VOTE_HEART_STEP;
-  const reach = inBox && big ? VOTE_HEART_R + VOTE_HEART_HIT : VOTE_HEART_R;
-  return heartPoints(box, n).some((p) => Math.hypot(p.x - px, p.y - py) <= reach);
+  const reach = big ? VOTE_HEART_R + VOTE_HEART_HIT : VOTE_HEART_R / 2;
+  return pts.some((p) => Math.hypot(p.x - px, p.y - py) <= reach);
 }
 
 // The ids whose total is among the VOTE_TOP highest, ties included: with totals

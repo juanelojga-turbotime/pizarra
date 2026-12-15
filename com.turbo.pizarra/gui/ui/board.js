@@ -75,7 +75,7 @@ import { openRename } from './newboard.js';
 import { banner, loadFailure, toast, toastError } from './notices.js';
 import { makeBoardTimer } from './timer.js';
 import { makeVoting } from './vote.js';
-import { onHeart, topIds, makeHeartMotion } from '../canvas/draw/vote.js';
+import { VOTABLE, onHeart, topIds, makeHeartMotion } from '../canvas/draw/vote.js';
 import { boardReadOnly, makeGraceSend, voteCursor } from '../votemode.js';
 import { heartCursor } from './votecursor.js';
 import { openHelp } from './help.js';
@@ -353,13 +353,17 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   // when it hit nothing, so the press pans.
   function voteAt(sx, sy) {
     const v = voting.state();
+    const [bx, by] = toBoard(canvas.camera, sx, sy);
+    const el = hitTest(store, grid, bx, by, 0, nearArrow, arrowReach());
     // Last drawn first: where hearts of two elements overlap, the one on top wins.
     for (const [id, n] of Object.entries((v && v.mine) || {}).reverse()) {
       const box = voteBox(id);
-      if (box && onHeart(box, n, sx, sy)) return { el: store.get(id), delta: -1 };
+      if (!box || !onHeart(box, n, sx, sy)) continue;
+      // A heart hanging past its corner over another idea: that idea gets the vote.
+      const inBox = sx >= box.x && sx <= box.x + box.w && sy >= box.y && sy <= box.y + box.h;
+      if (!inBox && el && el.id !== id && VOTABLE.has(el.type)) break;
+      return { el: store.get(id), delta: -1 };
     }
-    const [bx, by] = toBoard(canvas.camera, sx, sy);
-    const el = hitTest(store, grid, bx, by, 0, nearArrow, arrowReach());
     return el ? { el, delta: 1 } : null;
   }
 

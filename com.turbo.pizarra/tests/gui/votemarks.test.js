@@ -47,11 +47,22 @@ test('a click on a heart is found, also on the part past the corner; beside it i
   assert.ok(!onHeart(box, 1, p.x + VOTE_HEART_R + 2, p.y), 'outside the box only the heart itself counts');
   assert.ok(!onHeart(box, 1, 150, 200));
   assert.ok(!onHeart(box, 0, p.x, p.y));
-  // A small element (zoomed out): only the heart itself, not the extra distance.
+  // A small element (zoomed out): inside it only the middle of the heart takes
+  // a vote back, so most of it still adds one; the overhang still counts.
   const tiny = { x: 0, y: 0, w: 30, h: 30 };
   const [q] = heartPoints(tiny, 1);
   assert.ok(onHeart(tiny, 1, q.x, q.y));
-  assert.ok(!onHeart(tiny, 1, q.x - VOTE_HEART_R - 2, q.y));
+  assert.ok(!onHeart(tiny, 1, q.x - VOTE_HEART_R + 2, q.y + 6), 'the edge of the heart inside a small box adds a vote');
+  assert.ok(!onHeart(tiny, 1, 10, 20), 'most of a small box adds a vote');
+  assert.ok(onHeart(tiny, 1, q.x + 8, q.y - 8), 'the overhang past the corner');
+});
+
+test('outside the box only the corner heart counts: the fan never takes a neighbour\'s click', () => {
+  const box = { x: 0, y: 100, w: 200, h: 200 };
+  const pts = heartPoints(box, 3);
+  assert.ok(onHeart(box, 3, pts[0].x, box.y - 8), 'over the corner');
+  assert.ok(!onHeart(box, 3, pts[2].x, box.y - 8), 'above the fan, on a neighbour');
+  assert.ok(onHeart(box, 3, pts[2].x, pts[2].y), 'the fanned heart inside the box');
 });
 
 test('the heart path stays inside its square, with no X', () => {
