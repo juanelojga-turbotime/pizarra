@@ -572,7 +572,7 @@ After a successful event, the platform tells every open copy of the trick that d
  "reload": false}
 ```
 
-`my_color` is the caller's own people colour on this board (section 9), or null; the browser draws the caller's vote dots with it (since 0.15.5). `pana_names` maps a caller id to their Pana's own name, for everyone here whose Pana has one, the caller included, so a Pana's changes can be labelled with its name (since 0.13.x, #60). `me` and `holding` are the caller's own id and fresh holds, with the time each was first held (section 9). The browser needs them to see whose hold came first when two people select the same element. `vote` is the caller's view of the board's round, or `null` (section 10, "Voting").
+`my_color` is the caller's own people colour on this board (section 9), or null; the browser draws the caller's vote hearts with it (since 0.15.5). `pana_names` maps a caller id to their Pana's own name, for everyone here whose Pana has one, the caller included, so a Pana's changes can be labelled with its name (since 0.13.x, #60). `me` and `holding` are the caller's own id and fresh holds, with the time each was first held (section 9). The browser needs them to see whose hold came first when two people select the same element. `vote` is the caller's view of the board's round, or `null` (section 10, "Voting").
 
 `role` is in every answer (`host`, `admin`, `owner`, `editor` or `viewer`, section 11), so a role change, a new Group Role or leaving the board's Group applies at once without a reload. A person who lost access (their row removed, taken out of the board's Group, or the board's Group changed) gets `not_member` on the next pull, and the GUI closes the board.
 
@@ -671,7 +671,7 @@ The server adds the rest when it writes the file:
 
 ### What a person gets back
 
-Every file in the board's folder with `seen` in the last 10 seconds, except the caller's own: `caller`, `name`, `color`, `holding`, `via`, `note`, `seen`. The caller's own colour on this board comes back apart, as `my_color` at the top of the reply (null when they have no file), for their vote dots. `holding` stays a map from id to first-held time, and is empty when `seen` is 5 seconds old or more (the hold is no longer fresh). Older files are skipped, and removed by housekeeping after an hour. The caller's own fresh holds come back apart, as `holding` at the top of the reply, next to `me` (section 8).
+Every file in the board's folder with `seen` in the last 10 seconds, except the caller's own: `caller`, `name`, `color`, `holding`, `via`, `note`, `seen`. The caller's own colour on this board comes back apart, as `my_color` at the top of the reply (null when they have no file), for their vote hearts. `holding` stays a map from id to first-held time, and is empty when `seen` is 5 seconds old or more (the hold is no longer fresh). Older files are skipped, and removed by housekeeping after an hour. The caller's own fresh holds come back apart, as `holding` at the top of the reply, next to `me` (section 8).
 
 ### The selection lock
 

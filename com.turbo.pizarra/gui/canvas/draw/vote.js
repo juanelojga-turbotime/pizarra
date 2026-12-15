@@ -43,7 +43,9 @@ export function heartPoints(box, n) {
   for (let i = 0; i < count; i += 1) {
     const row = Math.floor(i / perRow);
     const col = i % perRow;
-    const a = count > 1 ? (TILTS[i % TILTS.length] * Math.PI) / 180 : 0;
+    // Tilted by its place, also when alone, so the corner heart never snaps
+    // between straight and tilted as votes come and go.
+    const a = (TILTS[i % TILTS.length] * Math.PI) / 180;
     out.push({ x: box.x + box.w - VOTE_HEART_IN - col * step, y: box.y + VOTE_HEART_IN + row * step, a });
   }
   return out;
@@ -53,18 +55,28 @@ export function heartPoints(box, n) {
 // of one, so a vote is easy to take back. Outside the element's box only the
 // corner heart counts, the part that hangs past the corner: the fan along the
 // top edge never takes a click from a neighbour (and voteAt lets an element
-// under the pointer win there). Inside the box, the extra distance counts only
-// on an element at least three hearts wide and tall; on a smaller one only the
-// middle of a heart (half its size, the old dot's) counts, so most of a small
-// element (zoomed out) still adds a vote.
+// under the pointer win there, but for the corner heart's middle). Inside the
+// box, the extra distance counts only on an element at least three hearts wide
+// and tall; on one smaller than that both ways only the middle of a heart (half
+// its size, the old dot's) counts, so most of a small element (zoomed out)
+// still adds a vote; in between, the heart itself.
 export function onHeart(box, n, px, py) {
   const pts = heartPoints(box, n);
   if (n <= 0 || !pts.length) return false;
   const inBox = px >= box.x && px <= box.x + box.w && py >= box.y && py <= box.y + box.h;
   if (!inBox) return Math.hypot(pts[0].x - px, pts[0].y - py) <= VOTE_HEART_R;
   const big = Math.min(box.w, box.h) >= 3 * VOTE_HEART_STEP;
-  const reach = big ? VOTE_HEART_R + VOTE_HEART_HIT : VOTE_HEART_R / 2;
+  // Small in both directions (zoomed out): one heart covers most of it.
+  const small = Math.max(box.w, box.h) < 3 * VOTE_HEART_STEP;
+  const reach = big ? VOTE_HEART_R + VOTE_HEART_HIT : small ? VOTE_HEART_R / 2 : VOTE_HEART_R;
   return pts.some((p) => Math.hypot(p.x - px, p.y - py) <= reach);
+}
+
+// Whether screen point (px, py) is on the middle (half the size) of my corner
+// heart: there a click takes the vote back even over a neighbouring idea.
+export function onHeartMiddle(box, n, px, py) {
+  const [p] = n > 0 ? heartPoints(box, n) : [];
+  return !!p && Math.hypot(p.x - px, p.y - py) <= VOTE_HEART_R / 2;
 }
 
 // The ids whose total is among the VOTE_TOP highest, ties included: with totals

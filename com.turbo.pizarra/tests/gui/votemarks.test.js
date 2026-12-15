@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  heartPoints, onHeart, heartPath, drawVotes, makeHeartMotion, popScale, popTurn, burstDots, dropLook, HEART_OUTLINE,
+  heartPoints, onHeart, onHeartMiddle, heartPath, drawVotes, makeHeartMotion, popScale, popTurn, burstDots, dropLook, HEART_OUTLINE,
 } from '../../gui/canvas/draw/vote.js';
 import { heartCursor } from '../../gui/ui/votecursor.js';
 import { PEOPLE } from '../../gui/colors.js';
@@ -21,9 +21,10 @@ test('a heart is about 34 pixels across with its outline, at any zoom', () => {
 
 test('the first heart hangs over the top-right corner, the next ones fan out leftwards', () => {
   const [one] = heartPoints({ x: 0, y: 0, w: 200, h: 200 }, 1);
-  assert.deepEqual(one, { x: 200 - VOTE_HEART_IN, y: VOTE_HEART_IN, a: 0 }, 'a single heart sits straight');
+  assert.deepEqual([one.x, one.y], [200 - VOTE_HEART_IN, VOTE_HEART_IN]);
   assert.ok(one.x + VOTE_HEART_R > 200 && one.y - VOTE_HEART_R < 0, 'it hangs past the corner');
   const two = heartPoints({ x: 0, y: 0, w: 200, h: 200 }, 2);
+  assert.equal(one.a, two[0].a, 'the corner heart keeps its tilt when a second comes, so it never snaps');
   assert.deepEqual(two.map((p) => p.x), [200 - VOTE_HEART_IN, 200 - VOTE_HEART_IN - VOTE_HEART_STEP]);
   assert.ok(two[0].a !== 0 && two[1].a !== 0 && Math.sign(two[0].a) !== Math.sign(two[1].a), 'two lean each their own way');
   assert.ok(two.every((p) => Math.abs(p.a) <= 15 * Math.PI / 180), 'slightly');
@@ -55,6 +56,20 @@ test('a click on a heart is found, also on the part past the corner; beside it i
   assert.ok(!onHeart(tiny, 1, q.x - VOTE_HEART_R + 2, q.y + 6), 'the edge of the heart inside a small box adds a vote');
   assert.ok(!onHeart(tiny, 1, 10, 20), 'most of a small box adds a vote');
   assert.ok(onHeart(tiny, 1, q.x + 8, q.y - 8), 'the overhang past the corner');
+});
+
+test('a short, wide element keeps the whole heart; only one small both ways shrinks it', () => {
+  const text = { x: 0, y: 0, w: 200, h: 32 };
+  const [p] = heartPoints(text, 1);
+  assert.ok(onHeart(text, 1, p.x, p.y + 11), 'the lower part of the heart on a text box');
+});
+
+test('the middle of the corner heart is found, its rim is not', () => {
+  const box = { x: 0, y: 0, w: 200, h: 200 };
+  const [p] = heartPoints(box, 1);
+  assert.ok(onHeartMiddle(box, 1, p.x + 5, p.y - 5));
+  assert.ok(!onHeartMiddle(box, 1, p.x + VOTE_HEART_R - 2, p.y));
+  assert.ok(!onHeartMiddle(box, 0, p.x, p.y));
 });
 
 test('outside the box only the corner heart counts: the fan never takes a neighbour\'s click', () => {

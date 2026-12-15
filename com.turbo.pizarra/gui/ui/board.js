@@ -75,7 +75,7 @@ import { openRename } from './newboard.js';
 import { banner, loadFailure, toast, toastError } from './notices.js';
 import { makeBoardTimer } from './timer.js';
 import { makeVoting } from './vote.js';
-import { VOTABLE, onHeart, topIds, makeHeartMotion } from '../canvas/draw/vote.js';
+import { VOTABLE, onHeart, onHeartMiddle, topIds, makeHeartMotion } from '../canvas/draw/vote.js';
 import { boardReadOnly, makeGraceSend, voteCursor } from '../votemode.js';
 import { heartCursor } from './votecursor.js';
 import { openHelp } from './help.js';
@@ -359,9 +359,10 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     for (const [id, n] of Object.entries((v && v.mine) || {}).reverse()) {
       const box = voteBox(id);
       if (!box || !onHeart(box, n, sx, sy)) continue;
-      // A heart hanging past its corner over another idea: that idea gets the vote.
+      // A heart hanging past its corner over another idea: that idea's own
+      // hearts come next, then it gets the vote, but for the heart's middle.
       const inBox = sx >= box.x && sx <= box.x + box.w && sy >= box.y && sy <= box.y + box.h;
-      if (!inBox && el && el.id !== id && VOTABLE.has(el.type)) break;
+      if (!inBox && el && el.id !== id && VOTABLE.has(el.type) && !onHeartMiddle(box, n, sx, sy)) continue;
       return { el: store.get(id), delta: -1 };
     }
     return el ? { el, delta: 1 } : null;
