@@ -15,7 +15,7 @@
 // resizing a shape or section grows it from its centre (issue #178). Only the
 // quick-add plus of the side nearest the pointer shows and takes a click.
 import { HANDLE_PX, NUDGE_PX, NUDGE_BIG_PX, MAX_SELECT, ARROW_MIN_PX, NUDGE_JOIN_MS, SNAP_PX, SNAP_TOUCH_PX, SNAP_STICK_PX } from '../limits.js';
-import { snapMove, snapResize } from '../canvas/snap.js';
+import { snapMove, snapResize, resizeGuides, dragOffset } from '../canvas/snap.js';
 import { toBoard, toScreen } from '../canvas/camera.js';
 import { byZ, drawOrder } from '../canvas/scene.js';
 import { PLUS_TYPES } from './sticky.js';
@@ -273,7 +273,9 @@ export function attachSelect(b) {
         const s = snapResize({ x: next.x, y: next.y, w: next.w, h: next.h }, press.snapCands, snapTol(e), edges, press.snapKeep, SNAP_STICK_PX / b.view.camera.zoom);
         press.snapKeep = s.keep;
         if (s.dx || s.dy) next = b.resized(r, key, press.box, dx + s.dx, dy + s.dy, false, false);
-        guides = s.guides.length ? s.guides : null;
+        // Guides from where the element really ends up, not where the snap aimed.
+        const shown = resizeGuides({ x: next.x, y: next.y, w: next.w, h: next.h }, press.snapCands, s.keep);
+        guides = shown.length ? shown : null;
       } else press.snapKeep = null;
       b.state.resize = { el: next, guides };
       b.markScene();
@@ -287,16 +289,18 @@ export function attachSelect(b) {
       if (!press.carry) {
         press.carry = b.carried(b.selection); press.copy = e.altKey;
         // What it may line up with is read once, at the start (canvas/snap.js).
-        press.snap = b.snapTargets ? b.snapTargets(press.carry.ids) : null;
+        // An Alt-drag copy may also line up with the originals, which stay.
+        press.snap = b.snapTargets ? b.snapTargets(press.carry.ids, press.copy) : null;
       }
       let dx = bx - press.bx, dy = by - press.by, guides = null;
       // Ctrl/Cmd held: no snapping, read on every move.
       if (press.snap?.box && !(e.ctrlKey || e.metaKey)) {
         const { box } = press.snap;
         const s = snapMove({ x: box.x + dx, y: box.y + dy, w: box.w, h: box.h }, press.snap.cands, snapTol(e), press.snapKeep, SNAP_STICK_PX / b.view.camera.zoom);
-        press.snapKeep = s.keep;
-        dx += s.dx; dy += s.dy;
-        guides = s.guides.length ? s.guides : null;
+        const d = dragOffset([dx, dy], s, press.copy);
+        press.snapKeep = d.keep;
+        dx = d.dx; dy = d.dy;
+        guides = d.guides.length ? d.guides : null;
       } else press.snapKeep = null;
       b.state.drag = { ...press.carry, dx, dy, copy: press.copy, guides };
       b.markScene();

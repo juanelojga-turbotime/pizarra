@@ -1,4 +1,4 @@
-// Alignment guides and snapping (pizarra/alignment-guides-spec.md).
+// Alignment guides and snapping (whiteboard-product.md, 6.1 "Alignment guides").
 // Pure functions on boxes {x, y, w, h} in board units: no store, no canvas.
 //
 // snapMove(box, cands, tol, prev) -> { dx, dy, guides, keep }
@@ -134,10 +134,12 @@ export function oneGuidePerAxis(guides, keys = {}) {
     let pick = null;
     if (kind === 'line') {
       const at = Number(key.split(':').pop()) / 2;
-      const lines = mine.filter((g) => g.kind === 'line');
-      pick = lines.reduce((m, g) => (!m || Math.abs(g.at - at) < Math.abs(m.at - at) ? g : m), null);
+      // Only the line the snap aimed at (the key holds it to half a unit), never
+      // another edge that happens to line up (a resize pushed off its line).
+      pick = mine.find((g) => g.kind === 'line' && Math.abs(g.at - at) <= 0.26) || null;
     } else pick = mine.find((g) => g.kind === kind) || null;
-    out.push(pick || mine[0]);
+    // No guide for the snap that won: show none rather than another line.
+    if (pick) out.push(pick);
   }
   return out;
 }
@@ -170,13 +172,39 @@ function gapGuide(box, cands, axis) {
 }
 
 export function snapMove(box, cands, tol, prev = null, stick = 0) {
-  const bx = bestOnAxis(box, cands, tol, 'x', prev?.x, stick);
-  const by = bestOnAxis(box, cands, tol, 'y', prev?.y, stick);
-  const dx = bx ? bx.off : 0, dy = by ? by.off : 0;
-  const moved = { x: box.x + dx, y: box.y + dy, w: box.w, h: box.h };
-  const keep = { x: bx?.key ?? null, y: by?.key ?? null };
-  const guides = bx || by ? oneGuidePerAxis(guidesFor(moved, cands, { x: !!bx, y: !!by }), keep) : [];
-  return { dx, dy, guides, keep };
+  const snap = {
+    x: bestOnAxis(box, cands, tol, 'x', prev?.x, stick),
+    y: bestOnAxis(box, cands, tol, 'y', prev?.y, stick),
+  };
+  // A drop rounds positions to whole units (board.js moved()), so a snap lands
+  // on a whole unit too, and the guides are drawn from where it will land.
+  const place = () => {
+    const dx = snap.x ? Math.round(box.x + snap.x.off) - box.x : 0;
+    const dy = snap.y ? Math.round(box.y + snap.y.off) - box.y : 0;
+    const moved = { x: box.x + dx, y: box.y + dy, w: box.w, h: box.h };
+    const keep = { x: snap.x?.key ?? null, y: snap.y?.key ?? null };
+    const guides = snap.x || snap.y ? oneGuidePerAxis(guidesFor(moved, cands, { x: !!snap.x, y: !!snap.y }), keep) : [];
+    return { dx, dy, guides, keep };
+  };
+  let r = place();
+  // Every snap shows its guide: a line that rounding leaves off a whole unit
+  // (an odd width's centre, a text box's edge) is not snapped to at all.
+  let dropped = false;
+  for (const axis of ['x', 'y']) {
+    if (snap[axis] && !r.guides.some((g) => g.axis === axis)) { snap[axis] = null; dropped = true; }
+  }
+  if (dropped) r = place();
+  return r;
+}
+
+// The offset a drag shows and drops at: the pointer's (`raw`) plus the snap's.
+// An Alt-drag copy that the snap would put back exactly on its originals
+// follows the pointer instead, with no guide, so it is shown where it will be
+// made. Returns { dx, dy, guides, keep }.
+export function dragOffset(raw, s, copy) {
+  const dx = raw[0] + (s?.dx || 0), dy = raw[1] + (s?.dy || 0);
+  if (!s || (copy && !dx && !dy && (raw[0] || raw[1]))) return { dx: raw[0], dy: raw[1], guides: [], keep: null };
+  return { dx, dy, guides: s.guides, keep: s.keep };
 }
 
 // Resize: only the edges being dragged snap. `edges` = { x: 'start'|'end'|null, y: ... }
@@ -202,14 +230,20 @@ export function snapResize(box, cands, tol, edges, prev = null, stick = 0) {
   const moved = { ...box };
   if (edges.x === 'start') { moved.x += out.dx; moved.w -= out.dx; } else if (edges.x === 'end') moved.w += out.dx;
   if (edges.y === 'start') { moved.y += out.dy; moved.h -= out.dy; } else if (edges.y === 'end') moved.h += out.dy;
-  const guides = guidesFor(moved, cands, snapped).filter((g) => g.kind === 'line');
+  return { ...out, guides: resizeGuides(moved, cands, out.keep), box: moved };
+}
+
+// The guides for a resized box, from where it really is (after its own minimum
+// size, text height and rounding): only lines and sizes it matches exactly.
+// `keep` = the snap keys from snapResize; an axis with no key shows no guide.
+export function resizeGuides(box, cands, keep) {
+  const snapped = { x: !!keep?.x, y: !!keep?.y };
+  const guides = guidesFor(box, cands, snapped).filter((g) => g.kind === 'line');
   for (const axis of ['x', 'y']) {
-    if (!snapped[axis]) continue;
+    if (!snapped[axis] || !keep[axis].includes(':s:')) continue;
     const ax = A[axis];
-    for (const c of cands) if (Math.abs(c[ax.s] - moved[ax.s]) < 0.01 && !guides.some((g) => g.axis === axis)) {
-      guides.push({ kind: 'size', axis, size: moved[ax.s], boxes: [moved, c] });
-      break;
-    }
+    const c = cands.find((c) => Math.abs(c[ax.s] - box[ax.s]) < 0.01);
+    if (c) guides.push({ kind: 'size', axis, size: box[ax.s], boxes: [box, c] });
   }
-  return { ...out, guides: oneGuidePerAxis(guides, out.keep), box: moved };
+  return oneGuidePerAxis(guides, keep);
 }

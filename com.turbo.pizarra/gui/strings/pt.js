@@ -470,6 +470,7 @@ export default {
   'help.thisPanel': "Este painel",
   // Issue #178, part B: Alt ou Option ao redimensionar
   'help.resizeCentre': "Segure ao redimensionar uma forma ou seção: cresce a partir do centro",
+  'help.snapOff': "Segure ao mover ou redimensionar: sem encaixar em outros elementos",
   'tips.count': "Dica {n} de {of}",
   'tips.next': "Próxima",
   'tips.gotIt': "Entendi",

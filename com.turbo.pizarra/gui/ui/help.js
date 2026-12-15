@@ -39,6 +39,8 @@ export const SHORTCUTS = [
   { id: 'right', keys: ['Mod', 'Enter'], label: 'help.stickyRight', role: 'editor' },
   // Issue #178: Alt (Option on a Mac) held while dragging a handle of a shape or section.
   { id: 'resizeCentre', keys: ['Alt'], label: 'help.resizeCentre', role: 'editor' },
+  // PR #208: Ctrl (Cmd on a Mac) held while moving or resizing: no snapping.
+  { id: 'snapOff', keys: ['Mod'], label: 'help.snapOff', role: 'editor' },
   { id: 'help', keys: ['?'], label: 'help.thisPanel', role: 'viewer' },
 ];
 

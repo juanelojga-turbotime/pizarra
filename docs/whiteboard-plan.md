@@ -520,6 +520,11 @@ Added on 10 Dec 2026 from the UAT of 0.16.0 on the staging host (issue #185; rep
 - **Scope.** Update “Who has access” (6.7) in all three languages. This replaces step 17's avatar preview and step 17b's proposed duplicate row. Keep the existing access rules and events.
 - **Done when.** The Owner comes first. Direct access starts open and Group access starts closed. Each section can collapse, preview five people or show all. Search finds people in a closed section. Adding a person, changing a Role and confirming a Group change all stay in one panel. A direct Role wins and Undo restores it after removal. Check large and small boards, a narrow screen and read-only access.
 
+### Alignment guides (#208, 0.16.x, S)
+
+- **Scope.** Snapping and guides while moving and resizing (6.1 "Alignment guides"): `gui/canvas/snap.js` (pure functions), the guides drawn on the overlay, the limits `SNAP_PX`, `SNAP_TOUCH_PX`, `SNAP_STICK_PX` and `SNAP_MAX_CANDIDATES`. Front end only: no new call, no migration.
+- **Done when.** `tests/gui/snap.test.js` covers edges, centres, equal gaps, the held snap, resize edges and sizes, and one guide per axis. On the dev server: a moved sticky snaps to a neighbour's edge and centre, and to an equal gap, with one guide per axis; Ctrl or Cmd turns snapping off; a resized shape snaps its dragged edge or its width, with no guide where its text height or minimum size keeps it from the line; an Alt-drag copy snaps to its original; nothing is sent until the pointer is let go.
+
 ### Voting review fixes (#169, 0.16.x, S)
 
 Agreed on 10 Dec 2026, from Camila's second design review ("FigJam Take 2") and Juan's decisions in a question-by-question session. One pull request. Not a numbered step: it changes features of steps 10 and 14 and of #135.
@@ -552,6 +557,7 @@ From `whiteboard-product.md`, section 6. A feature added there needs a row here.
 |---|---|---|
 | 6.1 | Infinite canvas; pan; zoom and zoom to fit; back to content | 2 |
 | 6.1 | Select; move and nudge; resize; delete; layer order | 3; Alt + resize from the centre, spec #178 part B |
+| 6.1 | Alignment guides (snapping on move and resize) | #208 (0.16.x) |
 | 6.1 | Copy, paste and duplicate; undo and redo | 8; Alt-drag keeps the original and shows its copy, spec #178 part B |
 | 6.1 | Toolbar and shortcuts | 2 (shell), each step adds its tool, 12 (shortcuts panel); small, quiet controls, spec #178 part C |
 | 6.2 | Sticky note; colours; two widths and growing height; author name; Quick-add | 3; joined by an arrow and on shapes too (as built since 0.13.x), the nearest plus only and its preview, spec #178 part B |

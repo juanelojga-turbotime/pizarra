@@ -1217,7 +1217,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   // What a drag of `ids` may snap to (canvas/snap.js): the drawn boxes of the
   // elements in view (plus a screen of margin), less the moving ones, arrows
   // and what others hold; and the moving union box. Read once per drag.
-  function snapTargets(ids) {
+  // `keepMoving`: an Alt-drag copy, whose originals stay and may be lined up with.
+  function snapTargets(ids, keepMoving = false) {
     const cam = canvas.camera;
     const v = viewRect(cam, canvas.width, canvas.height);
     const wide = { x: v.x - v.w, y: v.y - v.h, w: v.w * 3, h: v.h * 3 };
@@ -1226,7 +1227,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     if (!box) return null;
     const boxes = [];
     for (const id of grid.query(wide)) {
-      if (ids.has(id) || held.has(id)) continue;
+      if ((ids.has(id) && !keepMoving) || held.has(id)) continue;
       const el = store.get(id);
       const g = grid.boxes.get(id);
       if (el && g && el.type !== 'arrow') boxes.push(g);

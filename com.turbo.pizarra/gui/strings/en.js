@@ -502,6 +502,7 @@ export default {
   'help.thisPanel': "This panel",
   // Issue #178, part B: Alt or Option while resizing
   'help.resizeCentre': "Hold while resizing a shape or section: grow from the centre",
+  'help.snapOff': "Hold while moving or resizing: no snapping to other elements",
   // The first-use tips (ui/tips.js)
   'tips.count': "Tip {n} of {of}",
   'tips.next': "Next",

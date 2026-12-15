@@ -281,6 +281,13 @@ The board looks clean and flat. It does not imitate hand drawing.
 - **Rules.** Each kind of element resizes in its own way. Stickies have two widths and grow in height by themselves (see 6.2). Shapes and sections resize freely. Tables resize by their columns (see 6.5). Arrows have no size; you move their ends. Alt works on shapes and sections only, the elements that resize freely; stickies and tables keep their own rules. Alt counts while it is held: let go of it during the drag and the opposite side stays put again. The minimum sizes stay the same. The new size is sent once, when you let go, as for every resize (issue #178, 10 Dec 2026). The shortcuts panel lists it.
 - **Who.** Editor.
 
+#### Alignment guides
+
+- **What it is.** While you move or resize, the selection snaps to the edges and centres of the elements near it, and a thin blue guide shows what it lines up with.
+- **How you use it.** Drag as usual. Hold Ctrl or Cmd to move or resize freely, without snapping. The shortcuts panel lists it.
+- **Rules.** An edge snaps to an edge and a centre to a centre, within 6 screen pixels (8 with a finger) at every zoom. A snap holds 2 pixels longer before it lets go, so it does not jitter. Moving also snaps to an equal gap: centred between two neighbours, or the same gap as two elements already in the row or column; the guide shows the gap in board units. Resizing snaps only the edges being dragged, to nearby edges or to a neighbour's width or height; it does not snap with Shift or Alt, and a text box snaps its width only. At most one guide shows on each axis, the one for the snap that won, and only where the element really ends up. Elements in view (and a screen around it), up to the 300 nearest, are snapped to; arrows and what other people have selected are not. An Alt-drag copy may snap to its originals; when that would take it back onto them, the copy follows the pointer instead and is made where it is shown. A snapped position is a whole board unit, as every drop is; a line that falls between whole units (an odd width's centre, a text box's edge) is not snapped to, so every snap shows its guide. Nothing is sent while you drag (proposed, PR #208).
+- **Who.** Editor.
+
 #### Delete
 
 - **What it is.** Removing the selection.
@@ -863,6 +870,7 @@ This is the full inventory from the six tutorial videos and from Figma's help pa
 | Move, nudge with arrow keys | MVP |
 | Resize, with Shift for proportions | MVP |
 | Resize from the centre with Alt (Option) | MVP (issue #178) |
+| Alignment guides and snapping on move and resize | MVP (PR #208) |
 | Delete | MVP |
 | Copy, paste, duplicate, Alt-drag | MVP |
 | Undo and redo | MVP |

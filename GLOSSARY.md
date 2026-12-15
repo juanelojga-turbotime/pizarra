@@ -36,6 +36,10 @@ _Avoid_: Freeze, pin, protect
 A short hold on an **Element** while one person has it selected. Others see a border in that person's colour with their name, and cannot select, move, change or delete the Element meanwhile. Selecting anything inside a table holds the whole table. It is never set by hand and is never called just "lock".
 _Avoid_: Lock (alone), text lock (the earlier, text-only idea it replaced on 7 Dec 2026), editing lock, claim
 
+**Alignment guide**:
+The thin blue line or measure shown while an **Element** is moved or resized, when it **snaps**: lines up exactly with the edge or centre of a nearby Element, sits at an equal gap in a row or column, or takes a neighbour's width or height. At most one shows on each axis. To **snap** is the jump that lines it up; Ctrl or Cmd held turns it off.
+_Avoid_: Smart guide, snap line, ruler, grid snap (Whiteboard does not snap to the dot grid)
+
 **Board card**:
 One **Board**'s entry in the board list: its **Thumbnail**, its name, when it last changed, its other **Members** and your **Role**.
 _Avoid_: Tile, row, item
