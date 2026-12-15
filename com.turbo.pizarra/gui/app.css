@@ -429,25 +429,78 @@ body.screen-board .whiteboard-notice-region {
 .groups-add-step { display: grid; gap: var(--pana-space-3); }
 .groups-add-step .members-heading { margin: 0; }
 
-/* Voting: a big clock. */
+/* Voting (#209 to #216, 15 Dec 2026): one bar holds the whole round. */
 .board-vote-bar .pana-banner { align-items: center; }
-/* #169: the time is in a clock pill of its own at the top right of the board,
-   below the header: big tabular digits, the warning colour in the last 10
-   seconds, at "Time is up" and while the round closes because everyone voted. */
-.board-vote-clock {
-  position: absolute; z-index: 2; top: 64px; right: var(--pana-space-3);
-  padding: var(--pana-space-2) var(--pana-space-4); border-radius: 999px;
-  background: var(--pana-color-background-surface); color: var(--pana-color-text-primary);
-  border: 1px solid var(--pana-color-border); box-shadow: var(--pana-shadow-md, 0 2px 8px rgba(0, 0, 0, .15));
-  font-size: 28px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.01em;
-  white-space: nowrap; pointer-events: none;
+.board-vote-bar .pana-banner__end { display: flex; align-items: center; gap: var(--pana-space-2); flex-wrap: wrap; }
+.board-vote-left { display: inline-flex; align-items: center; gap: var(--pana-space-2); flex-wrap: wrap; }
+.board-vote-hearts { display: inline-flex; gap: 2px; color: var(--vote-tint, var(--pana-color-accent)); }
+.board-vote-heart { opacity: .4; }
+.board-vote-heart--left { opacity: 1; fill: currentColor; }
+.board-vote-heart--left path { fill: currentColor; }
+.board-vote-starter { color: var(--pana-color-text-secondary); font-size: var(--pana-font-size-caption, 13px); white-space: nowrap; }
+
+/* One clock pill for the board timer and a vote (#215): tabular digits,
+   neutral while it runs, the warning colour in the last 10 seconds, at
+   "Time is up" and while a round closes because everyone voted. */
+.timer-pill {
+  display: inline-flex; align-items: center; gap: var(--pana-space-1);
+  padding: var(--pana-space-1) var(--pana-space-3); border-radius: 999px;
+  border: 1px solid var(--pana-color-border); background: var(--pana-color-background-surface);
+  color: var(--pana-color-text-primary); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap;
 }
-.board-vote-clock[hidden] { display: none; }
-.board-vote-clock--warn, .board-vote-clock--up, .board-vote-clock--closing {
-  color: var(--pana-color-status-warning); border-color: currentColor;
+.timer-pill[hidden] { display: none; }
+.timer-pill--warn { color: var(--pana-color-status-warning); border-color: currentColor; }
+.board-vote-clock { font-size: 18px; line-height: 1.2; }
+
+/* The time picker and the votes stepper (#212, #215). */
+.time-picker { display: grid; gap: var(--pana-space-3); justify-items: center; }
+.time-picker__row, .pana-field__control.stepper__row { display: flex; flex-direction: row; align-items: center; gap: var(--pana-space-2); }
+.time-picker__clock {
+  min-width: 5.5ch; text-align: center; font-size: 32px; line-height: 1.1; font-weight: 700;
+  font-variant-numeric: tabular-nums; letter-spacing: -0.01em;
 }
-.board-vote-clock--up, .board-vote-clock--closing { font-size: var(--pana-font-size-body, 16px); font-weight: 600; padding: var(--pana-space-3) var(--pana-space-4); }
-.vote-form__time[hidden] { display: none; }
+.time-picker__clock--none { font-size: 22px; min-width: 7ch; }
+.time-picker__presets { flex-wrap: wrap; justify-content: center; }
+.stepper__input { width: 4.5em; }
+.stepper__input input { text-align: center; }
+.vote-form .pana-field:has(.time-picker) { justify-items: stretch; }
+.vote-form__hint { font-size: var(--pana-font-size-caption, 13px); }
+.vote-form__past { margin-inline-end: auto; }
+.pana-dialog__footer:has(.vote-form__past:not([hidden])) { justify-content: flex-end; }
+
+/* "End for all" confirm (#210). */
+.vote-end-confirm { display: grid; gap: var(--pana-space-2); }
+
+/* The results dialog and past votes (#214, #216). */
+.vote-results-panel { display: grid; gap: var(--pana-space-4); }
+.vote-results__question { margin: 0; font-size: var(--pana-font-size-heading-sm, 17px); }
+.vote-results__meta { margin-top: var(--pana-space-1); }
+.vote-results__list { list-style: none; margin: var(--pana-space-3) 0 0; padding: 0; display: grid; gap: var(--pana-space-2); }
+.vote-results__row {
+  display: grid; grid-template-columns: 1.5em minmax(0, 1fr) minmax(60px, 30%) 2.5em; align-items: center;
+  gap: var(--pana-space-2); padding: var(--pana-space-2); border-radius: var(--pana-radius-md, 8px);
+}
+.vote-results__row--winner { background: color-mix(in srgb, var(--pana-color-success) 10%, transparent); }
+.vote-results__place { color: var(--pana-color-text-secondary); font-variant-numeric: tabular-nums; }
+.vote-results__idea { display: flex; align-items: center; gap: var(--pana-space-2); min-width: 0; flex-wrap: wrap; }
+.vote-results__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.vote-results__bar { height: 8px; border-radius: 4px; background: var(--pana-color-background-secondary); overflow: hidden; }
+.vote-results__fill { display: block; height: 100%; background: var(--pana-color-accent); border-radius: 4px; }
+.vote-results__row--winner .vote-results__fill { background: var(--pana-color-success); }
+.vote-results__count { text-align: end; font-weight: 700; font-variant-numeric: tabular-nums; }
+.vote-results__more { margin-top: var(--pana-space-2); }
+.vote-past { margin: var(--pana-space-3) 0 0; padding: 0; }
+.vote-past__item {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--pana-space-2); width: 100%;
+  padding: var(--pana-space-3) var(--pana-space-2); border: 0; background: none; color: inherit; font: inherit;
+  text-align: start; cursor: pointer; border-radius: var(--pana-radius-md, 8px);
+}
+.vote-past__item:hover { background: var(--pana-color-background-secondary); }
+.vote-past__item > :not(.vote-past__go) { grid-column: 1; }
+.vote-past__go { grid-column: 2; grid-row: 1 / span 4; align-self: center; color: var(--pana-color-text-secondary); }
+.vote-past__when, .vote-past__meta { color: var(--pana-color-text-secondary); font-size: var(--pana-font-size-caption, 13px); }
+.vote-past__question { font-weight: 600; }
+.vote-past__top { display: flex; align-items: center; gap: var(--pana-space-2); }
 
 /* While a modal Dialog or BottomSheet is open, the page behind it does not
    scroll, and scrolling inside it never reaches the page (issue #184, bug 4). */
@@ -535,11 +588,14 @@ html:not(:has(body.screen-board)) { scrollbar-gutter: stable; }
 .board-cell-palette:popover-open { display: flex; }
 .board-cell-palette .board-cell--auto { background: linear-gradient(135deg, var(--pana-color-text-primary) 50%, var(--pana-color-background-surface) 50%); }
 
-/* Shared board timer, independent of the voting clock below the header. */
+/* Shared board timer; its pill and picker are the vote's too (#215). */
 .board-top .board-timer { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .board-top .board-timer--active { color: var(--pana-color-accent); border-color: currentColor; font-weight: 600; }
 .board-top .board-timer--warn { color: var(--pana-color-status-warning); border-color: currentColor; }
 .board-timer-panel { width: 300px; }
+.board-timer-form { display: grid; gap: var(--pana-space-3); }
+.board-timer-row--end { justify-content: flex-end !important; }
+.board-timer-hint { text-align: center; font-size: var(--pana-font-size-caption, 13px); }
 .board-timer-heading, .board-timer-row:not([hidden]) {
   display: flex; justify-content: space-between; align-items: center; gap: var(--pana-space-2);
 }
@@ -561,6 +617,6 @@ html:not(:has(body.screen-board)) { scrollbar-gutter: stable; }
   .board--phone .board-who { grid-area: 1 / 2; justify-self: end; }
   .board--phone .pana-badge { grid-area: 2 / 1; justify-self: start; }
   .board--phone .board-timer { grid-area: 2 / 2; justify-self: end; }
-  .board--phone .board-notices, .board--phone .board-vote-clock { top: 80px; }
+  .board--phone .board-notices { top: 80px; }
   .board-timer-panel .board-timer-row:not(form) { justify-content: center; }
 }

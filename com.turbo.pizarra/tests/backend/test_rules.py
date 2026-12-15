@@ -146,6 +146,8 @@ class BoardCase(TrickCase):
             "end_vote": lambda: ev("end_vote", {"board_id": b}),
             "vote": lambda: ev("vote", {"board_id": b, "element_id": "st" + "0" * 18, "delta": 1, "via": ""}),
             "clear_vote_results": lambda: ev("clear_vote_results", {"board_id": b}),
+            "show_vote_results": lambda: ev("show_vote_results", {"board_id": b, "round_id": "r1"}),
+            "list_votes": lambda: self.call("list_votes", params={"board_id": b}, **who),
         }
         return calls[name]()
 
@@ -181,6 +183,9 @@ class MinimumRoleTest(BoardCase):
         "update_timer":   VIEWER,
         "start_vote":     EDITOR,
         "clear_vote_results": EDITOR,
+        "list_votes":     VIEWER,
+        # Allowed to editors; with no such past vote they then get not_found.
+        "show_vote_results": ("not_found",) * 4 + ("role_refused", "not_found", "not_member"),
         "rename_board":   OWNER,
         "set_member":     OWNER,
         "remove_member":  OWNER,

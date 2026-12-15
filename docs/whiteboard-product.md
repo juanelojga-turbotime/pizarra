@@ -308,7 +308,7 @@ The board looks clean and flat. It does not imitate hand drawing.
 
 - **What it is.** Stepping back through your own changes, and forward again.
 - **How you use it.** Ctrl or Cmd plus Z to undo, with Shift to redo. Both are also in the toolbar.
-- **Rules.** Undo only touches your own changes, never someone else's. If someone changed the same thing after you, for example moved the sticky you moved, undo leaves their change and says so. The history is kept in your browser and is lost when you close the board. Changes your Pana made are not in it, because they came through chat; to take them back, ask your Pana to undo its last change (see 6.9).
+- **Rules.** Undo only touches your own changes, never someone else's. If someone changed the same thing after you, for example moved the sticky you moved, undo leaves their change and says who and what, for example "Marta changed “Onboarding” after you, so it was not undone.", with Show to find it. When you are alone on the board, undo never says so (issue #219). After each undo or redo a short hint says what it did, for example "Undo: paste, 3 elements" or "Undo: new section" (issue #218). A paste or a duplicate is one step. Every section change is one step: create (with the name you type right away), rename, resize, move with its contents, and delete. The history is kept in your browser and is lost when you close the board. Changes your Pana made are not in it, because they came through chat; to take them back, ask your Pana to undo its last change (see 6.9).
 - **Who.** Editor.
 
 #### Layer order
@@ -651,24 +651,25 @@ Moved from Phase 2 into the MVP on 7 Dec 2026. In the FigJam design review Camil
 #### Voting round
 
 - **What it is.** A round in which everyone on the board places a few votes on the ideas they prefer. Votes stay hidden until the round ends; then the totals show.
-- **How you use it.** Click "Vote" in the toolbar, type a prompt (for example "Which ideas first?"), the number of votes each person gets and the time limit, and click "Start". The time limit is a "Time limit" switch, on by default, with the minutes beside it; turning the switch off hides the minutes (#169). Everyone on the board enters voting mode and stays in it until the round ends. The round ends by itself when the time is up; to finish earlier, click "End vote".
+- **How you use it.** Click "Vote" in the toolbar. The "Start a vote" dialog is ready as it opens: click "Start vote" and the round starts with 3 votes each and 3 minutes. If you want, type a question (the field is optional and only shows "Which ideas first?" as a placeholder), change the votes each with a − n + stepper, and pick the time limit with the same time picker the board timer uses: a clock such as "3:00" with − and +, and the choices No limit, 1, 3, 5 and 10 min. One short line says "Votes are secret until the vote ends." and a "Past votes (3)" link opens the board's past votes. Everyone on the board enters voting mode and stays in it until the round ends. The round ends by itself when the time is up or everyone has voted; the person who started it can finish it earlier with "End for all". Changed 15 Dec 2026 (#209, #211, #212): before, the question was required, the votes and minutes were plain number fields with long helper lines, and a "Time limit" switch hid the minutes.
 - **Rules.**
   - **One round at a time per board.** While a round runs, the "Vote" button shows a small dot and its tooltip says "A vote is running". Its label stays "Vote", so the toolbar does not move. Other boards are not affected.
   - **The board is read-only while a round runs** (#169, 10 Dec 2026). Nobody changes it: not the starter, the Owner, the Host, an Admin or a Pana. People can only place and take back votes. The editing tools stay where they are, greyed out, with the tooltip "Not while a vote is running"; shortcuts that would change the board (Delete, paste, undo, redo, duplicate) do nothing. Board actions are greyed out too: rename, members, Group, roles and Trash. A Pana that tries to change the board is told a vote is running and says it can do it once the vote ends; it can still read the board, and start or end a round when its person's role allows. When the round ends, everything works again.
   - **Starting while someone is typing.** For 5 seconds after "Start", Whiteboard still takes changes that people made before they learned of the round. Someone typing in a sticky has their text saved, and then enters voting mode, so nobody loses what they typed. A change that still arrives later (a very slow connection) is not saved, and a short message says so.
   - **Votes per person.** 3 unless the starter changes it, from 1 to 20.
-  - **Time limit.** 3 minutes unless the starter changes it, from 1 to 60 minutes, or no time limit (the switch off). Everyone sees the time left in a clock of its own at the top right of the board, apart from the voting bar, for example "2:41" (#169). A round with no time limit shows no clock. In the last 10 seconds the clock turns to the warning colour. At zero the clock says "Time is up", the round ends by itself and the results show for everyone within a few seconds. There is no sound, because a trick cannot play one yet (see 11, fact 4). Added on 8 Dec 2026 (step 14). The time cannot be paused or extended during a round; that comes with the shared timer in Phase 2.
+  - **Question.** Optional, up to 200 characters. A round without one shows "Vote on the ideas" in the bar and in the results (#211, 15 Dec 2026).
+  - **Time limit.** 3 minutes unless the starter changes it, from 1 to 60 minutes in steps of one minute, or "No limit". Everyone sees the time left in the voting bar, beside "End for all", in the same clock pill the board timer uses, for example "2:41" (#215, 15 Dec 2026; from #169 to then the clock sat apart, at the top right of the board). A round with no time limit shows no clock. In the last 10 seconds the clock turns to the warning colour. At zero the clock says "Time is up", the round ends by itself and the results show for everyone within a few seconds. There is no sound, because a trick cannot play one yet (see 11, fact 4). Added on 8 Dec 2026 (step 14). The time cannot be paused or extended during a round; that comes with the shared timer in Phase 2.
   - **Ending when everyone has voted** (9 Dec 2026, #135). When everyone on the board has used all their votes, the clock says "Everyone has voted · 0:10" in the warning colour and counts down (a round with no time limit shows the clock just for these 10 seconds; #169), and then the round ends by itself, timed or not. The 10 seconds let a last vote still be moved; taking a vote back stops the countdown. Someone on the phone view does not count, because they cannot vote. Someone who opens the board during those 10 seconds does not stop it.
-  - **Who ends it.** The person who started the round, the board's Owner, the Host or an Admin can end it before the time is up. A round with no time limit stays open until one of them ends it, or until everyone has voted.
+  - **Who ends it** (#210, 15 Dec 2026). Only the person who started the round sees "End for all" in the bar; everyone else sees "Started by Juan" there instead, so nobody ends it for others by mistake thinking they finish their own turn. "End for all" asks first: "End the vote for everyone?", how many people still have votes left and their names (for example "2 of 5 people still have votes left. Camila, Marta"), and "Everyone sees the results at once.", with "Keep voting" and "End for all". If the starter is no longer on the board, the board's Owner, the Host and Admins see "End for all" too, so a round with no time limit never gets stuck. Before, the button said "End vote", and the starter, the Owner, the Host and Admins all saw it.
   - **Who votes.** Everyone on the board, viewers included. Panas do not vote.
   - **Phones.** View-only, as everywhere in the MVP. Voting on a phone comes in Phase 2.
-- **Who.** Editor starts a round. The starter, the Owner, the Host or an Admin ends it. Everyone votes.
+- **Who.** Editor starts a round. The starter ends it; the Owner, the Host or an Admin only when the starter has left the board. Everyone votes.
 - **Different from FigJam.** Same idea as FigJam's voting session, with a time limit too, but without voting with stamps.
 
 #### Voting mode
 
 - **What it is.** How the board behaves for you while a round runs.
-- **How you use it.** A bar at the top shows only the prompt, "You have 3 of 5 votes left" and "End vote" for whoever can end it; the time left is in its own clock (see "Voting round"). Over a sticky, shape or text box you can still vote on, the pointer becomes a heart. Click it to put one of your votes on it: a heart in your colour that only you see. It looks like a sticker, with a white outline, a soft shine and a shadow, and hangs over the idea's top-right corner; it pops in with a small burst of dots, and your next hearts on the same idea fan out beside it. Taking one back shrinks it away. With "reduce motion" on, hearts appear and go without the pop (#213, 15 Dec 2026). Click the same element again to add another heart. Click one of your hearts to take that vote back: over your own heart the pointer shows that, and a tooltip says "Click to take back". Hearts are big enough to see and click at any zoom. You stay in voting mode until the round ends; there is no "Leave vote" (removed in #169). The first time you are in a round, a first-use tip says "Click an idea to give it a heart. Click your heart to take it back."; it does not show again on that device. Changed 10 Dec 2026 (#169): before, votes were dots with a small white X, the bar held the clock and a line on how to vote, and "Leave vote" took you back to editing.
+- **How you use it.** One bar at the top holds everything about the round: the question, your votes left as hearts with "1 left" beside them (filled hearts for the votes you still have), the clock, and "End for all" for the starter or "Started by Juan" for everyone else (#215, 15 Dec 2026). Over a sticky, shape or text box you can still vote on, the pointer becomes a heart. Click it to put one of your votes on it: a heart in your colour that only you see. It looks like a sticker, with a white outline, a soft shine and a shadow, and hangs over the idea's top-right corner; it pops in with a small burst of dots, and your next hearts on the same idea fan out beside it. Taking one back shrinks it away. With "reduce motion" on, hearts appear and go without the pop (#213, 15 Dec 2026). Click the same element again to add another heart. Click one of your hearts to take that vote back: over your own heart the pointer shows that, and a tooltip says "Click to take back". Hearts are big enough to see and click at any zoom. You stay in voting mode until the round ends; there is no "Leave vote" (removed in #169). The first time you are in a round, a first-use tip says "Click an idea to give it a heart. Click your heart to take it back."; it does not show again on that device. Changed 10 Dec 2026 (#169): before, votes were dots with a small white X, the bar held the clock and a line on how to vote, and "Leave vote" took you back to editing.
 - **Rules.**
   - **What can get votes.** Stickies, shapes and text boxes. Not arrows, sections or tables; clicking them does nothing and shows a short hint. Locked elements can get votes, because a vote does not change the element. Someone else's selection lock does not block a vote, because voting is not selecting.
   - **Several votes on one idea** are allowed, as long as you have votes left. With none left, a click adds nothing: a short message says "You have no votes left." and the bar says "No votes left".
@@ -681,15 +682,28 @@ Moved from Phase 2 into the MVP on 7 Dec 2026. In the FigJam design review Camil
 #### Results
 
 - **What it is.** What everyone sees when a round ends.
-- **How you use it.** When the round ends, each element shows its total in a small pill on its top-right corner, half outside the element. The winner, the element with the most votes, gets a green pill with a star, for example "★ 5", and a thin green border; its colour and text are left untouched, so it stays readable. When several tie for the most votes, they all win. Every other element gets a grey pill with its total. The bar says, for example, "Vote ended. Most votes: Ship the mobile view (5)", or "Vote ended. Most votes, tied: A, B (4)" with up to three ideas. Click "Clear results" to remove the results. Changed 10 Dec 2026 (#169): before, the winner got a green wash and a thick frame, and the bar said "Winner: …". Changed 9 Dec 2026 (#135): before that, the three highest totals got a dashed green frame.
+- **How you use it.** When the round ends, each element shows its total in a small pill on its top-right corner, half outside the element. The winner, the element with the most votes, gets a green pill with a star, for example "★ 5", and a thin green border; its colour and text are left untouched, so it stays readable. When several tie for the most votes, they all win. Every other element gets a grey pill with its total. The bar says, for example, "Vote ended. Most votes: Ship the mobile view (5)", or "Vote ended. Most votes, tied: A, B (4)" with up to three ideas, and has "Results" and "Clear from board". At the same moment the "Vote results" dialog opens for everyone who was in the round (#214, 15 Dec 2026): the question; one line such as "5 people voted · 15 votes · ended by the timer at 10:24" (or "ended early at 10:22", or "ended when everyone had voted at 10:23"); and the ideas ranked by votes, each with its place, its name (the first line of its text), a bar as long as its share of the top total and its count. The winners carry "★ Most votes". The first five show, and "Show all 9 with votes" shows the rest. The dialog has two tabs, "This vote" and "Past votes · 3", and ends with "Clear from board" (for whoever can edit) and "Done". "Results" in the bar opens it again. Changed 15 Dec 2026: before, the results were only the pills and the bar's line. Changed 10 Dec 2026 (#169): before, the winner got a green wash and a thick frame, and the bar said "Winner: …". Changed 9 Dec 2026 (#135): before that, the three highest totals got a dashed green frame.
 - **Rules.**
   - **Hidden while the round runs.** Nobody sees other people's votes or any running totals, so nobody follows the crowd.
   - **Names are never shown.** Nobody, not even the Owner, the Host or an Admin, sees in Whiteboard who voted for what. Whiteboard stores each vote with its voter, to count votes left and to stop double counting. As with everything on the board, the Host could read that from the Host's Pana (see 3).
-  - **Results stay on the board** until someone who can edit clears them, or a new round starts. Undo does not touch votes.
+  - **Results stay on the board** until someone who can edit clears them, or a new round starts. Clearing only takes them off the board: the round stays in "Past votes". Undo does not touch votes.
   - **A PNG export** taken after the round shows the totals, without the winner's green border and star (0.15.5).
   - **Pana** can read the results once the round has ended, for example to put the winners in a section (see 6.9).
 - **Who.** Everyone sees the results. Editor clears them.
-- **Different from FigJam.** FigJam can show who voted for what and keeps past rounds. Both are in Phase 2.
+- **Different from FigJam.** FigJam can show who voted for what; that is in Phase 2.
+
+#### Past votes
+
+- **What it is.** Every vote that ended on the board, kept with its results, so a round is never lost (#216, 15 Dec 2026; moved from Phase 2 into the MVP by Juan on 15 Dec 2026, after Camila lost a round in testing).
+- **How you use it.** The "Past votes" tab of the "Vote results" dialog, or the "Past votes (3)" link in "Start a vote", lists every vote on the board, newest first: when it ended ("Today, 10:21", "Tue 9 Dec, 16:02"), the question, the idea with most votes with its count (", tied with …" on a tie), and "5 people · 15 votes". Click one to see its full results, read-only, in the same ranked list as "This vote", with a back arrow to the list. "Show on board" puts its totals and winners back on the elements that still exist, in place of whatever results were there; "Done" closes.
+- **Rules.**
+  - **Only ended rounds.** A running round is not listed until it ends.
+  - **Names are never shown,** as in "Results": only totals.
+  - **Deleted ideas do not count.** A past vote shows totals on the elements that still exist, the same rule as for the current results. An element brought back from Trash shows its votes again.
+  - **The last 50 votes** of a board are kept; when a new round would make 51, the oldest goes, with its votes.
+  - **Not while a round runs.** "Show on board" is greyed out while a round runs.
+  - **Duplicating a board** does not copy its past votes.
+- **Who.** Everyone on the board sees past votes. Editor uses "Show on board".
 
 ## 7. Phase 2: daily use
 
@@ -770,12 +784,12 @@ These are planned after the MVP. Each is described briefly. Details will be sett
 
 | Feature | What it will do |
 |---|---|
-| Shared timer | One countdown per board (#200). Any Member, including Viewers and people on phones, can start it for 1 to 60 minutes (default 3), pause, resume, add a minute up to 60 minutes left, or end it. The header shows the time left, then “Time is up” until the next start. A voting round has its own independent time limit (6.14). |
+| Shared timer | One countdown per board (#200). Any Member, including Viewers and people on phones, can start it for 1 to 60 minutes (default 3), pause, resume, add a minute up to 60 minutes left, or end it. The header shows the time left, then “Time is up” until the next start. Since 15 Dec 2026 (#215) it is the same timer as a vote's: the same time picker (a “5:00” clock with − and +, and 1, 3, 5 and 10 min) and the same clock pill; the vote's pill sits in the vote bar. A voting round still has its own time limit (6.14), so a board timer and a vote clock can run at once. |
 | Stamps | Small marks on anything: thumbs up, thumbs down, star, question mark, check, your initial. |
 | Emoji stamps | Any emoji as a stamp, plus recent ones. |
 | Vote with any stamp | Voters choose which stamp marks their votes. |
 | Stamp sizes | Hold to make a stamp bigger. |
-| Voting results | Keep past rounds, and show who voted for what after the reveal. The basic round is in the MVP (6.14). |
+| Voting results | Show who voted for what after the reveal. The basic round and past votes are in the MVP (6.14). |
 | A facilitator role | Only if the workshop tools need someone who controls them. To be decided with this phase. |
 
 ### 7.7 Templates and output
@@ -1045,7 +1059,7 @@ This is the full inventory from the six tutorial videos and from Figma's help pa
 |---|---|
 | Voting session: prompt, votes per person, hidden until ended | MVP |
 | Votes-left counter | MVP |
-| Voting time limit, counted down in its own clock, round ends by itself | MVP |
+| Voting time limit, counted down in the vote bar, round ends by itself | MVP |
 | Votes only on elements | MVP (stickies, shapes, text boxes) |
 | Timer: set, start, pause, add a minute, stop | 2 |
 | End-of-timer signal | 2 |
@@ -1059,7 +1073,8 @@ This is the full inventory from the six tutorial videos and from Figma's help pa
 | Fullscreen | 2 (ours; Pana's Expand covers the MVP) |
 | Facilitator role | 2, only if the workshop tools need it |
 | Vote with any stamp | 2 |
-| Results history, who voted for what | 2 |
+| Results history | MVP |
+| Who voted for what | 2 |
 | Ask to spotlight someone | 2 |
 | Timer music | No |
 | Open sessions, visitor nicknames | No |

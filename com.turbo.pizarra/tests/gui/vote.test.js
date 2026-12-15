@@ -279,11 +279,12 @@ test('the voting tip shows once per browser, even after the old tips were all se
 });
 
 test('the voting strings of #169 are in English, Spanish and Portuguese; the old ones are gone', () => {
-  const added = ['vote.winners', 'vote.winners_tied', 'vote.closing', 'vote.time_limit', 'vote.read_only',
+  const added = ['vote.winners', 'vote.winners_tied', 'vote.closing', 'vote.timeLimit', 'vote.read_only',
     'vote.take_back', 'vote.change_lost', 'tips.vote'];
   for (const strings of [en, es, pt]) {
     for (const k of added) assert.ok(strings[k] && strings[k].trim(), k);
-    for (const k of ['vote.how', 'vote.leave', 'vote.noLimit']) assert.equal(strings[k], undefined, k);
+    // vote.noLimit came back in #215, as the time picker's "No limit" preset.
+    for (const k of ['vote.how', 'vote.leave', 'vote.time_limit', 'vote.help', 'vote.minutesHelp']) assert.equal(strings[k], undefined, k);
   }
   for (const k of added) {
     assert.notEqual(es[k], en[k], k);
@@ -293,5 +294,5 @@ test('the voting strings of #169 are in English, Spanish and Portuguese; the old
   assert.equal(en['vote.take_back'], 'Click to take back');
   assert.equal(en['vote.change_lost'], 'A vote started. Your last change was not saved.');
   assert.equal(en['tips.vote'], 'Click an idea to give it a heart. Click your heart to take it back.');
-  assert.equal(en['vote.time_limit'], 'Time limit');
+  assert.equal(en['vote.timeLimit'], 'Time limit');
 });

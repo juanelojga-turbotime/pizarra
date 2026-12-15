@@ -43,9 +43,9 @@ test('undo of a create deletes it; redo brings it back', () => {
   const { store, history } = board();
   history.apply([{ op: 'create', el: sticky('s1') }]);
   assert.ok(store.has('s1'));
-  assert.deepEqual(history.undo(), { skipped: false });
+  assert.equal(history.undo().skipped, false);
   assert.ok(!store.has('s1'));
-  assert.deepEqual(history.redo(), { skipped: false });
+  assert.equal(history.redo().skipped, false);
   assert.equal(store.get('s1').color, 'yellow');
 });
 
@@ -108,7 +108,7 @@ test('a field someone else changed since is skipped, the rest is undone', () => 
   const { store, history, theirs } = board(sticky('s'));
   history.apply([{ op: 'set', id: 's', fields: { x: 100, color: 'pink' } }]);
   theirs({ ...store.get('s'), x: 500 });
-  assert.deepEqual(history.undo(), { skipped: true });
+  assert.equal(history.undo().skipped, true);
   assert.equal(store.get('s').x, 500);         // their move stays
   assert.equal(store.get('s').color, 'yellow'); // my colour is undone
 });
@@ -117,7 +117,7 @@ test('a locked element is skipped, unless the undo is its unlocking', () => {
   const { store, history, theirs } = board(sticky('s'));
   history.apply([{ op: 'set', id: 's', fields: { x: 100 } }]);
   theirs({ ...store.get('s'), locked: true });
-  assert.deepEqual(history.undo(), { skipped: true });
+  assert.equal(history.undo().skipped, true);
   assert.equal(store.get('s').x, 100);
 });
 
@@ -125,7 +125,7 @@ test('an element someone else holds is skipped', () => {
   const { store, history, held } = board(sticky('s'));
   history.apply([{ op: 'set', id: 's', fields: { x: 100 } }]);
   held.add('s');
-  assert.deepEqual(history.undo(), { skipped: true });
+  assert.equal(history.undo().skipped, true);
   assert.equal(store.get('s').x, 100);
 });
 
@@ -133,12 +133,12 @@ test('undo of a create is skipped if someone changed it since; of a delete, if i
   const { store, history, theirs } = board(sticky('old'));
   history.apply([{ op: 'create', el: sticky('s') }]);
   theirs({ ...sticky('s'), text: text('Mine now') });
-  assert.deepEqual(history.undo(), { skipped: true });
+  assert.equal(history.undo().skipped, true);
   assert.ok(store.has('s'));
 
   history.apply([{ op: 'delete', id: 'old' }]);
   theirs({ ...sticky('old'), color: 'red' }); // brought back by someone (a Pana's undo)
-  assert.deepEqual(history.undo(), { skipped: true });
+  assert.equal(history.undo().skipped, true);
   assert.equal(store.get('old').color, 'red');
 });
 
@@ -146,7 +146,7 @@ test('an element someone else deleted is skipped', () => {
   const { store, history, theirs } = board(sticky('s'));
   history.apply([{ op: 'set', id: 's', fields: { x: 100 } }]);
   theirs({ ...store.get('s'), deleted: true });
-  assert.deepEqual(history.undo(), { skipped: true });
+  assert.equal(history.undo().skipped, true);
   assert.ok(!store.has('s'));
 });
 
@@ -155,7 +155,7 @@ test('a step with nothing left to undo goes on to the one before', () => {
   history.apply([{ op: 'set', id: 's', fields: { color: 'pink' } }]);
   history.apply([{ op: 'set', id: 's', fields: { x: 100 } }]);
   theirs({ ...store.get('s'), x: 7 });
-  assert.deepEqual(history.undo(), { skipped: true }); // x is theirs now
+  assert.equal(history.undo().skipped, true); // x is theirs now
   assert.equal(store.get('s').color, 'pink');
   history.undo();
   assert.equal(store.get('s').color, 'yellow');
@@ -199,7 +199,7 @@ test('a row I added is kept if someone wrote in it since', () => {
   const { store, history, theirs } = board(table('b'));
   history.apply([{ ...insertChange(store.get('b'), 'row', 'r2'), target: 'rN' }]);
   theirs({ ...store.get('b'), cells: { ...store.get('b').cells, 'rN:c1': text('theirs') } });
-  assert.deepEqual(history.undo(), { skipped: true });
+  assert.equal(history.undo().skipped, true);
   assert.ok(store.get('b').row_ids.includes('rN'));
 });
 
@@ -207,7 +207,7 @@ test('two people typing in different cells: undo touches only my cell', () => {
   const { store, history, theirs } = board(table('b'));
   history.apply([{ op: 'set', id: 'b', fields: { cells: { 'r2:c1': text('mine') } } }]);
   theirs({ ...store.get('b'), cells: { ...store.get('b').cells, 'r2:c2': text('theirs') } });
-  assert.deepEqual(history.undo(), { skipped: false });
+  assert.equal(history.undo().skipped, false);
   assert.equal(store.get('b').cells['r2:c1'], undefined);
   assert.deepEqual(store.get('b').cells['r2:c2'], text('theirs'));
 });

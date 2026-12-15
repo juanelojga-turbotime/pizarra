@@ -93,8 +93,12 @@ _Avoid_: Reader, spectator, observer
 ### Working together and releases
 
 **Voting round**:
-A time on one **Board** when everyone on it places a set number of **Votes** on the **Elements** they prefer. Only one runs per Board at a time. While it runs, nobody changes the Board, Panas included: people can only place and take back Votes. Totals stay hidden until it ends. It may have a time limit (3 minutes unless changed); then it ends by itself at zero. It also ends by itself 10 seconds after everyone on the Board has used all their Votes. The Element or Elements with the most Votes are its winners.
+A time on one **Board** when everyone on it places a set number of **Votes** on the **Elements** they prefer. Only one runs per Board at a time. While it runs, nobody changes the Board, Panas included: people can only place and take back Votes. Totals stay hidden until it ends. It may have a time limit (3 minutes unless changed); then it ends by itself at zero. It also ends by itself 10 seconds after everyone on the Board has used all their Votes. The Element or Elements with the most Votes are its winners. Only the person who started it ends it early ("End for all"); the Owner, the Host or an Admin only when that person has left the Board.
 _Avoid_: Poll, session (alone), voting session
+
+**Past votes**:
+The **Voting rounds** that ended on one **Board**, the last 50, each kept with its totals (never who voted). One of them at a time can have its results on the Board.
+_Avoid_: Vote history, archive, old polls
 
 **Vote**:
 One mark a person places on a sticky, shape or text box during a **Voting round**. Only its voter sees it while the round runs; afterwards only totals show, never who voted. Panas do not vote.

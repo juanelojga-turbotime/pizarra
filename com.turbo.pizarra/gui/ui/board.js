@@ -53,12 +53,12 @@ import { makeLayoutCache } from '../text/layout.js';
 import { textOf, plain } from '../text/model.js';
 import { openEditor } from '../text/editor.js';
 import { makeStore } from '../store.js';
-import { makeHistory } from '../history.js';
+import { makeHistory, didText } from '../history.js';
 import { makeClipboard, copyItems, plainText, boundsOf, pasteChanges, pastedText } from '../clipboard.js';
 import { makeSync } from '../sync.js';
 import { shouldDrawThumb } from '../thumbs.js';
 import { thumbImage } from '../thumbdraw.js';
-import { THUMB_IDLE_MS } from '../limits.js';
+import { THUMB_IDLE_MS, UNDO_HINT_MS, UNDO_CONFLICT_MS, UNDO_NAME_MAX } from '../limits.js';
 import { heldByOthers, tintOf } from '../presence.js';
 import { zAbove, zBelow, newId } from '../ids.js';
 import {
@@ -75,6 +75,7 @@ import { openRename } from './newboard.js';
 import { banner, loadFailure, toast, toastError } from './notices.js';
 import { makeBoardTimer } from './timer.js';
 import { makeVoting } from './vote.js';
+import { openResults } from './voteresults.js';
 import { VOTABLE, voteTarget, topIds, makeHeartMotion } from '../canvas/draw/vote.js';
 import { boardReadOnly, makeGraceSend, voteCursor } from '../votemode.js';
 import { heartCursor } from './votecursor.js';
@@ -314,10 +315,26 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     onChange: () => { renderVoting(); canvas.markOverlay(); },
     // A timed round reached 0:00: pull soon, so its totals show.
     onTimeUp: () => sync?.hint(),
+    // The results dialog (#214): opened when a round I saw running ends, by
+    // "Results" in the bar, and on its "Past votes" tab from "Start a vote".
+    onEnded: () => showResults('this'),
+    onResults: ({ tab }) => showResults(tab),
   });
   cleanups.push(() => voting.destroy());
-  // The clock pill at the top right of the board (#169).
-  root.append(voting.clock());
+  let resultsPanel = null;
+  function showResults(tab) {
+    resultsPanel?.close();
+    const v = voting.state();
+    resultsPanel = openResults({
+      t, api, boardId, tab, canEdit: () => canEdit() && !phone,
+      vote: v && v.ended ? v : null,
+      textOf: (id) => { const el = store.get(id); return el ? plainText([el]) : ''; },
+      running: () => voting.running(),
+      onShown: (next) => voting.set(next),
+      onClear: () => voting.clear(),
+    });
+  }
+  cleanups.push(() => resultsPanel?.close());
 
   // The box the focus ring goes round, in board units: an element's drawn box,
   // or an arrow's route box.
@@ -1189,9 +1206,10 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     }
     if (tool === 'section') {
       const el = newSection(store, drag ? sectionBox(drag.x0, drag.y0, drag.x1, drag.y1) : sectionBox(bx, by, null, null), lastSection);
-      apply([{ op: 'create', el }]);
+      const group = `section:${el.id}`;
+      apply([{ op: 'create', el }], { group });
       setSelection(new Set([el.id]));
-      renameSection(el.id);
+      renameSection(el.id, group);
       return;
     }
     const box = drag ? shapeBox(drag.x0, drag.y0, drag.x1, drag.y1, drag.square) : shapeBox(bx, by, null, null);
@@ -1247,8 +1265,9 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     return { box, cands: snapCandidates(boxes, box, SNAP_MAX_CANDIDATES) };
   }
 
-  // Open the name field of a section.
-  function renameSection(id) {
+  // Open the name field of a section. `group`: a new section's, so the name
+  // typed right away joins its create in one undo step (#218).
+  function renameSection(id, group = null) {
     const el = store.get(id);
     if (!el || el.type !== 'section' || !canChange() || held.has(id) || el.locked) return;
     closeEditor(true);
@@ -1259,7 +1278,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       onDone: (name) => {
         naming = null;
         const cur = store.get(id);
-        if (name !== null && cur && !cur.locked) apply([{ op: 'set', id, fields: { name } }]);
+        if (name !== null && cur && !cur.locked) apply([{ op: 'set', id, fields: { name } }], { group });
         canvas.markScene();
         refreshOptions();
         sync?.presenceChanged();
@@ -1277,9 +1296,10 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
       .map((el) => grid.boxes.get(el.id)).filter(Boolean);
     if (!boxes.length) return;
     const el = newSection(store, sectionAround(boxes), lastSection);
-    apply([{ op: 'create', el }]);
+    const group = `section:${el.id}`;
+    apply([{ op: 'create', el }], { group });
     setSelection(new Set([el.id]));
-    renameSection(el.id);
+    renameSection(el.id, group);
   }
 
   // Lock the selection, or unlock it when all of it is locked already.
@@ -1387,11 +1407,15 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
 
   // ---- undo and redo (whiteboard-frontend.md, section 12) ----
 
-  // What undo or redo did: a Toast when part of it was left, as someone
-  // changed it after me; the toolbar buttons follow.
-  function afterReplay(done) {
-    if (done && done.skipped) toast(t('undo.changedSince'));
+  // What undo or redo did: a short hint that says what (#218), or, when part
+  // of it was left as someone changed it after me, a Toast that names them and
+  // the element, with Show (#219). The toolbar buttons follow.
+  function afterReplay(done, redo = false) {
     renderUndo();
+    if (!done) return;
+    if (done.skipped) { conflictToast(done.skippedIds || []); return; }
+    const text = didText(t, done.did, redo);
+    if (text) toast(text, { duration: UNDO_HINT_MS });
   }
   function undo() {
     if (!canChange()) return;
@@ -1403,7 +1427,49 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     if (!canChange()) return;
     closeEditor(true);
     naming?.close(true);
-    afterReplay(history.redo());
+    afterReplay(history.redo(), true);
+  }
+
+  // Who last changed element `id`: the person holding it, else the caller of
+  // the host's last copy, by their presence or as its author; else "Someone".
+  function changedBy(id) {
+    const p = held.get(id);
+    if (p) return nameTag(p);
+    const el = store.server(id) || store.get(id);
+    if (!el) return t('who.someone');
+    const q = (lastReply?.presence || []).find((x) => x.caller === el.updated_by);
+    if (q) return nameTag({ ...q, via: el.via === 'pana' ? 'pana' : q.via });
+    if (el.author === el.updated_by && el.author_name) return el.author_name;
+    return t('who.someone');
+  }
+  // An element as the conflict Toast names it: its text on one line, cut
+  // short, or its type.
+  function elementName(el) {
+    const s = plainText([el]).replace(/\s+/g, ' ').trim();
+    if (!s) return t(`mirror.type.${el.type}`);
+    return s.length > UNDO_NAME_MAX ? `${s.slice(0, UNDO_NAME_MAX - 1).trimEnd()}…` : s;
+  }
+  function conflictToast(ids) {
+    const found = ids.map((id) => store.get(id) || store.server(id)).filter(Boolean);
+    if (!found.length) { toast(t('undo.changedSince')); return; }
+    const text = found.length === 1
+      ? t('undo.changedBy', { name: changedBy(found[0].id), what: elementName(found[0]) })
+      : t('undo.changedMany', { n: found.length });
+    const live = found.map((el) => el.id).filter((id) => store.has(id));
+    if (!live.length) { toast(text); return; }
+    toast(text, { action: t('undo.show'), duration: UNDO_CONFLICT_MS, onAction: () => showElements(live) });
+  }
+  // Select these elements and bring the first into the middle of the view.
+  function showElements(ids) {
+    if (!alive) return;
+    const live = ids.filter((id) => store.has(id) && !held.has(id));
+    const b = elementBox(ids[0], true) || grid.boxes.get(ids[0]);
+    if (b) {
+      const z = canvas.camera.zoom;
+      canvas.setCamera({ ...canvas.camera, x: b.x + b.w / 2 - canvas.width / 2 / z, y: b.y + b.h / 2 - canvas.height / 2 / z }, true);
+    }
+    if (live.length) setSelection(new Set(live));
+    area.focus({ preventScroll: true });
   }
   function undoStep(step) {
     if (!alive || !canChange()) return;
@@ -1449,8 +1515,8 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
 
   // Paste `items` moved by (dx, dy), or else at the pointer, next to the
   // originals if they are in view, or in the middle of the view. The pasted
-  // elements become the selection. One undo step.
-  function pasteItems(items, offset = null) {
+  // elements become the selection. One undo step, named `label` in the hint.
+  function pasteItems(items, offset = null, label = 'paste') {
     if (!canChange() || !items || !items.length) return;
     if (store.size + items.length > MAX_ELEMENTS) { toastError(t, { code: 'limit_reached' }); return; }
     const b = boundsOf(items) || { x: 0, y: 0, w: 0, h: 0 };
@@ -1467,7 +1533,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     closeEditor(true);
     naming?.close(true);
     const { changes, ids } = pasteChanges(items, { top: store.zRange().top, dx, dy });
-    apply(changes);
+    apply(changes, { label });
     setSelection(new Set(ids));
     area.focus({ preventScroll: true });
   }
@@ -1481,7 +1547,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     const el = { ...base, text: pastedText(s) };
     Object.assign(el, fitFields(el));
     closeEditor(true);
-    apply([{ op: 'create', el }]);
+    apply([{ op: 'create', el }], { label: 'paste' });
     setSelection(new Set([el.id]));
   }
 
@@ -1490,7 +1556,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
   // moved). The clipboard is not touched.
   function duplicate(offset = [DOT_SPACING, DOT_SPACING], from = selection) {
     if (!canChange() || !from.size) return;
-    pasteItems(copied(from), offset);
+    pasteItems(copied(from), offset, 'duplicate');
   }
 
   // The system clipboard's events reach the focused board area. Ctrl or Cmd

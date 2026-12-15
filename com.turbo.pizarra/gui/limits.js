@@ -31,6 +31,7 @@ export const VOTES_EACH = 3;
 export const MAX_VOTES_EACH = 20;
 export const VOTE_MINUTES = 3;
 export const MAX_VOTE_MINUTES = 60;
+export const MAX_PAST_VOTES = 50; // ended rounds a board keeps as past votes (#216)
 export const VOTE_GRACE_SECONDS = 10; // everyone here used all their votes: the round ends this much later
 export const VOTE_START_GRACE_SECONDS = 5; // after a round starts, sync still takes element changes this long (#169)
 export const HOLD_SECONDS = 5;
@@ -99,6 +100,9 @@ export const GLOW_MS = 5000;        // an editor's frame and name stay this long
 export const MAX_UNDO = 100;        // steps kept per open board
 export const NUDGE_JOIN_MS = 1000;  // arrow-key nudges closer together than this are one undo step
 export const PASTE_WAIT_MS = 150;   // Ctrl+V with no paste event after this long pastes from the in-memory clipboard
+export const UNDO_HINT_MS = 2500;   // the hint after undo or redo ("Undo: paste, 3 elements") stays this long (#218)
+export const UNDO_CONFLICT_MS = 8000; // the Toast that names who changed what undo left, with Show (#219)
+export const UNDO_NAME_MAX = 40;    // characters of an element's text that Toast quotes
 
 // Arrows (section 9, "Arrows"; step 5, proposed)
 export const ARROW_GAP = 24;        // an elbow route leaves its element this far before turning, board units

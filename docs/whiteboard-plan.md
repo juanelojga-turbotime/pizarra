@@ -542,6 +542,20 @@ Agreed on 10 Dec 2026, from Camila's second design review ("FigJam Take 2") and 
   - A Pana asked to add stickies during a round says a vote is running and does nothing; after the round it can.
   - The product, tech, back-end and front-end docs, `SKILL.md` and the mockups agree.
 
+### Voting dialogs, one timer and past votes (#209–#212, #214–#216, 0.16.x, M)
+
+From Camila and Adolfo's voting test on 15 Dec 2026 (issues #209 to #219; this entry covers the voting dialogs, the timer and the history; the vote marks are #213 and undo #218 and #219, in their own pull requests). Mockups: the "Retro 15 Dec: proposals" page of the Whiteboard mockups canvas (`R1215StartVote`, `R1215EndForAll`, `R1215VoteBar`, `R1215Results`, `R1215PastVotes`, `R1215Timer`). Juan decided on 15 Dec 2026: past votes move from Phase 2 into the MVP; only the starter ends a round, and the Owner, the Host or an Admin only when the starter has left the board. Not a numbered step.
+
+- **Back end.** Migration `013_vote_history.sql` (`vote_rounds.end_reason`, index `vote_rounds_board`). `start_vote` keeps older rounds (up to `MAX_PAST_VOTES`, 50) instead of deleting them, closes a round that ended by itself, and takes an empty `prompt`. `end_vote` for the starter, and for an `owner` check only while the starter is not on the board; the `vote` object gains `here` and `waiting` for whoever can end, and `people`, `votes`, `ended_at`, `end_reason` and `votes_each` once ended. New calls `list_votes` (query) and `show_vote_results` (event). `clear_vote_results` keeps the round. `read_board_text` handles a round with no question. `SKILL.md` names the two calls.
+- **Front end.** `ui/timepicker.js`, one time picker (a clock with − and +, preset ToggleButtons) for the board timer and the vote dialog, and one clock pill (`.timer-pill`) for both. "Start a vote" redesigned: optional question, a votes stepper, the time picker, one hint line, "Past votes (n)". The vote bar holds the question, my votes left as hearts, the clock and "End for all" (or "Started by …"); the top-right clock pill is gone. "End for all" asks first and names who still has votes left. `ui/voteresults.js`: the "Vote results" dialog with "This vote" and "Past votes", opened for everyone when a round ends, and the read-only past round with "Show on board". New strings in English, Spanish and Portuguese.
+- **Product features.** Voting round, voting mode, results and past votes (6.14); shared timer (7.6).
+- **Done when.**
+  - `tests/backend/test_votes.py` covers: older rounds kept, newest first, capped at 50 with their votes; an empty question; `end_vote` refused to the Owner while the starter is here and allowed once they left; `here` and `waiting` only for whoever can end; `end_reason` for each way a round ends, also before it is written; `show_vote_results` and `clear_vote_results` with past rounds; `list_votes` writes nothing. `test_migrations.py` covers 013.
+  - `tests/gui` covers the time picker's steps and presets, the vote bar's hearts and starter-only button, and the ranked results with ties and "Show all".
+  - On the dev server with two people: one starts a vote by clicking "Start vote" without a question; the other sees "Started by …" and no "End for all"; the starter's confirm names who has votes left; both see the results dialog when it ends; a second vote leaves the first in "Past votes", and "Show on board" brings its totals back. The board timer and the vote dialog show the same picker; the vote clock sits in the bar.
+  - The product, front-end, back-end and tech docs agree with the build.
+- **Rollback.** Migration 013 only adds a column and an index. 0.16.12 and earlier ignore both: they show only the newest round, and their next `start_vote` deletes the past rounds.
+
 ### Step 13. Pilot and first Production release (1.0.0)
 
 - An internal team session on Juan's Pana, run from `release/next`, with at least three people and their Panas.
@@ -584,6 +598,7 @@ From `whiteboard-product.md`, section 6. A feature added there needs a row here.
 | 6.14 | Voting round; voting mode; results | 10 |
 | 6.14 | Voting time limit (countdown, ends by itself) | 14 |
 | 6.14 | Winners in green; closing when everyone has voted; X on my dots | #135 (0.15.5) |
+| 6.14 | Optional question, votes stepper, one time picker; vote clock in the vote bar; "End for all" for the starter only; results dialog; past votes | #209–#212, #214–#216 (0.16.x) |
 
 ## 7. Changes to make outside this repo
 

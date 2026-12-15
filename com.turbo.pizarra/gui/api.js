@@ -142,6 +142,9 @@ export function makeApi(trick, { setTimer = setTimeout, clearTimer = clearTimeou
     endVote: (boardId) => call('event', 'end_vote', { board_id: boardId }),
     vote: (boardId, elementId, delta) => call('event', 'vote', { board_id: boardId, element_id: elementId, delta, via: '' }),
     clearVoteResults: (boardId) => call('event', 'clear_vote_results', { board_id: boardId }),
+    // Past votes (#216): every ended round of the board, totals only.
+    listVotes: (boardId) => call('query', 'list_votes', { board_id: boardId }),
+    showVoteResults: (boardId, roundId) => call('event', 'show_vote_results', { board_id: boardId, round_id: roundId }),
 
     // The sync loop (section 7). changes and presence travel as JSON strings;
     // since_version is a string in the query and an integer in the event.
