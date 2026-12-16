@@ -517,7 +517,7 @@ html:not(:has(body.screen-board)) { scrollbar-gutter: stable; }
   border: var(--pana-border-width) solid var(--pana-color-border-strong);
   box-shadow: var(--pana-shadow-high);
 }
-/* A table's style controls (Juan's FigJam review, 10 Dec 2026): what they act
+/* A table's style controls (design review, 10 Dec 2026): what they act
    on, the text size pills, and Fill and Text colour as pill buttons with a dot. */
 .board-options__scope { white-space: nowrap; }
 .board-choice > .board-choice__text { min-width: 28px; padding-inline: var(--pana-space-1); font-weight: 600; }
@@ -531,7 +531,7 @@ html:not(:has(body.screen-board)) { scrollbar-gutter: stable; }
 .board-cell--muted { --_tint: var(--pana-color-background-secondary); }
 .board-cell--auto { --_tint: linear-gradient(135deg, var(--pana-color-text-primary) 50%, var(--pana-color-background-surface) 50%); background: var(--_tint); }
 
-/* ---- Juan's solid toolbar (2026-12-10, restored on 0.16.6) ---------------- */
+/* ---- Solid toolbar (2026-12-10, restored on 0.16.6) ---------------- */
 /* Every floating control bar is an opaque surface card, so a section passing
    behind never shows through (toolbar, undo, Votar, zoom, help). */
 .board-bottom .pana-button-group, .board-bottom .board-vote-button {
@@ -582,7 +582,7 @@ html:not(:has(body.screen-board)) { scrollbar-gutter: stable; }
 .board-bottom .board-vote-button { box-shadow: none; }
 .board-bottom .board-vote-button .pana-button, .board-bottom .board-vote-button > button { box-shadow: none; border: none; background: transparent; }
 
-/* Table Fill and Text colour palettes (Juan, 11 Dec 2026): round swatches in
+/* Table Fill and Text colour palettes (11 Dec 2026): round swatches in
    a design-system Popover, like the sticky colours; "none" crossed, "auto" split. */
 .board-cell-palette.pana-popover { flex-wrap: wrap; gap: var(--pana-space-1); max-width: 176px; --pana-popover-padding: var(--pana-space-2); }
 .board-cell-palette:popover-open { display: flex; }

@@ -697,7 +697,7 @@ export function openBoard({ view, api, t, lang, boardId, savedCamera, onCamera, 
     apply(changes);
   }
 
-  // A table style change (Juan's FigJam review, 10 Dec 2026): the fields from
+  // A table style change (design review, 10 Dec 2026): the fields from
   // fieldsOf(el), then the table's new size, since text size changes row heights.
   // Text size for the whole table or for the cells in `scope`.
   function onTableSizeFor(size, scope) {

@@ -101,7 +101,7 @@ class BoardCase(TrickCase):
             "overview": lambda: self.call("overview", **who),
             "create_board": lambda: ev("create_board", {"name": "X"}),
             "rename_board": lambda: ev("rename_board", {"board_id": b, "name": "Renamed"}),
-            "set_admin_name": lambda: ev("set_admin_name", {"display_name": "Juan"}),
+            "set_admin_name": lambda: ev("set_admin_name", {"display_name": "Alex"}),
             "set_my_name": lambda: ev("set_my_name", {"display_name": "Me"}),
             "set_member": lambda: ev("set_member", {"board_id": b, "person_id": self.pid("cy@example.com"),
                                                     "role": "viewer"}),
@@ -474,8 +474,8 @@ class ListBoardsTest(BoardCase):
         admin = self.ok(self.call("list_boards"))
         self.assertTrue(admin["is_admin"] and admin["is_host"])
         self.assertIsNone(admin["admin_name"])
-        self.ok(self.call("set_admin_name", "event", payload={"display_name": "Juan"}))
-        self.assertEqual(self.call("list_boards", **ANA)["admin_name"], "Juan")
+        self.ok(self.call("set_admin_name", "event", payload={"display_name": "Alex"}))
+        self.assertEqual(self.call("list_boards", **ANA)["admin_name"], "Alex")
         self.assertEqual({(b["id"], b["role"]) for b in admin["boards"]}, {(self.board, "host"), (other, "host")})
         self.assertEqual([(b["id"], b["role"]) for b in self.ok(self.call("list_boards", **MIA))["boards"]],
                          [(self.board, "owner")])
@@ -753,16 +753,16 @@ class CircleInPickerTest(BoardCase):
         srv = CircleServer({"people": [
             {"name": "Dana\tVélez\n", "email": "dana@example.com"},
             {"name": "Dana again", "email": "DANA@example.com"},       # the same email twice
-            {"name": "", "email": "juan.ramirez@example.com"}]})      # no name
+            {"name": "", "email": "alex.ramirez@example.com"}]})      # no name
         self.addCleanup(srv.close)
         self.env = {"WHITEBOARD_CIRCLE_URL": srv.url}
         mia = self.people(MIA)["circle"]
         self.assertEqual([c["display_name"] for c in mia], ["DanaVélez", ""],
                          "control characters dropped, one row per email, no email part for an Owner")
         admin = self.people({})["circle"]
-        self.assertEqual([c["display_name"] for c in admin], ["DanaVélez", "juan.ramirez"])
+        self.assertEqual([c["display_name"] for c in admin], ["DanaVélez", "alex.ramirez"])
         m = self.ok(self.add_from_circle(mia[1]["key"]))["member"]
         self.assertEqual(m["display_name"], "", "shown as \"No name yet\" until their first visit")
-        self.assertEqual(self.ok(self.call("list_boards", role="guest", email="juan.ramirez@example.com",
+        self.assertEqual(self.ok(self.call("list_boards", role="guest", email="alex.ramirez@example.com",
                                            caller_id="user_jr", extra_env=self.env))["my_name"],
-                         "Juan Ramirez", "named from the email on their first visit (issue #65)")
+                         "Alex Ramirez", "named from the email on their first visit (issue #65)")

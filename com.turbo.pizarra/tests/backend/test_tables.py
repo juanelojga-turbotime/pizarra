@@ -216,7 +216,7 @@ class TableLockTest(TableCase):
 
 class TableStyleTest(TableCase):
     """Text size per table or per cell, and a cell's fill and text colour, so a
-    header or a total row can be dark (Juan's FigJam review, 10 Dec 2026)."""
+    header or a total row can be dark (Alex's FigJam review, 10 Dec 2026)."""
 
     def key(self, r, c):
         return "%s:%s" % (rid(r), cid(c))

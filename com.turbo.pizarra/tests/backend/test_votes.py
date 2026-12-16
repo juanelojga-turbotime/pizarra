@@ -86,9 +86,9 @@ class RoundTest(VoteCase):
         self.ok(self.start(ANA))
         self.assertEqual(self.state(BEN)["started_by_name"], "Ana")
         self.ok(self.end(ANA))
-        self.ok(self.ev("set_admin_name", {"display_name": "Juan"}))
+        self.ok(self.ev("set_admin_name", {"display_name": "Alex"}))
         self.ok(self.start(ADMIN))
-        self.assertEqual(self.state(BEN)["started_by_name"], "Juan")
+        self.assertEqual(self.state(BEN)["started_by_name"], "Alex")
 
     def test_one_round_at_a_time(self):
         self.ok(self.start(ANA))

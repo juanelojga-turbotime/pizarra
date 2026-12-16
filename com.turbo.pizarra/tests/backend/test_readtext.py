@@ -166,5 +166,5 @@ class BoardTextTest(SyncCase):
 class PanaAuthorNameTest(unittest.TestCase):
     def test_a_pana_card_reads_with_its_own_name(self):
         from core import readtext
-        self.assertEqual(readtext._author({"author_name": "Juan", "author_via": "pana", "author_pana": "Spock"}), "Spock")
-        self.assertEqual(readtext._author({"author_name": "Juan", "author_via": "pana", "author_pana": ""}), "Juan's Pana")
+        self.assertEqual(readtext._author({"author_name": "Alex", "author_via": "pana", "author_pana": "Spock"}), "Spock")
+        self.assertEqual(readtext._author({"author_name": "Alex", "author_via": "pana", "author_pana": ""}), "Alex's Pana")

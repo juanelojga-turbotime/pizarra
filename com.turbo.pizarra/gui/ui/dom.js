@@ -75,7 +75,7 @@ export function popupBag() {
       el.setAttribute('aria-haspopup', 'true');
       layer.addEventListener('toggle', (e) => el.setAttribute('aria-expanded', String(e.newState === 'open')));
       // Manual popover: we enforce one open at a time and close it ourselves on
-      // an outside press or Escape (two palettes overlapped, Juan 11 Dec 2026).
+      // an outside press or Escape (two palettes overlapped, 11 Dec 2026).
       layer.popover = 'manual';
       el.addEventListener('click', () => {
         if (layer.matches(':popover-open')) { layer.hidePopover(); return; }

@@ -10,8 +10,8 @@ from core import presence  # noqa: E402
 
 class PresenceColors(unittest.TestCase):
     def test_same_email_same_color_any_case(self):
-        self.assertEqual(presence.color_of(presence.color_key("u1", "Juan@X.io")),
-                         presence.color_of(presence.color_key("u2", "juan@x.io")))
+        self.assertEqual(presence.color_of(presence.color_key("u1", "Alex@X.io")),
+                         presence.color_of(presence.color_key("u2", "alex@x.io")))
 
     def test_collision_later_joiner_shifts(self):
         files = [{"caller": "z", "key": "ana2@x.io", "joined": 5},

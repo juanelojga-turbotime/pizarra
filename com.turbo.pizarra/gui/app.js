@@ -12,6 +12,7 @@ import { healThumbs, loadThumbs, makeThumbCache, refreshThumbnail } from './thum
 import { openNewBoard, openRename } from './ui/newboard.js';
 import { openBoard } from './ui/board.js';
 import { askMyName } from './ui/name.js';
+import { maybeWelcome } from './ui/welcome.js';
 import { openPeople } from './ui/people.js';
 import { openMembers } from './ui/members.js';
 import { openTrash } from './ui/trash.js';
@@ -333,6 +334,7 @@ export async function start(trick, { sdkUrl = '', sdkError = null } = {}) {
     history.replaceState({}, '', boardSearch(location.search, null));
     if (first.notice) toast(t(first.notice));
     showList(data);
+    maybeWelcome(api, t);
   }
 
   await document.fonts?.ready;

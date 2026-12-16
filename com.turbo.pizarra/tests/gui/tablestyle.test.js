@@ -1,4 +1,4 @@
-// Table text size and cell colours (Juan's FigJam review, 10 Dec 2026): the
+// Table text size and cell colours (Alex's FigJam review, 10 Dec 2026): the
 // style merges as on the server, row heights follow the text size, a deleted
 // row takes its styles, the colours read on their fill, and the options bar
 // acts on a row, a column, the last edited cell or the whole table.

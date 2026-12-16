@@ -76,7 +76,7 @@ test('board, member and People calls send what the manifest declares', async () 
   await api.listMembers('AAAAAAAAAAAAAAAA');
   await api.createBoard('Retro');
   await api.renameBoard('AAAAAAAAAAAAAAAA', 'New');
-  await api.setAdminName('Juan');
+  await api.setAdminName('Alex');
   await api.setMyName('Ana');
   await api.setMember('AAAAAAAAAAAAAAAA', 'PanaAnaAAAAAAAAA', 'editor');
   await api.removeMember('AAAAAAAAAAAAAAAA', 'PanaAnaAAAAAAAAA');
@@ -94,7 +94,7 @@ test('board, member and People calls send what the manifest declares', async () 
     ['query', 'list_members', { board_id: 'AAAAAAAAAAAAAAAA' }],
     ['event', 'create_board', { name: 'Retro', group_id: '' }],
     ['event', 'rename_board', { board_id: 'AAAAAAAAAAAAAAAA', name: 'New' }],
-    ['event', 'set_admin_name', { display_name: 'Juan' }],
+    ['event', 'set_admin_name', { display_name: 'Alex' }],
     ['event', 'set_my_name', { display_name: 'Ana' }],
     ['event', 'set_member', { board_id: 'AAAAAAAAAAAAAAAA', person_id: 'PanaAnaAAAAAAAAA', role: 'editor' }],
     ['event', 'remove_member', { board_id: 'AAAAAAAAAAAAAAAA', person_id: 'PanaAnaAAAAAAAAA' }],
