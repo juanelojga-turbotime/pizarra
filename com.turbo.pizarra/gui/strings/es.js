@@ -662,4 +662,13 @@ export default {
   'error.not_manager': "Solo el anfitrión puede hacer esto.",
   'error.group_not_empty': "Este grupo no se puede borrar ahora. Inténtalo de nuevo.",
   'error.admin_only': "Solo el anfitrión puede hacer esto.",
+  "welcome.s1.title": "Te damos la bienvenida a Whiteboard",
+  "welcome.s1.text": "Un lienzo infinito para notas, formas, tablas y dibujos. Esboza ideas, haz una retro o planifica un proyecto, solo o con otros en tiempo real.",
+  "welcome.s2.title": "Comparte con personas",
+  "welcome.s2.text": "Abre un tablero y usa “Quién tiene acceso” para invitar a personas. Entran desde su propio Pana y solo ven los tableros que compartes. No hay nada que conectar ni configurar.",
+  "welcome.s3.title": "Vota y decide",
+  "welcome.s3.text": "Inicia una votación con tiempo sobre las notas, mira los resultados juntos y pide a tu Pana que lea o resuma cualquier tablero. Crea tu primer tablero para empezar.",
+  "welcome.next": "Siguiente",
+  "welcome.back": "Atrás",
+  "welcome.start": "Empezar",
 };

@@ -73,7 +73,7 @@ export function clearBox(els, boxOf = (e) => e, nameBox = null) {
 }
 
 // The table's style controls act on the selected row or column (`part`), else
-// on the cell last edited (`cell`), else on the whole table (Juan's FigJam
+// on the cell last edited (`cell`), else on the whole table (a design
 // review, 10 Dec 2026): what they show and where they send.
 export function tableScope(el, part = null, cell = null) {
   if (part) return { kind: part.kind, keys: styleTargets(el, part) };
@@ -98,7 +98,7 @@ export function cellPicks({ t, popups, el, keys, onCellStyle, scope = { kind: 'c
       'aria-label': label },
     h('span', { className: `board-options__dot board-swatch--${current || 'none'} board-cell--${current || 'none'}` }), label);
     popups.tip(b, label);
-    // A palette of round swatches, like the sticky colours (Juan, 11 Dec 2026):
+    // A palette of round swatches, like the sticky colours (11 Dec 2026):
     // the names live in the tooltip and aria-label, the current one is ringed.
     const values = kind === 'fill' ? ['none', ...CELL_FILLS] : ['auto', ...CELL_INKS];
     // The design system's Popover holds the swatch row (whiteboard-frontend.md, "Design system gaps").

@@ -16,7 +16,7 @@ const EMPTY = { s: '', marks: [] };
 export const TABLE_LINE_H = TABLE_FONT * STICKY_LINE;
 
 // The text size of cell `key`: its own, else the table's `font_size`, else
-// TABLE_FONT (Juan's FigJam review, 10 Dec 2026).
+// TABLE_FONT (design review, 10 Dec 2026).
 export function cellSize(el, key) {
   return cellStyle(el, key)?.size || el.font_size || TABLE_FONT;
 }

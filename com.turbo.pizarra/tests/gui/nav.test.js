@@ -45,7 +45,7 @@ test('times, percentages and initials', () => {
   assert.equal(initial(''), '?');
   assert.equal(initial('Ñandú'), 'Ñ');
   assert.equal(initial('@camila'), 'C');
-  assert.equal(initial('(Juan)'), 'J');
+  assert.equal(initial('(Alex)'), 'A');
 });
 
 test('element boxes', () => {

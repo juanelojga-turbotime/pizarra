@@ -108,7 +108,7 @@ try {
   }
   const ANA = 'ana@example.com', BEN = 'ben@example.com', CY = 'cy@example.com', DANA = 'dana@example.com';
   for (const who of ['admin', ANA, BEN, CY, DANA]) await as(who, 'query', 'list_boards');
-  await as('admin', 'event', 'set_admin_name', { display_name: 'Juan' });
+  await as('admin', 'event', 'set_admin_name', { display_name: 'Alex' });
   const people = (await as('admin', 'query', 'list_people')).people;
   const nameOf = (email) => people.find((p) => p.email === email).display_name;
   const [ana, ben, cy] = [ANA, BEN, CY].map(nameOf);

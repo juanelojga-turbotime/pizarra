@@ -26,17 +26,17 @@ const groups = [{ id: DESIGN, name: 'Design' }, { id: OPS, name: 'ops' }];
 // list_boards for a Collaborator: one board of theirs, one shared by a row,
 // one through the Design Group.
 const collaborator = {
-  is_host: false, is_admin: false, admin_name: 'Juan', groups, in_trash: 0,
+  is_host: false, is_admin: false, admin_name: 'Alex', groups, in_trash: 0,
   boards: [board('a', 'owner', 'owner'), board('b', 'editor', 'row', OPS), board('c', 'viewer', 'group', DESIGN)],
 };
 // list_boards for the Host: every board; one is theirs.
 const host = {
-  is_host: true, is_admin: true, admin_name: 'Juan', groups, in_trash: 0,
+  is_host: true, is_admin: true, admin_name: 'Alex', groups, in_trash: 0,
   boards: [board('h', 'host', 'owner'), board('x', 'host', 'all', DESIGN), board('y', 'host', 'all')],
 };
 // list_boards for an Admin: one board of theirs, one with a row, the rest by their mark.
 const admin = {
-  is_host: false, is_admin: true, admin_name: 'Juan', groups, in_trash: 0,
+  is_host: false, is_admin: true, admin_name: 'Alex', groups, in_trash: 0,
   boards: [board('m', 'admin', 'owner', OPS), board('r', 'admin', 'row'), board('z', 'admin', 'all', DESIGN)],
 };
 const names = (list) => list.map((b) => b.name);

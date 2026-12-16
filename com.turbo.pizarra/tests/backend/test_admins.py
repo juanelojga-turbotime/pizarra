@@ -10,7 +10,7 @@ HOST_ONLY = {
     "add_person": lambda t: {"email": "zed@example.com", "display_name": "Zed"},
     "set_person": lambda t: {"person_id": t.pid("eve"), "display_name": "E", "manager": False},
     "remove_person": lambda t: {"person_id": t.pid("eve")},
-    "set_admin_name": lambda t: {"display_name": "Juan"},
+    "set_admin_name": lambda t: {"display_name": "Alex"},
     "create_group": lambda t: {"name": "Clients"},
     "rename_group": lambda t: {"group_id": t.design, "name": "Product"},
     "delete_group": lambda t: {"group_id": t.ops},

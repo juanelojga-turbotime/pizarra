@@ -3,7 +3,7 @@
 // Dialog on top (issues #24 and #184). The Dialog's one header row names the
 // step, with a back arrow to the step before:
 // - Groups (back to People): a List of the Groups by name: name, a small
-//   AvatarGroup of its people ("Juan +5") and "{n} people". "New Group" in the
+//   AvatarGroup of its people ("Alex +5") and "{n} people". "New Group" in the
 //   footer turns into a name field there; a Dropdown per Group with Rename (a
 //   name field in the row) and Delete, which asks first, as a step, how many
 //   boards lose the Group's access. A Group can always be deleted.
@@ -230,7 +230,7 @@ export function openGroupsView({ t, api, panel, body, footer, onBack = null, onC
     else body.querySelector(`[data-group="${g.id}"] .groups-more`)?.focus();
   }
 
-  // A small AvatarGroup of the Group's people ("Juan +5"), names in the Tooltip.
+  // A small AvatarGroup of the Group's people ("Alex +5"), names in the Tooltip.
   function groupAvatars(g) {
     const list = (g.people || []).map((p) => ({ name: p.display_name, color: p.color }));
     const shown = avatarsOf(t, list);

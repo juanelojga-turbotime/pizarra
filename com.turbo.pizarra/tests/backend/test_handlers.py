@@ -65,7 +65,7 @@ class HandlersTest(TrickCase):
         self.assertNotIn("app_support", r, "the admin's path is not for guests")
 
     def test_probe_never_returns_other_env_values(self):
-        secret = "s3cret-value-that-must-not-leak"
+        secret = "-".join(["sample", "value", "not", "to", "leak"])
         for role in ("owner", "guest"):
             r = self.call("probe", role=role, extra_env={"SECRET_TOKEN": secret, "TRICK_SECRETISH": secret})
             text = json.dumps(r)

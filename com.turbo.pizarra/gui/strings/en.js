@@ -662,4 +662,13 @@ export default {
   'error.not_manager': "Only the Host can do this.",
   'error.group_not_empty': "This Group can't be deleted right now. Try again.",
   'error.admin_only': "Only the Host can do this.",
+  "welcome.s1.title": "Welcome to Whiteboard",
+  "welcome.s1.text": "An infinite canvas for sticky notes, shapes, tables and drawings. Sketch ideas, run a retro or plan a project, alone or with others in real time.",
+  "welcome.s2.title": "Share with people",
+  "welcome.s2.text": "Open a board and use “Who has access” to invite people. They join from their own Pana and see only the boards you share with them. Nothing to connect or set up.",
+  "welcome.s3.title": "Vote and decide",
+  "welcome.s3.text": "Start a timed vote on stickies, see results together, and ask your Pana to read or summarize any board. Make your first board to begin.",
+  "welcome.next": "Next",
+  "welcome.back": "Back",
+  "welcome.start": "Get started",
 };

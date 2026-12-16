@@ -10,7 +10,7 @@ const people = [
   { id: 'CyAAAAAAAAAAAAAA', display_name: 'Cy Moreno', joined: false },
 ];
 const members = [
-  { admin: true, id: null, display_name: 'Juan' },
+  { admin: true, id: null, display_name: 'Alex' },
   { admin: false, id: 'BenAAAAAAAAAAAAA', display_name: 'Ben Ruiz' },
 ];
 
@@ -28,9 +28,9 @@ test('an email is not searched', () => {
 });
 
 test('the search ignores accents, both ways (issue #18)', () => {
-  const list = [{ id: 'JrAAAAAAAAAAAAAA', display_name: 'Juan Ramírez', joined: false }];
-  assert.deepEqual(candidates(list, members, 'juan ramirez').map((p) => p.id), ['JrAAAAAAAAAAAAAA']);
-  assert.deepEqual(candidates([{ ...list[0], display_name: 'Juan Ramirez' }], members, 'Ramírez').map((p) => p.id), ['JrAAAAAAAAAAAAAA']);
+  const list = [{ id: 'JrAAAAAAAAAAAAAA', display_name: 'Alex Ramírez', joined: false }];
+  assert.deepEqual(candidates(list, members, 'alex ramirez').map((p) => p.id), ['JrAAAAAAAAAAAAAA']);
+  assert.deepEqual(candidates([{ ...list[0], display_name: 'Alex Ramirez' }], members, 'Ramírez').map((p) => p.id), ['JrAAAAAAAAAAAAAA']);
   assert.equal(fold('Araújo Holanda'), 'araujo holanda');
   assert.equal(fold('Łukasz Søren Straße'), 'lukasz soren strasse');
 });
@@ -85,7 +85,7 @@ const GUS = 'GusAAAAAAAAAAAAA';
 const reply = (me) => ({
   me,
   members: [
-    { host: true, owner: false, id: null, display_name: 'Juan', role: 'host', joined: true, color: 'indigo' },
+    { host: true, owner: false, id: null, display_name: 'Alex', role: 'host', joined: true, color: 'indigo' },
     { host: false, owner: true, id: OLGA, display_name: 'Olga', role: 'owner', joined: true, color: 'red' },
     { host: false, owner: false, id: ED, display_name: 'Ed', role: 'editor', joined: true, color: 'green' },
     { host: false, owner: false, id: VI, display_name: 'Vi', role: 'viewer', joined: false, color: 'teal' },
@@ -128,7 +128,7 @@ test('an Editor sees read-only rows and nobody can remove their own access', () 
 test('the Host always has a fixed row under the Owner (issue #205)', () => {
   const rows = accessRows(reply(OLGA), { canChange: true });
   assert.deepEqual(rows.host.map((r) => [r.member.display_name, r.kind, r.you, r.editable, r.remove]),
-    [['Juan', 'host', false, false, false]]);
+    [['Alex', 'host', false, false, false]]);
   assert.equal(accessRows(reply('admin')).host[0].you, true);
   assert.equal(en('members.hostAccess'), 'Can view and edit every board');
 });
@@ -137,7 +137,7 @@ test('a Host who owns the board appears once as Owner', () => {
   const data = reply('admin');
   data.members = [{ ...data.members[0], owner: true }, ...data.members.slice(2)];
   const rows = accessRows({ ...data, group: null }, { canChange: true });
-  assert.deepEqual(rows.owner.map((r) => [r.member.display_name, r.you]), [['Juan', true]]);
+  assert.deepEqual(rows.owner.map((r) => [r.member.display_name, r.you]), [['Alex', true]]);
   assert.equal(rows.host.length, 0);
   assert.equal(rows.group.length, 0);
 });
@@ -196,16 +196,16 @@ test('read-only, the top says the Group and its Role in plain text', () => {
 });
 
 test('the hint names the Host for everyone but the Host', () => {
-  assert.equal(addHint(en, { isHost: false, hostName: 'Juan' }),
-    "Not here? Only people in Juan's Circle can be added. Ask Juan to connect with them in Pana and share Whiteboard with them.");
+  assert.equal(addHint(en, { isHost: false, hostName: 'Alex' }),
+    "Not here? Only people in Alex's Circle can be added. Ask Alex to connect with them in Pana and share Whiteboard with them.");
   assert.equal(addHint(en, { isHost: false, hostName: '' }),
     "Not here? Only people in the Host's Circle can be added. Ask the Host to connect with them in Pana and share Whiteboard with them.");
-  assert.equal(addHint(en, { isHost: true, hostName: 'Juan' }),
+  assert.equal(addHint(en, { isHost: true, hostName: 'Alex' }),
     'Not here? Only people in your Circle can be added. Connect with them in Pana and share Whiteboard with them, then pick them here.');
-  assert.match(addHint(es, { isHost: true, hostName: 'Juan' }), /^¿No está\? Solo se puede agregar a personas de tu Círculo/);
-  assert.match(addHint(pt, { isHost: true, hostName: 'Juan' }), /^Não está aqui\? Só é possível adicionar pessoas do seu Círculo/);
-  assert.match(addHint(es, { isHost: false, hostName: 'Juan' }), /^¿No está\? Solo se puede agregar a personas del Círculo de Juan\. Pide a Juan/);
-  assert.match(addHint(pt, { isHost: false, hostName: 'Juan' }), /^Não está aqui\? Só é possível adicionar pessoas do Círculo de Juan\. Peça a Juan/);
+  assert.match(addHint(es, { isHost: true, hostName: 'Alex' }), /^¿No está\? Solo se puede agregar a personas de tu Círculo/);
+  assert.match(addHint(pt, { isHost: true, hostName: 'Alex' }), /^Não está aqui\? Só é possível adicionar pessoas do seu Círculo/);
+  assert.match(addHint(es, { isHost: false, hostName: 'Alex' }), /^¿No está\? Solo se puede agregar a personas del Círculo de Alex\. Pide a Alex/);
+  assert.match(addHint(pt, { isHost: false, hostName: 'Alex' }), /^Não está aqui\? Só é possível adicionar pessoas do Círculo de Alex\. Peça a Alex/);
 });
 
 test('Share names the board in all three languages', () => {

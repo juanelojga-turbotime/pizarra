@@ -750,6 +750,43 @@ def get_language(caller):
     return {"lang": row[0] if row else None}
 
 
+ONBOARDING_FILE = "onboarding_seen.json"
+
+
+def onboarding_key(caller):
+    """'admin' for the Host, else the platform's caller id. No DB row needed."""
+    return ADMIN_ID if is_host(caller) else str(caller.get("id") or "")
+
+
+def _onboarding_seen():
+    path = os.path.join(db.data_dir(), ONBOARDING_FILE)
+    try:
+        with open(path) as f:
+            seen = json.load(f).get("seen", [])
+        return seen if isinstance(seen, list) else []
+    except (OSError, ValueError, AttributeError):
+        return []
+
+
+def get_onboarding(caller):
+    """Whether the caller has already seen the first-open welcome."""
+    return {"seen": onboarding_key(caller) in _onboarding_seen()}
+
+
+def seen_onboarding(caller):
+    """Marks the first-open welcome as seen for the caller only."""
+    key = onboarding_key(caller)
+    seen = _onboarding_seen()
+    if key and key not in seen:
+        seen.append(key)
+        path = os.path.join(db.data_dir(), ONBOARDING_FILE)
+        tmp = path + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump({"seen": seen}, f)
+        os.replace(tmp, path)
+    return {"seen": True}
+
+
 def board_owner(conn, board_id):
     """The owner's person id, or None when the Host owns the board."""
     return conn.execute("SELECT owner_id FROM boards WHERE id = ?", (board_id,)).fetchone()[0]
@@ -1333,6 +1370,8 @@ CALLS = {
     "set_my_name": (set_my_name, "event"),
     "set_language": (set_language, "event"),
     "get_language": (get_language, "query"),
+    "get_onboarding": (get_onboarding, "query"),
+    "seen_onboarding": (seen_onboarding, "event"),
     "set_member": (set_member, "event"),
     "remove_member": (remove_member, "event"),
     "set_board_group": (set_board_group, "event"),

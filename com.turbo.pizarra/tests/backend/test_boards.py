@@ -48,11 +48,11 @@ class CreateAndRenameTest(TrickCase):
                          "bad_input")
 
     def test_set_admin_name(self):
-        r = self.call("set_admin_name", "event", payload={"display_name": " Juan "})
-        self.assertEqual(r["display_name"], "Juan")
+        r = self.call("set_admin_name", "event", payload={"display_name": " Alex "})
+        self.assertEqual(r["display_name"], "Alex")
         self.assertEqual(self.call("set_admin_name", "event", payload={"display_name": "x" * 61})["error"],
                          "too_large")
-        self.assertEqual(self.call("list_boards")["admin_name"], "Juan")
+        self.assertEqual(self.call("list_boards")["admin_name"], "Alex")
 
 
 class MembersTest(BoardCase):
@@ -60,12 +60,12 @@ class MembersTest(BoardCase):
         return self.ok(self.call("list_members", params={"board_id": self.board}, **(who or {})))
 
     def test_list_members(self):
-        self.ok(self.call("set_admin_name", "event", payload={"display_name": "Juan"}))
+        self.ok(self.call("set_admin_name", "event", payload={"display_name": "Alex"}))
         for who, name in ((MIA, "Mia M."), (ANA, "Ana"), (BEN, "Ben")):
             self.ok(self.call("set_my_name", "event", payload={"display_name": name}, **who))
         r = self.members()
         self.assertEqual(r["me"], "admin")
-        self.assertEqual(r["members"][0], {"host": True, "owner": False, "id": None, "display_name": "Juan",
+        self.assertEqual(r["members"][0], {"host": True, "owner": False, "id": None, "display_name": "Alex",
                                            "role": "host", "joined": True,
                                            "color": presence.color_of("admin")})
         for m in r["members"]:

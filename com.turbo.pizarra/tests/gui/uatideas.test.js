@@ -18,7 +18,7 @@ const NEW = 'N'.repeat(16);
 const data = {
   me: 'admin',
   members: [
-    { host: true, owner: true, id: null, display_name: 'Juan', role: 'host', joined: true },
+    { host: true, owner: true, id: null, display_name: 'Alex', role: 'host', joined: true },
     { host: false, owner: false, id: ED, display_name: 'Ed', role: 'viewer', joined: true },
   ],
   group: { id: 'g1', name: 'Design', role: 'editor', people: [

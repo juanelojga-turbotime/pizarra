@@ -1,6 +1,6 @@
 ---
 name: Whiteboard
-description: Whiteboard, a shared whiteboard trick meant to replace FigJam for the team. It lets a Pana work on boards from chat or a routine, as its person: read a board as text, add stickies, shapes, text, tables, sections and arrows that Whiteboard lays out by itself, group stickies, draw flows, run votes (with a time limit), undo its last change, and set up retro and brainstorm boards. Boards have the Host, Admins, People, Groups, an Owner, Editors and Viewers, locks, a selection lock, Trash and voting rounds, and everyone on a board sees changes live. Code lives in GitHub repo juanelojga-turbotime/pizarra (branch release/next). Use it when your person mentions Whiteboard, Pizarra (its old name), the whiteboard, a board, a pizarra or a tablero (Spanish), a retro, a brainstorm, a flow on a board, its members or the People list.
+description: Whiteboard, a shared whiteboard trick. It lets a Pana work on boards from chat or a routine, as its person: read a board as text, add stickies, shapes, text, tables, sections and arrows that Whiteboard lays out by itself, group stickies, draw flows, run votes (with a time limit), undo its last change, and set up retro and brainstorm boards. Boards have the Host, Admins, People, Groups, an Owner, Editors and Viewers, locks, a selection lock, Trash and voting rounds, and everyone on a board sees changes live. Use it when your person mentions Whiteboard, Pizarra (its old name), the whiteboard, a board, a pizarra or a tablero (Spanish), a retro, a brainstorm, a flow on a board, its members or the People list.
 ---
 
 # Whiteboard
@@ -15,7 +15,7 @@ What people do in the board itself, so you can point them to it: **Export as PNG
 
 ## People and roles
 
-- The **Host** is the person whose Pana runs Whiteboard (Juan). There is one Host; nobody can remove them. The Host sees and manages every board, and is the only one who shares Whiteboard with a new person's Pana (in Pana, not here), marks and unmarks Admins, keeps Groups and removes people from Whiteboard.
+- The **Host** is the person whose Pana runs Whiteboard. There is one Host; nobody can remove them. The Host sees and manages every board, and is the only one who shares Whiteboard with a new person's Pana (in Pana, not here), marks and unmarks Admins, keeps Groups and removes people from Whiteboard.
 - An **Admin** is a person on People whom the Host marked. Every Admin sees and manages every board (opens it, changes who has access, renames, duplicates, deletes and restores it), and nothing more: an Admin does not keep People or Groups and does not mark Admins (`host_only`).
 - Everyone else is a **Collaborator**. Every Collaborator creates boards and is the Owner of the boards they create.
 - **People** holds everyone Whiteboard knows on this host. Each person has a Whiteboard person id (`id`), and calls name people by it. A Collaborator joins People on their first visit; the Host can also add people from the host's Circle, and an Owner can add someone from the Circle to a board.
@@ -55,6 +55,7 @@ Every call answers one JSON object. A failure is `{"ok": false, "error": "<code>
 - `overview` (no inputs; the Host only): a cheap health check for Backstage: `trick`, `version`, `schema_version`, `boards`, `elements`, `db_bytes`.
 - `probe` (no inputs, anyone): what the platform gives this call. For checking the platform only.
 - `get_language` (no inputs, anyone): `lang`, the caller's screen language (`en`, `es` or `pt`), or null when no Pana has set it.
+- `get_onboarding` (no inputs, anyone): `seen`, whether the caller has already seen the first-open welcome.
 
 ### Events
 
@@ -74,6 +75,7 @@ Every call answers one JSON object. A failure is `{"ok": false, "error": "<code>
 - `remove_member` (`board_id`, `person_id`; owner): deletes the person's own row. The Owner cannot be removed. Someone in the board's Group keeps the Group's access.
 - `set_my_name` (`display_name`; any Collaborator): the name others see for the caller.
 - `set_language` (`lang`: `en`, `es` or `pt`, or empty to clear; anyone, for themselves): the language Whiteboard's screens use for your person, on every board and the list. See "Language".
+- `seen_onboarding` (no inputs, anyone, for themselves): marks the first-open welcome as seen. The screen sends it when the welcome closes.
 - `set_admin_name` (`display_name`; the Host only): the name others see for the Host.
 - `add_person` (`email`, `display_name`; the Host only): adds a person from the Host's Circle to People, with the email `read_circle` gave. Safe to repeat. Answers `person`.
 - `set_person` (`person_id`, `display_name`, `manager`; the Host only): changes a person's name. An empty `display_name` keeps their stored name. `manager` is ignored (send false). Answers `person`.

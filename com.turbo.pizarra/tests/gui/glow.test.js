@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applyGlow } from '../../gui/ui/glow.js';
 
-const pana = { caller: 'admin', via: 'pana', name: 'Juan', pana_name: 'Spock' };
+const pana = { caller: 'admin', via: 'pana', name: 'Alex', pana_name: 'Spock' };
 const ana = { caller: 'ana', via: '', name: 'Ana' };
 const who = (c) => c.who;
 
@@ -24,8 +24,8 @@ test('a batch from one editor glows together; other editors keep theirs', () => 
 
 test('a person and their Pana are two editors', () => {
   const g = new Map();
-  const juan = { caller: 'admin', via: '', name: 'Juan' };
-  applyGlow(g, [{ id: 'a', who: pana }, { id: 'b', who: juan }], who, 1);
+  const alex = { caller: 'admin', via: '', name: 'Alex' };
+  applyGlow(g, [{ id: 'a', who: pana }, { id: 'b', who: alex }], who, 1);
   assert.equal(g.size, 2);
 });
 

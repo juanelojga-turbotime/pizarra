@@ -186,10 +186,10 @@ try {
   assert.equal(evalJs(`!!${q('dialog[open] .people-admin [role=switch]')}`), false, 'no Manager switch on the admin row');
   click('dialog[open] .people-admin__add');
   await until(q('dialog[open] .panel-form input'));
-  fill('dialog[open] .panel-form input', 'Juan');
+  fill('dialog[open] .panel-form input', 'Alex');
   submit('dialog[open] .panel-form');
   await toastSeen('Your name was saved.');
-  await until(`${q('dialog[open] .people-admin .pana-list__title')}?.textContent === 'Juan'`);
+  await until(`${q('dialog[open] .people-admin .pana-list__title')}?.textContent === 'Alex'`);
   click('dialog[open] [data-dialog-close]');
   await until(`!${q('dialog[open]')}`);
   click('.list-actions .pana-button--primary');
@@ -246,7 +246,7 @@ try {
   await addPerson('Dana Vélez', 'Editor');
   const rows = `[...document.querySelectorAll('dialog[open] .members-row')].map(r => r.querySelector('.pana-list__title').textContent + ':' + (r.querySelector('[role=combobox]')?.textContent.trim() || r.querySelector('.pana-badge').textContent)).join(',')`;
   try {
-    await until(`${rows} === 'Juan:Admin,Mia (you):Owner,Ana:Editor,Ben:Viewer,Dana Vélez:Editor'`, 5000);
+    await until(`${rows} === 'Alex:Admin,Mia (you):Owner,Ana:Editor,Ben:Viewer,Dana Vélez:Editor'`, 5000);
     assert.equal(evalJs(`document.querySelector('dialog[open]').textContent.includes('@')`), false,
       'the members panel shows no email');
   } catch (err) {

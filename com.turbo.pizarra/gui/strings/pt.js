@@ -626,4 +626,13 @@ export default {
   'error.not_manager': "Só o anfitrião pode fazer isso.",
   'error.group_not_empty': "Este grupo não pode ser excluído agora. Tente de novo.",
   'error.admin_only': "Só o anfitrião pode fazer isso.",
+  "welcome.s1.title": "Boas-vindas ao Whiteboard",
+  "welcome.s1.text": "Uma tela infinita para notas, formas, tabelas e desenhos. Esboce ideias, faça uma retro ou planeje um projeto, sozinho ou com outros em tempo real.",
+  "welcome.s2.title": "Compartilhe com pessoas",
+  "welcome.s2.text": "Abra um quadro e use “Quem tem acesso” para convidar pessoas. Elas entram pelo próprio Pana e veem só os quadros que você compartilha. Nada para conectar ou configurar.",
+  "welcome.s3.title": "Vote e decida",
+  "welcome.s3.text": "Inicie uma votação com tempo nas notas, vejam os resultados juntos e peça ao seu Pana para ler ou resumir qualquer quadro. Crie seu primeiro quadro para começar.",
+  "welcome.next": "Próximo",
+  "welcome.back": "Voltar",
+  "welcome.start": "Começar",
 };
